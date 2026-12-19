@@ -551,4 +551,50 @@ describe('命令表（shortcut-table.ts）', () => {
       for (const d of buildShortcutTable()) reg.register(d);
     }).not.toThrow();
   });
+
+  // ---- 批次 4 T02 增量：C10 导入对话框层（设计 §8 最终固定序表同步：
+  // 浮层（… backupDialog → importDialog）→ 焦点模式 → 编辑态 → 搜索态；锁定语义：运行中不关）----
+
+  it('T02 增量（批次 4）：importDialog 入 Esc 层序——backupDialog 之后、焦点模式之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // backupDialog 在 importDialog 之上：两者同开先关备份对话框
+    store.set({ backupDialogOpen: true, importDialogOpen: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().backupDialogOpen).toBe(false);
+    expect(store.getSnapshot().importDialogOpen).toBe(true); // 关闭即止：不动下一层
+    // 无上层浮层：importDialog 先于焦点模式关闭
+    store.set({ importDialogOpen: true, focusMode: true });
+    close.run();
+    expect(store.getSnapshot().importDialogOpen).toBe(false);
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('T02 增量（批次 4）：importDialog 任务锁——运行中（importRunning）Esc 不关，终态后可关', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    store.set({ importDialogOpen: true, importRunning: true });
+    close.run();
+    expect(store.getSnapshot().importDialogOpen).toBe(true); // 运行中：Esc 不关
+    store.set({ importRunning: false });
+    close.run();
+    expect(store.getSnapshot().importDialogOpen).toBe(false); // 终态后恢复可关
+  });
+
+  it('T02 增量（批次 4）：App.tsx overlayOpen 布尔名单含 importDialogOpen（源码级静态断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).toContain('s.importDialogOpen');
+  });
+
+  it('T02 增量（批次 4）：overlay.close label 含导入文案；命令表全量注册无冲突', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('导入');
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of buildShortcutTable()) reg.register(d);
+    }).not.toThrow();
+  });
 });

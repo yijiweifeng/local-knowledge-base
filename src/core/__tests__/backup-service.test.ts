@@ -229,6 +229,27 @@ describe('备份主链路（start）', () => {
     expect(files.length).toBe(2);
   });
 
+  it('cancel() 公开方法：外部触发取消（backup:cancel 语义——终态 cancelled、已完成保留、不写 manifest）', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      await createNote(`笔记${i}`, `正文${i}`);
+    }
+    const service = new BackupService(env.root, { notes: env.notes, history: env.history });
+    let triggered = false;
+    const result = await service.start({ dir: backupRoot }, {
+      // 外部信号不触发取消——专验 cancel() 内部控制器路径（与外部直 abort 双路径同义）
+      signal: new AbortController().signal,
+      onProgress: (e) => {
+        if (!triggered && e.done >= 2) {
+          triggered = true;
+          service.cancel();
+        }
+      }
+    });
+    expect(result.cancelled).toBe(true);
+    expect(result.manifest).toBeNull();
+    expect(result.doneCount).toBe(2);
+  });
+
   it('单文件复制失败计 issues 不中断；manifest 仍写（failCount/issues 如实披露）', async () => {
     const note = await createNote('笔记A', '正文A');
     const mediaRel = await env.media.saveImage(note.relativePath, PNG_1X1);

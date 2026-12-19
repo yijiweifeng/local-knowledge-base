@@ -171,7 +171,7 @@ export class BackupService {
   /** 发起备份（dir 空校验先于锁；占用中抛 ValidationError 中文） */
   async start(payload: { dir: string }, ctx: BackupRunContext): Promise<BackupRunResult> {
     const dir = this.prepareDir(payload);
-    return this.withLock(ctx, (signal) => this.startInner(dir, signal, ctx));
+    return this.withLock(ctx, (innerCtx) => this.startInner(dir, innerCtx));
   }
 
   /** 还原预览（manifest 门禁 + 统计；只读不触碰库；不占任务锁） */
@@ -247,7 +247,7 @@ export class BackupService {
   /** 发起还原（dir 空校验先于锁；占用中抛 ValidationError 中文；manifest 门禁不过抛中文校验错误） */
   async restore(payload: { dir: string }, ctx: BackupRunContext): Promise<RestoreResult> {
     const dir = this.prepareDir(payload);
-    return this.withLock(ctx, (signal) => this.restoreInner(dir, signal, ctx));
+    return this.withLock(ctx, (innerCtx) => this.restoreInner(dir, innerCtx));
   }
 
   /** 取消进行中的任务（备份/还原共用；无运行时为空操作——幂等） */
@@ -269,8 +269,9 @@ export class BackupService {
   /**
    * 单任务锁包裹：占用中抛中文校验错误；本次运行创建内部 AbortController，
    * 外部 ctx.signal 接线汇聚（cancel() 与外部直 abort 双路径同义）；终态释放锁。
+   * task 收到内部上下文（signal = 本次运行控制器）——串行循环与流式复制统一消费内部信号。
    */
-  private async withLock<T>(ctx: BackupRunContext, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  private async withLock<T>(ctx: BackupRunContext, task: (innerCtx: BackupRunContext) => Promise<T>): Promise<T> {
     if (this.busy) {
       throw new ValidationError('已有备份/还原任务进行中');
     }
@@ -281,7 +282,7 @@ export class BackupService {
     if (ctx.signal.aborted) forward();
     else ctx.signal.addEventListener('abort', forward, { once: true });
     try {
-      return await task(controller.signal);
+      return await task({ signal: controller.signal, onProgress: ctx.onProgress });
     } finally {
       ctx.signal.removeEventListener('abort', forward);
       this.busy = false;
@@ -291,7 +292,7 @@ export class BackupService {
 
   // ---- 备份主链路 ----
 
-  private async startInner(dir: string, signal: AbortSignal, ctx: BackupRunContext): Promise<BackupRunResult> {
+  private async startInner(dir: string, ctx: BackupRunContext): Promise<BackupRunResult> {
     if (!(await dirExists(dir))) {
       throw new ValidationError('备份目录不存在，请重新选择');
     }
@@ -321,13 +322,13 @@ export class BackupService {
         const src = join(this.kbRoot, item.rel);
         const dest = join(targetDir, item.rel);
         try {
-          const bytes = await this.streamCopy(src, dest, signal);
+          const bytes = await this.streamCopy(src, dest, ctx.signal);
           if (item.kind === 'note') noteCopied += 1;
           else if (item.kind === 'media') mediaCopied += 1;
           else metaCopied += 1;
           return { ok: true, bytes };
         } catch (err) {
-          if (signal.aborted) throw err; // 取消中途：驱动判定 cancelled（半截产物已由 streamCopy 删除）
+          if (ctx.signal.aborted) throw err; // 取消中途：驱动判定 cancelled（半截产物已由 streamCopy 删除）
           return { ok: false, message: issueMessage(err, '复制文件') };
         }
       }
@@ -398,7 +399,7 @@ export class BackupService {
 
   // ---- 还原全链路 ----
 
-  private async restoreInner(dir: string, signal: AbortSignal, ctx: BackupRunContext): Promise<RestoreResult> {
+  private async restoreInner(dir: string, ctx: BackupRunContext): Promise<RestoreResult> {
     // manifest 门禁（与 restorePreview 同口径；restore 时再验一次——预览与执行之间目录可能被改动）
     const manifest = await this.readManifest(dir);
     const backupNotesDir = join(dir, NOTES_DIR);
@@ -432,8 +433,8 @@ export class BackupService {
       ctx,
       async (item) =>
         item.kind === 'note'
-          ? this.restoreOneNote(dir, item.rel, result, signal)
-          : this.restoreOneMedia(dir, item.rel, result, signal)
+          ? this.restoreOneNote(dir, item.rel, result, ctx.signal)
+          : this.restoreOneMedia(dir, item.rel, result, ctx.signal)
     );
     result.cancelled = agg.cancelled;
     return result;

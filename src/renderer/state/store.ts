@@ -107,6 +107,13 @@ export interface AppState {
   backupLastDir: string;
   /** 备份/还原任务是否运行中（任务锁语义：运行中 Esc 与遮罩点击不关对话框——exportDialog bulkProgress 锁定先例同款；进度数据本身为组件本地态不入 store） */
   backupRunning: boolean;
+  // ---- 导入生态（0.11.0 批次 4 C10）----
+  /** 导入对话框是否打开（入 overlayOpen 口径与 Esc 层序——backupDialog 之后插入，设计 §8 最终序表） */
+  importDialogOpen: boolean;
+  /** 会话内最近一次导入文件夹（importLastDir 会话态不落盘；仅渲染层会话态） */
+  importLastDir: string;
+  /** 导入任务是否运行中（任务锁语义同 backupRunning；进度数据为组件本地态不入 store） */
+  importRunning: boolean;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -186,6 +193,9 @@ const initialState: AppState = {
   backupDialogOpen: false,
   backupLastDir: '',
   backupRunning: false,
+  importDialogOpen: false,
+  importLastDir: '',
+  importRunning: false,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -709,6 +719,19 @@ export function openBackupDialog(): void {
 export function closeBackupDialog(): void {
   if (store.getSnapshot().backupRunning) return;
   store.set({ backupDialogOpen: false });
+}
+
+// ---- 导入生态（0.11.0 批次 4 C10）----
+
+/** 打开导入对话框（命令面板 data.import 动作与空态【导入 Markdown】按钮共用） */
+export function openImportDialog(): void {
+  store.set({ importDialogOpen: true });
+}
+
+/** 关闭导入对话框（任务锁语义：运行中禁用关闭——同 closeBackupDialog） */
+export function closeImportDialog(): void {
+  if (store.getSnapshot().importRunning) return;
+  store.set({ importDialogOpen: false });
 }
 
 /** 打开打标对话框（add=添加 / remove=移除） */

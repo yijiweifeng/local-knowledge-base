@@ -19,6 +19,8 @@ import { ExportService } from '../bulk/export-service';
 import { PrefsService } from '../prefs-service';
 import { TemplateService } from '../template-service';
 import { BackupService } from '../backup-service';
+import { ImportService } from '../import-service';
+import { FrontmatterCodec } from '../frontmatter';
 
 export interface TestEnv {
   /** 知识库根目录（绝对路径） */
@@ -46,6 +48,8 @@ export interface TestEnv {
   templates: TemplateService;
   /** 一键全库备份与还原（0.11.0 批次 4 C06 增量装配；notes/history 注入，备份目录由测试另建 os.tmpdir() 临时目录） */
   backup: BackupService;
+  /** 导入生态（0.11.0 批次 4 C10 增量装配；notes/media/codec 注入，导入源目录由测试另建 os.tmpdir() 临时目录） */
+  importer: ImportService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -80,6 +84,8 @@ export async function createTestEnv(): Promise<TestEnv> {
   // 一键全库备份装配（0.11.0 C06；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/history 注入，
   // appVersion 以测试值替代 app.getVersion()）
   const backup = new BackupService(root, { notes, history, appVersion: 'test', safeFs });
+  // 导入生态装配（0.11.0 C10；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/media/codec 注入）
+  const importer = new ImportService(root, { notes, media, codec: new FrontmatterCodec() });
   return {
     root,
     indexDir,
@@ -97,6 +103,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     history,
     templates,
     backup,
+    importer,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

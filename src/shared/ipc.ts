@@ -33,7 +33,9 @@ import type {
   VideoInfo,
   VideoProgress,
   BackupProgressEvent,
-  RestorePreview
+  RestorePreview,
+  ImportScanResult,
+  ImportProgressEvent
 } from './types';
 
 /** 转出进度事件类型：preload/main 统一只从本模块导入契约类型（见 ipc-contract 测试） */
@@ -50,7 +52,9 @@ export type {
   BulkResult,
   BulkTrashCounts,
   BackupProgressEvent,
-  RestorePreview
+  RestorePreview,
+  ImportScanResult,
+  ImportProgressEvent
 } from './types';
 
 /**
@@ -163,7 +167,18 @@ export const IPC = {
   /** 还原预览（载荷 BackupDirPayload；manifest 门禁 + 统计；返回 RestorePreview） */
   BackupRestorePreview: 'backup:restorePreview',
   /** 发起还原（载荷 BackupDirPayload；返回总数，终态经 backup:progress 推送；占用中拒绝） */
-  BackupRestore: 'backup:restore'
+  BackupRestore: 'backup:restore',
+  // ---- 导入生态（0.11.0 批次 4 C10）----
+  /** 扫描导入源（载荷 ImportScanPayload；返回 ImportScanResult 预览统计——文件夹导入一律经此确认） */
+  ImportScan: 'import:scan',
+  /** 发起导入（载荷 ImportRunPayload；dir/file 二选一校验；返回总数，终态经 import:progress 推送） */
+  ImportRun: 'import:run',
+  /** 取消进行中的导入任务（幂等；终态经 import:progress 推送表达） */
+  ImportCancel: 'import:cancel',
+  /** main → renderer 推送：导入进度（载荷为 ImportProgressEvent，逐条推送，终态附 result） */
+  ImportProgress: 'import:progress',
+  /** 选择单个 Markdown 文件（openFile + .md/.markdown 过滤；取消返回 null——media:pickVideo 先例形态） */
+  ImportPickFile: 'import:pickFile'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -406,6 +421,26 @@ export interface BackupRunTotal {
   total: number;
 }
 
+// ---- 导入生态频道载荷（0.11.0 批次 4 C10）----
+
+/** import:scan 载荷（dir = 系统对话框选定的文件夹绝对路径，非空） */
+export interface ImportScanPayload {
+  dir: string;
+}
+
+/** import:run 载荷（dir 与 file 二选一：文件夹导入 / 单文件直接执行——校验失败 VALIDATION 中文） */
+export interface ImportRunPayload {
+  /** 导入文件夹（递归枚举 .md；一律经 import:scan 预览确认后发起） */
+  dir?: string;
+  /** 单个 Markdown 文件绝对路径（无预览直接执行） */
+  file?: string;
+}
+
+/** import:run 响应：枚举总数（进度与终态经 import:progress 推送送达） */
+export interface ImportRunTotal {
+  total: number;
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -537,6 +572,20 @@ export interface KbApi {
    * @returns 取消订阅函数
    */
   onBackupProgress(callback: (progress: BackupProgressEvent) => void): () => void;
+  // ---- 导入生态（0.11.0 批次 4 C10）----
+  /** 扫描导入源：返回预览统计（文件数/样本/媒体引用/同名计数/警示；只读源文件夹） */
+  importScan(payload: ImportScanPayload): Promise<IpcResult<ImportScanResult>>;
+  /** 发起导入：dir/file 二选一（校验失败 VALIDATION 中文）；返回总数，终态经 onImportProgress 推送送达 */
+  importRun(payload: ImportRunPayload): Promise<IpcResult<ImportRunTotal>>;
+  /** 取消进行中的导入任务（幂等；终态经 onImportProgress 推送表达，取消不走错误信封） */
+  importCancel(): Promise<IpcResult<void>>;
+  /** 弹出单文件选择框（Markdown 过滤）；取消返回 null */
+  importPickFile(): Promise<IpcResult<string | null>>;
+  /**
+   * 订阅导入进度推送（执行期间逐条；终态附 result 与摘要）。
+   * @returns 取消订阅函数
+   */
+  onImportProgress(callback: (progress: ImportProgressEvent) => void): () => void;
 }
 
 declare global {

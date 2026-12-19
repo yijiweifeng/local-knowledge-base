@@ -73,11 +73,11 @@ const IMAGE_SIGNATURES: ReadonlyArray<{ ext: string; test: (b: Buffer) => boolea
   { ext: 'bmp', test: (b) => b.length > 2 && b[0] === 0x42 && b[1] === 0x4d }
 ];
 
-/** 允许的视频扩展名（小写，含点） */
-const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.mkv', '.avi', '.m4v']);
+/** 允许的视频扩展名（小写，含点；0.11.0 批次 4 T02 增 export——ImportService 引用白名单单一事实源，纯增量零行为变化） */
+export const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.mkv', '.avi', '.m4v']);
 
-/** 允许的音频扩展名（小写，含点；mp3 为 yt-dlp 提取产物，其余覆盖本地音频入库场景） */
-const AUDIO_EXTS = new Set(['.mp3', '.m4a', '.flac', '.wav', '.ogg', '.opus', '.aac']);
+/** 允许的音频扩展名（小写，含点；mp3 为 yt-dlp 提取产物，其余覆盖本地音频入库场景；0.11.0 批次 4 T02 增 export 同上） */
+export const AUDIO_EXTS = new Set(['.mp3', '.m4a', '.flac', '.wav', '.ogg', '.opus', '.aac']);
 
 /** 按魔数探测图片扩展名；未识别返回 null */
 function detectImageExt(buffer: Buffer): string | null {

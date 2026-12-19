@@ -10,6 +10,8 @@ import type {
   BackupProgressEvent,
   BackupRunResult,
   FrontMatter,
+  ImportProgressEvent,
+  ImportRunResult,
   MediaLayout,
   McpConfig,
   Note,
@@ -30,6 +32,8 @@ import {
   type HistoryNotePayload,
   type HistoryReadPayload,
   type HistoryRestorePayload,
+  type ImportRunPayload,
+  type ImportScanPayload,
   type IpcErrorCode,
   type IpcResult,
   type NoteListFilter,
@@ -58,6 +62,8 @@ import { MediaService } from '../core/media-service';
 import { StorageService } from '../core/storage-service';
 import { PrefsService } from '../core/prefs-service';
 import { BackupService } from '../core/backup-service';
+import { ImportService } from '../core/import-service';
+import { FrontmatterCodec } from '../core/frontmatter';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
 import type { McpManager } from './mcp-manager';
@@ -83,6 +89,8 @@ export interface CoreServiceBundle {
   templates: TemplateService;
   /** 一键全库备份与还原（0.11.0 批次 4 C06；notes/history 注入，随 kbRoot 切换自动跟随） */
   backup: BackupService;
+  /** 导入生态（0.11.0 批次 4 C10；notes/media/codec 注入，随 kbRoot 切换自动跟随） */
+  import: ImportService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -140,7 +148,9 @@ export async function createCoreServices(
   // 一键全库备份（0.11.0 批次 4 C06）：notes/history 注入（还原写库仅经既有公共路径）；
   // appVersion 以 app.getVersion() 注入（Electron 能力留 main 层，core 不 import electron）
   const backup = new BackupService(kbRoot, { notes, history, appVersion: app.getVersion() });
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup };
+  // 导入生态（0.11.0 批次 4 C10）：notes/media/codec 注入（导入落盘仅经既有公共路径，纯新增零合并）
+  const importService = new ImportService(kbRoot, { notes, media, codec: new FrontmatterCodec() });
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -212,6 +222,15 @@ export function broadcastBackupProgress(progress: BackupProgressEvent): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) {
       win.webContents.send(IPC.BackupProgress, progress);
+    }
+  }
+}
+
+/** 导入进度广播（0.11.0 批次 4 C10；与 broadcastBackupProgress 同做法） */
+export function broadcastImportProgress(progress: ImportProgressEvent): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.ImportProgress, progress);
     }
   }
 }
@@ -719,6 +738,82 @@ export function registerIpcHandlers(ctx: AppContext): void {
         message
       });
       return { total: lastTotal };
+    })
+  );
+
+  // ---- 导入生态（0.11.0 批次 4 C10）----
+  // 进度与终态统一经 import:progress 广播（bulk:progress 同款口径）；取消不走错误信封——终态由推送表达
+  ipcMain.handle(
+    IPC.ImportScan,
+    handle(async (_e, payload: ImportScanPayload) => ctx.services.import.scan(payload?.dir ?? ''))
+  );
+  ipcMain.handle(
+    IPC.ImportRun,
+    handle(async (_e, payload: ImportRunPayload) => {
+      let lastDone = 0;
+      let lastTotal = 0;
+      let result: ImportRunResult;
+      try {
+        result = await ctx.services.import.run(payload, {
+          // 取消经 ImportService.cancel()（内部控制器）；dir/file 二选一校验在服务内（单一事实源）
+          signal: new AbortController().signal,
+          onProgress: (e) => {
+            lastDone = e.done;
+            lastTotal = e.total;
+            broadcastImportProgress({ phase: 'running', ...e });
+          }
+        });
+      } catch (err) {
+        broadcastImportProgress({
+          phase: 'error',
+          done: lastDone,
+          total: lastTotal,
+          title: '',
+          message: err instanceof CoreError ? err.message : `导入执行异常：${err instanceof Error ? err.message : String(err)}`
+        });
+        throw err; // 错误信封透传渲染层（二选一校验/占用等中文原因）
+      }
+      const message = result.cancelled
+        ? `已取消：已导入 ${result.createdCount} 篇，已完成部分保留`
+        : [
+            `导入完成：新增 ${result.createdCount} 篇`,
+            result.failedCount > 0 ? `失败 ${result.failedCount} 篇（详见清单）` : '',
+            result.mediaMissing > 0 ? `缺失媒体 ${result.mediaMissing} 处（引用保留）` : ''
+          ]
+          .filter((s) => s.length > 0)
+          .join(' · ');
+      broadcastImportProgress({
+        phase: result.cancelled ? 'cancelled' : 'done',
+        done: lastDone,
+        total: lastTotal,
+        title: '',
+        result,
+        message
+      });
+      return { total: lastTotal };
+    })
+  );
+  ipcMain.handle(
+    IPC.ImportCancel,
+    handle(async () => {
+      ctx.services.import.cancel();
+    })
+  );
+  ipcMain.handle(
+    IPC.ImportPickFile,
+    handle(async () => {
+      // media:pickVideo 先例形态（通道归属定夺：独立 import:pickFile 不重载——标题/过滤语义不同）
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
+      const res = await dialog.showOpenDialog(win, {
+        title: '选择 Markdown 文件',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
+          { name: '所有文件', extensions: ['*'] }
+        ]
+      });
+      if (res.canceled || res.filePaths.length === 0) return null;
+      return res.filePaths[0];
     })
   );
 }

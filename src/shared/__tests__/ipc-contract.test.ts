@@ -253,3 +253,44 @@ describe('一键全库备份频道显式断言（0.11.0 批次 4 C06；上方循
     expect(src, 'core/backup-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
   });
 });
+
+describe('导入生态频道显式断言（0.11.0 批次 4 C10；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('5 个频道线名固定（import:scan / import:run / import:cancel / import:progress / import:pickFile）', () => {
+    expect(IPC.ImportScan).toBe('import:scan');
+    expect(IPC.ImportRun).toBe('import:run');
+    expect(IPC.ImportCancel).toBe('import:cancel');
+    expect(IPC.ImportProgress).toBe('import:progress');
+    expect(IPC.ImportPickFile).toBe('import:pickFile');
+  });
+
+  it('import:progress 为推送频道：经 handlers 内 broadcastImportProgress 发送，不注册 ipcMain.handle', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('export function broadcastImportProgress');
+    expect(handlers).toContain('win.webContents.send(IPC.ImportProgress, progress)');
+    expect(handlers).not.toMatch(/ipcMain\.handle\(\s*IPC\.ImportProgress/);
+  });
+
+  it('4 个 import 请求频道在 handlers 注册并委托 ctx.services.import.*；pickFile 过滤器契约钉死', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    for (const key of ['ImportScan', 'ImportRun', 'ImportCancel', 'ImportPickFile'] as const) {
+      expect(handlers).toContain(`IPC.${key}`);
+    }
+    expect(handlers).toContain('ctx.services.import.scan(payload?.dir ?? \'\')');
+    expect(handlers).toContain('ctx.services.import.run(payload,');
+    expect(handlers).toContain('ctx.services.import.cancel()');
+    // pickFile 过滤器契约（media:pickVideo 先例形态：openFile + Markdown 过滤 + 所有文件兜底）
+    expect(handlers).toContain("title: '选择 Markdown 文件'");
+    expect(handlers).toContain("extensions: ['md', 'markdown']");
+  });
+
+  it('core/import-service.ts 不依赖 electron（共享知识硬约定，prefs/history 先例同款）', async () => {
+    const src = await readSrc('core/import-service.ts');
+    expect(src, 'core/import-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+
+  it('media-service 白名单 const 已增 export（ImportService 单一事实源引用，纯增量零行为变化）', async () => {
+    const src = await readSrc('core/media-service.ts');
+    expect(src).toMatch(/export const VIDEO_EXTS/);
+    expect(src).toMatch(/export const AUDIO_EXTS/);
+  });
+});

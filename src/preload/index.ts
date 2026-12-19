@@ -4,7 +4,7 @@
  */
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC } from '../shared/ipc';
-import type { BackupProgressEvent, BulkProgress, KbApi, SyncProgress, VideoDownloadCopyPayload, VideoProgress } from '../shared/ipc';
+import type { BackupProgressEvent, BulkProgress, ImportProgressEvent, KbApi, SyncProgress, VideoDownloadCopyPayload, VideoProgress } from '../shared/ipc';
 
 /** 类型化 invoke 包装 */
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> =>
@@ -75,6 +75,11 @@ const kbApi: KbApi = {
   backupCancel: () => invoke(IPC.BackupCancel),
   backupRestorePreview: (payload) => invoke(IPC.BackupRestorePreview, payload),
   backupRestore: (payload) => invoke(IPC.BackupRestore, payload),
+  // ---- 导入生态（0.11.0 批次 4 C10）----
+  importScan: (payload) => invoke(IPC.ImportScan, payload),
+  importRun: (payload) => invoke(IPC.ImportRun, payload),
+  importCancel: () => invoke(IPC.ImportCancel),
+  importPickFile: () => invoke(IPC.ImportPickFile),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
   onKbChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {
@@ -119,6 +124,15 @@ const kbApi: KbApi = {
     ipcRenderer.on(IPC.BackupProgress, listener);
     return () => {
       ipcRenderer.removeListener(IPC.BackupProgress, listener);
+    };
+  },
+  onImportProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: ImportProgressEvent): void => {
+      callback(progress);
+    };
+    ipcRenderer.on(IPC.ImportProgress, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.ImportProgress, listener);
     };
   }
 };

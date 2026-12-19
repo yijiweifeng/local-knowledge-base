@@ -11,11 +11,12 @@
  * 批次 3 T03 增量：template.new（从模板新建）、template.save（保存为模板，同名覆盖确认流）。
  * 批次 3 T05 增量：adv.filter.toggle（切换高级过滤面板，P1）。
  * 批次 4 T01 增量：data.backup（备份与恢复——打开 BackupDialog 模态）。
+ * 批次 4 T02 增量：data.import（导入 Markdown——打开 ImportDialog 模态；T04 空态按钮接线复用）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, openBackupDialog, openSyncPanel, run, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, openBackupDialog, openImportDialog, openSyncPanel, run, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
 
@@ -304,6 +305,16 @@ export function buildCommandActions(): CommandAction[] {
       // 0.11.0 批次 4 T01（设计 1.4.5）：打开备份与恢复对话框（模态，入 overlayOpen 口径与 Esc 层序）
       run: () => {
         openBackupDialog();
+      }
+    },
+    {
+      id: 'data.import',
+      label: '导入 Markdown',
+      keywords: ['导入', 'import', 'markdown', '文件夹'],
+      group: '动作',
+      // 0.11.0 批次 4 T02（设计 1.5.4）：打开导入对话框（模态；T04 空态【导入 Markdown】按钮接线复用本动作）
+      run: () => {
+        openImportDialog();
       }
     },
     {

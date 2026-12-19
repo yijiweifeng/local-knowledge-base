@@ -699,6 +699,70 @@ export interface BackupRunContext {
   onProgress?: (e: Omit<BackupProgressEvent, 'phase' | 'result' | 'message'>) => void;
 }
 
+// ---- 导入生态（0.11.0 批次 4 C10）----
+
+/** 导入扫描样本条目（前 IMPORT_SCAN_SAMPLE_MAX 条；relPath = 选中文件夹内相对路径，title = 回退链解析结果） */
+export interface ImportScanItem {
+  relPath: string;
+  title: string;
+}
+
+/** 导入扫描结果（文件夹导入一律经此预览确认——防呆；insideVault 警示不拦截） */
+export interface ImportScanResult {
+  /** 选中文件夹（绝对路径） */
+  dir: string;
+  /** 选中目录位于知识库内（规范化、Windows 大小写不敏感；警示「导入将产生重复笔记」） */
+  insideVault: boolean;
+  /** 枚举到的 .md 文件数（递归、大小写不敏感、跳过点号隐藏目录） */
+  fileCount: number;
+  /** 前 10 条样本（相对路径字典序） */
+  samples: ImportScanItem[];
+  /** 可本地化媒体引用总数（三形态提取、按源目录解析存在性判定，全量扫描） */
+  mediaRefCount: number;
+  /** 与库内标题同名计数（信息性披露——精确匹配不清洗不归一，UNCLEAR-6） */
+  duplicateTitleCount: number;
+  /** fileCount > IMPORT_WARN_FILE_MAX 警示（「文件较多，请确认范围」） */
+  tooManyFiles: boolean;
+}
+
+/** 导入终态结果（纯新增零合并：既有笔记零触碰；源文件夹只读） */
+export interface ImportRunResult {
+  /** 是否被取消（取消后已完成部分保留） */
+  cancelled: boolean;
+  /** 成功新建篇数（id 恒新 UUID） */
+  createdCount: number;
+  /** 失败篇数（逐条 issues 简体中文原因） */
+  failedCount: number;
+  /** 媒体本地化成功数（改写为库根相对 media/ 路径） */
+  mediaCopied: number;
+  /** 缺失媒体引用数（引用原样保留） */
+  mediaMissing: number;
+  /** 逐条问题清单（source = 源相对路径；简体中文） */
+  issues: Array<{ source: string; message: string }>;
+}
+
+/** import:progress 推送载荷（执行期间逐条推送；终态附带 result 与摘要） */
+export interface ImportProgressEvent {
+  /** running=执行中；done/cancelled/error=终态 */
+  phase: 'running' | 'done' | 'cancelled' | 'error';
+  /** 已处理条数 */
+  done: number;
+  /** 总条数 */
+  total: number;
+  /** 当前条目（源相对路径） */
+  title: string;
+  /** 终态附带 */
+  result?: ImportRunResult;
+  /** 终态摘要（简体中文） */
+  message?: string;
+}
+
+/** 导入执行上下文：取消信号 + 逐条进度回调（纯数据，不依赖 electron；BackupRunContext 同构惯例） */
+export interface ImportRunContext {
+  signal: AbortSignal;
+  onProgress?: (e: Omit<ImportProgressEvent, 'phase' | 'result' | 'message'>) => void;
+}
+
 /** 存储体检报告（设置页展示 + 孤儿清理依据） */
 export interface StorageReport {
   /** 三大目录字节数（notes / media / trash） */

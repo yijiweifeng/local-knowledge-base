@@ -12,6 +12,8 @@ import type {
   CleanOrphanResult,
   ConfigPatch,
   DialogChooseDirOptions,
+  ImportRunPayload,
+  ImportScanPayload,
   IpcErrorCode,
   IpcResult,
   NoteListFilter,
@@ -32,6 +34,8 @@ import type {
   FrontMatter,
   HistoryEntry,
   HistorySource,
+  ImportProgressEvent,
+  ImportScanResult,
   McpStatus,
   Note,
   PrefsData,
@@ -361,6 +365,29 @@ export const kb = {
   /** 订阅备份/还原进度推送（执行期间逐条；终态附 result 与摘要），返回取消订阅函数 */
   onBackupProgress(callback: (progress: BackupProgressEvent) => void): () => void {
     return api().onBackupProgress(callback);
+  },
+
+  // ---- 导入生态（0.11.0 批次 4 C10）----
+  /** 扫描导入源：返回预览统计（文件数/样本/媒体引用/同名计数/警示；只读源文件夹） */
+  importScan(dir: string): Promise<ImportScanResult> {
+    const payload: ImportScanPayload = { dir };
+    return unwrap<ImportScanResult>(api().importScan(payload));
+  },
+  /** 发起导入：dir/file 二选一（校验失败抛 KbError(VALIDATION) 中文）；终态经 onImportProgress 推送送达 */
+  importRun(payload: ImportRunPayload): Promise<{ total: number }> {
+    return unwrap<{ total: number }>(api().importRun(payload));
+  },
+  /** 取消进行中的导入任务（幂等；终态经 onImportProgress 推送表达，取消不走错误信封） */
+  importCancel(): Promise<void> {
+    return unwrap<void>(api().importCancel());
+  },
+  /** 弹出单文件选择框（Markdown 过滤）；取消返回 null */
+  importPickFile(): Promise<string | null> {
+    return unwrap<string | null>(api().importPickFile());
+  },
+  /** 订阅导入进度推送（执行期间逐条；终态附 result 与摘要），返回取消订阅函数 */
+  onImportProgress(callback: (progress: ImportProgressEvent) => void): () => void {
+    return api().onImportProgress(callback);
   }
 };
 

@@ -142,3 +142,9 @@ export const TEMPLATES_DIR = 'templates';
 export const BACKUP_MANIFEST_FILE = 'backup-manifest.json';
 /** 备份产物子目录名后缀（<库根目录名>-backup-<yyyyMMdd-HHmmss>[-序号]；同名冲突追加序号） */
 export const BACKUP_DIR_SUFFIX = '-backup';
+
+// ---- 导入生态（0.11.0 批次 4 C10）----
+/** 导入扫描预览样本条数上限（前 N 条标题样本含相对路径） */
+export const IMPORT_SCAN_SAMPLE_MAX = 10;
+/** 导入扫描文件数警示阈值（超过时预览警示「文件较多，请确认范围」——警示不拦截） */
+export const IMPORT_WARN_FILE_MAX = 500;
