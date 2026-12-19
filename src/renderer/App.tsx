@@ -19,6 +19,7 @@ import {
 } from './state/store';
 import type { ShortcutContext } from './lib/shortcuts';
 import { shortcutRegistry } from './lib/shortcut-table';
+import { gateSiyuan } from './lib/siyuan-gate';
 import { Sidebar } from './components/Sidebar';
 import { ItemList } from './components/ItemList';
 import { ViewerEditor } from './components/ViewerEditor';
@@ -31,6 +32,7 @@ import { VideoSaver } from './components/VideoSaver';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SiyuanSyncPanel } from './components/SiyuanSyncPanel';
 import { ShortcutHelpDialog } from './components/ShortcutHelpDialog';
+import { CommandPalette } from './components/CommandPalette';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -117,6 +119,7 @@ export default function App(): JSX.Element {
   const tagDialogMode = useApp((s) => s.tagDialogMode);
   const viewTrash = useApp((s) => s.viewTrash);
   const shortcutHelpOpen = useApp((s) => s.shortcutHelpOpen);
+  const commandPaletteOpen = useApp((s) => s.commandPaletteOpen);
 
   useEffect(() => {
     void run(bootstrap);
@@ -131,6 +134,7 @@ export default function App(): JSX.Element {
       const ctx: ShortcutContext = {
         enabled: s.config?.shortcuts?.enabled ?? true, // 防御式缺省开（bootstrap 完成前 config=null 按启用处理）
         overlayOpen:
+          s.commandPaletteOpen ||
           s.shortcutHelpOpen ||
           s.settingsOpen ||
           s.syncPanelOpen ||
@@ -189,23 +193,7 @@ export default function App(): JSX.Element {
     };
   }, []);
 
-  /** 思源入口前置门槛：未配置 → 提示并打开设置；未通过测试（含只读）→ 说明原因并打开设置 */
-  const gateSiyuan = (): boolean => {
-    const siyuan = config?.siyuan;
-    if (siyuan === undefined || siyuan.baseUrl.trim().length === 0 || !siyuan.hasToken) {
-      store.set({ statusMessage: { kind: 'error', text: '请先在设置中配置思源地址与 Token' }, settingsOpen: true });
-      return false;
-    }
-    if (!siyuan.connectionPassed) {
-      const text = siyuan.connection.readonly
-        ? '已连接，但该实例为只读模式：无法推送，也无法拉取。请关闭思源的只读模式后再试。'
-        : '思源连接测试尚未通过，请先在设置中完成「测试连接」。';
-      store.set({ statusMessage: { kind: 'error', text }, settingsOpen: true });
-      return false;
-    }
-    return true;
-  };
-
+  /** 思源入口前置门槛：抽取至 lib/siyuan-gate.ts（顶栏按钮与命令面板动作共用，提示文案逐字一致） */
   const onPushClick = (): void => {
     if (!gateSiyuan()) return;
     openSyncPanel('push', true); // 一次点击直达预检（P0-24）
@@ -270,6 +258,7 @@ export default function App(): JSX.Element {
       {exportDialogOpen && <ExportDialog />}
       {tagDialogMode !== null && <TagBatchDialog />}
       {shortcutHelpOpen && <ShortcutHelpDialog />}
+      {commandPaletteOpen && <CommandPalette />}
     </div>
   );
 }

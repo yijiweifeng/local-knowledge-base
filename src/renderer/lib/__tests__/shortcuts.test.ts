@@ -211,15 +211,42 @@ describe('命令表（shortcut-table.ts）', () => {
     expect(reg.list()).toHaveLength(buildShortcutTable().length);
   });
 
-  it('T02 必备 id 齐全且键位符合首期命令表', () => {
+  it('必备 id 齐全且键位符合当前迭代命令表（T03：search.focus 迁 mod+f、palette.open 占 mod+k）', () => {
     const table = buildShortcutTable();
     const byId = new Map(table.map((d) => [d.id, d]));
-    expect(byId.get('search.focus')?.keys).toBe('mod+k'); // T02 时语义不变（T03 迁 mod+f）
+    expect(byId.get('search.focus')?.keys).toBe('mod+f'); // T03 起：Ctrl/Cmd+K 让位命令面板
     expect(byId.get('editor.save')?.keys).toBe('mod+s');
     expect(byId.get('overlay.close')?.keys).toBe('esc');
     expect(byId.get('help.open')?.keys).toBe('?');
+    expect(byId.get('palette.open')?.keys).toBe('mod+k'); // T03 接管 Ctrl/Cmd+K
     expect(byId.get('editor.save')?.category).toBe('编辑');
     expect(byId.get('search.focus')?.category).toBe('导航');
+    expect(byId.get('palette.open')?.category).toBe('面板');
+  });
+
+  it('T03 增量：mod+k 命中命令面板打开动作（search.focus 已迁 mod+f，不再占用）', () => {
+    const reg = new ShortcutRegistry();
+    for (const d of buildShortcutTable()) reg.register(d);
+    expect(reg.match(ev('k', { ctrlKey: true }), ctx())?.id).toBe('palette.open');
+    expect(reg.match(ev('k', { metaKey: true }), ctx())?.id).toBe('palette.open');
+    expect(reg.match(ev('f', { ctrlKey: true }), ctx())?.id).toBe('search.focus');
+  });
+
+  it('T03 增量：palette.open 动作打开面板（互斥断言：切换器字段 T04 落地后补双向）', () => {
+    const palette = buildShortcutTable().find((d) => d.id === 'palette.open')!;
+    store.set({ commandPaletteOpen: false });
+    palette.run();
+    expect(store.getSnapshot().commandPaletteOpen).toBe(true);
+    store.set({ commandPaletteOpen: false });
+  });
+
+  it('T03 增量：Esc 分层最上层为命令面板（面板开着先关面板）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    store.set({ commandPaletteOpen: true, shortcutHelpOpen: true });
+    close.run();
+    expect(store.getSnapshot().commandPaletteOpen).toBe(false);
+    expect(store.getSnapshot().shortcutHelpOpen).toBe(true); // 关闭即止：不动下一层
+    store.set({ shortcutHelpOpen: false });
   });
 
   it('每条定义 label 非空（帮助面板行文案）且单例注册表与命令表一致', () => {

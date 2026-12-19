@@ -1,0 +1,177 @@
+/**
+ * 命令面板（C22，v0.8.0 批次 1）：Ctrl/Cmd+K 打开的模态浮层。
+ * - 顶部输入框（自动聚焦）+ 分组结果列表；分组显示序：动作 → 视图 → 笔记（组内按分数降序）；
+ * - 空查询默认内容「置顶笔记 → 最近笔记 → 常用动作」（置顶/最近切片 T05 落地，当前自动跳过半程）；
+ * - 查询非空：笔记按标题、动作按 label+keywords 模糊匹配，跨组合计上限 50 条（按分数取前 50 后按组渲染）；
+ * - 键盘：↑↓ 循环移动高亮、Enter/点击行执行（先关面板再 run）；Esc 由全局注册表分层处理
+ *   （共享约定：浮层组件不加本地 window 级 Esc 监听，本组件只处理输入框内方向键/Enter/输入）。
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Note } from '../../shared/types';
+import { buildCommandActions, type CommandAction } from '../lib/commands';
+import { fuzzyRank } from '../lib/fuzzy';
+import { run, selectNote, store, useApp } from '../state/store';
+
+/** 结果上限（跨组合计，设计 1.6.3） */
+const RESULT_LIMIT = 50;
+
+/** 类型徽标文案（与 ItemList TYPE_LABEL 同口径） */
+const TYPE_LABEL: Record<Note['meta']['type'], string> = {
+  note: '图文',
+  link: '链接',
+  video: '视频',
+  music: '音乐'
+};
+
+/** 查询模式分组显示序（线框图：动作在前） */
+const GROUP_ORDER: ReadonlyArray<'动作' | '视图' | '笔记'> = ['动作', '视图', '笔记'];
+
+/** 面板条目（扁平展示序；note 与 action 二选一携带） */
+interface PaletteEntry {
+  key: string;
+  group: '动作' | '视图' | '笔记';
+  label: string;
+  note: Note | null;
+  action: CommandAction | null;
+}
+
+export function CommandPalette(): JSX.Element {
+  const notes = useApp((s) => s.notes);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // 动作目录每次打开面板时重建（动态反映 tags/selected 态），并按 when 可见性谓词过滤
+  const actions = useMemo(() => buildCommandActions().filter((a) => a.when === undefined || a.when()), []);
+
+  // 打开时焦点在输入框（关闭后焦点归还由浏览器默认处理，不额外管理——克制）
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const defaultMode = query.trim().length === 0;
+
+  const entries = useMemo<PaletteEntry[]>(() => {
+    if (defaultMode) {
+      // 默认内容：置顶笔记 → 最近笔记 → 常用动作（T03 时点置顶/最近切片未落地，自动跳过半程；T05 接入）
+      return actions.map((a) => ({ key: a.id, group: a.group, label: a.label, note: null, action: a }));
+    }
+    const noteMatches = fuzzyRank(query, notes.map((n) => ({ text: n.meta.title, value: n })), RESULT_LIMIT);
+    const actionMatches = fuzzyRank(
+      query,
+      actions.map((a) => ({ text: `${a.label} ${a.keywords.join(' ')}`, value: a })),
+      RESULT_LIMIT
+    );
+    // 跨组合计上限 50：两组候选合并后按分数降序取前 50，再按组渲染（组内保持分数序）
+    const merged = [
+      ...actionMatches.map((m) => ({
+        entry: { key: m.item.id, group: m.item.group, label: m.item.label, note: null, action: m.item } as PaletteEntry,
+        score: m.score
+      })),
+      ...noteMatches.map((m) => ({
+        entry: { key: `note.${m.item.meta.id}`, group: '笔记' as const, label: m.item.meta.title, note: m.item, action: null } as PaletteEntry,
+        score: m.score
+      }))
+    ]
+      .sort((x, y) => y.score - x.score)
+      .slice(0, RESULT_LIMIT);
+    return GROUP_ORDER.flatMap((group) => merged.filter((m) => m.entry.group === group).map((m) => m.entry));
+  }, [query, notes, actions, defaultMode]);
+
+  // 查询变化重置高亮（避免陈旧索引越界）
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  /** 展示序 → 索引映射（高亮定位用） */
+  const indexByKey = useMemo(() => new Map(entries.map((en, i) => [en.key, i])), [entries]);
+
+  const close = (): void => {
+    store.set({ commandPaletteOpen: false });
+  };
+
+  /** 执行选中项：先关面板再 run（避免动作与浮层互斥语义纠缠） */
+  const execute = (entry: PaletteEntry | undefined): void => {
+    if (entry === undefined) return;
+    close();
+    const note = entry.note;
+    const action = entry.action;
+    if (action !== null) action.run();
+    else if (note !== null) void run(() => selectNote(note.meta.id));
+  };
+
+  const renderRow = (en: PaletteEntry): JSX.Element => {
+    const index = indexByKey.get(en.key) ?? -1;
+    const note = en.note;
+    return (
+      <button
+        key={en.key}
+        type="button"
+        className={`palette-row${index === activeIndex ? ' active' : ''}`}
+        onClick={() => execute(en)}
+      >
+        {note !== null ? (
+          <>
+            <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+            <span className="palette-row-title">{note.meta.title}</span>
+            <span className="palette-row-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
+          </>
+        ) : (
+          <span className="palette-row-title">{en.label}</span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div className="modal-mask" onClick={close}>
+      <div className="command-palette" onClick={(e) => e.stopPropagation()}>
+        <input
+          ref={inputRef}
+          className="palette-input"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // 组件本地只处理输入框内方向键/Enter/输入；Esc 走全局注册表分层（共享约定）
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (entries.length > 0) setActiveIndex((i) => (i + 1) % entries.length);
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (entries.length > 0) setActiveIndex((i) => (i - 1 + entries.length) % entries.length);
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              execute(entries[activeIndex]);
+            }
+          }}
+          placeholder="输入笔记标题或命令关键字…"
+        />
+        <div className="palette-results">
+          {entries.length === 0 && (
+            <div className="palette-empty">
+              <div>无匹配的笔记或动作</div>
+              <div className="palette-empty-hint">可输入笔记标题或命令关键字</div>
+            </div>
+          )}
+          {defaultMode
+            ? entries.length > 0 && (
+              <div className="palette-group">
+                <div className="palette-group-title">常用动作</div>
+                {entries.map(renderRow)}
+              </div>
+            )
+            : GROUP_ORDER.map((group) => {
+              const groupEntries = entries.filter((en) => en.group === group);
+              if (groupEntries.length === 0) return null;
+              return (
+                <div className="palette-group" key={group}>
+                  <div className="palette-group-title">{group}</div>
+                  {groupEntries.map(renderRow)}
+                </div>
+              );
+            })}
+        </div>
+      </div>
+    </div>
+  );
+}

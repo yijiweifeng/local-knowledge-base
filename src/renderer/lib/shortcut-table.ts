@@ -14,7 +14,11 @@ import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
-  // ---- 浮层（T02 时点层序；T03/T04 在最前插入命令面板与快速切换器）----
+  // ---- 浮层（固定层序取最上层一个，关闭即止；T04 将在面板后插入快速切换器）----
+  if (s.commandPaletteOpen) {
+    store.set({ commandPaletteOpen: false });
+    return;
+  }
   if (s.shortcutHelpOpen) {
     store.set({ shortcutHelpOpen: false });
     return;
@@ -59,7 +63,7 @@ export function buildShortcutTable(): ShortcutDef[] {
   return [
     {
       id: 'search.focus',
-      keys: 'mod+k', // T02 时语义不变（聚焦搜索框）；T03 接管面板时迁 mod+f
+      keys: 'mod+f', // T03 起：Ctrl/Cmd+K 让位命令面板（palette.open），聚焦搜索框迁 mod+f
       label: '聚焦搜索框',
       category: '导航',
       run: () => {
@@ -93,6 +97,16 @@ export function buildShortcutTable(): ShortcutDef[] {
       category: '其他',
       run: () => {
         store.set({ shortcutHelpOpen: true });
+      }
+    },
+    {
+      id: 'palette.open',
+      keys: 'mod+k', // T03 接管 Ctrl/Cmd+K（PRD §6-1 裁定）
+      label: '打开命令面板',
+      category: '面板',
+      run: () => {
+        // 互斥由打开动作显式保证：开面板必关切换器（quickSwitcherOpen 字段 T04 落地后补对称关闭）
+        store.set({ commandPaletteOpen: true });
       }
     }
   ];

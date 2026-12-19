@@ -3,6 +3,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { kb } from '../api/kb';
+import { formatCombo } from '../lib/shortcuts';
 import { run, store, useApp } from '../state/store';
 
 /** 防抖间隔（毫秒） */
@@ -78,7 +79,7 @@ export function SearchBar(): JSX.Element {
         }}
         placeholder="全文检索（中文/英文，多词为且关系）…"
       />
-      {input.length === 0 && <kbd className="search-kbd">{IS_MAC ? '⌘ K' : 'Ctrl K'}</kbd>}
+      {input.length === 0 && <kbd className="search-kbd">{formatCombo('mod+f', IS_MAC)}</kbd>}
       {input.length > 0 && (
         <button
           className="search-clear"

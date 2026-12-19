@@ -1,0 +1,182 @@
+/**
+ * 命令面板动作目录（C22，v0.8.0 批次 1）：buildCommandActions() 每次打开面板时重建，
+ * 动态反映笔记/标签/选中态（when 可见性谓词读 store 快照）。
+ * 允许 import store（动作绑定层），不得 import 组件；思源推拉动作常驻清单、点击时走 gate
+ * （siyuan-gate.ts 单一来源，提示文案与顶栏逐字一致）。
+ * 「打开笔记（模糊）」为面板内建笔记组，不在动作目录。
+ * T05 增量：prefs.pin.toggle（置顶/取消置顶当前笔记）、view.recent（显示最近）。
+ */
+import type { NoteType } from '../../shared/types';
+import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store } from '../state/store';
+import { gateSiyuan } from './siyuan-gate';
+
+/** 命令面板动作定义 */
+export interface CommandAction {
+  /** 全局唯一 id（点分命名：'note.create' / 'view.trash' / 'filter.type.link' / 'siyuan.push' …） */
+  id: string;
+  /** 简体中文标签（面板行文案） */
+  label: string;
+  /** 检索辅助词（模糊匹配的额外文本源） */
+  keywords: string[];
+  /** 显示分组（分组显示序：动作 → 视图 → 笔记） */
+  group: '动作' | '视图';
+  /** 动作（调用方经 run() 包裹，失败落状态栏） */
+  run: () => void;
+  /** 可见性谓词（读 store 快照；缺省恒可见） */
+  when?: () => boolean;
+}
+
+/** 类型过滤标签（与侧栏 TYPE_ITEMS 同语义同文案） */
+const TYPE_FILTER_LABELS: Array<{ type: NoteType; label: string }> = [
+  { type: 'note', label: '图文' },
+  { type: 'link', label: '链接' },
+  { type: 'video', label: '视频' },
+  { type: 'music', label: '音乐' }
+];
+
+/** 构建动作目录（OQ6 裁定全集；每次打开面板时调用） */
+export function buildCommandActions(): CommandAction[] {
+  return [
+    {
+      id: 'note.create',
+      label: '新建笔记',
+      keywords: ['新建', '笔记', 'note', 'blank', 'create'],
+      group: '动作',
+      run: () => {
+        void run(async () => {
+          await createBlankNote();
+        });
+      }
+    },
+    {
+      id: 'link.collect',
+      label: '收藏链接',
+      keywords: ['收藏', '链接', 'link', 'url'],
+      group: '动作',
+      run: () => {
+        store.set({ linkCollectorOpen: true });
+      }
+    },
+    {
+      id: 'resource.save',
+      label: '保存资源',
+      keywords: ['资源', '视频', '保存', 'video', 'download'],
+      group: '动作',
+      run: () => {
+        store.set({ videoSaverOpen: true });
+      }
+    },
+    {
+      id: 'view.all',
+      label: '显示全部笔记',
+      keywords: ['全部', '所有', '笔记', 'all', '清除过滤'],
+      group: '视图',
+      run: () => {
+        // 清过滤 + 退出回收站 + 清搜索态（SearchBar 输入框随 searchHits=null 自动同步清空）
+        store.set({ filterType: null, filterTag: null, viewTrash: false, searchHits: null, searchQuery: '' });
+      }
+    },
+    {
+      id: 'view.trash',
+      label: '进入回收站',
+      keywords: ['回收站', 'trash', '已删除'],
+      group: '视图',
+      run: () => {
+        store.set({ viewTrash: true });
+      }
+    },
+    {
+      id: 'view.notes',
+      label: '返回笔记列表',
+      keywords: ['笔记', '列表', '返回', 'notes'],
+      group: '视图',
+      when: () => store.getSnapshot().viewTrash === true,
+      run: () => {
+        store.set({ viewTrash: false });
+      }
+    },
+    ...TYPE_FILTER_LABELS.map(
+      ({ type, label }): CommandAction => ({
+        id: `filter.type.${type}`,
+        label: `按类型过滤：${label}`,
+        keywords: ['类型', '过滤', 'type', label],
+        group: '视图',
+        run: () => {
+          store.set({ filterType: type, viewTrash: false });
+        }
+      })
+    ),
+    ...store.getSnapshot().tags.map(
+      (tag): CommandAction => ({
+        id: `filter.tag.${tag}`,
+        label: `过滤标签：${tag}`,
+        keywords: ['标签', '过滤', 'tag', tag],
+        group: '视图',
+        run: () => {
+          store.set({ filterTag: tag, viewTrash: false });
+        }
+      })
+    ),
+    {
+      id: 'note.edit',
+      label: '编辑当前笔记',
+      keywords: ['编辑', '修改', 'edit'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        startEditing();
+      }
+    },
+    {
+      id: 'note.delete',
+      label: '删除当前笔记',
+      keywords: ['删除', '移除', 'delete'],
+      group: '动作',
+      when: () => store.getSnapshot().selected !== null,
+      run: () => {
+        void run(deleteSelected); // 走既有确认流程（window.confirm）
+      }
+    },
+    {
+      id: 'app.settings',
+      label: '打开设置',
+      keywords: ['设置', '配置', 'settings'],
+      group: '动作',
+      run: () => {
+        store.set({ settingsOpen: true });
+      }
+    },
+    {
+      id: 'help.open',
+      label: '快捷键帮助',
+      keywords: ['快捷键', '帮助', 'shortcut', 'help', '?'],
+      group: '动作',
+      run: () => {
+        store.set({ shortcutHelpOpen: true });
+      }
+    },
+    {
+      id: 'siyuan.push',
+      label: '推送到思源',
+      keywords: ['思源', '推送', 'siyuan', 'push', 'sync'],
+      group: '动作',
+      run: () => {
+        if (!gateSiyuan()) return; // 门槛未过：状态栏提示 + 打开设置（与顶栏逐字一致）
+        openSyncPanel('push', true); // 一次点击直达预检（与顶栏 P0-24 同语义）
+      }
+    },
+    {
+      id: 'siyuan.pull',
+      label: '从思源拉取',
+      keywords: ['思源', '拉取', 'siyuan', 'pull', 'sync'],
+      group: '动作',
+      run: () => {
+        if (!gateSiyuan()) return;
+        openSyncPanel('pull'); // 打开拉取范围勾选（与顶栏 P0-15 同语义）
+      }
+    }
+  ];
+}

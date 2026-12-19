@@ -89,6 +89,8 @@ export interface AppState {
   editorSaveTick: number;
   /** 快捷键帮助面板是否打开（? 键 / 命令面板动作） */
   shortcutHelpOpen: boolean;
+  /** 命令面板是否打开（Ctrl/Cmd+K；与快速切换器互斥由打开动作显式保证） */
+  commandPaletteOpen: boolean;
 }
 
 const initialState: AppState = {
@@ -125,7 +127,8 @@ const initialState: AppState = {
   exportLastDir: '',
   searchFocusTick: 0,
   editorSaveTick: 0,
-  shortcutHelpOpen: false
+  shortcutHelpOpen: false,
+  commandPaletteOpen: false
 };
 
 type Listener = () => void;

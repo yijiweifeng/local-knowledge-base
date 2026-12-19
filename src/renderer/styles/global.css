@@ -132,6 +132,7 @@
   --layout-topbar-height: 52px;
   --layout-reader-width: 840px;
   --layout-modal-width: 480px;
+  --layout-palette-width: 560px;
   --duration-fast: 0.15s;
   --duration-base: 0.25s;
   --ease-standard: ease;
@@ -1645,4 +1646,107 @@ audio {
 
 .bulk-preview-hint {
   color: var(--text-faint);
+}
+
+/* ---- 命令面板与快捷键帮助（0.8.0 C22/C23；全部消费 token，禁新增字面量） ---- */
+
+/* 命令面板：居中浮层（modal-mask 点击关闭），顶部输入 + 分组结果列表 */
+.command-palette {
+  width: var(--layout-palette-width);
+  max-height: 70vh; /* 视口相对结构值（豁免） */
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.palette-input {
+  width: 100%;
+  height: 40px; /* 输入框结构高度（豁免档） */
+  padding: 0 var(--space-xl);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+  color: var(--text);
+  outline: none;
+  font-size: var(--font-size-body);
+}
+
+.palette-input::placeholder {
+  color: var(--text-faint);
+}
+
+.palette-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-sm) 0;
+}
+
+.palette-group-title {
+  padding: var(--space-sm) var(--space-xl) var(--space-3xs);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) var(--space-xl);
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--font-size-body);
+}
+
+.palette-row.active {
+  background: var(--accent-softer);
+}
+
+.palette-row.active .palette-row-title {
+  color: var(--accent-strong);
+}
+
+.palette-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-row-time {
+  margin-left: auto;
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.palette-empty {
+  padding: var(--space-3xl);
+  text-align: center;
+  color: var(--text-dim);
+  font-size: var(--font-size-body);
+}
+
+.palette-empty-hint {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+/* 快捷键帮助面板：行距微调（内容复用 modal/form/tag-chip 家族类） */
+.shortcut-help .form-inline {
+  padding: var(--space-3xs) 0;
 }
