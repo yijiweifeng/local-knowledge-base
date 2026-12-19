@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, run, startEditing, store, useApp } from '../state/store';
+import { deleteSelected, run, startEditing, store, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { MarkdownEditor } from './MarkdownEditor';
@@ -48,6 +48,7 @@ export function ViewerEditor(): JSX.Element {
   const selected = useApp((s) => s.selected);
   const editing = useApp((s) => s.editing);
   const ready = useApp((s) => s.ready);
+  const pinnedIds = useApp((s) => s.pinnedIds);
 
   // 思源关联信息（来源路径与徽标，P1-13/P0-14/P0-19）：选中笔记变化时拉取；
   // 未同步或拉取失败时为空（不显示来源行），同步完成后列表刷新会带新对象重拉
@@ -87,6 +88,8 @@ export function ViewerEditor(): JSX.Element {
 
   const { meta, body } = selected;
   const isLink = meta.type === 'link';
+  /** 当前笔记是否已置顶（0.8.0 C25：阅读区置顶按钮状态） */
+  const pinned = pinnedIds.includes(meta.id);
 
   /** 一键复制当前笔记的 Markdown 正文（阅读态下按钮可见；复制的是内存中当前 body） */
   const copyBody = async (): Promise<void> => {
@@ -114,6 +117,14 @@ export function ViewerEditor(): JSX.Element {
           <button className="btn" onClick={() => void copyBody()}>复制正文</button>
           <button className="btn" onClick={() => startEditing()}>编辑</button>
           <button className="btn btn-danger" onClick={() => void run(() => deleteSelected())}>删除</button>
+          {/* 置顶（0.8.0 C25）：★ 字符图标零资源；已置顶加主色态 */}
+          <button
+            className={`btn${pinned ? ' btn-pin-active' : ''}`}
+            title={pinned ? '取消置顶' : '将当前笔记置顶'}
+            onClick={() => void run(() => togglePin(meta.id))}
+          >
+            ★ {pinned ? '已置顶' : '置顶'}
+          </button>
         </div>
       </header>
 

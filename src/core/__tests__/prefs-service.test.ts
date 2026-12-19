@@ -1,0 +1,292 @@
+/**
+ * PrefsService 单测（0.8.0 C25 置顶与最近；createTestEnv 临时知识库惯例，测后清理）：
+ * 读写往返 / 原子写（无半截文件、tmp 清理）/ MRU 去重前置与容量淘汰 / 剪枝（读写两侧）/
+ * 损坏隔离降级 / 版本不符降级 / 缺失空态 / 非法 id ValidationError / pins 不剪枝 /
+ * 串行化并发收敛 / 零侵入三断言（notes/*.md 字节 hash、siyuan-sync.json、noteFingerprint 不变）。
+ */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fsp } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { PrefsService } from '../prefs-service';
+import { ValidationError } from '../safe-fs';
+import { noteFingerprint } from '../siyuan/siyuan-sync-planner';
+import { PREFS_FILE_NAME, PREFS_VERSION, RECENT_MAX } from '../../shared/constants';
+import { createTestEnv, type TestEnv } from './fixtures';
+import type { Note } from '../../shared/types';
+
+let env: TestEnv;
+
+beforeEach(async () => {
+  env = await createTestEnv();
+});
+
+afterEach(async () => {
+  await env.cleanup();
+});
+
+function prefsPath(): string {
+  return join(env.root, '.kbmeta', PREFS_FILE_NAME);
+}
+
+function draftNote(title: string): Note {
+  return {
+    meta: {
+      id: randomUUID(),
+      type: 'note',
+      title,
+      tags: [],
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-01-01T00:00:00.000Z'
+    },
+    body: `正文：${title}`,
+    relativePath: ''
+  };
+}
+
+async function sha256File(path: string): Promise<string> {
+  return createHash('sha256').update(await fsp.readFile(path)).digest('hex');
+}
+
+/** notes/ 目录全部 .md 的字节 hash 串联（零侵入断言基准） */
+async function notesDigest(): Promise<string> {
+  const files = (await fsp.readdir(join(env.root, 'notes'))).sort();
+  const parts: string[] = [];
+  for (const f of files) parts.push(await sha256File(join(env.root, 'notes', f)));
+  return parts.join('|');
+}
+
+describe('PrefsService 加载与空态', () => {
+  it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [] });
+  });
+
+  it('getData 返回副本：调用方改动不影响内部状态', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    const snapshot = prefs.getData();
+    snapshot.pins.push('hack');
+    snapshot.recent.push('hack');
+    expect(prefs.getData().pins).toEqual([]);
+    expect(prefs.getData().recent).toEqual([]);
+  });
+
+  it('损坏文件（非法 JSON）→ 隔离 *.corrupt-* + 静默空态', async () => {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [] });
+    const files = await fsp.readdir(join(env.root, '.kbmeta'));
+    expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
+    expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
+  });
+
+  it('顶层非对象（数组/null）→ 同隔离降级', async () => {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), '[1,2,3]', 'utf8');
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().pins).toEqual([]);
+    const files = await fsp.readdir(join(env.root, '.kbmeta'));
+    expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
+  });
+
+  it('版本不符 → 隔离 + 空态（不猜测内容）', async () => {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(
+      prefsPath(),
+      JSON.stringify({ version: PREFS_VERSION + 999, pins: [randomUUID()], recent: [] }),
+      'utf8'
+    );
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [] });
+    const files = await fsp.readdir(join(env.root, '.kbmeta'));
+    expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
+  });
+
+  it('读写往返：togglePin/recordRecent 落盘后重新 load 一致', async () => {
+    const note = await env.notes.create(draftNote('往返'));
+    const id = note.meta.id;
+    const writer = new PrefsService(env.root);
+    await writer.load();
+    await writer.togglePin(id);
+    await writer.recordRecent(id);
+
+    const reader = new PrefsService(env.root);
+    await reader.load();
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id] });
+  });
+});
+
+describe('PrefsService 置顶切换', () => {
+  it('置顶增删：同一 id 两次 toggle 回到未置顶；不同 id 累积', async () => {
+    const a = (await env.notes.create(draftNote('A'))).meta.id;
+    const b = (await env.notes.create(draftNote('B'))).meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+
+    await prefs.togglePin(a);
+    expect(prefs.getData().pins).toEqual([a]);
+    await prefs.togglePin(b);
+    expect(prefs.getData().pins).toEqual([a, b]);
+    await prefs.togglePin(a); // 取消置顶
+    expect(prefs.getData().pins).toEqual([b]);
+  });
+
+  it('非法 id（非 UUID 形态）→ ValidationError（IPC 信封 VALIDATION）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await expect(prefs.togglePin('not-a-uuid')).rejects.toThrow(ValidationError);
+    await expect(prefs.recordRecent('')).rejects.toThrow(ValidationError);
+    await expect(prefs.togglePin('../../../etc')).rejects.toThrow(ValidationError);
+  });
+
+  it('pins 不剪枝：笔记删除后置顶保留（还原可恢复置顶，UNCLEAR-2 裁定）', async () => {
+    const note = await env.notes.create(draftNote('待删'));
+    const id = note.meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.togglePin(id);
+    await env.notes.delete(id); // 软删除进回收站：notes/<id>.md 消失
+    const data = await prefs.get();
+    expect(data.pins).toContain(id); // pins 不随删除剪枝
+  });
+});
+
+describe('PrefsService 最近访问', () => {
+  it('MRU 去重前置：重复记录移到最前', async () => {
+    const a = (await env.notes.create(draftNote('A'))).meta.id;
+    const b = (await env.notes.create(draftNote('B'))).meta.id;
+    const c = (await env.notes.create(draftNote('C'))).meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.recordRecent(a);
+    await prefs.recordRecent(b);
+    await prefs.recordRecent(c);
+    expect(prefs.getData().recent).toEqual([c, b, a]);
+    await prefs.recordRecent(a); // 重新打开 A → 前置
+    expect(prefs.getData().recent).toEqual([a, c, b]);
+  });
+
+  it(`容量 ${RECENT_MAX}：超限淘汰最旧，最前为最新`, async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < RECENT_MAX + 3; i++) {
+      ids.push((await env.notes.create(draftNote(`N${i}`))).meta.id);
+    }
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    for (const id of ids) await prefs.recordRecent(id);
+    const recent = prefs.getData().recent;
+    expect(recent).toHaveLength(RECENT_MAX);
+    expect(recent[0]).toBe(ids[ids.length - 1]); // 最新在最前
+    expect(recent).not.toContain(ids[0]); // 最早记录被淘汰
+    expect(recent).not.toContain(ids[1]);
+    expect(recent[recent.length - 1]).toBe(ids[ids.length - RECENT_MAX]);
+  });
+
+  it('读侧剪枝：笔记被删除（进回收站）后 get() 即剔除', async () => {
+    const a = (await env.notes.create(draftNote('A'))).meta.id;
+    const b = (await env.notes.create(draftNote('B'))).meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.recordRecent(a);
+    await prefs.recordRecent(b);
+    await env.notes.delete(b);
+    const data = await prefs.get();
+    expect(data.recent).toEqual([a]); // 已删除 id 读出即剔除
+  });
+
+  it('写侧剪枝：陈旧 recent 在落盘写操作前被剔除', async () => {
+    // 直接构造含陈旧 id 的 prefs.json（模拟外部损坏前的历史数据/手工编辑）
+    const staleId = randomUUID();
+    const real = (await env.notes.create(draftNote('真实'))).meta.id;
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(
+      prefsPath(),
+      JSON.stringify({ version: PREFS_VERSION, pins: [], recent: [staleId, real] }),
+      'utf8'
+    );
+    const prefs = new PrefsService(env.root);
+    await prefs.load(); // load 不剪枝（内存原样）
+    expect(prefs.getData().recent).toEqual([staleId, real]);
+    await prefs.togglePin(real); // 写操作 → 落盘前剪枝
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { pins: string[]; recent: string[] };
+    expect(onDisk.recent).toEqual([real]); // 陈旧 id 已剔除
+    expect(onDisk.pins).toEqual([real]);
+  });
+});
+
+describe('PrefsService 原子写与串行化', () => {
+  it('原子写：落盘后无 *.tmp 残留、文件为完整合法 JSON', async () => {
+    const note = await env.notes.create(draftNote('原子'));
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.togglePin(note.meta.id);
+    const metaDir = join(env.root, '.kbmeta');
+    const files = await fsp.readdir(metaDir);
+    expect(files.filter((f) => f.endsWith('.tmp'))).toHaveLength(0);
+    const parsed = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { version: number };
+    expect(parsed.version).toBe(PREFS_VERSION);
+  });
+
+  it('串行化：并发切换同一 id 结果收敛无丢失（偶数次回到未置顶）', async () => {
+    const note = await env.notes.create(draftNote('并发'));
+    const id = note.meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await Promise.all(Array.from({ length: 10 }, () => prefs.togglePin(id)));
+    expect(prefs.getData().pins).not.toContain(id); // 10 次 toggle 串行执行 → 抵消
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { pins: string[] };
+    expect(onDisk.pins).not.toContain(id); // 磁盘与内存一致
+  });
+
+  it('串行化：并发记录不同 id 全部保留（无互相覆盖）', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await env.notes.create(draftNote(`P${i}`))).meta.id);
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await Promise.all(ids.map((id) => prefs.recordRecent(id)));
+    expect(prefs.getData().recent).toHaveLength(5);
+    expect(new Set(prefs.getData().recent)).toEqual(new Set(ids));
+  });
+});
+
+describe('PrefsService 零侵入（笔记 .md / 同步记录 / 指纹不变）', () => {
+  it('置顶/最近操作前后：notes/*.md 字节 hash、siyuan-sync.json、noteFingerprint 均不变', async () => {
+    const noteA = await env.notes.create(draftNote('零侵入A'));
+    const noteB = await env.notes.create(draftNote('零侵入B'));
+
+    // 写入一份同步记录（经 fixtures syncStore），作为「不得被触碰」的对照物
+    const record = env.syncStore.getRecord();
+    record.vaultId = 'zero-touch-vault';
+    await env.syncStore.save();
+    const syncPath = join(env.root, '.kbmeta', 'siyuan-sync.json');
+
+    const notesBefore = await notesDigest();
+    const syncBefore = await sha256File(syncPath);
+    const fpBeforeA = noteFingerprint(noteA);
+    const fpBeforeB = noteFingerprint(noteB);
+
+    // 各类置顶/最近操作
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.togglePin(noteA.meta.id);
+    await prefs.recordRecent(noteB.meta.id);
+    await prefs.recordRecent(noteA.meta.id);
+    await prefs.togglePin(noteA.meta.id); // 再切回未置顶
+    await prefs.get();
+
+    // 三断言：全部不变
+    expect(await notesDigest()).toBe(notesBefore);
+    expect(await sha256File(syncPath)).toBe(syncBefore);
+    expect(noteFingerprint(noteA)).toBe(fpBeforeA);
+    expect(noteFingerprint(noteB)).toBe(fpBeforeB);
+    // 落盘物只有 prefs.json 与既有同步记录（无额外文件、无隔离现场）
+    const metaFiles = (await fsp.readdir(join(env.root, '.kbmeta'))).sort();
+    expect(metaFiles).toEqual([PREFS_FILE_NAME, 'siyuan-sync.json']);
+  });
+});

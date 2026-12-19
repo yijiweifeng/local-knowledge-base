@@ -56,6 +56,10 @@ const kbApi: KbApi = {
   bulkCancel: (payload) => invoke(IPC.BulkCancel, payload),
   bulkTrashCounts: () => invoke(IPC.BulkTrashCounts),
   bulkReveal: (payload) => invoke(IPC.BulkReveal, payload),
+  // ---- 置顶与最近（0.8.0 C25）----
+  prefsGet: () => invoke(IPC.PrefsGet),
+  prefsTogglePin: (id) => invoke(IPC.PrefsTogglePin, { id }),
+  prefsRecordRecent: (id) => invoke(IPC.PrefsRecordRecent, { id }),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
   onKbChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {

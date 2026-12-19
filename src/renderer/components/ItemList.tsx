@@ -4,6 +4,8 @@
  * 批量管理模式（0.7.0，设计 1.12）：三形态统一提供头部开关；开启后每行显示复选框、
  * 点击行切换选中（不进阅读区）；头部显示「已选 N 条 [全选] [清空]」；回收站头部另加
  * 【清空回收站…】且批量模式下隐藏单条【还原】按钮（UNCLEAR 9 裁定）。
+ * 置顶分组（0.8.0 C25，OQ7 规则）：仅普通列表模式（无过滤/搜索/回收站）且存在置顶时，
+ * 置顶笔记成组置顶（组头「置顶」+ ★ 行标），其余保持原序；computeVisibleIds 口径零改动。
  */
 import { useEffect, useMemo, useRef } from 'react';
 import type { Note, SearchHit } from '../../shared/types';
@@ -101,6 +103,7 @@ export function ItemList(): JSX.Element {
   const bulkMode = useApp((s) => s.bulkMode);
   const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
   const running = useApp((s) => s.bulkProgress !== null);
+  const pinnedIds = useApp((s) => s.pinnedIds);
   /** 操作栏可能可见（选中 ≥1 / 执行中 / 有终态汇总）→ 列表留底部内边距不遮挡最后一条 */
   const barVisible = useApp((s) => s.bulkMode || s.bulkProgress !== null || s.bulkResult !== null);
 
@@ -145,6 +148,31 @@ export function ItemList(): JSX.Element {
     if (bulkMode) toggleBulkSelected(id);
     else void run(() => selectNote(id));
   };
+
+  /** 普通列表行渲染（置顶组与普通组共用；行标记与批量复选框沿用现有 list-item 结构） */
+  const renderNoteRow = (note: Note, pinned: boolean): JSX.Element => (
+    <div
+      key={note.meta.id}
+      className={`list-item${selectedId === note.meta.id ? ' active' : ''}`}
+      onClick={() => rowClick(note.meta.id)}
+    >
+      <div className="list-item-title">
+        {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
+        {pinned && <span className="pin-star" title="已置顶">★</span>}
+        <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+        {note.meta.title}
+      </div>
+      <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
+      <div className="list-item-meta">
+        {note.meta.tags.map((tag) => (
+          <span key={tag} className="tag-chip" onClick={(e) => { e.stopPropagation(); store.set({ filterTag: tag }); }}>
+            {tag}
+          </span>
+        ))}
+        <span className="list-item-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
+      </div>
+    </div>
+  );
 
   const sectionClass = `item-list${barVisible ? ' bulk-active' : ''}`;
 
@@ -228,6 +256,16 @@ export function ItemList(): JSX.Element {
   }
 
   // ---- 普通列表 ----
+  // 置顶分组显示条件（OQ7）：仅普通列表模式（非回收站、非搜索、无类型/标签过滤）且存在置顶；
+  // 任何过滤/搜索/回收站视图下隐藏，列表回既有行为。computeVisibleIds 零改动：
+  // 普通无过滤模式下可见 id = 全部笔记 id，置顶组 id ⊂ 可见 id，批量「选中 ∩ 可见」口径不变。
+  const showPins =
+    !viewTrash && searchHits === null && filterType === null && filterTag === null && pinnedIds.length > 0;
+  const pinnedSet = new Set(pinnedIds);
+  // notes 本身 updatedAt 倒序：置顶命中者按原序成组置顶，其余保持原序在其下
+  const pinnedNotes = showPins ? filtered.filter((n) => pinnedSet.has(n.meta.id)) : [];
+  const restNotes = pinnedNotes.length > 0 ? filtered.filter((n) => !pinnedSet.has(n.meta.id)) : filtered;
+
   return (
     <section className={sectionClass}>
       <div className="list-header list-header-bulk">
@@ -235,28 +273,13 @@ export function ItemList(): JSX.Element {
         <BulkHeaderControls visibleIds={visibleIds} />
       </div>
       {filtered.length === 0 && <div className="list-empty">暂无条目，点击顶部「新建笔记」开始</div>}
-      {filtered.map((note) => (
-        <div
-          key={note.meta.id}
-          className={`list-item${selectedId === note.meta.id ? ' active' : ''}`}
-          onClick={() => rowClick(note.meta.id)}
-        >
-          <div className="list-item-title">
-            {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
-            <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
-            {note.meta.title}
-          </div>
-          <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
-          <div className="list-item-meta">
-            {note.meta.tags.map((tag) => (
-              <span key={tag} className="tag-chip" onClick={(e) => { e.stopPropagation(); store.set({ filterTag: tag }); }}>
-                {tag}
-              </span>
-            ))}
-            <span className="list-item-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
-          </div>
-        </div>
-      ))}
+      {pinnedNotes.length > 0 && (
+        <>
+          <div className="pin-section-title">置顶</div>
+          {pinnedNotes.map((note) => renderNoteRow(note, true))}
+        </>
+      )}
+      {restNotes.map((note) => renderNoteRow(note, false))}
     </section>
   );
 }

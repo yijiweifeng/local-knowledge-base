@@ -18,6 +18,7 @@ import {
   type IpcResult,
   type NoteListFilter,
   type NoteUpdatePayload,
+  type PrefsIdPayload,
   type SaveImagePayload,
   type SaveLinkPayload,
   type SiyuanCancelPayload,
@@ -36,6 +37,7 @@ import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
 import { MediaService } from '../core/media-service';
 import { StorageService } from '../core/storage-service';
+import { PrefsService } from '../core/prefs-service';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
 import type { McpManager } from './mcp-manager';
@@ -53,6 +55,8 @@ export interface CoreServiceBundle {
   media: MediaService;
   storage: StorageService;
   fetcher: LinkFetcherImpl;
+  /** 置顶与最近存储（0.8.0 C25；.kbmeta/prefs.json，随 kbRoot 切换自动跟随） */
+  prefs: PrefsService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -98,7 +102,10 @@ export async function createCoreServices(
   const linkService = new LinkService(notes, fetcher);
   const media = new MediaService(vault, safeFs);
   const storage = new StorageService(vault);
-  return { vault, notes, search, tags, linkService, media, storage, fetcher };
+  // 置顶与最近存储（0.8.0 C25）：rebuildVault 经本函数随 kbRoot 重建自动跟随（与 vault/notes 同 lifecycle）
+  const prefs = new PrefsService(kbRoot);
+  await prefs.load();
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -501,5 +508,20 @@ export function registerIpcHandlers(ctx: AppContext): void {
         throw new CoreError(`打开目录失败：${err}`, 'INTERNAL');
       }
     })
+  );
+
+  // ---- 置顶与最近（0.8.0 C25）----
+  // id 非法（非 UUID）由 PrefsService 抛 ValidationError → 信封 VALIDATION
+  ipcMain.handle(
+    IPC.PrefsGet,
+    handle(async () => ctx.services.prefs.get())
+  );
+  ipcMain.handle(
+    IPC.PrefsTogglePin,
+    handle(async (_e, payload: PrefsIdPayload) => ctx.services.prefs.togglePin(payload.id))
+  );
+  ipcMain.handle(
+    IPC.PrefsRecordRecent,
+    handle(async (_e, payload: PrefsIdPayload) => ctx.services.prefs.recordRecent(payload.id))
   );
 }

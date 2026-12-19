@@ -1,7 +1,7 @@
 /**
  * 命令面板（C22，v0.8.0 批次 1）：Ctrl/Cmd+K 打开的模态浮层。
  * - 顶部输入框（自动聚焦）+ 分组结果列表；分组显示序：动作 → 视图 → 笔记（组内按分数降序）；
- * - 空查询默认内容「置顶笔记 → 最近笔记 → 常用动作」（置顶/最近切片 T05 落地，当前自动跳过半程）；
+ * - 空查询默认内容「置顶笔记 → 最近笔记 → 常用动作」（空节自动跳过；0.8.0 C25 接入置顶/最近切片）；
  * - 查询非空：笔记按标题、动作按 label+keywords 模糊匹配，跨组合计上限 50 条（按分数取前 50 后按组渲染）；
  * - 键盘：↑↓ 循环移动高亮、Enter/点击行执行（先关面板再 run）；Esc 由全局注册表分层处理
  *   （共享约定：浮层组件不加本地 window 级 Esc 监听，本组件只处理输入框内方向键/Enter/输入）。
@@ -37,6 +37,8 @@ interface PaletteEntry {
 
 export function CommandPalette(): JSX.Element {
   const notes = useApp((s) => s.notes);
+  const pinnedIds = useApp((s) => s.pinnedIds);
+  const recentIds = useApp((s) => s.recentIds);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,10 +53,44 @@ export function CommandPalette(): JSX.Element {
 
   const defaultMode = query.trim().length === 0;
 
+  /** 空查询默认内容分区：置顶笔记 → 最近笔记 → 常用动作（空节自动跳过） */
+  const defaultSections = useMemo<Array<{ title: string; entries: PaletteEntry[] }>>(() => {
+    if (!defaultMode) return [];
+    const byId = new Map(notes.map((n) => [n.meta.id, n]));
+    const toNoteEntry = (note: Note, prefix: string): PaletteEntry => ({
+      key: `${prefix}${note.meta.id}`,
+      group: '笔记',
+      label: note.meta.title,
+      note,
+      action: null
+    });
+    const sections: Array<{ title: string; entries: PaletteEntry[] }> = [];
+    // 置顶/最近切片映射标题；陈旧 id（笔记已不存在）按现有 notes 过滤（双保险）
+    const pinEntries = pinnedIds
+      .map((id) => byId.get(id))
+      .filter((n): n is Note => n !== undefined)
+      .map((n) => toNoteEntry(n, 'pin.'));
+    if (pinEntries.length > 0) sections.push({ title: '置顶', entries: pinEntries });
+    const recentEntries = recentIds
+      .map((id) => byId.get(id))
+      .filter((n): n is Note => n !== undefined)
+      .map((n) => toNoteEntry(n, 'recent.'));
+    if (recentEntries.length > 0) sections.push({ title: '最近', entries: recentEntries });
+    const actionEntries: PaletteEntry[] = actions.map((a) => ({
+      key: a.id,
+      group: a.group,
+      label: a.label,
+      note: null,
+      action: a
+    }));
+    if (actionEntries.length > 0) sections.push({ title: '常用动作', entries: actionEntries });
+    return sections;
+  }, [defaultMode, notes, pinnedIds, recentIds, actions]);
+
   const entries = useMemo<PaletteEntry[]>(() => {
     if (defaultMode) {
-      // 默认内容：置顶笔记 → 最近笔记 → 常用动作（T03 时点置顶/最近切片未落地，自动跳过半程；T05 接入）
-      return actions.map((a) => ({ key: a.id, group: a.group, label: a.label, note: null, action: a }));
+      // 默认内容 = 分区平铺（平铺序 = 显示序，键盘导航同口径）
+      return defaultSections.flatMap((s) => s.entries);
     }
     const noteMatches = fuzzyRank(query, notes.map((n) => ({ text: n.meta.title, value: n })), RESULT_LIMIT);
     const actionMatches = fuzzyRank(
@@ -76,7 +112,7 @@ export function CommandPalette(): JSX.Element {
       .sort((x, y) => y.score - x.score)
       .slice(0, RESULT_LIMIT);
     return GROUP_ORDER.flatMap((group) => merged.filter((m) => m.entry.group === group).map((m) => m.entry));
-  }, [query, notes, actions, defaultMode]);
+  }, [query, notes, actions, defaultMode, defaultSections]);
 
   // 查询变化重置高亮（避免陈旧索引越界）
   useEffect(() => {
@@ -154,12 +190,12 @@ export function CommandPalette(): JSX.Element {
             </div>
           )}
           {defaultMode
-            ? entries.length > 0 && (
-              <div className="palette-group">
-                <div className="palette-group-title">常用动作</div>
-                {entries.map(renderRow)}
-              </div>
-            )
+            ? defaultSections.map((section) => (
+                <div className="palette-group" key={section.title}>
+                  <div className="palette-group-title">{section.title}</div>
+                  {section.entries.map(renderRow)}
+                </div>
+              ))
             : GROUP_ORDER.map((group) => {
               const groupEntries = entries.filter((en) => en.group === group);
               if (groupEntries.length === 0) return null;

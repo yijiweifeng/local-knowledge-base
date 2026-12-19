@@ -131,3 +131,26 @@ describe('批量操作频道显式断言（0.7.0；上方循环已自动覆盖�
     expect(handlers).toContain('options?.defaultPath');
   });
 });
+
+describe('置顶与最近频道显式断言（0.8.0 C25；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('3 个频道线名固定（prefs:get / prefs:togglePin / prefs:recordRecent）', () => {
+    expect(IPC.PrefsGet).toBe('prefs:get');
+    expect(IPC.PrefsTogglePin).toBe('prefs:togglePin');
+    expect(IPC.PrefsRecordRecent).toBe('prefs:recordRecent');
+  });
+
+  it('3 个 prefs 频道在 handlers 注册并委托 ctx.services.prefs.*', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    for (const key of ['PrefsGet', 'PrefsTogglePin', 'PrefsRecordRecent'] as const) {
+      expect(handlers).toContain(`IPC.${key}`);
+    }
+    expect(handlers).toContain('ctx.services.prefs.get()');
+    expect(handlers).toContain('ctx.services.prefs.togglePin(payload.id)');
+    expect(handlers).toContain('ctx.services.prefs.recordRecent(payload.id)');
+  });
+
+  it('core/prefs-service.ts 不依赖 electron（共享知识硬约定，bulk 先例同款）', async () => {
+    const src = await readSrc('core/prefs-service.ts');
+    expect(src, 'core/prefs-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+});

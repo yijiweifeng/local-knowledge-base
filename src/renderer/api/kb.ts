@@ -26,6 +26,7 @@ import type {
   FrontMatter,
   McpStatus,
   Note,
+  PrefsData,
   SearchHit,
   SiyuanConnectionResult,
   SiyuanNotebook,
@@ -278,6 +279,20 @@ export const kb = {
   /** 订阅批量操作进度推送，返回取消订阅函数 */
   onBulkProgress(callback: (progress: BulkProgress) => void): () => void {
     return api().onBulkProgress(callback);
+  },
+
+  // ---- 置顶与最近（0.8.0 C25）----
+  /** 获取置顶与最近数据（recent 已按 notes/<id>.md 存在性剪枝） */
+  prefsGet(): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsGet());
+  },
+  /** 切换笔记置顶（返回更新后的数据；id 非法抛 KbError(VALIDATION)） */
+  prefsTogglePin(id: string): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsTogglePin(id));
+  },
+  /** 记录最近访问（MRU 去重前置 + 容量截断 + 剪枝；返回更新后的数据） */
+  prefsRecordRecent(id: string): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsRecordRecent(id));
   }
 };
 

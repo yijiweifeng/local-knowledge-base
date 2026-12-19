@@ -11,6 +11,7 @@ import type {
   McpStatus,
   Note,
   NoteType,
+  PrefsData,
   SearchHit,
   ShortcutsConfig,
   StorageReport,
@@ -120,7 +121,14 @@ export const IPC = {
   /** 在系统文件管理器中打开目录（导出后「打开目录」，P1-02） */
   BulkReveal: 'bulk:reveal',
   /** main → renderer 推送：批量操作进度（载荷为 BulkProgress，逐条推送，终态附 result） */
-  BulkProgress: 'bulk:progress'
+  BulkProgress: 'bulk:progress',
+  // ---- 置顶与最近（0.8.0 C25）----
+  /** 获取置顶与最近数据（无参；recent 已按笔记文件存在性剪枝） */
+  PrefsGet: 'prefs:get',
+  /** 切换笔记置顶（载荷 PrefsIdPayload；返回更新后的 PrefsData） */
+  PrefsTogglePin: 'prefs:togglePin',
+  /** 记录最近访问（载荷 PrefsIdPayload；MRU 去重前置 + 容量截断 + 剪枝；返回更新后的 PrefsData） */
+  PrefsRecordRecent: 'prefs:recordRecent'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -287,6 +295,11 @@ export interface DialogChooseDirOptions {
   defaultPath?: string;
 }
 
+/** prefs:togglePin / prefs:recordRecent 共用载荷（0.8.0 C25；id 须为 UUID 形态，否则 VALIDATION 错误） */
+export interface PrefsIdPayload {
+  id: string;
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -378,6 +391,13 @@ export interface KbApi {
    * @returns 取消订阅函数
    */
   onBulkProgress(callback: (progress: BulkProgress) => void): () => void;
+  // ---- 置顶与最近（0.8.0 C25）----
+  /** 获取置顶与最近数据（recent 已按 notes/<id>.md 存在性剪枝） */
+  prefsGet(): Promise<IpcResult<PrefsData>>;
+  /** 切换笔记置顶（id 非 UUID 形态返回 VALIDATION 错误；返回更新后的数据） */
+  prefsTogglePin(id: string): Promise<IpcResult<PrefsData>>;
+  /** 记录最近访问（MRU 去重前置 + 容量截断 RECENT_MAX + 剪枝；返回更新后的数据） */
+  prefsRecordRecent(id: string): Promise<IpcResult<PrefsData>>;
 }
 
 declare global {

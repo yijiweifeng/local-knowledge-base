@@ -15,6 +15,7 @@ import { StorageService } from '../storage-service';
 import { SiyuanSyncStore } from '../siyuan/siyuan-sync-store';
 import { BulkService } from '../bulk/bulk-service';
 import { ExportService } from '../bulk/export-service';
+import { PrefsService } from '../prefs-service';
 
 export interface TestEnv {
   /** 知识库根目录（绝对路径） */
@@ -34,6 +35,8 @@ export interface TestEnv {
   bulk: BulkService;
   /** 批量导出服务（0.7.0 增量装配；导出目录由测试另建 os.tmpdir() 临时目录） */
   exporter: ExportService;
+  /** 置顶与最近存储（.kbmeta/prefs.json；0.8.0 C25 增量装配） */
+  prefs: PrefsService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -56,6 +59,9 @@ export async function createTestEnv(): Promise<TestEnv> {
   // 批量操作服务装配（0.7.0；与 main/ipc-handlers 的 BulkManager 装配同源：vault/notes/safeFs 注入）
   const bulk = new BulkService(vault, notes);
   const exporter = new ExportService(vault, notes, safeFs);
+  // 置顶与最近存储装配（0.8.0 C25；与 main/ipc-handlers 的 createCoreServices 装配同源）
+  const prefs = new PrefsService(root);
+  await prefs.load();
   return {
     root,
     indexDir,
@@ -69,6 +75,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     syncStore,
     bulk,
     exporter,
+    prefs,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

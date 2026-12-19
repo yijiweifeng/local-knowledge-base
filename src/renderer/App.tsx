@@ -7,6 +7,7 @@
 import { useEffect } from 'react';
 import { kb } from './api/kb';
 import type { SyncOverview, SyncProgress } from '../shared/types';
+import { PREFS_VERSION } from '../shared/constants';
 import {
   createBlankNote,
   handleBulkProgress,
@@ -46,13 +47,15 @@ function isInInput(el: Element | null): boolean {
 
 /** 首屏数据加载 */
 async function bootstrap(): Promise<void> {
-  const [config, tags, mcpStatus, overview] = await Promise.all([
+  const [config, tags, mcpStatus, overview, prefs] = await Promise.all([
     kb.getConfig(),
     kb.listTags(),
     kb.mcpStatus(),
-    kb.siyuanGetOverview().catch(() => null) // 从未同步过时也返回 null，不阻塞首屏
+    kb.siyuanGetOverview().catch(() => null), // 从未同步过时也返回 null，不阻塞首屏
+    // 置顶与最近（0.8.0 C25）：失败不阻塞首屏（仿 overview 静默先例），空态兜底
+    kb.prefsGet().catch(() => ({ version: PREFS_VERSION, pins: [], recent: [] }))
   ]);
-  store.set({ config, tags, mcpStatus, syncOverview: overview, ready: true });
+  store.set({ config, tags, mcpStatus, syncOverview: overview, pinnedIds: prefs.pins, recentIds: prefs.recent, ready: true });
   await refreshNotes();
 }
 

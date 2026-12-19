@@ -93,6 +93,11 @@ export interface AppState {
   commandPaletteOpen: boolean;
   /** 快速切换器是否打开（Ctrl/Cmd+O；与命令面板互斥由打开动作显式保证） */
   quickSwitcherOpen: boolean;
+  // ---- 置顶与最近（0.8.0 C25）----
+  /** 置顶笔记 id（.kbmeta/prefs.json；不剪枝——还原后可恢复置顶；refreshNotes 联动刷新） */
+  pinnedIds: string[];
+  /** 最近访问笔记 id（MRU 序，上限 RECENT_MAX；记录时机 = selectNote 成功路径，fire-and-forget） */
+  recentIds: string[];
 }
 
 const initialState: AppState = {
@@ -131,7 +136,9 @@ const initialState: AppState = {
   editorSaveTick: 0,
   shortcutHelpOpen: false,
   commandPaletteOpen: false,
-  quickSwitcherOpen: false
+  quickSwitcherOpen: false,
+  pinnedIds: [],
+  recentIds: []
 };
 
 type Listener = () => void;
@@ -207,12 +214,23 @@ export async function refreshNotes(): Promise<void> {
     }
   }
   store.set(patch);
+  // 置顶与最近联动（设计 1.8.3）：末尾顺带拉取 prefs——watcher 刷新/删除/批量终态/设置变更
+  // 全走此路径，置顶组与最近分区实时一致（含剪枝跟随）；失败静默保持现状不清空
+  // （仿 syncOverview 静默先例，不落状态栏）
+  void kb.prefsGet()
+    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent }))
+    .catch(() => undefined);
 }
 
-/** 选中笔记（读取全文 + mtime，退出编辑模式） */
+/** 选中笔记（读取全文 + mtime，退出编辑模式；成功后记录最近访问） */
 export async function selectNote(id: string): Promise<void> {
   const { note, mtimeMs } = await kb.readNote(id);
   store.set({ selectedId: id, selected: note, selectedMtimeMs: mtimeMs, editing: false });
+  // 记录最近（OQ5 裁定口径：被打开即记录）：所有打开路径（列表/搜索/面板/切换器/最近分区/新建后选中）
+  // 都经本函数，单一记录点天然全覆盖；fire-and-forget 不阻塞选笔记、失败静默
+  void kb.prefsRecordRecent(id)
+    .then((data) => store.set({ recentIds: data.recent }))
+    .catch(() => undefined);
 }
 
 /** 取消选中 */
@@ -294,6 +312,14 @@ export async function restoreFromTrash(id: string): Promise<void> {
   await kb.restoreNote(id);
   await refreshNotes();
   store.set({ statusMessage: { kind: 'info', text: '已还原' } });
+}
+
+// ---- 置顶与最近（0.8.0 C25）----
+
+/** 切换笔记置顶（调用方经 run() 包裹，失败落状态栏）；一次 set 两切片（主进程已做 recent 剪枝） */
+export async function togglePin(id: string): Promise<void> {
+  const data = await kb.prefsTogglePin(id);
+  store.set({ pinnedIds: data.pins, recentIds: data.recent });
 }
 
 // ---- 思源同步 ----

@@ -7,8 +7,11 @@
  * T05 增量：prefs.pin.toggle（置顶/取消置顶当前笔记）、view.recent（显示最近）。
  */
 import type { NoteType } from '../../shared/types';
-import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store } from '../state/store';
+import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store, togglePin } from '../state/store';
 import { gateSiyuan } from './siyuan-gate';
+
+/** 侧栏「最近」分区 DOM id（Sidebar 渲染锚点；view.recent 动作 scrollIntoView 定位用） */
+export const SIDEBAR_RECENT_SECTION_ID = 'sidebar-recent-section';
 
 /** 命令面板动作定义 */
 export interface CommandAction {
@@ -34,8 +37,12 @@ const TYPE_FILTER_LABELS: Array<{ type: NoteType; label: string }> = [
   { type: 'music', label: '音乐' }
 ];
 
-/** 构建动作目录（OQ6 裁定全集；每次打开面板时调用） */
+/** 构建动作目录（OQ6 裁定全集 + T05 增量：置顶切换/显示最近；每次打开面板时调用） */
 export function buildCommandActions(): CommandAction[] {
+  // 置顶切换动作的 label 随状态切换（构建时刻读取：面板每次打开重建目录）
+  const buildState = store.getSnapshot();
+  const selectedPinned =
+    buildState.selected !== null && buildState.pinnedIds.includes(buildState.selected.meta.id);
   return [
     {
       id: 'note.create',
@@ -95,6 +102,17 @@ export function buildCommandActions(): CommandAction[] {
         store.set({ viewTrash: false });
       }
     },
+    {
+      id: 'view.recent',
+      label: '显示最近',
+      keywords: ['最近', '近期', 'recent', '打开过'],
+      group: '视图',
+      run: () => {
+        // P1 最小实现（UNCLEAR-3 裁定）：滚动定位到侧栏「最近」分区，不做新视图；
+        // 分区隐藏（最近为空）时静默无操作
+        document.getElementById(SIDEBAR_RECENT_SECTION_ID)?.scrollIntoView({ block: 'nearest' });
+      }
+    },
     ...TYPE_FILTER_LABELS.map(
       ({ type, label }): CommandAction => ({
         id: `filter.type.${type}`,
@@ -138,6 +156,20 @@ export function buildCommandActions(): CommandAction[] {
       when: () => store.getSnapshot().selected !== null,
       run: () => {
         void run(deleteSelected); // 走既有确认流程（window.confirm）
+      }
+    },
+    {
+      id: 'prefs.pin.toggle',
+      label: selectedPinned ? '取消置顶当前笔记' : '置顶当前笔记',
+      keywords: ['置顶', '取消置顶', 'pin', '星标'],
+      group: '动作',
+      when: () => store.getSnapshot().selected !== null,
+      run: () => {
+        const current = store.getSnapshot();
+        if (current.selected !== null) {
+          const id = current.selected.meta.id;
+          void run(() => togglePin(id));
+        }
       }
     },
     {

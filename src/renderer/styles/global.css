@@ -1755,3 +1755,40 @@ audio {
 .quick-switcher .palette-results {
   padding: var(--space-xs) 0;
 }
+
+/* ---- 置顶与最近（0.8.0 C25；全部消费 token，禁新增字面量） ---- */
+
+/* 阅读区置顶按钮已置顶态：主色态呼应（★ 字符图标零资源） */
+.btn-pin-active {
+  background: var(--accent-softer);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+
+/* 列表置顶分组：组头（与 .palette-group-title 同族视觉）+ ★ 行标 */
+.pin-section-title {
+  padding: var(--space-sm) var(--space-md) var(--space-3xs);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+}
+
+.pin-star {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+}
+
+/* 侧栏最近分区：行样式复用 type-item 家族，标题溢出省略 */
+.sidebar-recent-item {
+  gap: var(--space-sm);
+}
+
+.sidebar-recent-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

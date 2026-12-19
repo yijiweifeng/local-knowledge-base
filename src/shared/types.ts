@@ -129,6 +129,18 @@ export interface ShortcutsConfig {
   enabled: boolean;
 }
 
+/**
+ * 置顶与最近存储结构（.kbmeta/prefs.json，version=PREFS_VERSION；跨进程契约）。
+ * 写权限归 PrefsService 独占；笔记 .md / front-matter / 思源属性 / MCP 零接触。
+ */
+export interface PrefsData {
+  version: number;
+  /** 置顶笔记 id（不剪枝：笔记入回收站后还原可恢复置顶） */
+  pins: string[];
+  /** 最近访问笔记 id（MRU 序，上限 RECENT_MAX；读与写都按 notes/<id>.md 存在性剪枝） */
+  recent: string[];
+}
+
 /** 应用配置（userData/config.json 持久化结构） */
 export interface AppConfig {
   /** 知识库根目录（用户数据目录，与代码目录分离） */
