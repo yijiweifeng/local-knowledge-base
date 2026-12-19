@@ -1,0 +1,262 @@
+/**
+ * 中栏列表：搜索结果模式（命中片段 + <mark> 高亮）或普通笔记列表（类型/标签过滤）。
+ * 点击条目 → store.selectNote 进入右侧阅读/编辑区。
+ * 批量管理模式（0.7.0，设计 1.12）：三形态统一提供头部开关；开启后每行显示复选框、
+ * 点击行切换选中（不进阅读区）；头部显示「已选 N 条 [全选] [清空]」；回收站头部另加
+ * 【清空回收站…】且批量模式下隐藏单条【还原】按钮（UNCLEAR 9 裁定）。
+ */
+import { useEffect, useMemo, useRef } from 'react';
+import type { Note, SearchHit } from '../../shared/types';
+import {
+  bulkSelectedInVisible,
+  clearBulkSelection,
+  computeVisibleIds,
+  emptyTrashWithConfirm,
+  restoreFromTrash,
+  run,
+  selectAllBulk,
+  selectNote,
+  store,
+  toggleBulkMode,
+  toggleBulkSelected,
+  useApp
+} from '../state/store';
+
+/** 类型徽标文案 */
+const TYPE_LABEL: Record<Note['meta']['type'], string> = {
+  note: '图文',
+  link: '链接',
+  video: '视频',
+  music: '音乐'
+};
+
+/** 列表头部批量控件（三形态统一）：开关 + 开启时「已选 N 条 [全选] [清空]」；执行期间禁用 */
+function BulkHeaderControls({ visibleIds }: { visibleIds: string[] }): JSX.Element {
+  const bulkMode = useApp((s) => s.bulkMode);
+  const running = useApp((s) => s.bulkProgress !== null);
+  const selectedCount = useApp((s) => bulkSelectedInVisible(s).length);
+  return (
+    <span className="bulk-header-controls">
+      {bulkMode && (
+        <>
+          <span className="bulk-count">已选 {selectedCount} 条</span>
+          <button className="btn btn-sm" disabled={running} onClick={() => selectAllBulk(visibleIds)}>
+            全选
+          </button>
+          <button className="btn btn-sm" disabled={running || selectedCount === 0} onClick={() => clearBulkSelection()}>
+            清空
+          </button>
+        </>
+      )}
+      <button className={`btn btn-sm${bulkMode ? ' btn-primary' : ''}`} disabled={running} onClick={() => toggleBulkMode()}>
+        {bulkMode ? '退出批量管理' : '批量管理'}
+      </button>
+    </span>
+  );
+}
+
+/** 批量勾选行控件：复选框自身点击只切换该条（阻止冒泡，避免与行点击双重切换） */
+function BulkRowCheck({ checked, id }: { checked: boolean; id: string }): JSX.Element {
+  return (
+    <input
+      type="checkbox"
+      className="bulk-check"
+      checked={checked}
+      onChange={() => toggleBulkSelected(id)}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
+
+/** 将 text 中出现的 query（不区分大小写）切片并包 <mark> */
+function Highlighted({ text, query }: { text: string; query: string }): JSX.Element {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) return <>{text}</>;
+  const lowerText = text.toLowerCase();
+  const needle = trimmed.toLowerCase();
+  const parts: JSX.Element[] = [];
+  let cursor = 0;
+  let idx = lowerText.indexOf(needle, cursor);
+  let key = 0;
+  while (idx >= 0) {
+    if (idx > cursor) parts.push(<span key={`t${key++}`}>{text.slice(cursor, idx)}</span>);
+    parts.push(<mark key={`m${key++}`}>{text.slice(idx, idx + needle.length)}</mark>);
+    cursor = idx + needle.length;
+    idx = lowerText.indexOf(needle, cursor);
+  }
+  if (cursor < text.length) parts.push(<span key={`t${key++}`}>{text.slice(cursor)}</span>);
+  return <>{parts}</>;
+}
+
+export function ItemList(): JSX.Element {
+  const notes = useApp((s) => s.notes);
+  const filterType = useApp((s) => s.filterType);
+  const filterTag = useApp((s) => s.filterTag);
+  const searchHits = useApp((s) => s.searchHits);
+  const searchQuery = useApp((s) => s.searchQuery);
+  const selectedId = useApp((s) => s.selectedId);
+  const ready = useApp((s) => s.ready);
+  const viewTrash = useApp((s) => s.viewTrash);
+  const trashNotes = useApp((s) => s.trashNotes);
+  const bulkMode = useApp((s) => s.bulkMode);
+  const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
+  const running = useApp((s) => s.bulkProgress !== null);
+  /** 操作栏可能可见（选中 ≥1 / 执行中 / 有终态汇总）→ 列表留底部内边距不遮挡最后一条 */
+  const barVisible = useApp((s) => s.bulkMode || s.bulkProgress !== null || s.bulkResult !== null);
+
+  /** 搜索结果按 id 反查笔记标题/类型 */
+  const noteById = useMemo(() => {
+    const map = new Map<string, Note>();
+    for (const note of notes) map.set(note.meta.id, note);
+    return map;
+  }, [notes]);
+
+  /** 普通列表：应用类型/标签过滤 */
+  const filtered = useMemo(() => {
+    let result = notes;
+    if (filterType) result = result.filter((n) => n.meta.type === filterType);
+    if (filterTag) result = result.filter((n) => n.meta.tags.includes(filterTag));
+    return result;
+  }, [notes, filterType, filterTag]);
+
+  /**
+   * 视图签名清理（设计 1.3（1）/UNCLEAR 2 裁定）：
+   * 签名 = viewTrash + filterType + filterTag + (搜索态 ? searchQuery : '')；
+   * 签名变化（切换回收站 / 改过滤 / 进入退出搜索）即清空选择集。
+   */
+  const viewSignature = `${viewTrash}|${filterType ?? ''}|${filterTag ?? ''}|${searchHits !== null ? searchQuery : ''}`;
+  const prevSignature = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevSignature.current !== null && prevSignature.current !== viewSignature) {
+      clearBulkSelection();
+    }
+    prevSignature.current = viewSignature;
+  }, [viewSignature]);
+
+  /** 当前视图可见 id（全选范围与「已选 N 条」交集口径，与 BulkActionBar 共用 computeVisibleIds） */
+  const visibleIds = useMemo(
+    () => computeVisibleIds({ viewTrash, notes, trashNotes, filterType, filterTag, searchHits }),
+    [viewTrash, notes, trashNotes, filterType, filterTag, searchHits]
+  );
+  const selectedSet = useMemo(() => new Set(bulkSelectedIds), [bulkSelectedIds]);
+
+  /** 行点击：批量模式切换勾选（不进阅读区）；普通模式进入阅读区（设计 1.12） */
+  const rowClick = (id: string): void => {
+    if (bulkMode) toggleBulkSelected(id);
+    else void run(() => selectNote(id));
+  };
+
+  const sectionClass = `item-list${barVisible ? ' bulk-active' : ''}`;
+
+  if (!ready) {
+    return (
+      <section className="item-list">
+        <div className="list-empty">加载中…</div>
+      </section>
+    );
+  }
+
+  // ---- 回收站视图 ----（优先于搜索/普通列表）
+  if (viewTrash) {
+    return (
+      <section className={sectionClass}>
+        <div className="list-header list-header-bulk">
+          <span>回收站 · {trashNotes.length} 条</span>
+          <span className="bulk-header-extra">
+            <button className="btn btn-sm btn-danger" disabled={running} onClick={() => void run(emptyTrashWithConfirm)}>
+              清空回收站…
+            </button>
+            <BulkHeaderControls visibleIds={visibleIds} />
+          </span>
+        </div>
+        {trashNotes.length === 0 && <div className="list-empty">回收站为空</div>}
+        {trashNotes.map((note) => (
+          <div key={note.meta.id} className="list-item" onClick={() => rowClick(note.meta.id)}>
+            <div className="list-item-title">
+              {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
+              <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+              {note.meta.title}
+            </div>
+            <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
+            <div className="list-item-meta">
+              <span className="list-item-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
+              {/* 批量模式下隐藏单条还原按钮（避免与「还原所选」语义重叠，UNCLEAR 9 裁定） */}
+              {!bulkMode && (
+                <button
+                  className="btn btn-restore"
+                  onClick={(e) => { e.stopPropagation(); void run(() => restoreFromTrash(note.meta.id)); }}
+                >
+                  还原
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
+  // ---- 搜索模式 ----
+  if (searchHits !== null) {
+    return (
+      <section className={sectionClass}>
+        <div className="list-header list-header-bulk">
+          <span>搜索「{searchQuery}」 · {searchHits.length} 条命中</span>
+          <BulkHeaderControls visibleIds={visibleIds} />
+        </div>
+        {searchHits.length === 0 && <div className="list-empty">无命中结果</div>}
+        {searchHits.map((hit: SearchHit) => {
+          const note = noteById.get(hit.id);
+          return (
+            <div
+              key={hit.id}
+              className={`list-item${selectedId === hit.id ? ' active' : ''}`}
+              onClick={() => rowClick(hit.id)}
+            >
+              <div className="list-item-title">
+                {bulkMode && <BulkRowCheck checked={selectedSet.has(hit.id)} id={hit.id} />}
+                <Highlighted text={note?.meta.title ?? hit.id} query={searchQuery} />
+              </div>
+              <div className="list-item-snippet">
+                <Highlighted text={hit.snippet} query={searchQuery} />
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
+
+  // ---- 普通列表 ----
+  return (
+    <section className={sectionClass}>
+      <div className="list-header list-header-bulk">
+        <span>共 {filtered.length} 条</span>
+        <BulkHeaderControls visibleIds={visibleIds} />
+      </div>
+      {filtered.length === 0 && <div className="list-empty">暂无条目，点击顶部「新建笔记」开始</div>}
+      {filtered.map((note) => (
+        <div
+          key={note.meta.id}
+          className={`list-item${selectedId === note.meta.id ? ' active' : ''}`}
+          onClick={() => rowClick(note.meta.id)}
+        >
+          <div className="list-item-title">
+            {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
+            <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+            {note.meta.title}
+          </div>
+          <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
+          <div className="list-item-meta">
+            {note.meta.tags.map((tag) => (
+              <span key={tag} className="tag-chip" onClick={(e) => { e.stopPropagation(); store.set({ filterTag: tag }); }}>
+                {tag}
+              </span>
+            ))}
+            <span className="list-item-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}

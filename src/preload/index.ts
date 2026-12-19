@@ -1,0 +1,98 @@
+/**
+ * preload：通过 contextBridge 向渲染层暴露白名单 API（window.kb.*）。
+ * 只转发 ipcRenderer.invoke 与白名单事件订阅，不暴露任何 Node/Electron 原生对象。
+ */
+import { contextBridge, ipcRenderer } from 'electron';
+import { IPC } from '../shared/ipc';
+import type { BulkProgress, KbApi, SyncProgress, VideoDownloadCopyPayload, VideoProgress } from '../shared/ipc';
+
+/** 类型化 invoke 包装 */
+const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> =>
+  ipcRenderer.invoke(channel, ...args) as Promise<T>;
+
+const kbApi: KbApi = {
+  noteCreate: (note) => invoke(IPC.NoteCreate, note),
+  noteRead: (id) => invoke(IPC.NoteRead, id),
+  noteUpdate: (payload) => invoke(IPC.NoteUpdate, payload),
+  noteDelete: (id) => invoke(IPC.NoteDelete, id),
+  noteList: (filter) => invoke(IPC.NoteList, filter),
+  noteListByTag: (tag) => invoke(IPC.NoteListByTag, tag),
+  noteListTrash: () => invoke(IPC.NoteListTrash),
+  noteRestore: (id) => invoke(IPC.NoteRestore, id),
+  linkFetch: (url) => invoke(IPC.LinkFetch, url),
+  linkSave: (payload) => invoke(IPC.LinkSave, payload),
+  linkSaveManual: (meta) => invoke(IPC.LinkSaveManual, meta),
+  tagList: () => invoke(IPC.TagList),
+  searchQuery: (q) => invoke(IPC.SearchQuery, q),
+  mediaSaveImage: (payload) => invoke(IPC.MediaSaveImage, payload),
+  mediaSaveVideoCopy: (payload) => invoke(IPC.MediaSaveVideoCopy, payload),
+  mediaSaveVideoRef: (srcPath) => invoke(IPC.MediaSaveVideoRef, srcPath),
+  mediaPickVideo: () => invoke(IPC.MediaPickVideo),
+  videoParse: (url) => invoke(IPC.VideoParse, url),
+  videoDownloadCopy: (payload: VideoDownloadCopyPayload) => invoke(IPC.VideoDownloadCopy, payload),
+  videoAudioDownloadCopy: (payload: VideoDownloadCopyPayload) => invoke(IPC.VideoAudioDownloadCopy, payload),
+  videoCancel: () => invoke(IPC.VideoCancel),
+  videoDiscardNote: (id: string) => invoke(IPC.VideoDiscardNote, id),
+  configGet: () => invoke(IPC.ConfigGet),
+  configSet: (patch) => invoke(IPC.ConfigSet, patch),
+  dialogChooseDir: (options) => invoke(IPC.DialogChooseDir, options),
+  storageInspect: () => invoke(IPC.StorageInspect),
+  cleanOrphanMedia: () => invoke(IPC.CleanOrphanMedia),
+  emptyTrash: () => invoke(IPC.EmptyTrash),
+  mcpStart: () => invoke(IPC.McpStart),
+  mcpStop: () => invoke(IPC.McpStop),
+  mcpStatus: () => invoke(IPC.McpStatus),
+  // ---- 思源笔记同步（0.6.0）----
+  siyuanTestConnection: () => invoke(IPC.SiyuanTestConnection),
+  siyuanListNotebooks: () => invoke(IPC.SiyuanListNotebooks),
+  siyuanCreateNotebook: (name: string) => invoke(IPC.SiyuanCreateNotebook, name),
+  siyuanStart: (payload) => invoke(IPC.SiyuanStart, payload),
+  siyuanConfirm: (payload) => invoke(IPC.SiyuanConfirm, payload),
+  siyuanCancel: (payload) => invoke(IPC.SiyuanCancel, payload),
+  siyuanGetOverview: () => invoke(IPC.SiyuanGetOverview),
+  siyuanGetAssociations: (payload) => invoke(IPC.SiyuanGetAssociations, payload),
+  // ---- 批量操作（0.7.0）----
+  bulkStart: (payload) => invoke(IPC.BulkStart, payload),
+  bulkCancel: (payload) => invoke(IPC.BulkCancel, payload),
+  bulkTrashCounts: () => invoke(IPC.BulkTrashCounts),
+  bulkReveal: (payload) => invoke(IPC.BulkReveal, payload),
+  // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
+  onKbChanged: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {
+      callback(files);
+    };
+    ipcRenderer.on(IPC.KbChanged, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.KbChanged, listener);
+    };
+  },
+  onVideoProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: VideoProgress): void => {
+      callback(progress);
+    };
+    ipcRenderer.on(IPC.VideoProgress, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.VideoProgress, listener);
+    };
+  },
+  onSyncProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: SyncProgress): void => {
+      callback(progress);
+    };
+    ipcRenderer.on(IPC.SiyuanProgress, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.SiyuanProgress, listener);
+    };
+  },
+  onBulkProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: BulkProgress): void => {
+      callback(progress);
+    };
+    ipcRenderer.on(IPC.BulkProgress, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.BulkProgress, listener);
+    };
+  }
+};
+
+contextBridge.exposeInMainWorld('kb', kbApi);

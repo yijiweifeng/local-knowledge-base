@@ -1,0 +1,183 @@
+classDiagram
+    direction LR
+
+    class SiyuanConfig {
+        <<data>>
+        +string baseUrl
+        +string token
+        +boolean autoPush
+        +SiyuanThresholds thresholds
+        +SiyuanConnectionState connection
+    }
+    class SyncStoreData {
+        <<data>>
+        +number version
+        +string vaultId
+        +string endpointFp
+        +SyncTrust trust
+        +SyncTarget target
+        +Map~string~SyncItem~ items
+        +Map~string~AssetRecord~ assets
+        +Map~string~MediaRecord~ mediaLocal
+        +Map~string~Tombstone~ tombstones
+        +SyncRunSummary[] lastRuns
+    }
+    class SyncItem {
+        <<data>>
+        +string noteId
+        +string docId
+        +string notebookId
+        +string hPath
+        +string origin
+        +string state
+        +string syncedHash
+        +string syncedRemoteUpdated
+        +boolean rebuilt
+        +SyncItemFlags flags
+    }
+    class SyncPlan {
+        <<data>>
+        +string direction
+        +SyncPlanItem[] items
+        +SyncPlanCounts counts
+        +string[] confirmReasons
+        +boolean deleteAllowed
+        +boolean batchDeleteProtected
+    }
+    class SiyuanTransport {
+        <<interface>>
+        +request(SiyuanTransportRequest) Promise~SiyuanTransportResponse~
+    }
+    class NodeHttpTransport {
+        -SiyuanTransportOptions opts
+        +request(SiyuanTransportRequest) Promise~SiyuanTransportResponse~
+    }
+    class SiyuanError {
+        +SiyuanErrorKind kind
+        +number httpStatus
+    }
+    class SiyuanClient {
+        -string baseUrl
+        -SiyuanTransport transport
+        +probeCapabilities() Promise~SiyuanCapabilities~
+        +lsNotebooks() Promise~SiyuanNotebook[]~
+        +createNotebook(string) Promise~SiyuanNotebook~
+        +sql(string) Promise~SiyuanRow[]~
+        +flushTransaction() Promise~void~
+        +createDocByParent(CreateDocRequest) Promise~string~
+        +updateBlock(string, string) Promise~void~
+        +renameDocByID(string, string) Promise~void~
+        +removeDocByID(string) Promise~void~
+        +setBlockAttrs(string, AttrMap) Promise~void~
+        +getBlockAttrs(string) Promise~AttrMap~
+        +exportMdContent(string) Promise~ExportResult~
+        +createDocHistory(string) Promise~void~
+        +countHistory(string, string) Promise~number~
+        +uploadAsset(UploadRequest) Promise~UploadResult~
+        +downloadFile(string, string) Promise~void~
+    }
+    class SiyuanSyncStore {
+        -SyncStoreData state
+        +load() Promise~SyncLoadResult~
+        +save() Promise~void~
+        +getAssociation(string) SyncAssociation
+    }
+    class SyncPlanner {
+        <<utility>>
+        +planSync(PlanInput) SyncPlan
+        +evaluateProtections(SyncPlan, SiyuanThresholds) ProtectionResult
+        +computeDeletePermit(DeleteGuardContext) DeletePermit
+        +noteFingerprint(Note) string
+        +buildIdInClause(string[]) string
+    }
+    class MarkdownConverter {
+        <<utility>>
+        +toSiyuanMarkdown(string, MediaMapping[]) ConversionResult
+        +fromSiyuanMarkdown(string, MediaMapping[]) ConversionResult
+        +extractLocalMediaRefs(string) LocalMediaRef[]
+        +extractRemoteAssetRefs(string) RemoteAssetRef[]
+        +sanitizeDocTitle(string) TitleResult
+        +sanitizeTags(string[]) TagsResult
+        +newDocId(Date, string) string
+    }
+    class SiyuanSyncEngine {
+        -SiyuanSyncStore store
+        -SiyuanClient client
+        -SyncEngineDeps deps
+        +precheck(SyncDirection, SyncOptions) Promise~SyncRun~
+        +resume(string, SyncDecision) Promise~SyncRun~
+        +cancel(string) void
+        -executePlan(SyncPlan) Promise~SyncRun~
+        -ensureHistory(string[]) Promise~boolean~
+        -applyRemote(SyncPlanItem) Promise~void~
+        -applyLocal(SyncPlanItem) Promise~void~
+    }
+    class SiyuanSyncManager {
+        -SiyuanSyncEngine engine
+        +testConnection() Promise~SiyuanConnectionResult~
+        +listNotebooks() Promise~SiyuanNotebook[]~
+        +createNotebook(string) Promise~SiyuanNotebook~
+        +start(SyncStartPayload) Promise~SyncRunSnapshot~
+        +confirm(SyncConfirmPayload) Promise~SyncRunSnapshot~
+        +cancel(string) Promise~void~
+        +getOverview() SyncOverview
+        +getAssociations(string[]) Map~string~SyncAssociation~
+        +notifyLocalChanged(string[]) void
+    }
+    class ConfigStore {
+        +get() AppConfig
+        +replace(AppConfig) AppConfig
+    }
+    class VaultWatcher {
+        +start() void
+        +stop() void
+    }
+    class NoteService {
+        +listAll() Promise~Note[]~
+        +create(Note, CreateOptions) Promise~Note~
+        +update(string, Note, number, UpdateOptions) Promise~Note~
+        +delete(string) Promise~void~
+        +snapshotToTrash(Note, string) Promise~Note~
+    }
+    class MediaService {
+        +saveImage(string, Buffer, string) Promise~string~
+        +saveVideoByCopy(string, string) Promise~string~
+        +saveAudioByCopy(string, string) Promise~string~
+    }
+    class SearchService {
+        +reindexDoc(string) Promise~void~
+    }
+    class VaultService {
+        +resolveSafe(string) string
+        +listNoteFiles() Promise~string[]~
+    }
+    class SafeFs {
+        +atomicWrite(string, string) Promise~void~
+    }
+    class McpGetNote {
+        +handler(ToolArgs) Promise~ToolResult~
+    }
+
+    SiyuanSyncManager --> SiyuanSyncEngine : 创建并驱动，同一时刻仅一个任务
+    SiyuanSyncManager ..> SiyuanClient : 测试连接
+    SiyuanSyncManager ..> ConfigStore : 读取配置，Token 只在主进程
+    VaultWatcher ..> SiyuanSyncManager : kb:changed 触发自动推送
+    SiyuanSyncEngine --> SiyuanSyncStore : 读写同步记录
+    SiyuanSyncEngine --> SiyuanClient : 调用思源接口
+    SiyuanSyncEngine ..> SyncPlanner : 调用纯函数
+    SiyuanSyncEngine ..> MarkdownConverter : 调用纯函数
+    SiyuanSyncEngine --> NoteService : 本地笔记读写
+    SiyuanSyncEngine --> MediaService : 媒体落盘
+    SiyuanSyncEngine --> SearchService : 写入后重建索引
+    SiyuanClient --> SiyuanTransport : 注入
+    NodeHttpTransport ..|> SiyuanTransport : 实现
+    SiyuanClient ..> SiyuanError : 错误归类为中文原因
+    SiyuanSyncStore --> VaultService : 定位 .kbmeta 目录
+    SiyuanSyncStore --> SafeFs : 原子写
+    SiyuanSyncStore ..> SyncStoreData : 持久化
+    SyncStoreData *-- SyncItem : 每条同步笔记一项
+    SyncPlanner ..> SyncPlan : 产出
+    McpGetNote ..> SiyuanSyncStore : 只读关联信息 P1-11
+    NoteService --> VaultService
+    NoteService --> SafeFs
+    MediaService --> VaultService

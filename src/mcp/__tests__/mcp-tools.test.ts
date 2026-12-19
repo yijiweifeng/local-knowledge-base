@@ -1,0 +1,382 @@
+/**
+ * MCP 读写工具测试（真实临时知识库 + 真实 core 服务，直接调用 handler）：
+ * save_note / get_note / update_note / delete_note / restore_note / search_knowledge / list_notes / list_tags / list_trash。
+ * 依据：PRD P0 MCP 读/写工具验收标准（4.4/4.5 流程、写入即刻可检索、业务异常转 isError）。
+ */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NoteService } from '../../core/note-service';
+import { VaultService } from '../../core/vault';
+import { SafeFs } from '../../core/safe-fs';
+import { registerReadTools, type ToolResult } from '../tools-read';
+import { registerWriteTools } from '../tools-write';
+import type { ToolContext, ToolDef } from '../server';
+import { createTestEnv, type TestEnv } from '../../core/__tests__/fixtures';
+
+let env: TestEnv;
+let tools: Map<string, ToolDef>;
+
+/** 可识别假 Token（模拟「应用已配置思源」状态；S7：Token 只存在于应用配置，MCP 永不接触） */
+const FAKE_TOKEN = 'fake-siyuan-token-9f8e7d6c';
+
+/** 合法的思源文档 ID（形态：14 位时间戳-7 位随机，与 SIYUAN_DOC_ID_PATTERN 一致） */
+const FAKE_DOC_ID = '20260101120000-abc1234';
+
+/** 向同步记录写入一条已同步关联（结构与引擎落盘一致），并落盘 */
+async function seedAssociation(noteId: string, hPath = '工作笔记/项目/某文档'): Promise<void> {
+  const record = env.syncStore.getRecord();
+  record.items[noteId] = {
+    docId: FAKE_DOC_ID,
+    notebookId: '20260101120000-notebk',
+    hPath,
+    origin: 'push',
+    state: 'synced',
+    syncedHash: 'sha256:0123456789abcdef',
+    syncedRemoteUpdated: '20260101T120000',
+    syncedAt: '2026-01-01T12:00:00.000Z',
+    rebuilt: false,
+    flags: { lossy: true, mediaIncomplete: false }
+  };
+  await env.syncStore.save();
+}
+
+function parseResult(result: ToolResult): Record<string, unknown> {
+  expect(result.isError).toBeUndefined();
+  return JSON.parse(result.content[0].text) as Record<string, unknown>;
+}
+
+async function call(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+  const def = tools.get(name);
+  if (!def) throw new Error(`工具未注册: ${name}`);
+  return def.handler(args);
+}
+
+async function fileExists(p: string): Promise<boolean> {
+  try {
+    await access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+beforeEach(async () => {
+  env = await createTestEnv();
+  const ctx: ToolContext = {
+    vault: env.vault,
+    notes: env.notes,
+    search: env.search,
+    tags: env.tags,
+    syncReader: env.syncStore
+  };
+  const defs = [...registerReadTools(ctx), ...registerWriteTools(ctx)];
+  tools = new Map(defs.map((d) => [d.name, d]));
+});
+
+afterEach(async () => {
+  await env.cleanup();
+});
+
+describe('工具注册完整性（PRD 读/写工具清单）', () => {
+  it('注册全部 9 个工具', () => {
+    expect(tools.size).toBe(9);
+    expect([...tools.keys()].sort()).toEqual(
+      ['delete_note', 'get_note', 'list_notes', 'list_tags', 'list_trash', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
+    );
+  });
+});
+
+describe('save_note（MCP 写工具）', () => {
+  it('新建笔记成功，返回 id 与相对路径，落盘为规范 Markdown', async () => {
+    const result = await call('save_note', {
+      title: '对话沉淀',
+      content: '# 结论\nMCP 写入的知识',
+      tags: ['agent', '沉淀']
+    });
+    const data = parseResult(result);
+    expect(typeof data['id']).toBe('string');
+    expect(data['title']).toBe('对话沉淀');
+    expect(data['relativePath']).toBe(`notes/${data['id']}.md`);
+
+    // 落盘内容遵循 Markdown + front-matter 规范（思源可导入）
+    const raw = await readFile(`${env.root}/notes/${data['id']}.md`, 'utf8');
+    expect(raw.startsWith('---')).toBe(true);
+    expect(raw).toContain('# 结论');
+  });
+
+  it('写入即刻可被读工具检索（PRD 验收）', async () => {
+    const saved = parseResult(await call('save_note', { title: '即刻检索', content: '紫水晶洞独特词汇' }));
+    const search = parseResult(await call('search_knowledge', { query: '紫水晶洞' }));
+    const hits = search['hits'] as Array<Record<string, unknown>>;
+    const ids = hits.map((h) => h['id']);
+    expect(ids).toContain(saved['id']);
+    // 溯源：命中含相对路径
+    const hit = hits.find((h) => h['id'] === saved['id'])!;
+    expect(hit['relativePath']).toBe(`notes/${saved['id']}.md`);
+  });
+
+  it('title 为空被 schema 拒绝（zod min(1)）', async () => {
+    const def = tools.get('save_note')!;
+    const schema = (def.inputSchema as Record<string, any>)['title'] as { safeParse(v: unknown): { success: boolean } };
+    expect(schema.safeParse('').success).toBe(false);
+    expect(schema.safeParse('ok').success).toBe(true);
+  });
+});
+
+describe('get_note / list_notes / list_tags / list_trash（MCP 读工具）', () => {
+  it('get_note 返回全文与元数据', async () => {
+    const saved = parseResult(await call('save_note', { title: '读全文', content: '正文内容XYZ', tags: ['t'] }));
+    const data = parseResult(await call('get_note', { id: saved['id'] }));
+    expect(data['title']).toBe('读全文');
+    expect(data['body']).toBe('正文内容XYZ');
+    expect(data['tags']).toEqual(['t']);
+    expect(data['relativePath']).toBe(`notes/${saved['id']}.md`);
+  });
+
+  it('get_note 不存在的 id 返回 isError（NOT_FOUND）', async () => {
+    const result = await call('get_note', { id: '00000000-0000-4000-8000-000000000000' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('NOT_FOUND');
+  });
+
+  it('get_note 对已同步笔记返回 siyuan 关联信息（P1-11）', async () => {
+    const saved = parseResult(await call('save_note', { title: '已同步笔记', content: '正文' }));
+    const noteId = saved['id'] as string;
+    await seedAssociation(noteId);
+    const data = parseResult(await call('get_note', { id: noteId }));
+    // 关联信息按 SyncAssociation 契约原样给出：文档 ID、笔记本、来源路径、来源方向、同步时间、旗标
+    expect(data['siyuan']).toEqual({
+      docId: FAKE_DOC_ID,
+      notebookId: '20260101120000-notebk',
+      hPath: '工作笔记/项目/某文档',
+      origin: 'push',
+      syncedAt: '2026-01-01T12:00:00.000Z',
+      lossy: true,
+      mediaIncomplete: false
+    });
+  });
+
+  it('get_note 对未同步笔记返回 siyuan 为 null（空语义）', async () => {
+    const saved = parseResult(await call('save_note', { title: '未同步笔记' }));
+    const data = parseResult(await call('get_note', { id: saved['id'] }));
+    expect(data['siyuan']).toBeNull();
+  });
+
+  it('list_notes 返回摘要列表，可按 type/tag 过滤', async () => {
+    await call('save_note', { title: '笔记A', content: 'a', tags: ['alpha'] });
+    await call('save_note', { title: '链接B', type: 'link', url: 'https://a.com' });
+    const all = parseResult(await call('list_notes', {}));
+    expect(all['total']).toBe(2);
+    const links = parseResult(await call('list_notes', { type: 'link' }));
+    expect(links['total']).toBe(1);
+    const tagged = parseResult(await call('list_notes', { tag: 'alpha' }));
+    expect(tagged['total']).toBe(1);
+    // 摘要不含正文，控制体积
+    const first = (all['notes'] as Array<Record<string, unknown>>)[0];
+    expect(first).not.toHaveProperty('body');
+  });
+
+  it('save_note 的 favicon 透传落盘，get_note 可回读', async () => {
+    const saved = parseResult(
+      await call('save_note', {
+        title: '带图标',
+        type: 'link',
+        url: 'https://a.com',
+        favicon: 'https://a.com/favicon.ico'
+      })
+    );
+    const data = parseResult(await call('get_note', { id: saved['id'] }));
+    expect(data['favicon']).toBe('https://a.com/favicon.ico');
+    // 落盘文件同样携带 favicon（front-matter 可选键）
+    const raw = await readFile(`${env.root}/notes/${saved['id']}.md`, 'utf8');
+    expect(raw).toContain('favicon: "https://a.com/favicon.ico"');
+  });
+
+  it('list_tags 返回标签及计数（降序）', async () => {
+    await call('save_note', { title: 'n1', tags: ['高频', '低频'] });
+    await call('save_note', { title: 'n2', tags: ['高频'] });
+    const data = parseResult(await call('list_tags', {}));
+    const tags = data['tags'] as Array<{ tag: string; count: number }>;
+    expect(tags[0]).toEqual({ tag: '高频', count: 2 });
+    expect(tags.find((t) => t.tag === '低频')).toEqual({ tag: '低频', count: 1 });
+  });
+
+  it('list_trash 返回回收站笔记摘要，可按 type/tag 过滤', async () => {
+    const saved = parseResult(await call('save_note', { title: '笔记A', tags: ['alpha'] }));
+    await call('delete_note', { id: saved['id'] });
+    const all = parseResult(await call('list_trash', {}));
+    expect(all['total']).toBe(1);
+    const tagged = parseResult(await call('list_trash', { tag: 'alpha' }));
+    expect(tagged['total']).toBe(1);
+    // 摘要不含正文，控制体积
+    const first = (all['notes'] as Array<Record<string, unknown>>)[0];
+    expect(first).not.toHaveProperty('body');
+  });
+});
+
+describe('update_note / delete_note / restore_note（MCP 写工具）', () => {
+  it('update_note 修改标题/正文/标签，结果可回读', async () => {
+    const saved = parseResult(await call('save_note', { title: '原标题', content: '原正文' }));
+    const updated = parseResult(
+      await call('update_note', { id: saved['id'], title: '新标题', content: '新正文', tags: ['u'] })
+    );
+    expect(updated['title']).toBe('新标题');
+    const reread = parseResult(await call('get_note', { id: saved['id'] }));
+    expect(reread['body']).toBe('新正文');
+    expect(reread['tags']).toEqual(['u']);
+  });
+
+  it('update_note 未提供任何字段返回 isError（VALIDATION）', async () => {
+    const saved = parseResult(await call('save_note', { title: 'x' }));
+    const result = await call('update_note', { id: saved['id'] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('VALIDATION');
+  });
+
+  it('update_note 不存在的 id 返回 isError（NOT_FOUND）', async () => {
+    const result = await call('update_note', { id: '00000000-0000-4000-8000-000000000000', title: 't' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('NOT_FOUND');
+  });
+
+  it('delete_note 软删除成功：文件移入 .trash/，此后不可读', async () => {
+    const saved = parseResult(await call('save_note', { title: '将被删除' }));
+    const del = parseResult(await call('delete_note', { id: saved['id'] }));
+    expect(del['deleted']).toBe(saved['id']);
+    // 软删除：文件移入 .trash/<id>.md，notes/ 内不再存在
+    expect(await fileExists(`${env.root}/notes/${saved['id']}.md`)).toBe(false);
+    expect(await fileExists(`${env.root}/.trash/${saved['id']}.md`)).toBe(true);
+    const after = await call('get_note', { id: saved['id'] });
+    expect(after.isError).toBe(true);
+  });
+
+  it('delete_note 不存在的 id 返回 isError', async () => {
+    const result = await call('delete_note', { id: '00000000-0000-4000-8000-000000000000' });
+    expect(result.isError).toBe(true);
+  });
+
+  it('restore_note 还原回收站笔记，文件移回 notes/', async () => {
+    const saved = parseResult(await call('save_note', { title: '待还原' }));
+    await call('delete_note', { id: saved['id'] });
+    const restored = parseResult(await call('restore_note', { id: saved['id'] }));
+    expect(restored['id']).toBe(saved['id']);
+    expect(restored['title']).toBe('待还原');
+    expect(restored['relativePath']).toBe(`notes/${saved['id']}.md`);
+    // 还原后笔记重新可读
+    const reread = await call('get_note', { id: saved['id'] });
+    const data = parseResult(reread);
+    expect(data['title']).toBe('待还原');
+  });
+
+  it('restore_note 回收站内不存在的 id 返回 isError（NOT_FOUND）', async () => {
+    const result = await call('restore_note', { id: '00000000-0000-4000-8000-000000000000' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('NOT_FOUND');
+  });
+
+  it('restore_note 活跃笔记已存在时返回 isError（VALIDATION）', async () => {
+    // 手动构造：同一 id 同时存在于 notes/ 和 .trash/
+    const id = randomUUID();
+    await writeFile(`${env.root}/notes/${id}.md`, '活跃笔记');
+    await writeFile(`${env.root}/.trash/${id}.md`, '回收站笔记');
+    const result = await call('restore_note', { id });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('VALIDATION');
+  });
+});
+
+describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
+  /**
+   * 语义说明（假设记录）：MCP 进程只拿 --root，不接触应用配置，Token 只存在于
+   * 应用数据目录的 config.json（仅主进程持有）。本测试在临时目录模拟「应用已配置
+   * 思源」的 config.json（含可识别假 Token），再对全部 9 个工具的返回值做全量检索，
+   * 并断言知识库侧持久化产物（同步记录文件、笔记文件）同样不含该 Token——双重断言
+   * 覆盖「工具返回值 0 命中」与「Token 不进知识库」两条不变量。
+   */
+  it('模拟已配置思源：全部 9 个工具返回值检索 Token 命中 0 处', async () => {
+    const configDir = await mkdtemp(join(tmpdir(), 'kb-qa-token-'));
+    try {
+      await writeFile(join(configDir, 'config.json'), JSON.stringify({ siyuan: { token: FAKE_TOKEN } }));
+
+      // 已同步笔记（同步记录含关联条目）+ 未同步笔记各一篇
+      const synced = parseResult(await call('save_note', { title: '保密检查', content: '关键词内容' }));
+      const syncedId = synced['id'] as string;
+      await seedAssociation(syncedId);
+      await call('save_note', { title: '未同步笔记' });
+
+      // 全部 9 个工具各调用一次，收集返回值文本
+      const texts: string[] = [];
+      const push = (r: ToolResult): void => {
+        texts.push(r.content[0].text);
+      };
+      push(await call('get_note', { id: syncedId }));
+      push(await call('list_notes', {}));
+      push(await call('list_tags', {}));
+      push(await call('search_knowledge', { query: '关键词' }));
+      push(await call('update_note', { id: syncedId, title: '保密检查2' }));
+      push(await call('delete_note', { id: syncedId }));
+      push(await call('list_trash', {}));
+      push(await call('restore_note', { id: syncedId }));
+      push(await call('save_note', { title: '临时笔记' }));
+      expect(texts).toHaveLength(9);
+
+      // 断言一：每个工具返回值均不含假 Token
+      for (const text of texts) {
+        expect(text.includes(FAKE_TOKEN)).toBe(false);
+      }
+    } finally {
+      await rm(configDir, { recursive: true, force: true });
+    }
+  });
+
+  it('同步记录文件与笔记文件中不出现 Token（Token 不进知识库）', async () => {
+    const saved = parseResult(await call('save_note', { title: '持久化检查', content: '正文' }));
+    const noteId = saved['id'] as string;
+    await seedAssociation(noteId);
+
+    // 同步记录文件确实已落盘（避免「文件不存在导致断言空真」）
+    expect(await fileExists(env.syncStore.getFilePath())).toBe(true);
+    const recordText = await readFile(env.syncStore.getFilePath(), 'utf8');
+    expect(recordText.includes(FAKE_TOKEN)).toBe(false);
+
+    // 笔记文件（含 front-matter 与正文）同样不含 Token
+    const noteText = await readFile(`${env.root}/notes/${noteId}.md`, 'utf8');
+    expect(noteText.includes(FAKE_TOKEN)).toBe(false);
+  });
+});
+
+describe('guard 异常处理边界', () => {
+  it('非业务异常（如意外 Error）向上抛出而非吞掉', async () => {
+    const boomCtx = {
+      vault: env.vault,
+      notes: {
+        listAll: async () => {
+          throw new Error('意外故障');
+        }
+      },
+      search: env.search,
+      tags: env.tags
+    } as unknown as ToolContext;
+    const defs = registerReadTools(boomCtx);
+    const listNotes = defs.find((d) => d.name === 'list_notes');
+    expect(listNotes, 'list_notes 应已注册').toBeDefined();
+    await expect(listNotes!.handler({})).rejects.toThrow('意外故障');
+  });
+});
+
+describe('MCP 与 UI 行为一致性（共用 NoteService）', () => {
+  it('MCP 写入的笔记与 UI 端（NoteService）读到同一数据', async () => {
+    const saved = parseResult(await call('save_note', { title: '双入口', content: '一致性验证' }));
+    const viaService = await env.notes.read(saved['id'] as string);
+    expect(viaService.meta.title).toBe('双入口');
+    expect(viaService.body).toBe('一致性验证');
+    // 独立构造的服务栈（模拟另一进程）也能读到
+    const vault2 = new VaultService(env.root);
+    const notes2 = new NoteService(vault2, new SafeFs());
+    const read2 = await notes2.read(saved['id'] as string);
+    expect(read2.meta.title).toBe('双入口');
+  });
+});

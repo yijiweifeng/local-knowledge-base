@@ -1,0 +1,454 @@
+/**
+ * ConfigStore 单测（真实临时目录）：配置的读取容错、内存态与磁盘态一致性、损坏回退、未知键保留。
+ * 背景：0.1.0–0.5.0 主进程用「启动时的配置快照」作为保存基底——改完目录再改任何一项，
+ * 目录就被写回默认值（表现为「更新后设置丢了」）。本组用例固化「保存始终以最新值为基底」等约定。
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  CONFIG_BACKUP_SUFFIX,
+  ConfigStore,
+  loadConfig,
+  mergeConfigPatch,
+  nodeConfigFs,
+  normalizeConfig,
+  toPublicConfig,
+  type ConfigFs
+} from '../config-store';
+import {
+  SIYUAN_BATCH_DELETE_COUNT,
+  SIYUAN_BATCH_DELETE_RATIO,
+  SIYUAN_LARGE_CREATE_COUNT,
+  SIYUAN_LARGE_UPDATE_COUNT
+} from '../../shared/constants';
+import { siyuanTestedFp } from '../../core/siyuan/siyuan-client';
+import type { AppConfig } from '../../shared/types';
+
+const DEFAULTS: AppConfig = {
+  kbRoot: 'C:\\Users\\me\\AppData\\Roaming\\local-knowledge-base\\kb',
+  mediaLayout: 'fixed',
+  mcp: { transport: 'stdio', port: 37321, autoStart: false },
+  siyuan: {
+    baseUrl: '',
+    token: '',
+    autoPush: false,
+    thresholds: {
+      largeUpdateCount: SIYUAN_LARGE_UPDATE_COUNT,
+      largeCreateCount: SIYUAN_LARGE_CREATE_COUNT,
+      batchDeleteCount: SIYUAN_BATCH_DELETE_COUNT,
+      batchDeleteRatio: SIYUAN_BATCH_DELETE_RATIO
+    },
+    connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
+  }
+};
+
+/** 用户上次设置的知识库目录（非默认位置） */
+const USER_ROOT = 'F:\\tool\\zsk\\data';
+
+let dir: string;
+let file: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'kb-config-'));
+  file = join(dir, 'config.json');
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function writeMain(data: unknown): void {
+  writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data), 'utf8');
+}
+
+function writeBackup(data: unknown): void {
+  writeFileSync(`${file}${CONFIG_BACKUP_SUFFIX}`, typeof data === 'string' ? data : JSON.stringify(data), 'utf8');
+}
+
+function readMain(): Record<string, unknown> {
+  return JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+}
+
+function corruptFiles(): string[] {
+  return readdirSync(dir).filter((name) => name.startsWith('config.json.corrupt-'));
+}
+
+/** 基于真实文件系统的可注入包装：按需让某个操作失败 */
+function fsWith(overrides: Partial<ConfigFs>): ConfigFs {
+  return { ...nodeConfigFs, ...overrides };
+}
+
+describe('loadConfig（读取与容错）', () => {
+  it('首次运行：无配置文件时返回默认值且不写盘', () => {
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config).toEqual(DEFAULTS);
+    expect(loaded.source).toBe('default');
+    expect(loaded.saveBlocked).toBe(false);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('读取已有配置：各字段原样生效', () => {
+    writeMain({ kbRoot: USER_ROOT, mediaLayout: 'flat', mcp: { transport: 'http', port: 40000, autoStart: true } });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.source).toBe('primary');
+    expect(loaded.config).toEqual({
+      kbRoot: USER_ROOT,
+      mediaLayout: 'flat',
+      mcp: { transport: 'http', port: 40000, autoStart: true },
+      siyuan: DEFAULTS.siyuan
+    });
+  });
+
+  it('非法或缺失的字段回落默认值，合法字段保留', () => {
+    writeMain({ kbRoot: '  ', mediaLayout: 'weird', mcp: { port: 70000, autoStart: true } });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config).toEqual({
+      kbRoot: DEFAULTS.kbRoot,
+      mediaLayout: 'fixed',
+      mcp: { transport: 'stdio', port: 37321, autoStart: true },
+      siyuan: DEFAULTS.siyuan
+    });
+  });
+
+  it('版本更新场景：旧版本写入的配置在新版本下原样生效（新增字段只补默认值）', () => {
+    // 旧版本只写了 kbRoot；新版本若新增字段，只能补默认值，不得改动已有值
+    writeMain({ kbRoot: USER_ROOT });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+    expect(loaded.config.mcp).toEqual(DEFAULTS.mcp);
+  });
+
+  it('主文件损坏且有备份：回退备份、损坏文件隔离保留、主文件被修复', () => {
+    const corruptText = '{"kbRoot": "F:\\\\kb", ';
+    writeMain(corruptText);
+    writeBackup({ kbRoot: USER_ROOT, mcp: { autoStart: true } });
+
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.source).toBe('backup');
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+    expect(loaded.config.mcp.autoStart).toBe(true);
+    expect(loaded.recovered).toContain('损坏');
+    // 主文件被修复为备份内容
+    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mcp: { autoStart: true } });
+    // 损坏现场保留，不丢弃
+    expect(corruptFiles()).toHaveLength(1);
+    expect(readFileSync(join(dir, corruptFiles()[0]), 'utf8')).toBe(corruptText);
+  });
+
+  it('主文件损坏且无备份：按首次运行处理，损坏内容不丢弃', () => {
+    const corruptText = 'not json at all';
+    writeMain(corruptText);
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.source).toBe('default');
+    expect(loaded.config).toEqual(DEFAULTS);
+    expect(loaded.saveBlocked).toBe(false);
+    expect(existsSync(file)).toBe(false);
+    expect(readFileSync(join(dir, corruptFiles()[0]), 'utf8')).toBe(corruptText);
+  });
+
+  it('主文件读不出来：内容未知，本次禁止保存', () => {
+    writeMain({ kbRoot: USER_ROOT });
+    const locked = fsWith({
+      readText: (f) => {
+        if (f === file) throw new Error('EBUSY');
+        return nodeConfigFs.readText(f);
+      }
+    });
+    const loaded = loadConfig(dir, DEFAULTS, locked);
+    expect(loaded.saveBlocked).toBe(true);
+    const store = new ConfigStore(dir, DEFAULTS, locked);
+    expect(() => store.replace(mergeConfigPatch(store.get(), { mcp: { autoStart: true } }))).toThrow(/拒绝保存/);
+    // 磁盘上的旧设置未被覆盖
+    expect(readMain()['kbRoot']).toBe(USER_ROOT);
+  });
+
+  it('主文件与备份都损坏：按首次运行处理，两份损坏内容都保留', () => {
+    writeMain('broken main');
+    writeBackup('broken backup');
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.source).toBe('default');
+    expect(corruptFiles()).toHaveLength(1);
+    expect(readFileSync(`${file}${CONFIG_BACKUP_SUFFIX}`, 'utf8')).toBe('broken backup');
+  });
+
+  it('顶层不是对象（如数组、null）也按损坏处理', () => {
+    writeMain('[1, 2]');
+    expect(loadConfig(dir, DEFAULTS).source).toBe('default');
+    writeMain('null');
+    writeBackup({ kbRoot: USER_ROOT });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.source).toBe('backup');
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+  });
+});
+
+describe('normalizeConfig', () => {
+  it('目录两端空白被去除', () => {
+    expect(normalizeConfig({ kbRoot: `  ${USER_ROOT}  ` }, DEFAULTS).kbRoot).toBe(USER_ROOT);
+  });
+
+  it('端口只接受 1-65535 的整数', () => {
+    for (const port of [0, -1, 65536, 1.5, '8080', null]) {
+      expect(normalizeConfig({ mcp: { port } }, DEFAULTS).mcp.port).toBe(37321);
+    }
+    expect(normalizeConfig({ mcp: { port: 1 } }, DEFAULTS).mcp.port).toBe(1);
+    expect(normalizeConfig({ mcp: { port: 65535 } }, DEFAULTS).mcp.port).toBe(65535);
+  });
+});
+
+describe('ConfigStore（内存态与磁盘态一致）', () => {
+  it('保存后 get() 立即反映新值，且已落盘', () => {
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { kbRoot: USER_ROOT }));
+    expect(store.get().kbRoot).toBe(USER_ROOT);
+    expect(readMain()['kbRoot']).toBe(USER_ROOT);
+  });
+
+  it('回归：连续修改不同设置项，先前设置的目录不会被改回默认值', () => {
+    // 0.1.0–0.5.0 的缺陷：第二次保存以「启动时的快照」为基底，把刚设置的目录写回了默认值
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { kbRoot: USER_ROOT }));
+    store.replace(mergeConfigPatch(store.get(), { mcp: { autoStart: true } }));
+
+    expect(store.get().kbRoot).toBe(USER_ROOT);
+    expect(readMain()['kbRoot']).toBe(USER_ROOT);
+    expect(readMain()['mcp']).toEqual({ transport: 'stdio', port: 37321, autoStart: true });
+  });
+
+  it('版本更新场景：新版本启动读到的是旧版本最后一次保存的配置', () => {
+    const oldVersion = new ConfigStore(dir, DEFAULTS);
+    oldVersion.replace(mergeConfigPatch(oldVersion.get(), { kbRoot: USER_ROOT, mcp: { autoStart: true } }));
+
+    const newVersion = new ConfigStore(dir, DEFAULTS);
+    expect(newVersion.get().kbRoot).toBe(USER_ROOT);
+    expect(newVersion.get().mcp.autoStart).toBe(true);
+  });
+
+  it('get() 返回副本：调用方改动不影响内部状态', () => {
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { kbRoot: USER_ROOT }));
+    const snapshot = store.get();
+    snapshot.kbRoot = 'D:\\elsewhere';
+    snapshot.mcp.port = 1;
+    expect(store.get()).toEqual(mergeConfigPatch(DEFAULTS, { kbRoot: USER_ROOT }));
+  });
+
+  it('覆盖前把上一版留作备份', () => {
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { kbRoot: 'D:\\first' }));
+    store.replace(mergeConfigPatch(store.get(), { kbRoot: 'D:\\second' }));
+    const backup = JSON.parse(readFileSync(`${file}${CONFIG_BACKUP_SUFFIX}`, 'utf8')) as Record<string, unknown>;
+    expect(backup['kbRoot']).toBe('D:\\first');
+    expect(readMain()['kbRoot']).toBe('D:\\second');
+  });
+
+  it('落盘失败：抛错，内存与磁盘都保持原值，不留下临时文件', () => {
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { kbRoot: USER_ROOT }));
+    const diskFull = fsWith({
+      writeText: () => {
+        throw new Error('ENOSPC: no space left on device');
+      }
+    });
+    const failing = new ConfigStore(dir, DEFAULTS, diskFull);
+    expect(() => failing.replace(mergeConfigPatch(failing.get(), { mcp: { autoStart: true } }))).toThrow(/ENOSPC/);
+    expect(failing.get().mcp.autoStart).toBe(false);
+    expect(failing.get().kbRoot).toBe(USER_ROOT);
+    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan });
+    expect(existsSync(`${file}.tmp`)).toBe(false);
+  });
+
+  it('替换文件失败：抛错、主文件保持原值、临时文件被清理', () => {
+    const renameBlocked = fsWith({
+      rename: () => {
+        throw new Error('EPERM: operation not permitted');
+      }
+    });
+    const failing = new ConfigStore(dir, DEFAULTS, renameBlocked);
+    expect(() => failing.replace(mergeConfigPatch(failing.get(), { kbRoot: USER_ROOT }))).toThrow(/EPERM/);
+    expect(failing.get().kbRoot).toBe(DEFAULTS.kbRoot);
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(`${file}.tmp`)).toBe(false);
+  });
+
+  it('未知键保留：本版本不认识的字段原样写回（含 mcp 内的未知子键）', () => {
+    // 新版本写入的字段，旧版本保存后不能丢（版本升降级都不丢设置）
+    writeMain({ kbRoot: USER_ROOT, futureFlag: 1, mcp: { port: 40000, futureMcp: 'keep' } });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { mediaLayout: 'flat' }));
+    const onDisk = readMain();
+    expect(onDisk['futureFlag']).toBe(1);
+    expect(onDisk['mcp']).toEqual({ futureMcp: 'keep', transport: 'stdio', port: 40000, autoStart: false });
+    expect(onDisk['mediaLayout']).toBe('flat');
+    expect(onDisk['kbRoot']).toBe(USER_ROOT);
+  });
+
+  it('主文件损坏回退备份后，再保存仍以备份内容为基底', () => {
+    writeMain('broken');
+    writeBackup({ kbRoot: USER_ROOT, futureFlag: 1 });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { mcp: { autoStart: true } }));
+    expect(readMain()).toEqual({
+      kbRoot: USER_ROOT,
+      futureFlag: 1,
+      mediaLayout: 'fixed',
+      mcp: { transport: 'stdio', port: 37321, autoStart: true },
+      siyuan: DEFAULTS.siyuan
+    });
+  });
+});
+
+describe('mergeConfigPatch', () => {
+  it('补丁未提供的字段沿用当前值', () => {
+    const current: AppConfig = {
+      ...DEFAULTS,
+      kbRoot: USER_ROOT,
+      mediaLayout: 'flat',
+      mcp: { transport: 'http', port: 40000, autoStart: true }
+    };
+    expect(mergeConfigPatch(current, {})).toEqual(current);
+  });
+
+  it('目录为空白字符串时不覆盖当前值；有值时去除两端空白', () => {
+    const current = mergeConfigPatch(DEFAULTS, { kbRoot: USER_ROOT });
+    expect(mergeConfigPatch(current, { kbRoot: '   ' }).kbRoot).toBe(USER_ROOT);
+    expect(mergeConfigPatch(current, { kbRoot: `  ${USER_ROOT}  ` }).kbRoot).toBe(USER_ROOT);
+  });
+
+  it('mcp 子项按字段合并，不影响其余子项', () => {
+    const current: AppConfig = { ...DEFAULTS, mcp: { transport: 'http', port: 40000, autoStart: true } };
+    expect(mergeConfigPatch(current, { mcp: { port: 40001 } }).mcp).toEqual({
+      transport: 'http',
+      port: 40001,
+      autoStart: true
+    });
+  });
+});
+
+describe('siyuan 段合并与规范化（设计 1.14：Token 省略=保持、空串=清除）', () => {
+  it('旧版本配置缺失 siyuan 段：补默认值且不动已有设置', () => {
+    writeMain({ kbRoot: USER_ROOT, mcp: { autoStart: true } });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+    expect(loaded.config.mcp.autoStart).toBe(true);
+    expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
+  });
+
+  it('token 省略=保持：改其他 siyuan 项后 Token 与地址不变', () => {
+    const current = mergeConfigPatch(DEFAULTS, { siyuan: { token: 'tok-1', baseUrl: 'http://nas:6806' } });
+    const next = mergeConfigPatch(current, { siyuan: { autoPush: true } });
+    expect(next.siyuan.token).toBe('tok-1');
+    expect(next.siyuan.baseUrl).toBe('http://nas:6806');
+    expect(next.siyuan.autoPush).toBe(true);
+  });
+
+  it('token 空串=清除', () => {
+    const current = mergeConfigPatch(DEFAULTS, { siyuan: { token: 'tok-1' } });
+    const next = mergeConfigPatch(current, { siyuan: { token: '' } });
+    expect(next.siyuan.token).toBe('');
+  });
+
+  it('token 两端空白被去除', () => {
+    const next = mergeConfigPatch(DEFAULTS, { siyuan: { token: '  tok  ' } });
+    expect(next.siyuan.token).toBe('tok');
+  });
+
+  it('thresholds 与 connection 子项按字段合并', () => {
+    const current = mergeConfigPatch(DEFAULTS, { siyuan: { thresholds: { batchDeleteCount: 5 } } });
+    expect(current.siyuan.thresholds).toEqual({ ...DEFAULTS.siyuan.thresholds, batchDeleteCount: 5 });
+    const next = mergeConfigPatch(current, { siyuan: { connection: { version: '3.9.0' } } });
+    expect(next.siyuan.connection).toEqual({ ...DEFAULTS.siyuan.connection, version: '3.9.0' });
+    expect(next.siyuan.thresholds.batchDeleteCount).toBe(5);
+  });
+
+  it('normalizeConfig：非法阈值回落默认值，合法值保留', () => {
+    const normalized = normalizeConfig(
+      { siyuan: { thresholds: { largeUpdateCount: -1, batchDeleteRatio: 1.5, batchDeleteCount: 20 } } },
+      DEFAULTS
+    );
+    expect(normalized.siyuan.thresholds.largeUpdateCount).toBe(DEFAULTS.siyuan.thresholds.largeUpdateCount);
+    expect(normalized.siyuan.thresholds.batchDeleteRatio).toBe(DEFAULTS.siyuan.thresholds.batchDeleteRatio);
+    expect(normalized.siyuan.thresholds.batchDeleteCount).toBe(20);
+  });
+
+  it('normalizeConfig：autoPush 只认 true，connection 字段做类型校验', () => {
+    const normalized = normalizeConfig(
+      { siyuan: { autoPush: 'yes', connection: { notebookCount: -3, testedFp: 123, readonly: true } } },
+      DEFAULTS
+    );
+    expect(normalized.siyuan.autoPush).toBe(false);
+    expect(normalized.siyuan.connection.notebookCount).toBe(0);
+    expect(normalized.siyuan.connection.testedFp).toBe('');
+    expect(normalized.siyuan.connection.readonly).toBe(true);
+  });
+
+  it('writeConfig 保留 siyuan 段内的未知子键（版本升降级不丢设置）', () => {
+    writeMain({ kbRoot: USER_ROOT, siyuan: { futureSiyuan: 'keep', thresholds: { futureThreshold: 1 } } });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { siyuan: { autoPush: true } }));
+    const onDisk = readMain();
+    const siyuan = onDisk['siyuan'] as Record<string, unknown>;
+    expect(siyuan['futureSiyuan']).toBe('keep');
+    expect(siyuan['thresholds']).toMatchObject({ futureThreshold: 1, batchDeleteCount: SIYUAN_BATCH_DELETE_COUNT });
+    expect(siyuan['autoPush']).toBe(true);
+  });
+});
+
+describe('toPublicConfig（渲染层配置视图，S7）', () => {
+  it('token 恒为空串：hasToken 如实反映是否已保存', () => {
+    const withoutToken = toPublicConfig(DEFAULTS);
+    expect(withoutToken.siyuan.token).toBe('');
+    expect(withoutToken.siyuan.hasToken).toBe(false);
+
+    const withToken = toPublicConfig(mergeConfigPatch(DEFAULTS, { siyuan: { token: 'secret-tok' } }));
+    expect(withToken.siyuan.token).toBe('');
+    expect(withToken.siyuan.hasToken).toBe(true);
+    // 真实 Token 不出现在视图的任何位置
+    expect(JSON.stringify(withToken)).not.toContain('secret-tok');
+  });
+
+  it('其余配置段原样透出', () => {
+    const config = mergeConfigPatch(DEFAULTS, { kbRoot: USER_ROOT, siyuan: { baseUrl: 'http://nas:6806' } });
+    const publicView = toPublicConfig(config);
+    expect(publicView.kbRoot).toBe(USER_ROOT);
+    expect(publicView.mediaLayout).toBe(config.mediaLayout);
+    expect(publicView.mcp).toEqual(config.mcp);
+    expect(publicView.siyuan.baseUrl).toBe('http://nas:6806');
+    expect(publicView.siyuan.thresholds).toEqual(config.siyuan.thresholds);
+    expect(publicView.siyuan.connection).toEqual(config.siyuan.connection);
+  });
+
+  it('connectionPassed：Token 已存且指纹匹配才为 true；只读或改动后为 false', () => {
+    // 未保存 Token → 未通过
+    expect(toPublicConfig(DEFAULTS).siyuan.connectionPassed).toBe(false);
+    // 有 Token 但从未测试 → 未通过
+    const untested = mergeConfigPatch(DEFAULTS, { siyuan: { baseUrl: 'http://nas:6806', token: 'tok' } });
+    expect(toPublicConfig(untested).siyuan.connectionPassed).toBe(false);
+    // 测试通过（指纹与当前「地址+Token」一致）→ 通过
+    const tested = mergeConfigPatch(untested, {
+      siyuan: { connection: { testedFp: siyuanTestedFp('http://nas:6806', 'tok') } }
+    });
+    expect(toPublicConfig(tested).siyuan.connectionPassed).toBe(true);
+    // 只读实例即使测试通过也视为未通过（P0-02）
+    const readonly = mergeConfigPatch(tested, { siyuan: { connection: { readonly: true } } });
+    expect(toPublicConfig(readonly).siyuan.connectionPassed).toBe(false);
+    // Token 一改即视为未测试（P0-03）
+    const changed = mergeConfigPatch(tested, { siyuan: { token: 'tok2' } });
+    expect(toPublicConfig(changed).siyuan.connectionPassed).toBe(false);
+  });
+});
+
+describe('应用数据目录身份（设置不随版本更新丢失的前提）', () => {
+  it('package.json 的 name 固定为 local-knowledge-base，且不设置 productName', () => {
+    // Electron 以 package.json 的 productName / name 决定用户数据目录（%APPDATA%/<name>），
+    // 配置文件就存在那里。改名等于换一个数据目录，旧设置会看起来「被更新清空」。
+    const pkg = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'package.json'), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    expect(pkg['name']).toBe('local-knowledge-base');
+    expect(pkg['productName']).toBeUndefined();
+  });
+});

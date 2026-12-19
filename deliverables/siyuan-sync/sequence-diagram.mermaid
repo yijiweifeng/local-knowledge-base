@@ -1,0 +1,127 @@
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant R as 渲染层（同步面板）
+    participant M as SiyuanSyncManager（主进程）
+    participant E as SiyuanSyncEngine（core）
+    participant P as SyncPlanner（纯函数）
+    participant C as SiyuanClient
+    participant K as SiyuanSyncStore（.kbmeta）
+    participant L as NoteService / MediaService
+    participant Y as 思源 v3.9.0
+
+    rect rgb(232, 245, 243)
+    Note over U,Y: A 推送：预检 → 预览确认 → 执行 → 结果
+    U->>R: 点击「推送到思源」
+    R->>M: siyuan:start(direction=push, mode=manual)
+    M->>M: 校验配置与连接状态，未配置则不发网络请求
+    M->>E: precheck(push)
+    E->>C: probeCapabilities()
+    C->>Y: version、lsNotebooks、SQL 探测、只读探测、时区偏移
+    Y-->>C: 版本、笔记本、能力
+    E->>K: load()，记录缺失则先按笔记 ID 找回身份再重建，并标记身份不可信
+    E->>L: listAll()
+    E->>P: noteFingerprint(每篇笔记及其媒体)
+    E->>C: sql(按已记录文档 ID 批量取 updated、标题、custom-kb 属性)
+    C->>Y: POST /api/query/sql，显式 LIMIT 分页取全
+    Y-->>C: 文档行
+    E->>C: sql(refs 表，本地有变化的文档被其他文档引用的内部块数)
+    Y-->>C: 每篇文档的引用数
+    E->>P: planSync(本地快照, 思源快照, 同步记录, 保护上下文)
+    P-->>E: SyncPlan，含 confirmReasons、deleteAllowed、batchDeleteProtected
+    alt 命中保护条件（首次、冲突、含删除、大规模、身份不可信、内部块被引用）
+        E-->>M: SyncRun(state=waiting-confirm)
+        M-->>R: 返回预览并推送 siyuan:progress
+        R->>U: 展示「将更新 N 篇、将删除思源中 M 篇」，去向未确认时另示去向选择
+        R->>U: 内部块被引用时提示「N 篇文档的内部块被其他文档引用，覆盖后这些块引用会失效」
+        U->>R: 选择去向笔记本，或点击「新建专用笔记本」
+        R->>M: siyuan:createNotebook(name)，仅用户点击新建时
+        U->>R: 确认同步 / 仍然删除 / 冲突取舍 / 继续覆盖 / 取消
+        R->>M: siyuan:confirm(runId, decision, targetNotebookId, overwriteWithRefs)
+        M->>E: resume(runId, decision)
+    else 常规小范围变更
+        E->>E: 自动继续，不停顿
+    end
+    loop 媒体：仅新增或内容有变化的文件
+        E->>C: uploadAsset(流式 multipart，带进度)
+        C->>Y: POST /api/asset/upload
+        Y-->>C: succFiles 的 path
+        E->>K: save()，逐文件落盘，可续跑
+    end
+    E->>C: ensureHistory(将覆盖或删除的文档)
+    C->>Y: POST /api/history/createDocHistory
+    E->>C: countHistory(确认快照已入历史索引)
+    loop 写入：逐篇
+        E->>K: save()，先落盘意图 creating / updating / deleting-remote
+        E->>C: createDocByParent 或 updateBlock（标题有变再 renameDocByID）或 removeDocByID
+        C->>Y: 单事务写入，文档 ID 不变
+        E->>C: setBlockAttrs(tags 与 custom-kb 身份、状态)
+        E->>K: save()，写回 syncedHash、syncedRemoteUpdated
+    end
+    E->>C: flushTransaction() 后 sql(回读 updated)
+    E->>K: save()，写入 lastRuns 与身份可信状态
+    E-->>M: SyncRun(state=completed)
+    M-->>R: siyuan:progress(结果)
+    R->>U: 展示结果，失败与冲突项可点击定位
+    end
+
+    rect rgb(255, 248, 235)
+    Note over U,Y: B 拉取：含删除确认与清单完整性保护
+    U->>R: 勾选笔记本，点击「开始拉取」
+    R->>M: siyuan:start(direction=pull, notebookIds)
+    M->>E: precheck(pull)
+    E->>C: lsNotebooks()，已关闭或未勾选的笔记本记为清单不完整
+    E->>C: sql(所选笔记本全部文档，分页取全)
+    E->>P: planSync(...)
+    P-->>E: SyncPlan，思源已删除的文档为 trash-local 且必须确认
+    E-->>M: SyncRun(state=waiting-confirm)，含删除必停
+    M-->>R: 预览「将把 N 篇笔记移入回收站」
+    U->>R: 确认同步 / 仍然删除 / 冲突取舍 / 取消
+    R->>M: siyuan:confirm(runId, decision)
+    M->>E: resume(runId, decision)
+    loop 新增或更新的文档
+        E->>C: exportMdContent(yfm=false, addTitle=false, refMode=2)
+        E->>P: 降级检测（数据库、画板、闪卡、块引用、嵌入块）
+        loop 文档引用的资源
+            E->>C: downloadFile(/data/assets/...)，流式下载
+        end
+        E->>L: create / update，保留思源时间，覆盖前旧版本存入回收站
+        E->>C: setBlockAttrs(custom-kb 身份与状态)
+        E->>K: save()
+    end
+    E->>C: sql(将移入回收站的文档 ID 在全部笔记本复查)
+    loop 复查确认已在思源删除的文档
+        E->>L: delete(noteId)，移入 .trash 可还原
+        E->>K: save()，写入 tombstones
+    end
+    E-->>M: SyncRun(state=completed)
+    end
+
+    rect rgb(244, 246, 249)
+    Note over U,Y: C 取消、中断与续跑
+    U->>R: 点击「取消同步」
+    R->>M: siyuan:cancel(runId)
+    M->>E: cancel(runId)
+    E->>C: abort()，中断进行中的请求
+    E->>K: save()，已完成项保留
+    E-->>M: SyncRun(state=cancelled，已完成 N/M)
+    Note over E,K: 应用退出或断网时运行记为 interrupted，意图已随每一步落盘
+    U->>R: 再次点击推送
+    R->>M: siyuan:start(direction=push)
+    M->>E: precheck(push) 后 resume
+    E->>C: 按已落盘的 docId 复核，documentIDConflict 视为已创建
+    E->>E: 仅重传未完成的笔记与媒体
+    end
+
+    rect rgb(243, 242, 250)
+    Note over L,Y: D 自动推送（默认关闭，只处理新增与更新）
+    L-->>M: VaultWatcher kb:changed（界面保存或 MCP 写入）
+    M->>M: 30 秒防抖，连续改动合并为一次
+    M->>E: precheck(push, mode=auto, allowDelete=false)
+    alt 命中保护条件（冲突、待删除、大规模、不可写、去向未确认、内部块被引用）
+        E-->>M: 不做任何写入，返回待处理原因
+        M-->>R: 常驻提示，如「1 篇删除待手动推送」「2 篇内部段落被引用，待手动推送确认」
+    else 常规变更
+        E->>E: 自动执行新增与更新
+    end
+    end

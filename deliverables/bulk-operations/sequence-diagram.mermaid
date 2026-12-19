@@ -1,0 +1,106 @@
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant R as 渲染层（ItemList/操作栏/对话框）
+    participant M as BulkManager（主进程）
+    participant B as BulkService / ExportService（core）
+    participant N as NoteService / StorageService（既有）
+    participant F as 文件系统（notes/ .trash/ 导出目录）
+
+    rect rgb(232, 245, 243)
+    Note over U,F: A 批量移入回收站（>20 条二次确认、进度、可取消）
+    U->>R: 开启「批量管理」→ 勾选/全选（当前视图）
+    U->>R: 点击「移入回收站」
+    alt 选中 > 20 条（BULK_BATCH_THRESHOLD）
+        R->>U: window.confirm「将移入回收站 N 条…可还原」
+    end
+    U->>R: 确认
+    R->>M: bulk:start { operation: trash, ids }
+    M-->>R: { runId, total }（立即返回）
+    loop 串行逐条（每条之间检查取消）
+        M->>B: trash(ids, ctx{ signal })
+        B->>N: NoteService.delete(id)
+        N->>F: rename notes/<id>.md → .trash/<id>.md；索引剔除
+        N-->>B: 成功或中文错误（计入 issues，不中断）
+        B-->>M: 逐条进度
+        M-->>R: bulk:progress { running, n/N }
+    end
+    M-->>R: bulk:progress { completed, result「已移入 N 条」+ 失败清单 }
+    R->>R: refreshNotes（watcher 已实时刷新，主动再刷一次）；清空选择
+    end
+
+    rect rgb(255, 248, 235)
+    Note over U,F: B 批量打标签（乐观锁冲突计入失败；P1-03 预览）
+    U->>R: 选中 → 「添加标签」/「移除标签」→ 对话框（现有标签多选 + 新建输入）
+    R->>U: 预览「将为 N 篇添加标签 x，其中 M 篇已有将被跳过」（P1-03）
+    U->>R: 开始
+    R->>M: bulk:start { operation: tag, ids, tags, tagMode }
+    loop 串行逐篇
+        B->>N: readWithMtime(id) 取最新内容与 mtime
+        alt 该篇零变化（已有/不存在）
+            B->>B: 计入跳过
+        else 有变化
+            B->>N: update(id, patch, mtimeMs)
+            alt mtime 冲突（并发修改）
+                N-->>B: ConflictError → 计入失败，不中断
+            else 成功
+                N->>F: 原子写回 + 索引重建
+            end
+        end
+        B-->>M: 进度
+    end
+    M-->>R: 终态 result：成功/跳过/失败计数 + 逐条原因
+    end
+
+    rect rgb(244, 246, 249)
+    Note over U,F: C 批量导出（媒体复制与引用改写、进度、可取消）
+    U->>R: 选中 → 「导出」→ 面板：目录选择（dialog:chooseDir，会话记住上次目录）+「包含关联媒体」默认开
+    U->>R: 开始导出
+    R->>M: bulk:start { operation: export, ids, dir, includeMedia }
+    M-->>R: { runId, total }
+    loop 串行逐篇（每条之间检查取消）
+        B->>B: ExportNaming 规划文件名（非法字符/空标题回退 id/同名序号）
+        opt includeMedia 开启
+            B->>F: 提取 media/… 引用 → copyFile 到 <导出目录>/media/…（缺失引用保留并记录）
+            B->>B: 正文引用归一为 media/…（外部引用不处理）
+        end
+        B->>F: SafeFs.atomicWrite <导出目录>/<标题>.md（front-matter 经 codec 往返）
+        B-->>M: 进度（成功/失败逐条容错）
+        M-->>R: bulk:progress { running, n/N }
+    end
+    M-->>R: 终态 result：成功 X · 失败 Y（逐条原因）· 输出目录 · 媒体计数
+    R->>U: 结果面板：[打开目录]（bulk:reveal → shell.openPath）[完成]
+    end
+
+    rect rgb(243, 242, 250)
+    Note over U,F: D 回收站批量还原 与 清空回收站（两入口语义一致）
+    U->>R: 回收站视图开启批量管理 → 勾选 → 「还原所选」
+    R->>M: bulk:start { operation: restore, ids }
+    loop 串行逐条
+        B->>N: NoteService.restore(id)
+        alt 活跃区同 id 笔记已存在
+            N-->>B: ValidationError → 跳过并报告（不覆盖）
+        else 成功
+            N->>F: rename .trash/<id>.md → notes/<id>.md；索引重建
+        end
+    end
+    M-->>R: 终态 result（还原 N · 跳过 M 含原因）
+    U->>R: 点击「清空回收站…」（设置面板入口同语义）
+    R->>M: bulk:trashCounts
+    M-->>R: { noteCount, mediaCount }
+    R->>U: confirm「N 条笔记、M 个媒体文件，永久删除不可恢复」
+    U->>R: 确认
+    R->>N: 既有 storage:emptyTrash（永久删除 .trash/ 内容，保留目录结构）
+    N->>F: 删除全部文件；保留 .trash/ 与 .trash/media/ 目录
+    R->>R: refreshNotes；watcher 实时刷新
+    end
+
+    rect rgb(238, 238, 238)
+    Note over U,M: E 取消（任何批量任务，>20 条要求可取消）
+    U->>R: 进度旁点击「取消」
+    R->>M: bulk:cancel { runId }
+    M->>M: AbortController.abort()
+    M->>B: 进行中条目完成后不再开始下一条
+    B-->>M: 已完成部分计数
+    M-->>R: bulk:progress { cancelled, result「已处理 n/N，已完成部分保留」}
+    end

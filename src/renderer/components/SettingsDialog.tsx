@@ -1,0 +1,559 @@
+/**
+ * 设置弹窗：知识库根目录 / 媒体布局 / 思源笔记同步 / MCP 配置（传输方式、端口、自启）与启停控制。
+ * 变更即持久化；kbRoot 或媒体布局变更会触发主进程重建核心服务。
+ * 思源段（0.6.0）：地址、Token（掩码、不回显、可清除）、测试连接、自动推送开关与保护阈值。
+ */
+import { useCallback, useEffect, useState } from 'react';
+import type { SiyuanConfigPatch } from '../../shared/ipc';
+import type {
+  MediaLayout,
+  McpConfig,
+  McpStatus,
+  McpTransport,
+  SiyuanConnectionResult,
+  StorageReport
+} from '../../shared/types';
+import { kb } from '../api/kb';
+import { refreshNotes, run, store, useApp } from '../state/store';
+
+/** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
+const ORPHAN_PREVIEW_LIMIT = 50;
+
+export function SettingsDialog(): JSX.Element {
+  const open = useApp((s) => s.settingsOpen);
+  const config = useApp((s) => s.config);
+  const mcpStatus = useApp((s) => s.mcpStatus);
+  const [portText, setPortText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [storageReport, setStorageReport] = useState<StorageReport | null>(null);
+  // ---- 思源同步段 ----
+  const [urlText, setUrlText] = useState('');
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [tokenText, setTokenText] = useState(''); // 永不预填真实 Token（渲染层拿不到）
+  const [showToken, setShowToken] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [connResult, setConnResult] = useState<SiyuanConnectionResult | null>(null);
+  const [largeUpdateText, setLargeUpdateText] = useState('');
+  const [largeCreateText, setLargeCreateText] = useState('');
+  const [batchDeleteCountText, setBatchDeleteCountText] = useState('');
+  const [batchDeleteRatioText, setBatchDeleteRatioText] = useState('');
+  const [thresholdError, setThresholdError] = useState<string | null>(null);
+
+  /** 读取存储体检报告并刷新面板 */
+  const loadStorageReport = useCallback(async (): Promise<void> => {
+    const report = await kb.storageInspect();
+    setStorageReport(report);
+  }, []);
+
+  // 存储体检防抖（毫秒）：合并短时间内的多次变更事件
+  const REPORT_DEBOUNCE_MS = 400;
+
+  useEffect(() => {
+    if (!open || !config) return;
+    setPortText(String(config.mcp.port));
+    // 思源段文本跟随配置（tokenText 永不回填：真实 Token 不进渲染层）
+    setUrlText(config.siyuan.baseUrl);
+    setUrlError(null);
+    setLargeUpdateText(String(config.siyuan.thresholds.largeUpdateCount));
+    setLargeCreateText(String(config.siyuan.thresholds.largeCreateCount));
+    setBatchDeleteCountText(String(config.siyuan.thresholds.batchDeleteCount));
+    setBatchDeleteRatioText(String(config.siyuan.thresholds.batchDeleteRatio));
+    setThresholdError(null);
+    void run(async () => {
+      const status = await kb.mcpStatus();
+      store.set({ mcpStatus: status });
+      await loadStorageReport();
+    });
+    // 笔记/回收站增删（含 MCP 等外部进程写入）后体检数据实时跟随，无需重开设置
+    let timer: number | null = null;
+    const unsubscribe = kb.onKbChanged(() => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        void run(loadStorageReport);
+      }, REPORT_DEBOUNCE_MS);
+    });
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [open, config, loadStorageReport]);
+
+  const close = useCallback((): void => {
+    store.set({ settingsOpen: false });
+  }, []);
+
+  if (!open || !config) {
+    return <></>;
+  }
+
+  /** 提交配置补丁并刷新本地状态（知识库目录/布局变更后同步刷新列表与存储体检） */
+  const applyPatch = useCallback(async (patch: Parameters<typeof kb.setConfig>[0], reloadList = false): Promise<void> => {
+    setBusy(true);
+    try {
+      const next = await kb.setConfig(patch);
+      store.set({ config: next });
+      if (reloadList) {
+        await refreshNotes();
+        store.set({ selected: null, selectedId: null, editing: false });
+        await loadStorageReport();
+      }
+    } catch (err) {
+      store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
+    } finally {
+      setBusy(false);
+    }
+  }, [loadStorageReport]);
+
+  /** 选择知识库根目录 */
+  const chooseRoot = useCallback(async (): Promise<void> => {
+    const dir = await kb.chooseDir();
+    if (dir) {
+      await applyPatch({ kbRoot: dir }, true);
+    }
+  }, [applyPatch]);
+
+  /** 切换媒体布局 */
+  const changeLayout = useCallback((layout: MediaLayout): void => {
+    void run(async () => { await applyPatch({ mediaLayout: layout }, true); });
+  }, [applyPatch]);
+
+  /** 更新 MCP 配置（端口非法时提示） */
+  const changeMcp = useCallback((patch: Partial<McpConfig>): void => {
+    void run(async () => { await applyPatch({ mcp: patch }); });
+  }, [applyPatch]);
+
+  /** 更新思源配置（校验失败的原因来自主进程，均为中文，落状态栏） */
+  const changeSiyuan = useCallback((patch: SiyuanConfigPatch): void => {
+    void run(async () => { await applyPatch({ siyuan: patch }); });
+  }, [applyPatch]);
+
+  /** 地址提交（失焦/回车）：非 http/https 即时提示、不落盘 */
+  const commitUrl = useCallback((): void => {
+    const text = urlText.trim();
+    if (text !== '' && !/^https?:\/\/\S+$/i.test(text)) {
+      setUrlError('思源地址必须以 http:// 或 https:// 开头');
+      return;
+    }
+    setUrlError(null);
+    if (text !== config?.siyuan.baseUrl) {
+      changeSiyuan({ baseUrl: text });
+    }
+  }, [urlText, config?.siyuan.baseUrl, changeSiyuan]);
+
+  /** Token 提交（失焦/回车）：提交后立即清空输入框（不回显） */
+  const commitToken = useCallback((): void => {
+    const text = tokenText.trim();
+    if (text === '') return; // 空输入不触发「清除」语义：清除走单独按钮
+    setTokenText('');
+    setShowToken(false);
+    changeSiyuan({ token: text });
+  }, [tokenText, changeSiyuan]);
+
+  /** 清除已保存的 Token（空串=清除，设计 1.14） */
+  const clearToken = useCallback((): void => {
+    setTokenText('');
+    setShowToken(false);
+    changeSiyuan({ token: '' });
+  }, [changeSiyuan]);
+
+  /** 测试连接：结果展示 + 重取配置（testedFp/只读变化影响 connectionPassed 与自动推送开关） */
+  const testConnection = useCallback(async (): Promise<void> => {
+    setTesting(true);
+    try {
+      const result = await kb.siyuanTestConnection();
+      setConnResult(result);
+      const next = await kb.getConfig();
+      store.set({ config: next });
+    } catch (err) {
+      store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
+    } finally {
+      setTesting(false);
+    }
+  }, []);
+
+  /** 阈值提交：单字段即时校验（正整数 / 比例 0–1），非法即提示且不落盘 */
+  const commitThreshold = useCallback(
+    (field: 'largeUpdateCount' | 'largeCreateCount' | 'batchDeleteCount' | 'batchDeleteRatio', text: string): void => {
+      const label =
+        field === 'batchDeleteRatio'
+          ? '批量删除比例'
+          : field === 'batchDeleteCount'
+            ? '批量删除阈值'
+            : field === 'largeUpdateCount'
+              ? '大规模更新阈值'
+              : '大规模新增阈值';
+      const n = Number(text);
+      const valid =
+        field === 'batchDeleteRatio' ? Number.isFinite(n) && n > 0 && n <= 1 : Number.isInteger(n) && n > 0;
+      if (!valid) {
+        setThresholdError(field === 'batchDeleteRatio' ? '批量删除比例需在 0 到 1 之间' : `${label}需为正整数`);
+        return;
+      }
+      setThresholdError(null);
+      changeSiyuan({ thresholds: { [field]: n } });
+    },
+    [changeSiyuan]
+  );
+
+  /** 端口提交（失焦/回车时） */
+  const commitPort = useCallback((): void => {
+    const n = Number(portText);
+    if (!Number.isInteger(n) || n <= 0 || n > 65535) {
+      store.set({ statusMessage: { kind: 'error', text: '端口需为 1-65535 的整数' } });
+      setPortText(String(config.mcp.port));
+      return;
+    }
+    if (n !== config.mcp.port) {
+      changeMcp({ port: n });
+    }
+  }, [portText, config.mcp.port, changeMcp]);
+
+  /** 启动/停止 MCP */
+  const toggleMcp = useCallback(async (): Promise<void> => {
+    const running = mcpStatus?.running === true;
+    setBusy(true);
+    try {
+      const status: McpStatus = running ? await kb.mcpStop() : await kb.mcpStart();
+      store.set({ mcpStatus: status });
+    } catch (err) {
+      store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
+      const status = await kb.mcpStatus().catch(() => mcpStatus);
+      if (status) store.set({ mcpStatus: status });
+    } finally {
+      setBusy(false);
+    }
+  }, [mcpStatus]);
+
+  /** 清理孤儿媒体（未被引用的媒体移入 .trash/media/，确认后执行；可移回恢复） */
+  const cleanOrphans = useCallback(async (): Promise<void> => {
+    const count = storageReport?.orphans.length ?? 0;
+    if (count === 0) {
+      store.set({ statusMessage: { kind: 'info', text: '没有需要清理的孤儿媒体' } });
+      return;
+    }
+    if (
+      !window.confirm(
+        `将 ${count} 个未被引用的媒体文件移入回收站（.trash/media/）？如需恢复，把文件移回 media/ 下的原位置即可。`
+      )
+    ) {
+      return;
+    }
+    const result = await kb.cleanOrphanMedia();
+    store.set({ statusMessage: { kind: 'info', text: `已移入回收站 ${result.moved} 个孤儿媒体` } });
+    await loadStorageReport();
+  }, [storageReport, loadStorageReport]);
+
+  /** 清空回收站（永久删除 .trash/ 内的笔记与已清理媒体，确认弹窗） */
+  const emptyTrash = useCallback(async (): Promise<void> => {
+    if (!window.confirm('确认清空回收站？其中的笔记与已清理的媒体将被永久删除，不可恢复。')) return;
+    await kb.emptyTrash();
+    store.set({ statusMessage: { kind: 'info', text: '回收站已清空' } });
+    await loadStorageReport();
+  }, [loadStorageReport]);
+
+  const transport: McpTransport = config.mcp.transport;
+  const running = mcpStatus?.running === true;
+
+  /** 字节数 → 可读单位（B/KB/MB） */
+  const formatBytes = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  };
+
+  return (
+    <div className="modal-mask" onClick={close}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">设置</div>
+
+        <div className="form-row">
+          <label className="form-label">知识库根目录</label>
+          <div className="form-inline">
+            <input className="editor-input" value={config.kbRoot} readOnly />
+            <button className="btn" disabled={busy} onClick={() => void run(chooseRoot)}>更换…</button>
+          </div>
+          <div className="form-hint">笔记存于 notes/，媒体存于 media/；更换后列表自动刷新。</div>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">媒体目录布局</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="media-layout"
+                checked={config.mediaLayout === 'fixed'}
+                onChange={() => changeLayout('fixed')}
+                disabled={busy}
+              />
+              固定结构（media/images + media/videos）
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="media-layout"
+                checked={config.mediaLayout === 'flat'}
+                onChange={() => changeLayout('flat')}
+                disabled={busy}
+              />
+              平铺（media/）
+            </label>
+          </div>
+        </div>
+
+        <div className="settings-divider" />
+        <div className="sidebar-title">思源笔记同步</div>
+
+        <div className="form-row">
+          <label className="form-label">思源地址</label>
+          <input
+            className="editor-input"
+            value={urlText}
+            placeholder="http://127.0.0.1:6806"
+            onChange={(e) => setUrlText(e.target.value)}
+            onBlur={commitUrl}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitUrl(); }}
+            disabled={busy}
+          />
+          {urlError !== null && <div className="form-hint form-hint-error">{urlError}</div>}
+          <div className="form-hint">思源内核的访问地址；变更即保存，重启后仍然有效。</div>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">API Token</label>
+          <div className="form-inline">
+            <input
+              className="editor-input"
+              type={showToken ? 'text' : 'password'}
+              value={tokenText}
+              placeholder={config.siyuan.hasToken ? '已保存（不回显）· 输入新值可替换' : '未填写'}
+              onChange={(e) => setTokenText(e.target.value)}
+              onBlur={commitToken}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitToken(); }}
+              disabled={busy}
+            />
+            <button className="btn btn-sm" onClick={() => setShowToken((v) => !v)} disabled={busy}>
+              {showToken ? '隐藏' : '显示'}
+            </button>
+            <button className="btn btn-sm" onClick={clearToken} disabled={busy || !config.siyuan.hasToken}>
+              清除
+            </button>
+          </div>
+          <div className="form-hint">在思源「设置 → 鉴权」中查看 API token（旧版本在「设置 → 关于」）；Token 只保存在本机主进程，界面永不回显。</div>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">连接状态</label>
+          <div className="form-inline">
+            <button
+              className="btn"
+              onClick={() => void run(testConnection)}
+              disabled={busy || testing || config.siyuan.baseUrl.trim() === '' || !config.siyuan.hasToken}
+            >
+              {testing ? '测试中…' : '测试连接'}
+            </button>
+            <span className={`mcp-dot ${config.siyuan.connectionPassed ? 'on' : 'off'}`} />
+            <span>
+              {config.siyuan.baseUrl.trim() === '' || !config.siyuan.hasToken
+                ? '未配置思源地址与 Token'
+                : config.siyuan.connectionPassed
+                  ? `已通过${config.siyuan.connection.version !== '' ? `（v${config.siyuan.connection.version} · ${config.siyuan.connection.notebookCount} 个笔记本）` : ''}`
+                  : '未通过（同步与自动推送不可用）'}
+            </span>
+          </div>
+          {connResult !== null && (
+            <div className={connResult.ok ? 'form-hint' : 'form-hint form-hint-error'}>{connResult.message}</div>
+          )}
+          {connResult !== null && connResult.ok && connResult.timezoneNote !== undefined && (
+            <div className="form-hint">{connResult.timezoneNote}</div>
+          )}
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">自动推送</label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={config.siyuan.autoPush}
+              onChange={(e) => changeSiyuan({ autoPush: e.target.checked })}
+              disabled={busy || !config.siyuan.connectionPassed}
+            />
+            本地改动后 30 秒自动推送到思源（连续改动合并为一次推送）
+          </label>
+          {!config.siyuan.connectionPassed && (
+            <div className="form-hint">需先完成「测试连接」才能开启（只读实例与版本过低的实例同样视为未通过）。</div>
+          )}
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">保护阈值</label>
+          <div className="form-inline">
+            <span>大规模更新</span>
+            <input
+              className="editor-input editor-input-short"
+              value={largeUpdateText}
+              onChange={(e) => setLargeUpdateText(e.target.value)}
+              onBlur={() => commitThreshold('largeUpdateCount', largeUpdateText)}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitThreshold('largeUpdateCount', largeUpdateText); }}
+              disabled={busy}
+            />
+            <span>篇 ·</span>
+            <span>大规模新增</span>
+            <input
+              className="editor-input editor-input-short"
+              value={largeCreateText}
+              onChange={(e) => setLargeCreateText(e.target.value)}
+              onBlur={() => commitThreshold('largeCreateCount', largeCreateText)}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitThreshold('largeCreateCount', largeCreateText); }}
+              disabled={busy}
+            />
+            <span>篇</span>
+          </div>
+          <div className="form-inline">
+            <span>批量删除</span>
+            <input
+              className="editor-input editor-input-short"
+              value={batchDeleteCountText}
+              onChange={(e) => setBatchDeleteCountText(e.target.value)}
+              onBlur={() => commitThreshold('batchDeleteCount', batchDeleteCountText)}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitThreshold('batchDeleteCount', batchDeleteCountText); }}
+              disabled={busy}
+            />
+            <span>篇以上，或超过已同步篇数的</span>
+            <input
+              className="editor-input editor-input-short"
+              value={batchDeleteRatioText}
+              onChange={(e) => setBatchDeleteRatioText(e.target.value)}
+              onBlur={() => commitThreshold('batchDeleteRatio', batchDeleteRatioText)}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitThreshold('batchDeleteRatio', batchDeleteRatioText); }}
+              disabled={busy}
+            />
+          </div>
+          {thresholdError !== null && <div className="form-hint form-hint-error">{thresholdError}</div>}
+          <div className="form-hint">单次变更达到阈值会停下等待手动确认；批量删除达到阈值时默认不删除。</div>
+        </div>
+
+        <div className="settings-divider" />
+        <div className="sidebar-title">MCP 服务（供 AI 客户端读写本知识库）</div>
+
+        <div className="form-row">
+          <label className="form-label">传输方式</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="mcp-transport"
+                checked={transport === 'stdio'}
+                onChange={() => changeMcp({ transport: 'stdio' })}
+                disabled={busy || running}
+              />
+              stdio
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="mcp-transport"
+                checked={transport === 'http'}
+                onChange={() => changeMcp({ transport: 'http' })}
+                disabled={busy || running}
+              />
+              Streamable HTTP
+            </label>
+          </div>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">HTTP 端口</label>
+          <input
+            className="editor-input editor-input-short"
+            value={portText}
+            onChange={(e) => setPortText(e.target.value)}
+            onBlur={commitPort}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitPort(); }}
+            disabled={busy || running || transport !== 'http'}
+          />
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">启动时自动运行</label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={config.mcp.autoStart}
+              onChange={(e) => changeMcp({ autoStart: e.target.checked })}
+              disabled={busy}
+            />
+            应用启动时自动拉起 MCP 进程
+          </label>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">状态</label>
+          <div className="form-inline">
+            <span className={`mcp-dot ${running ? 'on' : 'off'}`} />
+            <span>{running ? `运行中（${transport}${transport === 'http' ? ` :${config.mcp.port}` : ''}）` : '未运行'}</span>
+            <button className="btn" disabled={busy} onClick={() => void run(toggleMcp)}>
+              {running ? '停止' : '启动'}
+            </button>
+          </div>
+          {mcpStatus?.detail && <div className="form-hint form-hint-error">{mcpStatus.detail}</div>}
+        </div>
+
+        <div className="settings-divider" />
+        <div className="sidebar-title">存储体检</div>
+
+        <div className="form-row">
+          <label className="form-label">目录占用</label>
+          <div className="form-inline">
+            <span>笔记 {formatBytes(storageReport?.dirSizes.notes ?? 0)}</span>
+            <span>媒体 {formatBytes(storageReport?.dirSizes.media ?? 0)}</span>
+            <span>回收站 {formatBytes(storageReport?.dirSizes.trash ?? 0)}</span>
+            <span>总计 {formatBytes(storageReport?.totalBytes ?? 0)}</span>
+          </div>
+          <div className="form-hint">笔记 {storageReport?.noteCount ?? 0} 条 · 回收站 {storageReport?.trashCount ?? 0} 条</div>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">孤儿媒体（未被引用）</label>
+          <div className="form-inline">
+            <span>
+              {storageReport?.orphans.length ?? 0} 个 · 合计{' '}
+              {formatBytes(storageReport?.orphans.reduce((sum, o) => sum + o.size, 0) ?? 0)}
+            </span>
+            <button className="btn" onClick={() => void run(cleanOrphans)}>清理…</button>
+            <button className="btn btn-danger" onClick={() => void run(emptyTrash)}>清空回收站…</button>
+          </div>
+          {storageReport?.orphans.length === 0 && <div className="form-hint">无孤儿媒体</div>}
+          {storageReport?.orphans.slice(0, ORPHAN_PREVIEW_LIMIT).map((o) => (
+            <div className="form-hint" key={o.relPath}>
+              {o.relPath} · {formatBytes(o.size)}
+            </div>
+          ))}
+          {storageReport && storageReport.orphans.length > ORPHAN_PREVIEW_LIMIT && (
+            <div className="form-hint">
+              仅显示前 {ORPHAN_PREVIEW_LIMIT} 个，共 {storageReport.orphans.length} 个
+            </div>
+          )}
+          <div className="form-hint">清理仅移入回收站 .trash/media/，可移回恢复；清空回收站为永久删除。</div>
+        </div>
+
+        <div className="form-row">
+          <label className="form-label">客户端接入示例</label>
+          <pre className="code-block">{`// stdio：MCP 客户端配置
+{
+  "command": "node",
+  "args": ["<安装目录>/resources/mcp/bin.js", "--root", ${JSON.stringify(config.kbRoot)}]
+}
+
+// http：浏览器/客户端直连
+http://127.0.0.1:${config.mcp.port}/mcp`}</pre>
+        </div>
+
+        <div className="modal-actions">
+          <button className="btn btn-primary" onClick={close}>关闭</button>
+        </div>
+      </div>
+    </div>
+  );
+}

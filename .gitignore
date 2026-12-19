@@ -1,0 +1,16 @@
+# 依赖与构建产物
+node_modules/
+out/
+dist-mcp/
+release/
+
+# 本地运行时数据（知识库与索引均在代码目录之外）
+.kbmeta/
+*.log
+
+# 编辑器/系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

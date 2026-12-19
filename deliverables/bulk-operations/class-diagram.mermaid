@@ -1,0 +1,140 @@
+classDiagram
+    direction LR
+
+    class BulkOperation {
+        <<enumeration>>
+        trash 移入回收站
+        tag 打标签
+        restore 还原
+        export 导出
+    }
+    class BulkIssue {
+        <<data>>
+        +string id
+        +string title 可空
+        +string message 简体中文原因
+    }
+    class BulkResult {
+        <<data>>
+        +BulkOperation operation
+        +number successCount
+        +number skipCount
+        +number failCount
+        +BulkIssue[] issues
+        +string exportDir 仅导出
+        +number mediaCopied 仅导出
+        +number mediaMissingNotes 仅导出
+    }
+    class BulkProgress {
+        <<data>>
+        +string runId
+        +BulkOperation operation
+        +string state running/completed/cancelled/failed
+        +number current
+        +number total
+        +number successCount
+        +number skipCount
+        +number failCount
+        +string currentItem 可空
+        +string message 可空
+        +BulkResult result 终态附带
+    }
+    class BulkRunContext {
+        <<data>>
+        +AbortSignal signal
+        +onItemDone(done, total, currentItem) 回调
+    }
+    class BulkOutcome {
+        <<data>>
+        +number successCount
+        +number skipCount
+        +number failCount
+        +BulkIssue[] issues
+        +boolean cancelled
+        +number doneCount
+    }
+    class BulkStartPayload {
+        <<data>>
+        +BulkOperation operation
+        +string[] ids
+        +string[] tags 仅打标
+        +string tagMode add/remove 仅打标
+        +string dir 仅导出
+        +boolean includeMedia 仅导出
+    }
+    class BulkStartResult {
+        <<data>>
+        +string runId
+        +number total
+    }
+    class BulkTrashCounts {
+        <<data>>
+        +number noteCount
+        +number mediaCount
+    }
+    class DialogChooseDirOptions {
+        <<data>>
+        +string title 可空 缺省为现有文案
+        +string defaultPath 可空
+    }
+    class BulkService {
+        -VaultService vault
+        -NoteService notes
+        +trash(ids, ctx) Promise~BulkOutcome~
+        +tag(ids, tags, mode, ctx) Promise~BulkOutcome~
+        +restore(ids, ctx) Promise~BulkOutcome~
+        +trashCounts() Promise~BulkTrashCounts~
+        -runSerial(ids, ctx, step) Promise~BulkOutcome~
+    }
+    class ExportNaming {
+        <<utility>>
+        +sanitizeFileStem(title, id) string
+        +uniqueFileName(stem, taken) string
+        +extractMediaRefs(body) string[]
+        +rewriteMediaRefs(body, includeMedia) string
+    }
+    class ExportService {
+        -VaultService vault
+        -SafeFs safeFs
+        -FrontmatterCodec codec
+        +exportNotes(ids, opts, ctx) Promise~ExportOutcome~
+        -exportOne(note, opts, taken, ctx) Promise~单篇结果~
+    }
+    class BulkManager {
+        -BulkService bulk
+        -ExportService exporter
+        -function pushProgress
+        -current 运行中任务或空
+        +start(payload) Promise~BulkStartResult~
+        +cancel(runId) Promise~void~
+        +trashCounts() Promise~BulkTrashCounts~
+        +dispose() void
+        -run(payload, runId, abort) Promise~void~
+    }
+    class RendererBulkState {
+        <<data>>
+        +boolean bulkMode
+        +string[] bulkSelectedIds
+        +BulkProgress bulkProgress 运行中
+        +BulkResult bulkResult 终态快照
+        +boolean exportDialogOpen
+        +string tagDialogMode null/add/remove
+        +string exportLastDir P1-02 会话内
+    }
+
+    BulkManager --> BulkService : 串行执行 trash/tag/restore
+    BulkManager --> ExportService : 串行执行 export
+    BulkManager ..> BulkProgress : 经注入的 pushProgress 回调推送
+    BulkManager ..> BulkStartPayload : 校验并产出 BulkStartResult
+    BulkService --> NoteService既有 : 复用 delete/restore/readWithMtime/update
+    BulkService --> VaultService既有 : trashCounts 目录计数
+    BulkService ..> BulkRunContext : 每条之间检查取消
+    BulkService ..> BulkOutcome : 产出
+    ExportService --> VaultService既有 : resolveSafe 媒体绝对路径
+    ExportService --> SafeFs既有 : atomicWrite 导出文件
+    ExportService --> FrontmatterCodec既有 : front-matter 往返
+    ExportService ..> ExportNaming : 命名/提取/改写
+    ExportService ..> BulkRunContext : 每条之间检查取消
+    RendererBulkState ..> BulkManager : 经 IPC bulk:start/cancel 驱动
+    RendererBulkState ..> BulkProgress : 订阅 bulk:progress 呈现
+    NoteService既有 --> VaultService既有 : 路径与目录约定

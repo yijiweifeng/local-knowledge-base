@@ -1,0 +1,1328 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>/**
+ * 全局样式：深色主题、三栏布局、弹窗与 Markdown 排版。
+ * 仅使用系统字体，零外部资源（离线可用）。
+ */
+
+:root {
+  --bg: #1e1f24;
+  --bg-alt: #26272e;
+  --bg-hover: #2f313a;
+  --border: #3a3c46;
+  --text: #e8e9ed;
+  --text-dim: #9a9caa;
+  --accent: #4f8cff;
+  --accent-soft: rgba(79, 140, 255, 0.18);
+  --danger: #e5534b;
+  --ok: #3fb950;
+  --mark: #b58900;
+  --radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ---- 布局骨架 ---- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-brand {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---- 搜索栏 ---- */
+
+.search-bar {
+  position: relative;
+  flex: 1;
+  max-width: 520px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 7px 30px 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+}
+
+.search-input:focus {
+  border-color: var(--accent);
+}
+
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* ---- 按钮 ---- */
+
+.btn {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #3d7bf0;
+}
+
+.btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(229, 83, 75, 0.12);
+}
+
+/* ---- 侧栏 ---- */
+
+.sidebar {
+  width: 180px;
+  flex-shrink: 0;
+  padding: 12px;
+  background: var(--bg-alt);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.sidebar-section {
+  margin-bottom: 20px;
+}
+
+.sidebar-title {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.type-item,
+.tag-item {
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.type-item:hover,
+.tag-item:hover {
+  background: var(--bg-hover);
+}
+
+.type-item.active,
+.tag-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sidebar-empty {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+/* ---- 条目列表 ---- */
+
+.item-list {
+  width: 320px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.list-header {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+}
+
+.list-item {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.list-item:hover {
+  background: var(--bg-hover);
+}
+
+.list-item.active {
+  background: var(--accent-soft);
+}
+
+.list-item-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-item-snippet {
+  font-size: 12px;
+  color: var(--text-dim);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.list-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.list-item-time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.list-empty {
+  padding: 24px 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+mark {
+  background: var(--mark);
+  color: #111;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* ---- 徽标与标签 ---- */
+
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  vertical-align: middle;
+}
+
+.badge-note {
+  background: rgba(79, 140, 255, 0.2);
+  color: var(--accent);
+}
+
+.badge-link {
+  background: rgba(63, 185, 80, 0.2);
+  color: var(--ok);
+}
+
+.badge-video {
+  background: rgba(181, 137, 0, 0.25);
+  color: #e0b400;
+}
+
+.tag-chip {
+  display: inline-block;
+  padding: 0 8px;
+  margin-right: 4px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.tag-chip:hover {
+  color: var(--accent);
+}
+
+/* ---- 阅读/编辑区 ---- */
+
+.viewer {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 24px;
+  overflow-y: auto;
+}
+
+.viewer-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+}
+
+.viewer-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.viewer-title {
+  margin: 0;
+  font-size: 20px;
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.viewer-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.viewer-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 16px;
+  flex-wrap: wrap;
+}
+
+.viewer-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.viewer-link {
+  margin-bottom: 12px;
+  word-break: break-all;
+}
+
+.viewer-favicon {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-bottom: 8px;
+}
+
+/* ---- Markdown 排版 ---- */
+
+.markdown-body img {
+  max-width: 100%;
+  border-radius: var(--radius);
+}
+
+.markdown-body video {
+  max-width: 100%;
+  border-radius: var(--radius);
+}
+
+.markdown-body pre {
+  background: var(--bg-alt);
+  padding: 12px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+
+.markdown-body code {
+  background: var(--bg-alt);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+}
+
+.markdown-body blockquote {
+  margin: 8px 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-dim);
+}
+
+.markdown-body table {
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+}
+
+.markdown-body a {
+  color: var(--accent);
+}
+
+/* ---- 编辑器 ---- */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.editor-row-body {
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-label {
+  width: 180px;
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.editor-input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  color: var(--text);
+  outline: none;
+  font-size: 14px;
+}
+
+.editor-input:focus {
+  border-color: var(--accent);
+}
+
+.editor-input-short {
+  max-width: 120px;
+}
+
+.editor-textarea {
+  flex: 1;
+  min-height: 240px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  color: var(--text);
+  outline: none;
+  resize: none;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.editor-textarea:focus {
+  border-color: var(--accent);
+}
+
+.editor-textarea-short {
+  min-height: 64px;
+  flex: none;
+}
+
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.editor-hint-error {
+  color: var(--danger);
+}
+
+/* ---- 弹窗 ---- */
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal {
+  width: 480px;
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.modal-wide {
+  width: 620px;
+}
+
+.modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.form-row {
+  margin-bottom: 12px;
+}
+
+.form-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.form-inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.form-hint-error {
+  color: var(--danger);
+}
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radio-group label,
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.settings-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 16px 0;
+}
+
+.code-block {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+}
+
+/* ---- 状态栏 ---- */
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 12px;
+  background: var(--bg-alt);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.status-path {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-spacer {
+  flex: 1;
+}
+
+.status-msg-error {
+  color: var(--danger);
+}
+
+.status-msg-info {
+  color: var(--ok);
+}
+
+.mcp-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.mcp-dot.on {
+  background: var(--ok);
+}
+
+.mcp-dot.off {
+  background: var(--text-dim);
+}</style>
+<style>body{background:#fff;margin:0}.viewer{padding:16px 24px;max-width:860px}</style>
+</head><body><main class="viewer"><article class="viewer-body markdown-body"><blockquote>
+<p>来源：<a href="https://blog.csdn.net/qq_29527969/article/details/155644346">Spring Boot 接入 Redis 和消息队列 MQ - CSDN博客</a>（更新于 2025-12-06）</p>
+</blockquote>
+<h3><strong><strong><strong>目录</strong></strong></strong></h3>
+<ol>
+<li>
+<p><a href="#%E6%A6%82%E8%BF%B0">概述</a></p>
+</li>
+<li>
+<p><a href="#spring-boot%E6%8E%A5%E5%85%A5redis">Spring Boot 接入 Redis</a></p>
+<ul>
+<li><a href="#%E7%8E%AF%E5%A2%83%E5%87%86%E5%A4%87">环境准备</a></li>
+<li><a href="#%E4%BE%9D%E8%B5%96%E9%85%8D%E7%BD%AE">依赖配置</a></li>
+<li><a href="#%E8%BF%9E%E6%8E%A5%E9%85%8D%E7%BD%AE">连接配置</a></li>
+<li><a href="#%E5%BA%8F%E5%88%97%E5%8C%96%E9%85%8D%E7%BD%AE">序列化配置</a></li>
+<li><a href="#%E5%9F%BA%E6%9C%AC%E6%93%8D%E4%BD%9C">基本操作</a></li>
+<li><a href="#%E9%AB%98%E7%BA%A7%E5%BA%94%E7%94%A8">高级应用</a></li>
+</ul>
+</li>
+<li>
+<p><a href="#spring-boot%E6%8E%A5%E5%85%A5%E6%B6%88%E6%81%AF%E9%98%9F%E5%88%97">Spring Boot 接入消息队列</a></p>
+<ul>
+<li><a href="#rabbitmq%E9%9B%86%E6%88%90">RabbitMQ 集成</a></li>
+<li><a href="#kafka%E9%9B%86%E6%88%90">Kafka 集成</a></li>
+</ul>
+</li>
+<li>
+<p><a href="#%E6%9C%80%E4%BD%B3%E5%AE%9E%E8%B7%B5">最佳实践</a></p>
+</li>
+<li>
+<p><a href="#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98">常见问题</a></p>
+</li>
+</ol>
+<h3><strong><strong><strong>概述</strong></strong></strong></h3>
+<p>在现代 分布式系统 开发中，缓存和消息队列是提升系统性能和可靠性的关键技术。 Spring Boot 作为主流的 Java 开发框架，提供了简洁高效的方式来集成这些中间件。</p>
+<p>本教程将详细介绍如何在 Spring Boot 项目 中集成 Redis 和消息队列（RabbitMQ/Kafka），包括环境搭建、配置优化、代码实现和最佳实践。</p>
+<h3><strong><strong><strong>Spring Boot 接入 Redis</strong></strong></strong></h3>
+<h4><strong><strong><strong>环境准备</strong></strong></strong></h4>
+<h5><strong><strong><strong>安装 Redis 服务</strong></strong></strong></h5>
+<p>Redis 支持多平台部署，推荐使用 Docker 快速搭建：</p>
+<pre><code># 拉取Redis镜像
+docker pull redis:6.2.6
+# 启动Redis容器
+docker run -d -p 6379:6379 --name redis-demo redis --requirepass &quot;123456&quot;
+# 验证连接
+redis-cli -h localhost -p 6379 -a 123456
+ping  # 应返回 PONG</code></pre>
+<h5><strong><strong><strong>依赖配置</strong></strong></strong></h5>
+<p>在pom.xml中添加 Redis 核心依赖：</p>
+<pre><code>&lt;!-- Spring Boot Redis Starter --&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-data-redis&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;!-- 连接池依赖 (Lettuce默认) --&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.apache.commons&lt;/groupId&gt;
+    &lt;artifactId&gt;commons-pool2&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;!-- 测试依赖 --&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-test&lt;/artifactId&gt;
+    &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+<h5><strong><strong><strong>连接配置</strong></strong></strong></h5>
+<p>在application.yml中配置 Redis 连接信息：</p>
+<pre><code>spring:
+  redis:
+    # 基本连接信息
+    host: localhost
+    port: 6379
+    password: 123456
+    database: 0  # 选择第0个数据库
+    timeout: 5000ms  # 命令执行超时时间
+    
+    # Lettuce连接池配置
+    lettuce:
+      pool:
+        max-active: 8  # 最大连接数
+        max-idle: 8    # 最大空闲连接
+        min-idle: 2    # 最小空闲连接
+        max-wait: 1000ms  # 连接等待超时时间</code></pre>
+<h4><strong><strong><strong>序列化配置</strong></strong></strong></h4>
+<p>Spring Boot 默认使用 JDK 序列化，推荐自定义 JSON 序列化：</p>
+<pre><code>import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.StringRedisSerializer;
+@Configuration
+public class RedisConfig {
+    @Bean
+    public RedisTemplate&lt;String, Object&gt; redisTemplate(RedisConnectionFactory factory) {
+        RedisTemplate&lt;String, Object&gt; template = new RedisTemplate&lt;&gt;();
+        template.setConnectionFactory(factory);
+        
+        // 字符串序列化器（键名使用）
+        StringRedisSerializer stringSerializer = new StringRedisSerializer();
+        
+        // JSON序列化器（值使用）
+        GenericJackson2JsonRedisSerializer jsonSerializer = new GenericJackson2JsonRedisSerializer();
+        
+        // 配置序列化方式
+        template.setKeySerializer(stringSerializer);
+        template.setValueSerializer(jsonSerializer);
+        template.setHashKeySerializer(stringSerializer);
+        template.setHashValueSerializer(jsonSerializer);
+        
+        template.afterPropertiesSet();
+        return template;
+    }
+}</code></pre>
+<h4><strong><strong><strong>基本操作</strong></strong></strong></h4>
+<h5><strong><strong><strong>String 类型操作</strong></strong></strong></h5>
+<pre><code>import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.RedisTemplate;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+@SpringBootTest
+public class RedisStringTest {
+    @Autowired
+    private RedisTemplate&lt;String, Object&gt; redisTemplate;
+    @Test
+    public void testStringOperations() {
+        // 1. 存入键值对（无过期时间）
+        redisTemplate.opsForValue().set(&quot;user:name&quot;, &quot;张三&quot;);
+        
+        // 2. 存入键值对（设置1小时过期）
+        redisTemplate.opsForValue().set(&quot;user:age&quot;, 25, 1, TimeUnit.HOURS);
+        
+        // 3. 获取值
+        String name = (String) redisTemplate.opsForValue().get(&quot;user:name&quot;);
+        Integer age = (Integer) redisTemplate.opsForValue().get(&quot;user:age&quot;);
+        System.out.println(&quot;姓名：&quot; + name + &quot;，年龄：&quot; + age);
+        
+        // 4. 自增操作（计数器场景）
+        redisTemplate.opsForValue().increment(&quot;article:view:1001&quot;, 1);
+        Long viewCount = (Long) redisTemplate.opsForValue().get(&quot;article:view:1001&quot;);
+        System.out.println(&quot;文章1001阅读量：&quot; + viewCount);
+        
+        // 5. 批量操作
+        Map&lt;String, Object&gt; batchData = new HashMap&lt;&gt;();
+        batchData.put(&quot;user:gender&quot;, &quot;男&quot;);
+        batchData.put(&quot;user:city&quot;, &quot;北京&quot;);
+        redisTemplate.opsForValue().multiSet(batchData);
+        
+        List&lt;Object&gt; batchResult = redisTemplate.opsForValue().multiGet(
+            Arrays.asList(&quot;user:gender&quot;, &quot;user:city&quot;));
+        System.out.println(&quot;批量获取结果：&quot; + batchResult);
+    }
+}</code></pre>
+<h5><strong><strong><strong>Hash 类型操作</strong></strong></strong></h5>
+<pre><code>@Test
+public void testHashOperations() {
+    // 1. 存入哈希数据
+    redisTemplate.opsForHash().put(&quot;user:1001&quot;, &quot;name&quot;, &quot;李四&quot;);
+    redisTemplate.opsForHash().put(&quot;user:1001&quot;, &quot;age&quot;, 30);
+    redisTemplate.opsForHash().put(&quot;user:1001&quot;, &quot;email&quot;, &quot;lisi@example.com&quot;);
+    
+    // 2. 获取单个属性
+    String email = (String) redisTemplate.opsForHash().get(&quot;user:1001&quot;, &quot;email&quot;);
+    System.out.println(&quot;用户1001邮箱：&quot; + email);
+    
+    // 3. 获取所有属性
+    Map&lt;Object, Object&gt; userInfo = redisTemplate.opsForHash().entries(&quot;user:1001&quot;);
+    System.out.println(&quot;用户1001完整信息：&quot; + userInfo);
+    
+    // 4. 批量存入属性
+    Map&lt;Object, Object&gt; newProperties = new HashMap&lt;&gt;();
+    newProperties.put(&quot;gender&quot;, &quot;男&quot;);
+    newProperties.put(&quot;city&quot;, &quot;上海&quot;);
+    redisTemplate.opsForHash().putAll(&quot;user:1001&quot;, newProperties);
+    
+    // 5. 删除属性
+    redisTemplate.opsForHash().delete(&quot;user:1001&quot;, &quot;email&quot;);
+}</code></pre>
+<h5><strong><strong><strong>List 类型操作</strong></strong></strong></h5>
+<pre><code>@Test
+public void testListOperations() {
+    String queueKey = &quot;message:queue&quot;;
+    
+    // 1. 左进（队列：先进先出）
+    redisTemplate.opsForList().leftPush(queueKey, &quot;消息1&quot;);
+    redisTemplate.opsForList().leftPush(queueKey, &quot;消息2&quot;);
+    redisTemplate.opsForList().leftPush(queueKey, &quot;消息3&quot;);
+    
+    // 2. 右出（获取并移除队尾元素）
+    Object message1 = redisTemplate.opsForList().rightPop(queueKey);
+    Object message2 = redisTemplate.opsForList().rightPop(queueKey);
+    System.out.println(&quot;消费消息：&quot; + message1 + &quot;，&quot; + message2);
+    
+    // 3. 获取列表范围
+    List&lt;Object&gt; remainingMessages = redisTemplate.opsForList().range(queueKey, 0, -1);
+    System.out.println(&quot;剩余消息：&quot; + remainingMessages);
+}</code></pre>
+<h4><strong><strong><strong>高级应用</strong></strong></strong></h4>
+<h5><strong><strong><strong>缓存实现（@Cacheable 注解）</strong></strong></strong></h5>
+<pre><code>import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+@Service
+public class UserService {
+    // 查询用户时缓存结果
+    @Cacheable(value = &quot;user&quot;, key = &quot;&#x27;user:id:&#x27; + #id&quot;, unless = &quot;#result == null&quot;)
+    public User getUserById(Long id) {
+        // 模拟数据库查询
+        System.out.println(&quot;查询数据库，用户ID：&quot; + id);
+        return new User(id, &quot;张三&quot;, 25, &quot;北京&quot;);
+    }
+    
+    // 更新用户时删除缓存
+    @CacheEvict(value = &quot;user&quot;, key = &quot;&#x27;user:id:&#x27; + #user.id&quot;)
+    public void updateUser(User user) {
+        // 模拟数据库更新
+        System.out.println(&quot;更新数据库，用户：&quot; + user);
+    }
+}</code></pre>
+<h5><strong><strong><strong>分布式锁实现</strong></strong></strong></h5>
+<pre><code>import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.stereotype.Component;
+import java.util.Collections;
+import java.util.concurrent.TimeUnit;
+@Component
+public class RedisDistributedLock {
+    @Autowired
+    private RedisTemplate&lt;String, Object&gt; redisTemplate;
+    
+    // 锁的过期时间（避免死锁）
+    private static final long LOCK_EXPIRE = 30000;
+    // 锁的等待时间
+    private static final long LOCK_WAIT = 5000;
+    
+    /**
+     * 获取分布式锁
+     */
+    public boolean tryLock(String lockKey, String lockValue) {
+        long startTime = System.currentTimeMillis();
+        
+        try {
+            while (true) {
+                // 使用SET NX EX命令原子性获取锁
+                Boolean success = redisTemplate.opsForValue()
+                    .setIfAbsent(lockKey, lockValue, LOCK_EXPIRE, TimeUnit.MILLISECONDS);
+                
+                if (success != null &amp;&amp; success) {
+                    return true;
+                }
+                
+                // 等待一段时间后重试
+                Thread.sleep(50);
+                
+                // 超过等待时间则放弃
+                if (System.currentTimeMillis() - startTime &gt; LOCK_WAIT) {
+                    return false;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+    
+    /**
+     * 释放分布式锁（使用Lua脚本保证原子性）
+     */
+    public boolean releaseLock(String lockKey, String lockValue) {
+        String script = &quot;if redis.call(&#x27;get&#x27;, KEYS[1]) == ARGV[1] then &quot; +
+                       &quot;return redis.call(&#x27;del&#x27;, KEYS[1]) else return 0 end&quot;;
+        
+        DefaultRedisScript&lt;Long&gt; redisScript = new DefaultRedisScript&lt;&gt;(script, Long.class);
+        Long result = redisTemplate.execute(redisScript, Collections.singletonList(lockKey), lockValue);
+        
+        return result != null &amp;&amp; result &gt; 0;
+    }
+}</code></pre>
+<h5><strong><strong><strong>限流实现</strong></strong></strong></h5>
+<pre><code>import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.stereotype.Component;
+import java.util.concurrent.TimeUnit;
+@Component
+public class RedisRateLimiter {
+    @Autowired
+    private RedisTemplate&lt;String, Object&gt; redisTemplate;
+    
+    /**
+     * 限流判断
+     * @param key 限流键（如用户ID、接口路径）
+     * @param limit 单位时间内最大访问次数
+     * @param period 时间周期（秒）
+     * @return 是否允许访问
+     */
+    public boolean isAllowed(String key, int limit, int period) {
+        String redisKey = &quot;rate:limiter:&quot; + key;
+        long now = System.currentTimeMillis();
+        
+        // 1. 删除过期的令牌
+        redisTemplate.opsForZSet().removeRangeByScore(
+            redisKey, 0, now - period * 1000);
+        
+        // 2. 统计当前令牌数
+        Long count = redisTemplate.opsForZSet().zCard(redisKey);
+        
+        if (count != null &amp;&amp; count &lt; limit) {
+            // 3. 新增令牌
+            redisTemplate.opsForZSet().add(redisKey, now, now);
+            // 4. 设置键过期时间
+            redisTemplate.expire(redisKey, period, TimeUnit.SECONDS);
+            return true;
+        }
+        
+        return false;
+    }
+}</code></pre>
+<h3><strong><strong><strong>Spring Boot 接入消息队列</strong></strong></strong></h3>
+<h4><strong><strong><strong>RabbitMQ 集成</strong></strong></strong></h4>
+<h5><strong><strong><strong>依赖配置</strong></strong></strong></h5>
+<pre><code>&lt;!-- Spring Boot AMQP Starter --&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-amqp&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+<h5><strong><strong><strong>连接配置</strong></strong></strong></h5>
+<pre><code>spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    virtual-host: /
+    # 连接池配置
+    cache:
+      channel:
+        size: 5
+    # 确认机制配置
+    publisher-confirm-type: correlated
+    publisher-returns: true</code></pre>
+<h5><strong><strong><strong>队列和交换机配置</strong></strong></strong></h5>
+<pre><code>import org.springframework.amqp.core.*;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+@Configuration
+public class RabbitMQConfig {
+    // 定义队列
+    @Bean
+    public Queue userQueue() {
+        return QueueBuilder.durable(&quot;user.queue&quot;)
+                .withArgument(&quot;x-message-ttl&quot;, 60000)  // 消息过期时间60秒
+                .withArgument(&quot;x-max-length&quot;, 1000)     // 最大长度1000条
+                .build();
+    }
+    
+    // 定义主题交换机
+    @Bean
+    public TopicExchange userExchange() {
+        return ExchangeBuilder.topicExchange(&quot;user.exchange&quot;)
+                .durable(true)
+                .build();
+    }
+    
+    // 绑定队列和交换机
+    @Bean
+    public Binding userBinding(Queue userQueue, TopicExchange userExchange) {
+        return BindingBuilder.bind(userQueue)
+                .to(userExchange)
+                .with(&quot;user.#&quot;);  // 路由键匹配模式
+    }
+}</code></pre>
+<h5><strong><strong><strong>消息生产者</strong></strong></strong></h5>
+<pre><code>import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+@Service
+public class RabbitMQProducer {
+    @Autowired
+    private RabbitTemplate rabbitTemplate;
+    
+    /**
+     * 发送用户消息
+     */
+    public void sendUserMessage(User user) {
+        rabbitTemplate.convertAndSend(
+            &quot;user.exchange&quot;,
+            &quot;user.create&quot;,
+            user,
+            message -&gt; {
+                // 设置消息属性
+                message.getMessageProperties().setPriority(5);
+                message.getMessageProperties().setExpiration(&quot;30000&quot;);  // 30秒过期
+                return message;
+            }
+        );
+    }
+}</code></pre>
+<h5><strong><strong><strong>消息消费者</strong></strong></strong></h5>
+<pre><code>import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.stereotype.Service;
+@Service
+public class RabbitMQConsumer {
+    /**
+     * 监听用户队列
+     */
+    @RabbitListener(queues = &quot;user.queue&quot;)
+    public void handleUserMessage(User user) {
+        try {
+            System.out.println(&quot;收到用户消息：&quot; + user);
+            // 处理业务逻辑
+            processUserMessage(user);
+        } catch (Exception e) {
+            System.err.println(&quot;处理消息失败：&quot; + e.getMessage());
+            // 可以选择重新抛出异常让消息重回队列
+            throw e;
+        }
+    }
+    
+    private void processUserMessage(User user) {
+        // 具体业务处理逻辑
+    }
+}</code></pre>
+<h5><strong><strong><strong>手动确认模式</strong></strong></strong></h5>
+<pre><code>import com.rabbitmq.client.Channel;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.stereotype.Service;
+@Service
+public class ManualAckConsumer {
+    @RabbitListener(queues = &quot;user.queue&quot;)
+    public void handleMessageWithManualAck(User user, Channel channel, Message message) throws Exception {
+        try {
+            System.out.println(&quot;处理消息：&quot; + user);
+            
+            // 业务处理
+            processMessage(user);
+            
+            // 手动确认消息
+            channel.basicAck(message.getMessageProperties().getDeliveryTag(), false);
+            
+        } catch (Exception e) {
+            System.err.println(&quot;处理失败：&quot; + e.getMessage());
+            
+            // 消息重新入队
+            channel.basicNack(
+                message.getMessageProperties().getDeliveryTag(),
+                false,
+                true  // 是否重新入队
+            );
+        }
+    }
+    
+    private void processMessage(User user) {
+        // 业务逻辑
+    }
+}</code></pre>
+<h4><strong><strong><strong>Kafka 集成</strong></strong></strong></h4>
+<h5><strong><strong><strong>依赖配置</strong></strong></strong></h5>
+<pre><code>&lt;!-- Spring Boot Kafka Starter --&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.kafka&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-kafka&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+<h5><strong><strong><strong>连接配置</strong></strong></strong></h5>
+<pre><code>spring:
+  kafka:
+    # 生产者配置
+    producer:
+      bootstrap-servers: localhost:9092
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      batch-size: 16384
+      linger-ms: 1
+      buffer-memory: 33554432
+      
+    # 消费者配置
+    consumer:
+      bootstrap-servers: localhost:9092
+      group-id: user-service-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        spring.json.trusted.packages: com.example.demo.entity</code></pre>
+<h5><strong><strong><strong>生产者配置</strong></strong></strong></h5>
+<pre><code>import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+@Configuration
+public class KafkaConfig {
+    // 创建主题
+    @Bean
+    public NewTopic userTopic() {
+        return new NewTopic(&quot;user-topic&quot;, 3, (short) 2);  // 3个分区，2个副本
+    }
+}</code></pre>
+<h5><strong><strong><strong>消息生产者</strong></strong></strong></h5>
+<pre><code>import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
+import org.springframework.stereotype.Service;
+import java.util.concurrent.CompletableFuture;
+@Service
+public class KafkaProducer {
+    private final KafkaTemplate&lt;String, User&gt; kafkaTemplate;
+    
+    public KafkaProducer(KafkaTemplate&lt;String, User&gt; kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+    
+    /**
+     * 发送用户消息
+     */
+    public void sendUserMessage(User user) {
+        CompletableFuture&lt;SendResult&lt;String, User&gt;&gt; future =
+            kafkaTemplate.send(&quot;user-topic&quot;, user.getId().toString(), user);
+            
+        future.whenComplete((result, ex) -&gt; {
+            if (ex == null) {
+                System.out.println(&quot;消息发送成功：&quot; + result.getRecordMetadata());
+            } else {
+                System.err.println(&quot;消息发送失败：&quot; + ex.getMessage());
+            }
+        });
+    }
+}</code></pre>
+<h5><strong><strong><strong>消息消费者</strong></strong></strong></h5>
+<pre><code>import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.Acknowledgment;
+import org.springframework.stereotype.Service;
+@Service
+public class KafkaConsumer {
+    /**
+     * 监听用户主题
+     */
+    @KafkaListener(topics = &quot;user-topic&quot;, groupId = &quot;user-service-group&quot;)
+    public void consumeUserMessage(User user, Acknowledgment acknowledgment) {
+        try {
+            System.out.println(&quot;收到用户消息：&quot; + user);
+            
+            // 处理业务逻辑
+            processUserMessage(user);
+            
+            // 手动确认消息
+            acknowledgment.acknowledge();
+            
+        } catch (Exception e) {
+            System.err.println(&quot;处理消息失败：&quot; + e.getMessage());
+            // 异常处理逻辑
+        }
+    }
+    
+    private void processUserMessage(User user) {
+        // 业务处理逻辑
+    }
+}</code></pre>
+<h3><strong><strong><strong>最佳实践</strong></strong></strong></h3>
+<h4><strong><strong><strong>Redis 最佳实践</strong></strong></strong></h4>
+<h5><strong><strong><strong>内存优化</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>键名设计</strong></strong>：使用简短有意义的键名，如user:1001而非user_id_1001</li>
+<li><strong><strong>避免大键</strong></strong>：单个键值大小控制在 10KB 以下，集合类型元素数量不超过 1 万</li>
+<li><strong><strong>设置过期时间</strong></strong>：为缓存数据设置合理 TTL，避免内存泄漏</li>
+<li><strong><strong>内存淘汰策略</strong></strong>：根据业务场景选择合适的淘汰策略</li>
+</ul>
+<h5><strong><strong><strong>性能优化</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>连接池配置</strong></strong>：根据并发量调整连接池参数</li>
+<li><strong><strong>批量操作</strong></strong>：使用 multiSet、multiGet 等批量操作减少网络开销</li>
+<li><strong><strong>序列化优化</strong></strong>：使用 JSON 序列化提高可读性和性能</li>
+<li><strong><strong>合理使用数据结构</strong></strong>：根据业务场景选择合适的 Redis 数据结构</li>
+</ul>
+<h5><strong><strong><strong>高可用配置</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>主从复制</strong></strong>：配置主从复制提高可用性</li>
+<li><strong><strong>哨兵模式</strong></strong>：实现自动故障转移</li>
+<li><strong><strong>集群模式</strong></strong>：水平扩展 Redis 服务能力</li>
+</ul>
+<h4><strong><strong><strong>消息队列最佳实践</strong></strong></strong></h4>
+<h5><strong><strong><strong>可靠性保证</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>消息持久化</strong></strong>：配置队列和消息持久化</li>
+<li><strong><strong>确认机制</strong></strong>：使用手动确认模式确保消息不丢失</li>
+<li><strong><strong>重试机制</strong></strong>：实现合理的重试策略</li>
+<li><strong><strong>死信队列</strong></strong>：处理无法正常消费的消息</li>
+</ul>
+<h5><strong><strong><strong>性能优化</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>批量发送</strong></strong>：合并小消息批量发送</li>
+<li><strong><strong>异步发送</strong></strong>：使用异步发送提高吞吐量</li>
+<li><strong><strong>分区策略</strong></strong>：合理设计 Kafka 分区</li>
+<li><strong><strong>消费者数量</strong></strong>：消费者数量不超过分区数量</li>
+</ul>
+<h5><strong><strong><strong>监控告警</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>消息堆积监控</strong></strong>：监控队列长度和消息堆积情况</li>
+<li><strong><strong>消费延迟监控</strong></strong>：监控消息从生产到消费的延迟</li>
+<li><strong><strong>异常告警</strong></strong>：配置异常情况的告警机制</li>
+</ul>
+<h3><strong><strong><strong>常见问题</strong></strong></strong></h3>
+<h4><strong><strong><strong>Redis 常见问题</strong></strong></strong></h4>
+<h5><strong><strong><strong>序列化问题</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>问题</strong></strong>：反序列化失败或乱码</li>
+<li><strong><strong>解决方案</strong></strong>：统一使用 JSON 序列化，确保所有对象支持序列化</li>
+</ul>
+<h5><strong><strong><strong>缓存一致性</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>问题</strong></strong>：数据库和缓存数据不一致</li>
+<li><strong><strong>解决方案</strong></strong>：更新数据库后及时删除缓存，或使用延迟双删策略</li>
+</ul>
+<h5><strong><strong><strong>连接问题</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>问题</strong></strong>：连接超时或连接池耗尽</li>
+<li><strong><strong>解决方案</strong></strong>：优化连接池配置，增加超时时间，检查网络配置</li>
+</ul>
+<h4><strong><strong><strong>消息队列常见问题</strong></strong></strong></h4>
+<h5><strong><strong><strong>消息丢失</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>问题</strong></strong>：消息在传输过程中丢失</li>
+<li><strong><strong>解决方案</strong></strong>：配置持久化、确认机制、重试机制</li>
+</ul>
+<h5><strong><strong><strong>消息重复消费</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>问题</strong></strong>：同一消息被多次消费</li>
+<li><strong><strong>解决方案</strong></strong>：实现幂等性消费，使用唯一消息 ID 去重</li>
+</ul>
+<h5><strong><strong><strong>消息堆积</strong></strong></strong></h5>
+<ul>
+<li><strong><strong>问题</strong></strong>：队列中消息堆积过多</li>
+<li><strong><strong>解决方案</strong></strong>：增加消费者数量，优化消费逻辑，设置队列长度限制</li>
+</ul>
+<h3><strong><strong><strong>总结</strong></strong></strong></h3>
+<p>通过本教程，我们学习了如何在 Spring Boot 项目中集成 Redis 和消息队列（RabbitMQ/Kafka）。这些技术在现代分布式系统中扮演着重要角色，能够显著提升系统的性能、可靠性和可扩展性。</p>
+<p>在实际项目中，需要根据具体业务场景选择合适的技术方案，并遵循最佳实践进行配置和优化。同时，要建立完善的监控和告警机制，确保系统稳定运行。</p>
+<p>希望本教程能帮助您快速上手 Spring Boot 与 Redis、消息队列的集成开发！</p></article></main><script>addEventListener('load',()=>{const h=[...document.querySelectorAll('h5,h4,h3')].find((el)=>el.textContent.includes('List 类型操作'));if(h)h.scrollIntoView();});</script></body></html>

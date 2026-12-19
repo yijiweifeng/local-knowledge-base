@@ -1,0 +1,120 @@
+import type { NoteType } from './types';
+
+/** 应用名：Electron userData 目录名与 package.json name 保持一致，
+ *  保证独立 MCP 进程也能推算出同一个应用数据目录（共享索引）。 */
+export const APP_NAME = 'local-knowledge-base';
+
+// ---- 知识库目录结构（相对用户所选知识库根目录 kbRoot）----
+/** 笔记存放目录（扁平，note/link/video 均在此） */
+export const NOTES_DIR = 'notes';
+/** 媒体根目录 */
+export const MEDIA_DIR = 'media';
+/** 图片子目录（fixed 布局） */
+export const IMAGES_SUBDIR = 'images';
+/** 视频子目录（fixed 布局） */
+export const VIDEOS_SUBDIR = 'videos';
+/** 音频子目录（fixed 布局，音乐条目提取的音频） */
+export const AUDIO_SUBDIR = 'audio';
+/** 知识库级元信息目录（不放笔记内容） */
+export const META_DIR = '.kbmeta';
+/** 笔记文件扩展名 */
+export const NOTE_FILE_EXT = '.md';
+/** 回收站目录（软删除落点，保留知识库根目录下，卸载应用后数据仍存活） */
+export const TRASH_DIR = '.trash';
+/** 回收站内孤儿媒体落点子目录（清理时移入，可恢复不永久删） */
+export const TRASH_MEDIA_SUBDIR = 'media';
+
+// ---- 应用数据目录（userData，与知识库分离，Git 不追踪）----
+/** 索引目录名 */
+export const INDEX_DIR_NAME = 'index';
+/** 配置文件名 */
+export const CONFIG_FILE_NAME = 'config.json';
+/** 视频下载引擎目录名（yt-dlp / ffmpeg，首次使用自动下载） */
+export const ENGINES_DIR_NAME = 'engines';
+
+// ---- 检索 ----
+/** 索引文件结构版本（升级时用于失效重建） */
+export const INDEX_FILE_VERSION = 1;
+/** search_knowledge 默认返回条数上限 */
+export const SEARCH_DEFAULT_LIMIT = 50;
+/** 命中片段在命中位置两侧的上下文半径（字符数） */
+export const SNIPPET_RADIUS = 60;
+
+// ---- MCP ----
+/** Streamable HTTP 默认端口（仅绑定 127.0.0.1） */
+export const DEFAULT_MCP_PORT = 37321;
+
+// ---- 链接抓取 ----
+/** 抓取超时（PRD 验收：粘贴 URL 后 10 秒内完成） */
+export const FETCH_TIMEOUT_MS = 10_000;
+/** 抓取正文最大字节数（防御超大页面） */
+export const FETCH_MAX_BYTES = 1024 * 1024;
+
+// ---- 并发控制 ----
+/** 进程内写锁默认 TTL（毫秒） */
+export const LOCK_TTL_MS = 10_000;
+
+/** 合法的笔记类型集合 */
+export const VALID_NOTE_TYPES: readonly NoteType[] = ['note', 'link', 'video', 'music'];
+
+/** front-matter 标准键顺序（序列化时按此输出，保持稳定 diff） */
+export const FRONTMATTER_KEYS = [
+  'id',
+  'type',
+  'title',
+  'tags',
+  'url',
+  'summary',
+  'favicon',
+  'createdAt',
+  'updatedAt'
+] as const;
+
+/** 笔记 id 合法格式（UUID v4 形态） */
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// ---- 思源笔记同步（0.6.0）----
+/** 同步记录文件名（位于 .kbmeta/ 目录，随知识库走，不含 Token） */
+export const SIYUAN_SYNC_RECORD_FILE = 'siyuan-sync.json';
+/** 同步记录结构版本（修改结构时递增并写迁移） */
+export const SIYUAN_RECORD_VERSION = 1;
+/** 最低支持思源版本（createDocByParent 等关键行为自 v3.9.0 起核实） */
+export const SIYUAN_MIN_VERSION = '3.9.0';
+/** 思源文档 ID 形态（14 位时间戳-7 位随机）；SQL 只允许拼入通过此校验的 ID（S9） */
+export const SIYUAN_DOC_ID_PATTERN = /^\d{14}-[0-9a-z]{7}$/;
+/** SQL 单次 IN 批次上限 */
+export const SIYUAN_SQL_IN_BATCH = 400;
+/** 思源侧删除可恢复性开关（P0-12⑤：真实环境验证若推翻「删除先备份可回滚」的结论，置 false 整体关闭推送方向删除） */
+export const SIYUAN_REMOTE_DELETE_RECOVERABLE = true;
+/** 思源文档上的身份与状态属性名（custom-kb- 前缀，小写字母、数字、连字符） */
+export const SIYUAN_ATTR_NOTE_ID = 'custom-kb-note-id';
+export const SIYUAN_ATTR_VAULT_ID = 'custom-kb-vault-id';
+export const SIYUAN_ATTR_SYNCED_HASH = 'custom-kb-synced-hash';
+export const SIYUAN_ATTR_SYNCED_UPDATED = 'custom-kb-synced-updated';
+export const SIYUAN_ATTR_TYPE = 'custom-kb-type';
+export const SIYUAN_ATTR_URL = 'custom-kb-url';
+export const SIYUAN_ATTR_SUMMARY = 'custom-kb-summary';
+export const SIYUAN_ATTR_CREATED_AT = 'custom-kb-created-at';
+/** 大规模保护阈值默认值（设置中可调，P1-05） */
+export const SIYUAN_LARGE_UPDATE_COUNT = 30;
+export const SIYUAN_LARGE_CREATE_COUNT = 100;
+/** 批量删除阈值默认值：min(batchDeleteCount, 已同步篇数 × batchDeleteRatio) */
+export const SIYUAN_BATCH_DELETE_COUNT = 10;
+export const SIYUAN_BATCH_DELETE_RATIO = 0.5;
+/** 「测试连接」全程时限（毫秒）：探测顺序共 6 步，必须在此期限内出结果 */
+export const SIYUAN_PROBE_TIMEOUT_MS = 10_000;
+/** 单个 JSON 接口请求默认超时（毫秒）；流式上传/下载不设短超时（大文件耗时由用户网络决定） */
+export const SIYUAN_REQUEST_TIMEOUT_MS = 10_000;
+/** 自动推送防抖（毫秒）：连续改动合并为一次推送 */
+export const SIYUAN_AUTO_PUSH_DEBOUNCE_MS = 30_000;
+/** siyuan:progress 推送节流（毫秒）：至多每 300ms 一条，满足 P0-20 每秒至少刷新 1 次 */
+export const SIYUAN_PROGRESS_THROTTLE_MS = 300;
+/** 同步运行汇总保留条数（lastRuns，P1-09） */
+export const SIYUAN_LAST_RUNS_MAX = 20;
+/** 思源笔记本名称长度上限（内核限制 512 码点，kernel/model/mount.go createBox） */
+export const SIYUAN_NOTEBOOK_NAME_MAX = 512;
+
+// ---- 批量操作（0.7.0）----
+/** 批量操作规模阈值：移入回收站超过该条数需二次确认；渲染层进度/确认判定共用同一常量。
+ *  PRD 裁定 5：本期不新增配置项，故为常量而非设置字段。 */
+export const BULK_BATCH_THRESHOLD = 20;

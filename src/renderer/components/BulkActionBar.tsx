@@ -1,0 +1,154 @@
+/**
+ * 底部批量操作栏（设计 1.12，P0-01/P0-05/P0-06）：选中 ≥1、执行中或有终态汇总时
+ * 浮出于列表列底部（CSS 绝对定位对齐列表列，见 global.css .bulk-bar）。
+ * - 普通/搜索视图：已选 N 条 │ [移入回收站] [添加标签] [移除标签] [导出]；
+ * - 回收站视图：已选 N 条 │ [还原所选] [清空回收站…]；
+ * - 执行中：按钮禁用，显示 n/N 进度与【取消】（UNCLEAR 10 裁定：执行期间一律显示）；
+ * - 终态后：显示结果汇总（成功/跳过/失败 + 逐条原因，可关闭）。
+ */
+import { useMemo } from 'react';
+import type { BulkOperation, BulkResult } from '../../shared/types';
+import {
+  bulkCancelRun,
+  bulkRestoreSelected,
+  bulkTrashSelected,
+  computeVisibleIds,
+  dismissBulkResult,
+  emptyTrashWithConfirm,
+  openExportDialog,
+  openTagDialog,
+  run,
+  useApp
+} from '../state/store';
+
+/** 操作类型中文名（进度行与结果汇总共用） */
+const OPERATION_LABEL: Record<BulkOperation, string> = {
+  trash: '移入回收站',
+  tag: '打标签',
+  restore: '还原',
+  export: '导出'
+};
+
+/** 终态结果汇总：计数 + 导出特有信息 + 逐条原因（可关闭，设计 1.12） */
+function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
+  const failText = result.failCount > 0 ? ` · 失败 ${result.failCount}` : '';
+  const skipText = result.skipCount > 0 ? ` · 跳过 ${result.skipCount}` : '';
+  return (
+    <div className="bulk-result">
+      <div className="bulk-result-head">
+        <span className="bulk-result-title">
+          {OPERATION_LABEL[result.operation]}：成功 {result.successCount}
+          {skipText}
+          {failText}
+        </span>
+        <button className="btn btn-sm" onClick={() => dismissBulkResult()}>
+          关闭
+        </button>
+      </div>
+      {result.operation === 'export' && result.exportDir !== undefined && (
+        <div className="bulk-result-meta">
+          输出目录：{result.exportDir}
+          {result.mediaCopied !== undefined ? ` · 已复制 ${result.mediaCopied} 个媒体文件` : ''}
+          {result.mediaMissingNotes !== undefined && result.mediaMissingNotes > 0
+            ? ` · ${result.mediaMissingNotes} 篇缺失媒体（引用保留）`
+            : ''}
+        </div>
+      )}
+      {result.issues.length > 0 && (
+        <ul className="bulk-result-list">
+          {result.issues.map((issue, index) => (
+            <li key={`${issue.id}-${index}`}>
+              {issue.title !== undefined ? `${issue.title}：` : ''}
+              {issue.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function BulkActionBar(): JSX.Element {
+  const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
+  const bulkProgress = useApp((s) => s.bulkProgress);
+  const bulkResult = useApp((s) => s.bulkResult);
+  const viewTrash = useApp((s) => s.viewTrash);
+  const notes = useApp((s) => s.notes);
+  const trashNotes = useApp((s) => s.trashNotes);
+  const filterType = useApp((s) => s.filterType);
+  const filterTag = useApp((s) => s.filterTag);
+  const searchHits = useApp((s) => s.searchHits);
+
+  /** 与 ItemList 同口径的可见 id 集（computeVisibleIds 单一来源） */
+  const visibleIds = useMemo(
+    () => computeVisibleIds({ viewTrash, notes, trashNotes, filterType, filterTag, searchHits }),
+    [viewTrash, notes, trashNotes, filterType, filterTag, searchHits]
+  );
+  /** 「已选 N 条」与操作载荷同口径：选中 ∩ 当前视图可见（设计 1.3（1）） */
+  const selectedCount = useMemo(() => {
+    const visible = new Set(visibleIds);
+    return bulkSelectedIds.filter((id) => visible.has(id)).length;
+  }, [bulkSelectedIds, visibleIds]);
+
+  const running = bulkProgress !== null;
+  // 浮出条件：选中 ≥1 或执行中或终态汇总未关闭（设计 1.12）
+  if (!running && selectedCount === 0 && bulkResult === null) return <></>;
+
+  const buttonGroup = (
+    <>
+      <span className="bulk-count">已选 {selectedCount} 条</span>
+      {viewTrash ? (
+        <>
+          <button
+            className="btn btn-sm"
+            disabled={running || selectedCount === 0}
+            onClick={() => void run(bulkRestoreSelected)}
+          >
+            还原所选
+          </button>
+          <button className="btn btn-sm btn-danger" disabled={running} onClick={() => void run(emptyTrashWithConfirm)}>
+            清空回收站…
+          </button>
+        </>
+      ) : (
+        <>
+          <button className="btn btn-sm btn-danger" disabled={running} onClick={() => void run(bulkTrashSelected)}>
+            移入回收站
+          </button>
+          <button className="btn btn-sm" disabled={running} onClick={() => openTagDialog('add')}>
+            添加标签
+          </button>
+          <button className="btn btn-sm" disabled={running} onClick={() => openTagDialog('remove')}>
+            移除标签
+          </button>
+          <button className="btn btn-sm" disabled={running} onClick={() => openExportDialog()}>
+            导出
+          </button>
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <div className="bulk-bar">
+      {running ? (
+        <>
+          <div className="bulk-bar-buttons">{buttonGroup}</div>
+          <div className="bulk-progress">
+            <span className="bulk-progress-text">
+              {OPERATION_LABEL[bulkProgress.operation]}进行中 {bulkProgress.current}/{bulkProgress.total}
+              {bulkProgress.currentItem !== undefined ? ` · ${bulkProgress.currentItem}` : ''}
+            </span>
+            <button className="btn btn-sm" onClick={() => void run(bulkCancelRun)}>
+              取消
+            </button>
+          </div>
+        </>
+      ) : bulkResult !== null ? (
+        <BulkResultSummary result={bulkResult} />
+      ) : (
+        <div className="bulk-bar-buttons">{buttonGroup}</div>
+      )}
+    </div>
+  );
+}

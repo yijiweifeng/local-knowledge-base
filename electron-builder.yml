@@ -1,0 +1,53 @@
+# electron-builder 打包配置（Windows 优先，跨平台配置保留）
+appId: com.kb.local-knowledge-base
+productName: LocalKnowledgeBase
+copyright: Copyright © 2026 local_knowledge_base
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**
+  - dist-mcp/**
+  - package.json
+
+# 应用包本体使用 asar；MCP 独立入口需要以纯 Node 方式运行，
+# 故通过 extraResources 拷贝到包外 resources/mcp/，由主进程 spawn。
+asar: true
+
+extraResources:
+  - from: dist-mcp
+    to: mcp
+    filter:
+      - "**/*"
+
+win:
+  # 无代码签名证书、无自定义图标；跳过 signAndEditExecutable 可避免
+  # winCodeSign 工具链解压时因 darwin 符号链接权限问题（非管理员/未开开发者模式）导致打包中止
+  signAndEditExecutable: false
+  target:
+    - nsis
+    - portable
+  artifactName: ${productName}-setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  perMachine: false
+  # 升级时检测旧进程：覆盖内置检测，改为中文弹窗提醒，确认后自动关闭旧进程再升级（见 build/installer.nsh）
+  include: build/installer.nsh
+
+portable:
+  artifactName: ${productName}-portable-${version}.${ext}
+
+mac:
+  target:
+    - dmg
+  category: public.app-category.productivity
+
+linux:
+  target:
+    - AppImage
+  category: Utility

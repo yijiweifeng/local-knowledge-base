@@ -1,0 +1,366 @@
+/**
+ * ConfigStore：应用配置的读写与内存态管理（userData/config.json）。
+ * 设计目标——版本更新与运行期异常都不得改动或丢失用户已有设置：
+ * - 内存态与磁盘态一致：每次保存先落盘、成功后才更新内存；get() 永远返回最新值，
+ *   后续保存都以最新值为基底合并（杜绝「启动时的旧快照」把新设置覆盖回去）；
+ * - 原子写：先写临时文件再 rename 覆盖，进程被强杀/断电时不会留下半截 JSON；
+ * - 上一版备份：覆盖前把当前可解析的配置留作 config.json.bak，主文件损坏时自动回退；
+ * - 未知键保留：本版本不认识的键原样写回，版本升降级不丢其他版本写入的设置。
+ * 不依赖 electron，可用临时目录直接单测。
+ */
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONFIG_FILE_NAME } from '../shared/constants';
+import { siyuanTestedFp } from '../core/siyuan/siyuan-client';
+import type { ConfigPatch } from '../shared/ipc';
+import type { AppConfig, AppConfigPublic } from '../shared/types';
+
+/** 配置读写用到的同步文件操作（默认 node:fs；测试可注入以模拟落盘失败等场景） */
+export interface ConfigFs {
+  exists(file: string): boolean;
+  readText(file: string): string;
+  writeText(file: string, text: string): void;
+  copy(from: string, to: string): void;
+  rename(from: string, to: string): void;
+  remove(file: string): void;
+  mkdir(dir: string): void;
+}
+
+/** node:fs 同步实现 */
+export const nodeConfigFs: ConfigFs = {
+  exists: (file) => existsSync(file),
+  readText: (file) => readFileSync(file, 'utf8'),
+  writeText: (file, text) => writeFileSync(file, text, 'utf8'),
+  copy: (from, to) => copyFileSync(from, to),
+  rename: (from, to) => renameSync(from, to),
+  remove: (file) => rmSync(file, { force: true }),
+  mkdir: (dir) => mkdirSync(dir, { recursive: true })
+};
+
+/** 上一版配置备份文件后缀（config.json.bak） */
+export const CONFIG_BACKUP_SUFFIX = '.bak';
+const TEMP_SUFFIX = '.tmp';
+/** 损坏的主文件被隔离时的命名中缀（config.json.corrupt-<时间戳>） */
+const CORRUPT_INFIX = '.corrupt-';
+
+/** 配置文件损坏（不是合法 JSON，或顶层不是对象） */
+export class ConfigCorruptError extends Error {
+  constructor(
+    readonly file: string,
+    reason: string
+  ) {
+    super(`${file}: ${reason}`);
+    this.name = 'ConfigCorruptError';
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 解析配置文本；不是合法 JSON 或顶层不是对象时抛 ConfigCorruptError */
+function parseConfigText(file: string, text: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (err) {
+    throw new ConfigCorruptError(file, `JSON 解析失败（${err instanceof Error ? err.message : String(err)}）`);
+  }
+  if (!isPlainObject(parsed)) {
+    throw new ConfigCorruptError(file, '顶层不是对象');
+  }
+  return parsed;
+}
+
+/**
+ * 规范化：已知键逐个校验，缺失或非法的回落默认值（容错，不抛错）。
+ * 注意：配置字段更名或语义变更时，必须在这里把旧值迁移到新字段，
+ * 保证旧版本写入的设置在新版本下原样生效。
+ */
+export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfig): AppConfig {
+  const kbRoot = typeof raw['kbRoot'] === 'string' ? raw['kbRoot'].trim() : '';
+  const mcp = isPlainObject(raw['mcp']) ? raw['mcp'] : {};
+  const port = mcp['port'];
+  const siyuanRaw = isPlainObject(raw['siyuan']) ? raw['siyuan'] : {};
+  const thresholdsRaw = isPlainObject(siyuanRaw['thresholds']) ? siyuanRaw['thresholds'] : {};
+  const connectionRaw = isPlainObject(siyuanRaw['connection']) ? siyuanRaw['connection'] : {};
+  const defaultThresholds = defaults.siyuan.thresholds;
+  const posInt = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+  const ratio = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1 ? value : null;
+  return {
+    kbRoot: kbRoot.length > 0 ? kbRoot : defaults.kbRoot,
+    mediaLayout: raw['mediaLayout'] === 'flat' ? 'flat' : 'fixed',
+    mcp: {
+      transport: mcp['transport'] === 'http' ? 'http' : 'stdio',
+      port:
+        typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65536
+          ? port
+          : defaults.mcp.port,
+      autoStart: mcp['autoStart'] === true
+    },
+    siyuan: {
+      // 旧版本配置文件缺失 siyuan 段时整体补默认值，不改动已有设置（设计 1.14）
+      baseUrl: typeof siyuanRaw['baseUrl'] === 'string' ? siyuanRaw['baseUrl'].trim() : '',
+      token: typeof siyuanRaw['token'] === 'string' ? siyuanRaw['token'] : '',
+      autoPush: siyuanRaw['autoPush'] === true,
+      thresholds: {
+        largeUpdateCount: posInt(thresholdsRaw['largeUpdateCount']) ?? defaultThresholds.largeUpdateCount,
+        largeCreateCount: posInt(thresholdsRaw['largeCreateCount']) ?? defaultThresholds.largeCreateCount,
+        batchDeleteCount: posInt(thresholdsRaw['batchDeleteCount']) ?? defaultThresholds.batchDeleteCount,
+        batchDeleteRatio: ratio(thresholdsRaw['batchDeleteRatio']) ?? defaultThresholds.batchDeleteRatio
+      },
+      connection: {
+        testedFp: typeof connectionRaw['testedFp'] === 'string' ? connectionRaw['testedFp'] : '',
+        version: typeof connectionRaw['version'] === 'string' ? connectionRaw['version'] : '',
+        notebookCount:
+          typeof connectionRaw['notebookCount'] === 'number' && connectionRaw['notebookCount'] >= 0
+            ? connectionRaw['notebookCount']
+            : 0,
+        readonly: connectionRaw['readonly'] === true,
+        testedAt: typeof connectionRaw['testedAt'] === 'string' ? connectionRaw['testedAt'] : ''
+      }
+    }
+  };
+}
+
+/** 把设置页提交的补丁合并到当前配置上（补丁未提供的字段沿用当前值） */
+export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppConfig {
+  const kbRoot = typeof patch.kbRoot === 'string' ? patch.kbRoot.trim() : '';
+  const siyuanPatch = patch.siyuan ?? {};
+  return {
+    kbRoot: kbRoot.length > 0 ? kbRoot : current.kbRoot,
+    mediaLayout: patch.mediaLayout ?? current.mediaLayout,
+    mcp: { ...current.mcp, ...(patch.mcp ?? {}) },
+    siyuan: {
+      ...current.siyuan,
+      ...siyuanPatch,
+      // Token 语义（设计 1.14）：省略=保持当前值；空串=清除。渲染层永远拿不到真实 Token，
+      // 因此「保持」分支必须显式走当前值，不能被展开覆盖成 undefined。
+      token: siyuanPatch.token === undefined ? current.siyuan.token : siyuanPatch.token.trim(),
+      thresholds: { ...current.siyuan.thresholds, ...(siyuanPatch.thresholds ?? {}) },
+      connection: { ...current.siyuan.connection, ...(siyuanPatch.connection ?? {}) }
+    }
+  };
+}
+
+/** 配置来源：主文件 / 备份（主文件损坏时回退）/ 默认值（首次运行或无可用配置） */
+export type ConfigSource = 'primary' | 'backup' | 'default';
+
+export interface LoadedConfig {
+  /** 规范化后的当前配置 */
+  config: AppConfig;
+  /** 磁盘上的原始对象（含本版本不认识的键，保存时原样带回） */
+  raw: Record<string, unknown>;
+  source: ConfigSource;
+  /** 主文件存在但读不出来（占用/权限）：不能确认其内容，本次拒绝保存以免覆盖 */
+  saveBlocked: boolean;
+  /** 主文件损坏时的恢复说明（损坏文件已隔离保留，未丢弃） */
+  recovered?: string;
+}
+
+type ReadResult = { raw: Record<string, unknown> } | { corrupt: ConfigCorruptError } | { unreadable: true } | null;
+
+/** 读取一个配置文件：不存在返回 null；存在但读不出来返回 unreadable（不抛错） */
+function tryRead(file: string, fs: ConfigFs): ReadResult {
+  if (!fs.exists(file)) return null;
+  let text: string;
+  try {
+    text = fs.readText(file);
+  } catch {
+    return { unreadable: true };
+  }
+  try {
+    return { raw: parseConfigText(file, text) };
+  } catch (err) {
+    return { corrupt: err as ConfigCorruptError };
+  }
+}
+
+/** 原子写配置对象：临时文件落盘后 rename 覆盖；失败时清理临时文件并抛错 */
+function writeConfigText(file: string, data: Record<string, unknown>, fs: ConfigFs): void {
+  const tmp = `${file}${TEMP_SUFFIX}`;
+  fs.writeText(tmp, JSON.stringify(data, null, 2));
+  try {
+    fs.rename(tmp, file);
+  } catch (err) {
+    try {
+      fs.remove(tmp);
+    } catch {
+      // 残留临时文件不影响下次写入
+    }
+    throw err;
+  }
+}
+
+/** 把损坏的主文件移到 config.json.corrupt-<时间戳>（保留现场，不丢弃）；返回隔离路径，失败返回 null */
+function quarantineCorrupt(file: string, fs: ConfigFs): string | null {
+  const target = `${file}${CORRUPT_INFIX}${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  try {
+    fs.rename(file, target);
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 读取配置：主文件 → 备份 → 默认值。
+ * - 主文件损坏：隔离为 .corrupt-<时间戳>（不丢弃），有备份则用备份并把主文件修复为备份内容；
+ * - 主文件读不出来：内容未知，本次禁止保存（saveBlocked），避免用旧值或默认值覆盖它；
+ * - 首次运行：返回默认值且不写盘。
+ */
+export function loadConfig(dir: string, defaults: AppConfig, fs: ConfigFs = nodeConfigFs): LoadedConfig {
+  const file = join(dir, CONFIG_FILE_NAME);
+  const primary = tryRead(file, fs);
+  if (primary && 'raw' in primary) {
+    return { config: normalizeConfig(primary.raw, defaults), raw: primary.raw, source: 'primary', saveBlocked: false };
+  }
+
+  const backup = primary ? tryRead(`${file}${CONFIG_BACKUP_SUFFIX}`, fs) : null;
+  const fromBackup = backup && 'raw' in backup ? backup.raw : null;
+
+  if (primary && 'corrupt' in primary) {
+    // 主文件损坏：隔离现场（损坏内容仍在 .corrupt-* 文件里）
+    const moved = quarantineCorrupt(file, fs);
+    const kept = moved ? `已隔离为 ${moved}` : '原文件已保留';
+    if (fromBackup) {
+      try {
+        // 用备份把主文件修复成「上一次已知良好」的内容；写回失败不影响本次启动
+        writeConfigText(file, fromBackup, fs);
+      } catch {
+        // 下次保存时会重建主文件
+      }
+      return {
+        config: normalizeConfig(fromBackup, defaults),
+        raw: fromBackup,
+        source: 'backup',
+        saveBlocked: false,
+        recovered: `主配置文件损坏（${primary.corrupt.message}），${kept}，并已从备份恢复`
+      };
+    }
+    return {
+      config: defaults,
+      raw: {},
+      source: 'default',
+      saveBlocked: false,
+      recovered: `主配置文件损坏（${primary.corrupt.message}），${kept}；无可用备份，已按首次运行处理`
+    };
+  }
+
+  if (primary) {
+    // 存在但读不出来：内容未知
+    if (fromBackup) {
+      return { config: normalizeConfig(fromBackup, defaults), raw: fromBackup, source: 'backup', saveBlocked: true };
+    }
+    return { config: defaults, raw: {}, source: 'default', saveBlocked: true };
+  }
+
+  // 首次运行
+  return { config: defaults, raw: {}, source: 'default', saveBlocked: false };
+}
+
+/**
+ * 持久化：已知键取 config，本版本不认识的键从 raw 原样带回（含 mcp 对象内的未知子键）。
+ * 覆盖前把当前主文件留作备份（尽力而为，失败不阻断保存）。返回写回后的原始对象。
+ */
+export function writeConfig(
+  dir: string,
+  raw: Record<string, unknown>,
+  config: AppConfig,
+  fs: ConfigFs = nodeConfigFs
+): Record<string, unknown> {
+  const file = join(dir, CONFIG_FILE_NAME);
+  const rawSiyuan = isPlainObject(raw['siyuan']) ? raw['siyuan'] : {};
+  const merged: Record<string, unknown> = {
+    ...raw,
+    ...config,
+    mcp: { ...(isPlainObject(raw['mcp']) ? raw['mcp'] : {}), ...config.mcp },
+    // siyuan 段同样保留未知子键（含 thresholds/connection 内的未知键），版本升降级不丢设置
+    siyuan: {
+      ...rawSiyuan,
+      ...config.siyuan,
+      thresholds: {
+        ...(isPlainObject(rawSiyuan['thresholds']) ? rawSiyuan['thresholds'] : {}),
+        ...config.siyuan.thresholds
+      },
+      connection: {
+        ...(isPlainObject(rawSiyuan['connection']) ? rawSiyuan['connection'] : {}),
+        ...config.siyuan.connection
+      }
+    }
+  };
+  fs.mkdir(dir);
+  if (fs.exists(file)) {
+    try {
+      fs.copy(file, `${file}${CONFIG_BACKUP_SUFFIX}`);
+    } catch {
+      // 备份失败不阻断保存
+    }
+  }
+  writeConfigText(file, merged, fs);
+  return merged;
+}
+
+/**
+ * 渲染层可见的配置视图（S7 / 设计 1.14）：siyuan.token 恒为空串，另附 hasToken。
+ * 真实 Token 只存在于主进程内存与磁盘，永不回渲染层。
+ */
+export function toPublicConfig(config: AppConfig): AppConfigPublic {
+  const { baseUrl, token, connection } = config.siyuan;
+  // 已保存 Token 且指纹与当前「地址 + Token」一致才算通过；只读实例同样视为未通过（P0-02/P0-03）
+  const connectionPassed =
+    token.length > 0 &&
+    connection.testedFp === siyuanTestedFp(baseUrl.trim(), token) &&
+    !connection.readonly;
+  return {
+    ...config,
+    siyuan: {
+      baseUrl,
+      token: '',
+      hasToken: token.length > 0,
+      connectionPassed,
+      autoPush: config.siyuan.autoPush,
+      thresholds: { ...config.siyuan.thresholds },
+      connection: { ...connection }
+    }
+  };
+}
+
+export class ConfigStore {
+  private current: AppConfig;
+  private raw: Record<string, unknown>;
+  private readonly blocked: boolean;
+  /** 本次加载的来源与恢复说明（启动日志 / 诊断用） */
+  readonly loaded: LoadedConfig;
+
+  constructor(
+    private readonly dir: string,
+    defaults: AppConfig,
+    private readonly fs: ConfigFs = nodeConfigFs
+  ) {
+    this.loaded = loadConfig(dir, defaults, fs);
+    this.current = this.loaded.config;
+    this.raw = this.loaded.raw;
+    this.blocked = this.loaded.saveBlocked;
+  }
+
+  /** 当前配置（始终为最近一次成功保存的值；返回副本，调用方改动不影响内部状态） */
+  get(): AppConfig {
+    return structuredClone(this.current);
+  }
+
+  /**
+   * 整体替换并持久化：先落盘，成功后才更新内存。
+   * 落盘失败抛错且内存与磁盘都保持原值——下次保存仍以旧值为基底，不会出现半套设置。
+   */
+  replace(next: AppConfig): AppConfig {
+    if (this.blocked) {
+      throw new Error('配置文件暂时无法读取，为保护已有设置已拒绝保存；请重启应用后再试');
+    }
+    this.raw = writeConfig(this.dir, this.raw, next, this.fs);
+    this.current = structuredClone(next);
+    return this.get();
+  }
+}

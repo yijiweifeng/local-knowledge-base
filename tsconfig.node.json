@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "noEmit": true
+  },
+  "include": [
+    "src/shared",
+    "src/core",
+    "src/main",
+    "src/preload",
+    "src/mcp"
+  ]
+}

@@ -1,0 +1,76 @@
+/**
+ * 测试 fixture：在 os.tmpdir() 下创建隔离的知识库环境，测试后清理。
+ * 仅供 __tests__ 使用，不属于产品代码。
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { VaultService } from '../vault';
+import { SafeFs } from '../safe-fs';
+import { NoteService } from '../note-service';
+import { SearchService } from '../search/search-service';
+import { TagService } from '../tag-service';
+import { MediaService } from '../media-service';
+import { StorageService } from '../storage-service';
+import { SiyuanSyncStore } from '../siyuan/siyuan-sync-store';
+import { BulkService } from '../bulk/bulk-service';
+import { ExportService } from '../bulk/export-service';
+
+export interface TestEnv {
+  /** 知识库根目录（绝对路径） */
+  root: string;
+  /** 索引目录（模拟 userData/index） */
+  indexDir: string;
+  vault: VaultService;
+  safeFs: SafeFs;
+  notes: NoteService;
+  search: SearchService;
+  tags: TagService;
+  media: MediaService;
+  storage: StorageService;
+  /** 同步记录存储（.kbmeta/siyuan-sync.json；引擎测试与管理器测试共用） */
+  syncStore: SiyuanSyncStore;
+  /** 批量服务（移入回收站/打标/还原/回收站计数；0.7.0 增量装配） */
+  bulk: BulkService;
+  /** 批量导出服务（0.7.0 增量装配；导出目录由测试另建 os.tmpdir() 临时目录） */
+  exporter: ExportService;
+  /** 删除临时目录 */
+  cleanup(): Promise<void>;
+}
+
+/** 创建完整的临时知识库环境（core 服务全量装配，与 ipc-handlers.createCoreServices 一致） */
+export async function createTestEnv(): Promise<TestEnv> {
+  const root = await mkdtemp(join(tmpdir(), 'kb-qa-test-'));
+  const indexDir = join(root, '.qa-index');
+  const vault = new VaultService(root);
+  await vault.init();
+  const safeFs = new SafeFs();
+  const notes = new NoteService(vault, safeFs);
+  const search = new SearchService(vault, notes, indexDir);
+  notes.setIndexWriter(search);
+  const tags = new TagService(notes);
+  const media = new MediaService(vault, safeFs);
+  const storage = new StorageService(vault);
+  const syncStore = new SiyuanSyncStore(root);
+  await syncStore.load();
+  // 批量操作服务装配（0.7.0；与 main/ipc-handlers 的 BulkManager 装配同源：vault/notes/safeFs 注入）
+  const bulk = new BulkService(vault, notes);
+  const exporter = new ExportService(vault, notes, safeFs);
+  return {
+    root,
+    indexDir,
+    vault,
+    safeFs,
+    notes,
+    search,
+    tags,
+    media,
+    storage,
+    syncStore,
+    bulk,
+    exporter,
+    cleanup: async () => {
+      await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+    }
+  };
+}

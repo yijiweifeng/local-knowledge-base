@@ -1,0 +1,235 @@
+/**
+ * 应用根组件：三栏布局（侧栏过滤 / 条目列表 / 阅读编辑区）+ 顶栏 + 状态栏。
+ * 启动时加载配置、笔记、标签、MCP 状态与同步总览；订阅同步进度推送。
+ * 顶栏思源入口：「推送到思源」一次点击直达预检（P0-24）、「从思源拉取」打开拉取范围；
+ * 右侧状态点显示上次结果摘要与进行中进度。
+ */
+import { useEffect } from 'react';
+import { kb } from './api/kb';
+import type { SyncOverview, SyncProgress } from '../shared/types';
+import {
+  createBlankNote,
+  handleBulkProgress,
+  openSyncPanel,
+  refreshNotes,
+  refreshSyncOverview,
+  run,
+  store,
+  useApp
+} from './state/store';
+import { Sidebar } from './components/Sidebar';
+import { ItemList } from './components/ItemList';
+import { ViewerEditor } from './components/ViewerEditor';
+import { SearchBar } from './components/SearchBar';
+import { BulkActionBar } from './components/BulkActionBar';
+import { ExportDialog } from './components/ExportDialog';
+import { TagBatchDialog } from './components/TagBatchDialog';
+import { LinkCollector } from './components/LinkCollector';
+import { VideoSaver } from './components/VideoSaver';
+import { SettingsDialog } from './components/SettingsDialog';
+import { SiyuanSyncPanel } from './components/SiyuanSyncPanel';
+import { StatusBar } from './components/StatusBar';
+
+/** 首屏数据加载 */
+async function bootstrap(): Promise<void> {
+  const [config, tags, mcpStatus, overview] = await Promise.all([
+    kb.getConfig(),
+    kb.listTags(),
+    kb.mcpStatus(),
+    kb.siyuanGetOverview().catch(() => null) // 从未同步过时也返回 null，不阻塞首屏
+  ]);
+  store.set({ config, tags, mcpStatus, syncOverview: overview, ready: true });
+  await refreshNotes();
+}
+
+/** 同步阶段中文名 */
+const PHASE_TEXT: Record<string, string> = {
+  connect: '连接中',
+  scan: '扫描中',
+  media: '媒体处理',
+  write: '写入中',
+  verify: '校验中',
+  done: '收尾'
+};
+
+/** 顶栏状态入口的展示推导：进行中 > 等待确认 > 常驻提示 > 上次结果 > 空闲 */
+function syncStatusText(overview: SyncOverview | null, progress: SyncProgress | null): { dot: string; text: string; title?: string } {
+  const run = overview?.run ?? null;
+  if (run !== null && (run.state === 'prechecking' || run.state === 'running')) {
+    const text =
+      progress !== null && progress.total > 0
+        ? `${PHASE_TEXT[progress.phase] ?? '进行中'} ${progress.current}/${progress.total}${progress.percent !== null ? ` · ${progress.percent}%` : ''}`
+        : '进行中…';
+    return { dot: 'running', text, title: progress?.message };
+  }
+  if (run?.state === 'waiting-confirm') {
+    return { dot: 'warn', text: '同步等待确认', title: '打开面板查看预览并确认' };
+  }
+  // 自动推送常驻提示（S10/S11）：待手动推送事项持续可见
+  if (overview?.autoPushHint) return { dot: 'warn', text: overview.autoPushHint, title: overview.autoPushHint };
+  if (run !== null && isTerminalState(run.state)) {
+    const c = run.counts;
+    switch (run.state) {
+      case 'completed':
+        return {
+          dot: 'ok',
+          text: `上次同步完成：新增 ${c.added} · 更新 ${c.updated}${c.deleted > 0 ? ` · 删除 ${c.deleted}` : ''}${c.skipped > 0 ? ` · 跳过 ${c.skipped}` : ''}`,
+          title: run.message
+        };
+      case 'failed':
+        return { dot: 'err', text: '上次同步失败', title: run.message };
+      case 'cancelled':
+        return { dot: 'idle', text: '上次同步已取消', title: run.message };
+      case 'interrupted':
+        return { dot: 'err', text: '上次同步被中断，再次同步即续跑', title: run.message };
+      default:
+        return { dot: 'idle', text: '思源同步' };
+    }
+  }
+  return { dot: 'idle', text: '思源同步：未运行' };
+}
+
+function isTerminalState(state: string): boolean {
+  return state === 'completed' || state === 'cancelled' || state === 'failed' || state === 'interrupted';
+}
+
+export default function App(): JSX.Element {
+  const linkCollectorOpen = useApp((s) => s.linkCollectorOpen);
+  const videoSaverOpen = useApp((s) => s.videoSaverOpen);
+  const settingsOpen = useApp((s) => s.settingsOpen);
+  const ready = useApp((s) => s.ready);
+  const config = useApp((s) => s.config);
+  const syncPanelOpen = useApp((s) => s.syncPanelOpen);
+  const syncOverview = useApp((s) => s.syncOverview);
+  const syncProgress = useApp((s) => s.syncProgress);
+  const exportDialogOpen = useApp((s) => s.exportDialogOpen);
+  const tagDialogMode = useApp((s) => s.tagDialogMode);
+  const viewTrash = useApp((s) => s.viewTrash);
+
+  useEffect(() => {
+    void run(bootstrap);
+  }, []);
+
+  // 知识库目录发生外部变更（如 Agent 经 MCP 写入）时实时刷新列表，无需重启
+  useEffect(() => kb.onKbChanged(() => { void run(refreshNotes); }), []);
+
+  // 进入回收站视图时刷新一次回收站列表（修复首开陈旧：启动时 viewTrash=false，
+  // refreshNotes 仅在 viewTrash=true 时加载 trashNotes，切换过去会看到空列表直至
+  // 下一次 watcher 事件；监听视图状态而非按钮点击，覆盖所有进入回收站的路径。
+  // refreshNotes 既有条件分支语义不变，未触碰）
+  useEffect(() => {
+    if (viewTrash) void run(refreshNotes);
+  }, [viewTrash]);
+
+  // 批量操作进度推送 → store（设计 1.3（4）：running 逐条更新进度；
+  // 终态清空选择、记录结果快照、状态栏摘要并主动刷新列表一次，handleBulkProgress 内完成）
+  useEffect(() => kb.onBulkProgress(handleBulkProgress), []);
+
+  // 同步进度推送 → 全局状态（顶栏状态入口与面板共用；节流由主进程侧保证，P0-20）。
+  // 进度事件同时驱动总览节流刷新（至多每秒一次）+ 停流后 800ms 尾刷：
+  // 运行期间顶栏能从总览拿到 running 快照显示进度，运行结束后切到结果文案——
+  // 面板关闭（甚至从未打开）时顶栏也保持反映运行状态与进度。
+  useEffect(() => {
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    let lastRefresh = 0;
+    const off = kb.onSyncProgress((progress) => {
+      store.set({ syncProgress: progress });
+      const now = Date.now();
+      if (now - lastRefresh > 1000) {
+        lastRefresh = now;
+        void run(refreshSyncOverview);
+      }
+      if (trailing !== undefined) clearTimeout(trailing);
+      trailing = setTimeout(() => {
+        void run(refreshSyncOverview);
+      }, 800);
+    });
+    return () => {
+      if (trailing !== undefined) clearTimeout(trailing);
+      off();
+    };
+  }, []);
+
+  /** 思源入口前置门槛：未配置 → 提示并打开设置；未通过测试（含只读）→ 说明原因并打开设置 */
+  const gateSiyuan = (): boolean => {
+    const siyuan = config?.siyuan;
+    if (siyuan === undefined || siyuan.baseUrl.trim().length === 0 || !siyuan.hasToken) {
+      store.set({ statusMessage: { kind: 'error', text: '请先在设置中配置思源地址与 Token' }, settingsOpen: true });
+      return false;
+    }
+    if (!siyuan.connectionPassed) {
+      const text = siyuan.connection.readonly
+        ? '已连接，但该实例为只读模式：无法推送，也无法拉取。请关闭思源的只读模式后再试。'
+        : '思源连接测试尚未通过，请先在设置中完成「测试连接」。';
+      store.set({ statusMessage: { kind: 'error', text }, settingsOpen: true });
+      return false;
+    }
+    return true;
+  };
+
+  const onPushClick = (): void => {
+    if (!gateSiyuan()) return;
+    openSyncPanel('push', true); // 一次点击直达预检（P0-24）
+  };
+
+  const onPullClick = (): void => {
+    if (!gateSiyuan()) return;
+    openSyncPanel('pull'); // 打开拉取范围勾选（P0-15：未勾选不可开始）
+  };
+
+  const status = syncStatusText(syncOverview, syncProgress);
+  const blocked = config?.siyuan === undefined || !config.siyuan.connectionPassed;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="topbar-brand">本地知识库</div>
+        <SearchBar />
+        <div className="topbar-actions">
+          <button
+            className="btn btn-primary"
+            disabled={!ready}
+            onClick={() => void run(async () => { await createBlankNote(); })}
+          >
+            新建笔记
+          </button>
+          <button className="btn" disabled={!ready} onClick={() => store.set({ linkCollectorOpen: true })}>
+            收藏链接
+          </button>
+          <button className="btn" disabled={!ready} onClick={() => store.set({ videoSaverOpen: true })}>
+            保存资源
+          </button>
+          <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPushClick} title="推送本地改动到思源笔记">
+            推送到思源
+          </button>
+          <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPullClick} title="从思源笔记拉取到本地知识库">
+            从思源拉取
+          </button>
+          <button className="sync-status" onClick={() => openSyncPanel(syncOverview?.run?.direction ?? 'push')} title={status.title ?? '打开同步面板'}>
+            <span className={`sync-dot ${status.dot}`} />
+            <span className="sync-status-text">{status.text}</span>
+          </button>
+          <button className="btn" disabled={!ready} onClick={() => store.set({ settingsOpen: true })}>
+            设置
+          </button>
+        </div>
+      </header>
+
+      <div className="app-body">
+        <Sidebar />
+        <ItemList />
+        <ViewerEditor />
+        <BulkActionBar />
+      </div>
+
+      <StatusBar />
+
+      {linkCollectorOpen && <LinkCollector />}
+      {videoSaverOpen && <VideoSaver />}
+      {settingsOpen && <SettingsDialog />}
+      {syncPanelOpen && <SiyuanSyncPanel />}
+      {exportDialogOpen && <ExportDialog />}
+      {tagDialogMode !== null && <TagBatchDialog />}
+    </div>
+  );
+}

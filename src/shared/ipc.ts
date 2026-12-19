@@ -1,0 +1,385 @@
+import type {
+  AppConfigPublic,
+  BulkOperation,
+  BulkProgress,
+  BulkTagMode,
+  BulkTrashCounts,
+  FetchMeta,
+  FrontMatter,
+  MediaLayout,
+  McpConfig,
+  McpStatus,
+  Note,
+  NoteType,
+  SearchHit,
+  StorageReport,
+  SiyuanConfig,
+  SiyuanConnectionResult,
+  SiyuanConnectionState,
+  SiyuanNotebook,
+  SiyuanSyncDirection,
+  SiyuanSyncMode,
+  SiyuanThresholds,
+  SyncAssociation,
+  SyncOverview,
+  SyncProgress,
+  SyncRunSnapshot,
+  VideoInfo,
+  VideoProgress
+} from './types';
+
+/** 转出进度事件类型：preload/main 统一只从本模块导入契约类型（见 ipc-contract 测试） */
+export type {
+  VideoProgress,
+  SyncProgress,
+  SiyuanConnectionResult,
+  SiyuanNotebook,
+  SyncOverview,
+  SyncRunSnapshot,
+  SyncAssociation,
+  BulkOperation,
+  BulkProgress,
+  BulkResult,
+  BulkTrashCounts
+} from './types';
+
+/**
+ * IPC 频道名常量 + 请求/响应载荷类型（main ↔ renderer 契约）。
+ * 频道命名：<域>:<动作>，如 note:create / link:fetch / mcp:start。
+ */
+export const IPC = {
+  NoteCreate: 'note:create',
+  NoteRead: 'note:read',
+  NoteUpdate: 'note:update',
+  NoteDelete: 'note:delete',
+  NoteList: 'note:list',
+  NoteListByTag: 'note:listByTag',
+  /** 回收站笔记列表（软删除落点 .trash/） */
+  NoteListTrash: 'note:listTrash',
+  /** 回收站笔记还原（移回 notes/） */
+  NoteRestore: 'note:restore',
+  LinkFetch: 'link:fetch',
+  LinkSave: 'link:save',
+  LinkSaveManual: 'link:saveManual',
+  TagList: 'tag:list',
+  SearchQuery: 'search:query',
+  MediaSaveImage: 'media:saveImage',
+  MediaSaveVideoCopy: 'media:saveVideoCopy',
+  MediaSaveVideoRef: 'media:saveVideoRef',
+  MediaPickVideo: 'media:pickVideo',
+  VideoParse: 'video:parse',
+  VideoDownloadCopy: 'video:downloadCopy',
+  /** 下载链接音频（提取为 MP3）并复制入库；载荷与 VideoDownloadCopy 相同 */
+  VideoAudioDownloadCopy: 'video:audioDownloadCopy',
+  VideoCancel: 'video:cancel',
+  /** 下载被取消后，丢弃本次保存新建的空条目（软删除进回收站，不碰目标笔记） */
+  VideoDiscardNote: 'video:discardNote',
+  /** main → renderer 推送：视频下载/引擎准备进度（载荷为 VideoProgress） */
+  VideoProgress: 'video:progress',
+  ConfigGet: 'config:get',
+  ConfigSet: 'config:set',
+  DialogChooseDir: 'dialog:chooseDir',
+  /** 存储体检报告（三目录字节数 + 笔记/回收站计数 + 孤儿媒体清单） */
+  StorageInspect: 'storage:inspect',
+  /** 孤儿媒体清理（移入 .trash/media/，可恢复不永久删） */
+  CleanOrphanMedia: 'storage:cleanOrphanMedia',
+  /** 清空回收站（永久删除 .trash/ 内容，保留目录结构） */
+  EmptyTrash: 'storage:emptyTrash',
+  McpStart: 'mcp:start',
+  McpStop: 'mcp:stop',
+  McpStatus: 'mcp:status',
+  /** main → renderer 推送：知识库目录外部变更（载荷为变更文件名数组） */
+  KbChanged: 'kb:changed',
+  // ---- 思源笔记同步（0.6.0）----
+  /** 测试思源连接（用已保存配置；无参数） */
+  SiyuanTestConnection: 'siyuan:testConnection',
+  /** 笔记本列表（同步面板打开时拉取） */
+  SiyuanListNotebooks: 'siyuan:listNotebooks',
+  /** 新建笔记本（仅用户在去向选择里点击「新建专用笔记本」时调用，P0-07；同步引擎与管理器不得调用） */
+  SiyuanCreateNotebook: 'siyuan:createNotebook',
+  /** 发起同步（预检后返回；命中保护条件时状态为 waiting-confirm） */
+  SiyuanStart: 'siyuan:start',
+  /** 确认停在 waiting-confirm 的运行（decision 按钮语义见设计 1.7） */
+  SiyuanConfirm: 'siyuan:confirm',
+  /** 取消运行（5 秒内停止，已完成项保留） */
+  SiyuanCancel: 'siyuan:cancel',
+  /** 同步总览（运行态 + 最近 20 次汇总 + 自动推送常驻提示） */
+  SiyuanGetOverview: 'siyuan:getOverview',
+  /** 笔记 → 思源关联信息（来源路径与徽标；ids 为笔记 ID 数组） */
+  SiyuanGetAssociations: 'siyuan:getAssociations',
+  /** main → renderer 推送：同步进度（载荷为 SyncProgress，节流每 300ms 至多一条） */
+  SiyuanProgress: 'siyuan:progress',
+  // ---- 批量操作（0.7.0）----
+  /** 发起批量操作（校验通过立即返回 runId+total；执行结果只经 bulk:progress 终态推送送达） */
+  BulkStart: 'bulk:start',
+  /** 取消进行中的批量操作（runId 不匹配或无运行时为空操作） */
+  BulkCancel: 'bulk:cancel',
+  /** 回收站计数（笔记数 + 媒体数；清空回收站确认弹窗用） */
+  BulkTrashCounts: 'bulk:trashCounts',
+  /** 在系统文件管理器中打开目录（导出后「打开目录」，P1-02） */
+  BulkReveal: 'bulk:reveal',
+  /** main → renderer 推送：批量操作进度（载荷为 BulkProgress，逐条推送，终态附 result） */
+  BulkProgress: 'bulk:progress'
+} as const;
+
+/** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
+export type IpcErrorCode = 'CONFLICT' | 'INVALID_PATH' | 'NOT_FOUND' | 'VALIDATION' | 'INTERNAL';
+
+export interface IpcError {
+  code: IpcErrorCode;
+  message: string;
+}
+
+/** IPC 统一响应信封 */
+export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcError };
+
+// ---- 各频道载荷类型 ----
+
+/** note:read 响应：笔记 + 文件 mtime（渲染层编辑提交时用作乐观锁基准） */
+export interface NoteReadResult {
+  note: Note;
+  mtimeMs: number;
+}
+
+/** note:update 载荷：patch 为完整 Note 形态（渲染层先合并再提交），baseMtimeMs 用于乐观锁 */
+export interface NoteUpdatePayload {
+  id: string;
+  patch: Note;
+  baseMtimeMs: number;
+}
+
+/** note:list 过滤条件 */
+export interface NoteListFilter {
+  type?: NoteType;
+  tag?: string;
+}
+
+/** media:saveImage 载荷：图片二进制经结构化克隆传入 */
+export interface SaveImagePayload {
+  /** 归属笔记的相对路径（notes/<id>.md），用于媒体文件命名 */
+  noteRel: string;
+  data: Uint8Array;
+  /** 可选扩展名（如 png/jpeg）；省略时按文件头魔数探测 */
+  ext?: string;
+}
+
+/** media:saveVideoCopy 载荷 */
+export interface SaveVideoCopyPayload {
+  srcPath: string;
+  noteRel: string;
+}
+
+/** video:downloadCopy 载荷：下载链接视频并复制入库，返回媒体相对路径 */
+export interface VideoDownloadCopyPayload {
+  /** 视频页面/资源链接 */
+  url: string;
+  /** 归属笔记的相对路径（notes/<id>.md），用于媒体文件命名 */
+  noteRel: string;
+}
+
+/** link:save 载荷 */
+export interface SaveLinkPayload {
+  url: string;
+  meta: Partial<FrontMatter>;
+}
+
+/** 思源配置补丁：token 省略=保持、空串=清除（设计 1.14）；thresholds/connection 按字段合并 */
+export interface SiyuanConfigPatch extends Partial<Omit<SiyuanConfig, 'thresholds' | 'connection'>> {
+  thresholds?: Partial<SiyuanThresholds>;
+  connection?: Partial<SiyuanConnectionState>;
+}
+
+/** config:set 增量补丁 */
+export interface ConfigPatch {
+  kbRoot?: string;
+  mediaLayout?: MediaLayout;
+  mcp?: Partial<McpConfig>;
+  /** 思源配置补丁；渲染层拿不到真实 Token（省略=保持，空串=清除） */
+  siyuan?: SiyuanConfigPatch;
+}
+
+// ---- 思源同步频道载荷 ----
+
+/** siyuan:start 载荷 */
+export interface SiyuanStartPayload {
+  direction: SiyuanSyncDirection;
+  mode: SiyuanSyncMode;
+  /** 拉取方向勾选的笔记本 ID（push 方向忽略；未勾选任何笔记本时「开始拉取」不可用，P0-15） */
+  notebookIds?: string[];
+}
+
+/** siyuan:confirm 的删除决定（按钮语义与设计 1.7 一致）：
+ *  confirm=确认同步（未达批量阈值时连同删除执行；达到阈值时按不删除处理）
+ *  skip-deletes=不删除，其余继续
+ *  proceed-with-delete=仍然删除（仅达到批量阈值时出现） */
+export type SiyuanConfirmDecision = 'confirm' | 'skip-deletes' | 'proceed-with-delete';
+
+/** siyuan:confirm 载荷 */
+export interface SiyuanConfirmPayload {
+  runId: string;
+  decision: SiyuanConfirmDecision;
+  /** 冲突取舍：local=以本地为准；siyuan=以思源为准（一次选择作用于本次全部冲突篇，P0-11） */
+  conflictChoice?: 'local' | 'siyuan';
+  /** 含不完整内容的笔记是否仍然覆盖（S8，默认不覆盖） */
+  overwriteLossy?: boolean;
+  /** 命中 target-unconfirmed 时必填的去向笔记本；缺失返回校验错误「请选择去向笔记本」 */
+  targetNotebookId?: string;
+  /** 命中 inbound-refs 时必须为 true（「继续覆盖」），否则请求被拒绝并停留在 waiting-confirm（S11） */
+  overwriteWithRefs?: boolean;
+}
+
+/** siyuan:cancel 载荷 */
+export interface SiyuanCancelPayload {
+  runId: string;
+}
+
+/** siyuan:getAssociations 载荷 */
+export interface SiyuanGetAssociationsPayload {
+  ids: string[];
+}
+
+/** storage:cleanOrphanMedia 响应：移入回收站的孤儿媒体数量 */
+export interface CleanOrphanResult {
+  moved: number;
+}
+
+// ---- 批量操作频道载荷（0.7.0）----
+
+/** bulk:start 载荷 */
+export interface BulkStartPayload {
+  operation: BulkOperation;
+  /** 笔记 id 列表（非空；渲染层传「选中 ∩ 当前视图可见」交集） */
+  ids: string[];
+  /** 仅打标：标签列表（清洗后至少一个） */
+  tags?: string[];
+  /** 仅打标：add=并集 / remove=差集 */
+  tagMode?: BulkTagMode;
+  /** 仅导出：导出目录（绝对路径，非空） */
+  dir?: string;
+  /** 仅导出：包含关联媒体（省略时默认 true） */
+  includeMedia?: boolean;
+}
+
+/** bulk:cancel 载荷 */
+export interface BulkCancelPayload {
+  runId: string;
+}
+
+/** bulk:reveal 载荷（导出后「打开目录」，P1-02） */
+export interface BulkRevealPayload {
+  dir: string;
+}
+
+/** bulk:start 响应：校验通过立即返回（执行异步进行，结果经 bulk:progress 终态推送送达） */
+export interface BulkStartResult {
+  runId: string;
+  total: number;
+}
+
+/** dialog:chooseDir 可选选项（0.7.0 扩展；缺省时行为与现状完全一致） */
+export interface DialogChooseDirOptions {
+  /** 对话框标题（缺省为「选择知识库根目录」） */
+  title?: string;
+  /** 默认目录 */
+  defaultPath?: string;
+}
+
+/** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
+export interface KbApi {
+  noteCreate(note: Note): Promise<IpcResult<Note>>;
+  noteRead(id: string): Promise<IpcResult<NoteReadResult>>;
+  noteUpdate(payload: NoteUpdatePayload): Promise<IpcResult<Note>>;
+  noteDelete(id: string): Promise<IpcResult<void>>;
+  noteList(filter?: NoteListFilter): Promise<IpcResult<Note[]>>;
+  noteListByTag(tag: string): Promise<IpcResult<Note[]>>;
+  /** 回收站笔记列表（软删除落点 .trash/） */
+  noteListTrash(): Promise<IpcResult<Note[]>>;
+  /** 回收站笔记还原（移回 notes/，同 id 活跃笔记存在时报校验错误） */
+  noteRestore(id: string): Promise<IpcResult<Note>>;
+  linkFetch(url: string): Promise<IpcResult<FetchMeta | null>>;
+  linkSave(payload: SaveLinkPayload): Promise<IpcResult<Note>>;
+  linkSaveManual(meta: FrontMatter): Promise<IpcResult<Note>>;
+  tagList(): Promise<IpcResult<string[]>>;
+  searchQuery(q: string): Promise<IpcResult<SearchHit[]>>;
+  mediaSaveImage(payload: SaveImagePayload): Promise<IpcResult<string>>;
+  mediaSaveVideoCopy(payload: SaveVideoCopyPayload): Promise<IpcResult<string>>;
+  mediaSaveVideoRef(srcPath: string): Promise<IpcResult<string>>;
+  mediaPickVideo(): Promise<IpcResult<string | null>>;
+  /** 解析视频链接元数据（首次调用会自动下载yt-dlp/ffmpeg引擎） */
+  videoParse(url: string): Promise<IpcResult<VideoInfo>>;
+  /** 下载链接视频（转 MP4）并复制入库；返回媒体相对路径 */
+  videoDownloadCopy(payload: VideoDownloadCopyPayload): Promise<IpcResult<string>>;
+  /** 下载链接音频（提取转 MP3）并复制入库；返回媒体相对路径 */
+  videoAudioDownloadCopy(payload: VideoDownloadCopyPayload): Promise<IpcResult<string>>;
+  /** 取消进行中的引擎下载/解析/视频下载任务（含「保存到知识库」复制阶段） */
+  videoCancel(): Promise<IpcResult<void>>;
+  /** 下载被取消后丢弃本次保存新建的空条目（回收站软删除；目标笔记不受影响） */
+  videoDiscardNote(id: string): Promise<IpcResult<void>>;
+  /**
+   * 订阅视频下载/引擎准备进度推送。
+   * @returns 取消订阅函数
+   */
+  onVideoProgress(callback: (progress: VideoProgress) => void): () => void;
+  /** 配置视图（siyuan.token 恒为空串，另附 hasToken；渲染层永远拿不到真实 Token） */
+  configGet(): Promise<IpcResult<AppConfigPublic>>;
+  configSet(patch: ConfigPatch): Promise<IpcResult<AppConfigPublic>>;
+  /** 弹出目录选择框；options 可选（标题与默认目录），缺省行为与现状一致；取消返回 null */
+  dialogChooseDir(options?: DialogChooseDirOptions): Promise<IpcResult<string | null>>;
+  /** 存储体检报告（三目录字节数 + 笔记/回收站计数 + 孤儿媒体清单） */
+  storageInspect(): Promise<IpcResult<StorageReport>>;
+  /** 孤儿媒体清理（移入 .trash/media/，可恢复不永久删） */
+  cleanOrphanMedia(): Promise<IpcResult<CleanOrphanResult>>;
+  /** 清空回收站（永久删除 .trash/ 内容，保留目录结构） */
+  emptyTrash(): Promise<IpcResult<void>>;
+  mcpStart(): Promise<IpcResult<McpStatus>>;
+  mcpStop(): Promise<IpcResult<McpStatus>>;
+  mcpStatus(): Promise<IpcResult<McpStatus>>;
+  /**
+   * 订阅知识库目录外部变更通知（如 Agent 经 MCP 写入），用于实时刷新。
+   * @returns 取消订阅函数
+   */
+  onKbChanged(callback: (files: string[]) => void): () => void;
+  // ---- 思源笔记同步（0.6.0）----
+  /** 测试思源连接（用已保存的地址与 Token；只读/版本过低同样返回结果并视为未通过） */
+  siyuanTestConnection(): Promise<IpcResult<SiyuanConnectionResult>>;
+  /** 笔记本列表（含已关闭/已加密标记） */
+  siyuanListNotebooks(): Promise<IpcResult<SiyuanNotebook[]>>;
+  /** 新建笔记本（仅用户点击「新建专用笔记本」时调用；名称超长或实例只读返回中文原因） */
+  siyuanCreateNotebook(name: string): Promise<IpcResult<SiyuanNotebook>>;
+  /** 发起同步：预检后返回快照；命中保护条件时 state=waiting-confirm，等 siyuanConfirm */
+  siyuanStart(payload: SiyuanStartPayload): Promise<IpcResult<SyncRunSnapshot>>;
+  /** 确认 waiting-confirm 的运行（decision/targetNotebookId/overwriteWithRefs 语义见载荷注释） */
+  siyuanConfirm(payload: SiyuanConfirmPayload): Promise<IpcResult<SyncRunSnapshot>>;
+  /** 取消运行（runId 不匹配或无运行时为空操作） */
+  siyuanCancel(payload: SiyuanCancelPayload): Promise<IpcResult<void>>;
+  /** 同步总览：运行态 + 最近 20 次汇总 + 自动推送常驻提示 */
+  siyuanGetOverview(): Promise<IpcResult<SyncOverview>>;
+  /** 批量取笔记的思源关联信息；未同步的笔记不在返回对象中 */
+  siyuanGetAssociations(payload: SiyuanGetAssociationsPayload): Promise<IpcResult<Record<string, SyncAssociation>>>;
+  /**
+   * 订阅同步进度推送（节流每 300ms 至多一条）。
+   * @returns 取消订阅函数
+   */
+  onSyncProgress(callback: (progress: SyncProgress) => void): () => void;
+  // ---- 批量操作（0.7.0）----
+  /** 发起批量操作：校验失败返回 IpcError；成功立即返回 runId+total，执行结果经 onBulkProgress 终态推送送达 */
+  bulkStart(payload: BulkStartPayload): Promise<IpcResult<BulkStartResult>>;
+  /** 取消进行中的批量操作（runId 不匹配或无运行时为空操作） */
+  bulkCancel(payload: BulkCancelPayload): Promise<IpcResult<void>>;
+  /** 回收站计数（笔记数 + 媒体数；清空回收站确认弹窗用） */
+  bulkTrashCounts(): Promise<IpcResult<BulkTrashCounts>>;
+  /** 在系统文件管理器中打开导出目录（P1-02；目录无效或调起失败返回中文错误） */
+  bulkReveal(payload: BulkRevealPayload): Promise<IpcResult<void>>;
+  /**
+   * 订阅批量操作进度推送（执行期间逐条；终态附 result）。
+   * @returns 取消订阅函数
+   */
+  onBulkProgress(callback: (progress: BulkProgress) => void): () => void;
+}
+
+declare global {
+  interface Window {
+    /** preload 通过 contextBridge 暴露的知识库 API */
+    kb: KbApi;
+  }
+}

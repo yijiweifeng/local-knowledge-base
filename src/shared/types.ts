@@ -1,0 +1,534 @@
+/**
+ * 全局共享类型定义（core / main / renderer / mcp 四处共用）。
+ * 字段约定见系统设计文档 Part B 第 8 节：front-matter 键固定，
+ * 时间戳统一 ISO 8601 UTC，媒体引用一律 POSIX 风格相对路径。
+ */
+
+/** 笔记类型：note=图文笔记；link=收藏链接；video=视频条目；music=音乐条目（音频/MV） */
+export type NoteType = 'note' | 'link' | 'video' | 'music';
+
+/** 笔记 front-matter 元数据（持久化在 .md 文件头部的 YAML 块中） */
+export interface FrontMatter {
+  /** 全局唯一 ID（crypto.randomUUID()），文件名即 <id>.md */
+  id: string;
+  /** 条目类型 */
+  type: NoteType;
+  /** 标题 */
+  title: string;
+  /** 标签列表（一个条目可绑定多个标签） */
+  tags: string[];
+  /** 原始链接（link 类型） */
+  url?: string;
+  /** 摘要 / 备注 */
+  summary?: string;
+  /** favicon（URL 或本地相对路径，尽力而为） */
+  favicon?: string;
+  /** 创建时间，ISO 8601 UTC */
+  createdAt: string;
+  /** 最后更新时间，ISO 8601 UTC */
+  updatedAt: string;
+}
+
+/** 笔记内存模型 = front-matter 元数据 + Markdown 正文 + 路径信息 */
+export interface Note {
+  meta: FrontMatter;
+  /** Markdown 正文（不含 front-matter） */
+  body: string;
+  /** 相对知识库根目录的 POSIX 风格路径，如 notes/<id>.md */
+  relativePath: string;
+  /** 绝对路径（可选，跨进程传输时可能省略） */
+  absolutePath?: string;
+}
+
+/** 检索索引中的文档单元 */
+export interface Doc {
+  id: string;
+  title: string;
+  /** 参与分词的全文（front-matter 摘要/标签 + 正文） */
+  content: string;
+  updatedAt: string;
+}
+
+/** 单条搜索命中 */
+export interface SearchHit {
+  id: string;
+  /** 命中片段（含上下文，用于 UI 高亮定位） */
+  snippet: string;
+  /** 相关性得分（越大越相关） */
+  score: number;
+}
+
+/** 链接抓取结果（抓取失败时返回 null，触发手动填写降级） */
+export interface FetchMeta {
+  title: string;
+  summary?: string;
+  favicon?: string;
+}
+
+/** 视频链接解析结果（yt-dlp 元数据映射，字段尽力而为） */
+export interface VideoInfo {
+  /** 用户输入的原始链接 */
+  url: string;
+  title: string;
+  /** 上传者/频道名 */
+  uploader?: string;
+  /** 时长（秒） */
+  durationSeconds?: number;
+  /** 发布日期（YYYY-MM-DD，已尽力格式化） */
+  uploadDate?: string;
+  /** 内容简介（站点原文，可能较长） */
+  description?: string;
+  /** 官方页面地址（与输入链接可能不同） */
+  webpageUrl?: string;
+}
+
+/** 视频下载/引擎准备进度（main → renderer 推送） */
+export interface VideoProgress {
+  /** engine=下载引擎 parse=解析元数据 download=下载视频 merge=合并转码 copy=入库复制 */
+  phase: 'engine' | 'parse' | 'download' | 'merge' | 'copy';
+  /** 0-100；未知时为 null（UI 显示不确定态动画） */
+  percent: number | null;
+  /** 下载速度（如 1.23MiB/s） */
+  speed?: string;
+  /** 剩余时间（如 00:12） */
+  eta?: string;
+  /** 面向用户的阶段说明 */
+  message?: string;
+}
+
+/** MCP 传输方式：stdio（主）或 Streamable HTTP（可选） */
+export type McpTransport = 'stdio' | 'http';
+
+/** MCP 运行配置（持久化在 userData/config.json） */
+export interface McpConfig {
+  transport: McpTransport;
+  /** Streamable HTTP 监听端口（仅绑定 127.0.0.1） */
+  port: number;
+  /** 应用启动时是否自动拉起 MCP 子进程 */
+  autoStart: boolean;
+}
+
+/** 媒体目录布局：fixed=media/images+media/videos 固定结构（P0）；flat=media/ 平铺 */
+export type MediaLayout = 'fixed' | 'flat';
+
+/** MCP 运行状态（状态栏 / 设置页展示） */
+export interface McpStatus {
+  running: boolean;
+  transport: McpTransport;
+  /** http 模式下的实际监听端口 */
+  port?: number;
+  /** 子进程 pid（stdio/子进程模式） */
+  pid?: number;
+  /** 供 UI 展示的状态说明 */
+  detail?: string;
+}
+
+/** 应用配置（userData/config.json 持久化结构） */
+export interface AppConfig {
+  /** 知识库根目录（用户数据目录，与代码目录分离） */
+  kbRoot: string;
+  /** 媒体目录布局 */
+  mediaLayout: MediaLayout;
+  /** MCP 配置 */
+  mcp: McpConfig;
+  /** 思源笔记同步配置（0.6.0 新增；旧版本配置文件缺失该段时补默认值，不改动已有设置） */
+  siyuan: SiyuanConfig;
+}
+
+// ---- 思源笔记同步（0.6.0）----
+
+/** 同步方向：push=本地→思源；pull=思源→本地 */
+export type SiyuanSyncDirection = 'push' | 'pull';
+
+/** 同步模式：manual=用户发起；auto=自动推送（默认关闭，P0-23） */
+export type SiyuanSyncMode = 'manual' | 'auto';
+
+/** 思源笔记本（lsNotebooks / createNotebook 的公开字段；已关闭与已加密在界面置灰） */
+export interface SiyuanNotebook {
+  id: string;
+  name: string;
+  icon: string;
+  /** 已关闭的笔记本不在索引中，其中的文档 SQL 查不到（不算悬挂，不触发删除） */
+  closed: boolean;
+  /** 加密笔记本本期不支持（界面置灰并标注） */
+  encrypted: boolean;
+  unlocked: boolean;
+}
+
+/** 保护阈值设置（设计 1.9 / 1.7②，均可在设置中调整） */
+export interface SiyuanThresholds {
+  /** 单次更新 ≥ N 篇触发大规模保护 */
+  largeUpdateCount: number;
+  /** 单次新增 ≥ N 篇触发大规模保护 */
+  largeCreateCount: number;
+  /** 批量删除保护：候选数 ≥ min(batchDeleteCount, 已同步篇数 × batchDeleteRatio) 时默认不删除 */
+  batchDeleteCount: number;
+  batchDeleteRatio: number;
+}
+
+/** 「测试连接」的结果状态（随配置持久化；指纹与当前「地址+Token」不符即视为未测试，P0-03） */
+export interface SiyuanConnectionState {
+  /** 上次成功测试时「地址+Token」的指纹（SHA-256）；只读与版本过低不写入，同样视为未通过 */
+  testedFp: string;
+  /** 上次测试到的思源版本号（空串=从未测到） */
+  version: string;
+  /** 上次成功测试时的笔记本数 */
+  notebookCount: number;
+  /** 上次测试是否发现只读（只读实例推送与拉取都不可发起，P0-02） */
+  readonly: boolean;
+  /** 上次测试时间（ISO 8601 UTC，含失败的测试，供设置页展示） */
+  testedAt: string;
+}
+
+/** 思源同步配置（config.json 的 siyuan 段；Token 只存主进程，不回显渲染层） */
+export interface SiyuanConfig {
+  /** 思源地址（http://host:port） */
+  baseUrl: string;
+  /** API token（在思源「设置 → 关于」中查看；config:get 恒返回空串） */
+  token: string;
+  /** 自动推送开关（默认关闭） */
+  autoPush: boolean;
+  thresholds: SiyuanThresholds;
+  connection: SiyuanConnectionState;
+}
+
+/** config:get 返回给渲染层的 siyuan 段：token 恒为空串，另附 hasToken（S7） */
+export interface SiyuanConfigPublic {
+  baseUrl: string;
+  /** 恒为空串：真实 Token 永不返回渲染层 */
+  token: '';
+  /** 是否已保存 Token */
+  hasToken: boolean;
+  /**
+   * 当前「地址 + Token」是否已通过连接测试（主进程算指纹比对；只读实例同样视为未通过，P0-02/P0-03）。
+   * 渲染层拿不到 Token，同步入口与自动推送开关的可用性只能靠该标志判断。
+   */
+  connectionPassed: boolean;
+  autoPush: boolean;
+  thresholds: SiyuanThresholds;
+  connection: SiyuanConnectionState;
+}
+
+/** config:get / config:set 返回的配置视图：与 AppConfig 同构，仅 siyuan 段做了 Token 掩码 */
+export interface AppConfigPublic extends Omit<AppConfig, 'siyuan'> {
+  siyuan: SiyuanConfigPublic;
+}
+
+/** 「测试连接」结果分类（六种用户可感知结果 + 限流；文案见设计 1.13） */
+export type SiyuanConnectionKind =
+  | 'success'
+  | 'token-invalid'
+  | 'rate-limited'
+  | 'timeout'
+  | 'unreachable'
+  | 'version-too-low'
+  | 'readonly'
+  | 'sql-unavailable';
+
+/** 「测试连接」结果（siyuan:testConnection 响应） */
+export interface SiyuanConnectionResult {
+  ok: boolean;
+  kind: SiyuanConnectionKind;
+  /** 面向用户的说明（简体中文，文案与设计 1.13 一致） */
+  message: string;
+  /** 思源版本号（探测到时给出） */
+  version?: string;
+  /** 笔记本数（成功时给出） */
+  notebookCount?: number;
+  /** 是否只读实例 */
+  readonly?: boolean;
+  /** 思源所在机器的时区偏移（分钟，东正西负）；null=探测失败，退回按本机时区换算 */
+  timezoneOffsetMinutes?: number | null;
+  /** 时区探测失败退回本机时区时的说明 */
+  timezoneNote?: string;
+}
+
+/** 同步运行阶段（P0-20）：connect → scan → media → write → verify → done */
+export type SyncPhase = 'connect' | 'scan' | 'media' | 'write' | 'verify' | 'done';
+
+/** 同步运行状态机（设计 1.4）；interrupted=应用退出/被强杀，下次启动可见、再次同步即续跑 */
+export type SyncRunState =
+  | 'prechecking'
+  | 'waiting-confirm'
+  | 'running'
+  | 'completed'
+  | 'cancelled'
+  | 'failed'
+  | 'interrupted';
+
+/** 预览确认原因（设计 1.4）：命中任一项都必须停在 waiting-confirm */
+export type SyncConfirmReason =
+  | 'first-sync'
+  | 'conflict'
+  | 'has-delete'
+  | 'batch-delete'
+  | 'large-scale'
+  | 'target-unconfirmed'
+  | 'inbound-refs';
+
+/** inbound-refs 的单个文档明细（预览逐篇展示；noteId/docId 供点击定位） */
+export interface SyncInboundDoc {
+  noteId?: string;
+  docId?: string;
+  /** 文档标题（思源侧标题优先，回退本地笔记标题） */
+  title?: string;
+  /** 该文档内部块被引用的处数 */
+  refCount: number;
+}
+
+/** siyuan:progress 推送载荷（节流为每 300 毫秒至多一条） */
+export interface SyncProgress {
+  runId: string;
+  phase: SyncPhase;
+  /** 当前项序号（i/n 的 i） */
+  current: number;
+  /** 总项数（i/n 的 n） */
+  total: number;
+  /** 0-100；未知时为 null */
+  percent: number | null;
+  /** 速度（如 1.23MiB/s） */
+  speed?: string;
+  /** 剩余时间（如 00:12） */
+  eta?: string;
+  successCount: number;
+  failCount: number;
+  /** 当前项说明（笔记标题或媒体文件名） */
+  currentItem?: string;
+  /** 面向用户的阶段说明 */
+  message?: string;
+}
+
+/** 一次同步的结果计数 */
+export interface SyncRunCounts {
+  added: number;
+  updated: number;
+  deleted: number;
+  conflicts: number;
+  skipped: number;
+  /** 媒体文件数与总字节数（预览与结果都展示） */
+  mediaCount: number;
+  mediaBytes: number;
+}
+
+/** 结果中的单个问题项（失败/冲突/降级/跳过；界面可点击定位到笔记，设计 1.12） */
+export interface SyncRunIssue {
+  noteId?: string;
+  docId?: string;
+  /** 笔记标题或文档标题（展示用） */
+  title?: string;
+  /** 简体中文说明 */
+  message: string;
+}
+
+/** 同步运行快照（siyuan:start / siyuan:confirm 响应，也是顶栏状态入口的数据源） */
+export interface SyncRunSnapshot {
+  runId: string;
+  direction: SiyuanSyncDirection;
+  mode: SiyuanSyncMode;
+  state: SyncRunState;
+  startedAt: string;
+  finishedAt?: string;
+  /** state=waiting-confirm 时非空：停下等确认的原因 */
+  confirmReasons: SyncConfirmReason[];
+  counts: SyncRunCounts;
+  /** 内部块被其他文档引用的篇数与处数（inbound-refs 预览，S11） */
+  docsWithInboundRefs: number;
+  inboundRefCount: number;
+  /** inbound-refs 逐篇明细（预览逐篇展开文档标题与引用处数、可点击定位，S11） */
+  inboundDocs?: SyncInboundDoc[];
+  /** 最近一次进度（running 期间随推送更新） */
+  progress?: SyncProgress;
+  /** 失败/取消/完成的用户可读说明（简体中文） */
+  message?: string;
+  /** 待手动处理事项（自动推送零写入场景的常驻提示，如「N 篇删除待手动推送」） */
+  pending?: string[];
+  /** 问题项列表（失败/冲突/降级/跳过；预览与结果都展示） */
+  issues?: SyncRunIssue[];
+}
+
+/** 单次同步运行汇总（持久化在同步记录 lastRuns，最近 20 次，含中断的那次） */
+export interface SyncRunSummary {
+  runId: string;
+  direction: SiyuanSyncDirection;
+  mode: SiyuanSyncMode;
+  state: SyncRunState;
+  startedAt: string;
+  finishedAt?: string;
+  counts: SyncRunCounts;
+  message?: string;
+}
+
+/** siyuan:getOverview 响应：面板打开与应用启动时拉取，避免漏掉订阅前的进度 */
+export interface SyncOverview {
+  /** 当前或最近一次运行（从未运行时为 null） */
+  run: SyncRunSnapshot | null;
+  lastRuns: SyncRunSummary[];
+  /** 自动推送常驻提示（无待处理事项时为 null） */
+  autoPushHint: string | null;
+}
+
+/** 笔记的思源关联信息（来源路径与徽标；MCP get_note 只读返回，P1-11/P1-13） */
+export interface SyncAssociation {
+  docId: string;
+  notebookId: string;
+  /** 来源路径（思源 hpath，如「工作笔记/项目/某文档」） */
+  hPath: string;
+  /** 关联来源：push=推送建立；pull=拉取建立 */
+  origin: 'push' | 'pull';
+  /** 上次同步时间（ISO 8601 UTC） */
+  syncedAt: string;
+  /** 含不完整内容（降级转换，P0-14 徽标） */
+  lossy: boolean;
+  /** 媒体不完整（P0-19 徽标） */
+  mediaIncomplete: boolean;
+}
+
+/** 同步计划的单项动作 */
+export type SyncPlanAction = 'create' | 'update' | 'delete-remote' | 'trash-local' | 'skip';
+
+/** 计划项（T02 计划器产出；字段以设计 1.7/1.9 为准） */
+export interface SyncPlanItem {
+  noteId: string;
+  action: SyncPlanAction;
+  /** 文档 ID（更新/删除时给出） */
+  docId?: string;
+  /** 是否冲突项（本地与思源都改过） */
+  conflict?: boolean;
+  /** 内部块被其他文档引用的处数（inbound-refs，未命中为 0） */
+  inboundRefCount?: number;
+  /** 跳过/待处理原因（简体中文，进结果列表） */
+  reason?: string;
+  /** 本地内容指纹（执行成功后写回记录） */
+  localHash?: string;
+}
+
+/** 计划计数（预览展示：新增/更新/删除/冲突/跳过） */
+export interface SyncPlanCounts {
+  added: number;
+  updated: number;
+  deleted: number;
+  conflicts: number;
+  skipped: number;
+}
+
+/** 同步计划（T02 纯函数产出） */
+export interface SyncPlan {
+  direction: SiyuanSyncDirection;
+  items: SyncPlanItem[];
+  counts: SyncPlanCounts;
+  confirmReasons: SyncConfirmReason[];
+  /** 是否允许执行删除（六条保护全过才为 true，S2–S6） */
+  deleteAllowed: boolean;
+  /** 是否达到批量删除阈值（达到时只有 proceed-with-delete 才删除） */
+  batchDeleteProtected: boolean;
+}
+
+// ---- 批量操作（0.7.0）----
+
+/** 批量操作类型：trash=移入回收站；tag=打标签；restore=还原；export=导出 */
+export type BulkOperation = 'trash' | 'tag' | 'restore' | 'export';
+
+/** 批量标签模式：add=并集（幂等，已有者不重复）；remove=差集（只删指定标签） */
+export type BulkTagMode = 'add' | 'remove';
+
+/** 批量操作单条结果状态 */
+export type BulkItemStatus = 'success' | 'skip' | 'fail';
+
+/** 批量结果中的单条问题（失败或跳过，简体中文原因） */
+export interface BulkIssue {
+  /** 笔记 id */
+  id: string;
+  /** 笔记标题（展示用；读取不到时可省略） */
+  title?: string;
+  /** 简体中文原因 */
+  message: string;
+}
+
+/** 批量操作终态结果（bulk:progress 终态推送附带） */
+export interface BulkResult {
+  operation: BulkOperation;
+  successCount: number;
+  skipCount: number;
+  failCount: number;
+  /** 逐条失败/跳过清单（简体中文原因） */
+  issues: BulkIssue[];
+  /** 仅导出：导出目录（绝对路径） */
+  exportDir?: string;
+  /** 仅导出：复制的媒体文件数 */
+  mediaCopied?: number;
+  /** 仅导出：存在缺失媒体引用的笔记篇数 */
+  mediaMissingNotes?: number;
+}
+
+/** bulk:progress 推送载荷（执行期间逐条推送；终态附带 result） */
+export interface BulkProgress {
+  runId: string;
+  operation: BulkOperation;
+  /** running=执行中；completed/cancelled/failed=终态 */
+  state: 'running' | 'completed' | 'cancelled' | 'failed';
+  /** 当前项序号（i/n 的 i） */
+  current: number;
+  /** 总条数（i/n 的 n） */
+  total: number;
+  successCount: number;
+  skipCount: number;
+  failCount: number;
+  /** 当前项说明（笔记标题或 id） */
+  currentItem?: string;
+  /** 面向用户的说明（终态附带） */
+  message?: string;
+  /** 终态（completed/cancelled/failed）附带的结果 */
+  result?: BulkResult;
+}
+
+/** 批量执行上下文：取消信号 + 逐条进度回调（纯数据，不依赖 electron） */
+export interface BulkRunContext {
+  signal: AbortSignal;
+  /**
+   * 单条完成回调（每条判定后调用）：done=已处理条数、total=总条数、
+   * currentItem=笔记标题或 id、status=该条结果（供编排层累计运行中计数）。
+   */
+  onItemDone?: (done: number, total: number, currentItem?: string, status?: BulkItemStatus) => void;
+}
+
+/** 批量执行统计（BulkService/ExportService 产出；编排层据此转 BulkProgress/BulkResult） */
+export interface BulkOutcome {
+  successCount: number;
+  skipCount: number;
+  failCount: number;
+  issues: BulkIssue[];
+  /** 是否被取消（取消后已完成部分保留，剩余不再处理） */
+  cancelled: boolean;
+  /** 已处理条数（success + skip + fail） */
+  doneCount: number;
+}
+
+/** 回收站计数（清空回收站确认弹窗用） */
+export interface BulkTrashCounts {
+  /** 回收站笔记数 */
+  noteCount: number;
+  /** .trash/media/ 下媒体文件数（递归计数，跳过 .tmp） */
+  mediaCount: number;
+}
+
+/** 存储体检报告（设置页展示 + 孤儿清理依据） */
+export interface StorageReport {
+  /** 三大目录字节数（notes / media / trash） */
+  dirSizes: {
+    notes: number;
+    media: number;
+    trash: number;
+  };
+  /** 知识库总字节数（三目录之和） */
+  totalBytes: number;
+  /** 活跃笔记数 */
+  noteCount: number;
+  /** 回收站笔记数 */
+  trashCount: number;
+  /** 未被任何笔记引用的孤儿媒体（相对路径 + 字节数） */
+  orphans: Array<{
+    /** 相对知识库根目录的路径（如 media/images/x.png） */
+    relPath: string;
+    size: number;
+  }>;
+}

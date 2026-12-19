@@ -1,0 +1,309 @@
+/**
+ * 渲染层 IPC 封装：window.kb 的类型化包装。
+ * - 统一拆信封：ok=false 时抛出 KbError（携带错误码，CONFLICT 等可被 UI 捕获处理）
+ * - toMediaUrl：知识库内相对路径 → kbmedia:// 特权协议 URL（dev/生产一致）
+ */
+import type {
+  BulkStartPayload,
+  BulkStartResult,
+  CleanOrphanResult,
+  ConfigPatch,
+  DialogChooseDirOptions,
+  IpcErrorCode,
+  IpcResult,
+  NoteListFilter,
+  NoteReadResult,
+  SiyuanConfirmPayload,
+  SiyuanGetAssociationsPayload,
+  SiyuanStartPayload,
+  VideoDownloadCopyPayload
+} from '../../shared/ipc';
+import type {
+  AppConfigPublic,
+  BulkProgress,
+  BulkTrashCounts,
+  FetchMeta,
+  FrontMatter,
+  McpStatus,
+  Note,
+  SearchHit,
+  SiyuanConnectionResult,
+  SiyuanNotebook,
+  StorageReport,
+  SyncAssociation,
+  SyncOverview,
+  SyncProgress,
+  SyncRunSnapshot,
+  VideoInfo,
+  VideoProgress
+} from '../../shared/types';
+
+// ConfigPatch 契约集中在 shared/ipc.ts，此处转出供组件统一引用
+export type { ConfigPatch };
+
+/** 携带 IPC 错误码的业务异常 */
+export class KbError extends Error {
+  constructor(
+    readonly code: IpcErrorCode,
+    message: string
+  ) {
+    super(message);
+    this.name = 'KbError';
+  }
+}
+
+/** 拆 IPC 信封；失败抛 KbError（接受 preload 返回的 Promise） */
+async function unwrap<T>(resultPromise: Promise<IpcResult<T>>): Promise<T> {
+  const result = await resultPromise;
+  if (result.ok) return result.data;
+  throw new KbError(result.error.code, result.error.message);
+}
+
+/** 取 preload 暴露的白名单 API */
+function api(): Window['kb'] {
+  if (!window.kb) {
+    throw new KbError('INTERNAL', 'preload API 未就绪（window.kb 缺失），请检查 preload 配置');
+  }
+  return window.kb;
+}
+
+/** 渲染层统一调用入口（全部返回业务数据，异常走 KbError） */
+export const kb = {
+  // ---- 笔记 ----
+  /** 新建笔记 */
+  createNote(note: Note): Promise<Note> {
+    return unwrap(api().noteCreate(note));
+  },
+  /** 读取笔记 + 文件 mtime（乐观锁基准） */
+  readNote(id: string): Promise<NoteReadResult> {
+    return unwrap<NoteReadResult>(api().noteRead(id));
+  },
+  /** 更新笔记（baseMtimeMs 不一致时抛 KbError(CONFLICT)） */
+  updateNote(id: string, patch: Note, baseMtimeMs: number): Promise<Note> {
+    return unwrap(api().noteUpdate({ id, patch, baseMtimeMs }));
+  },
+  /** 删除笔记 */
+  deleteNote(id: string): Promise<void> {
+    return unwrap<void>(api().noteDelete(id));
+  },
+  /** 笔记列表（可按类型/标签过滤） */
+  listNotes(filter?: NoteListFilter): Promise<Note[]> {
+    return unwrap<Note[]>(api().noteList(filter));
+  },
+  /** 按标签列笔记 */
+  listByTag(tag: string): Promise<Note[]> {
+    return unwrap<Note[]>(api().noteListByTag(tag));
+  },
+
+  // ---- 链接收藏 ----
+  /** 抓取网页元信息；抓取失败返回 null（UI 转手动填写） */
+  fetchLinkMeta(url: string): Promise<FetchMeta | null> {
+    return unwrap<FetchMeta | null>(api().linkFetch(url));
+  },
+  /** 保存链接（meta 为用户已填/抓取补全字段） */
+  saveLink(url: string, meta: Partial<FrontMatter>): Promise<Note> {
+    return unwrap(api().linkSave({ url, meta }));
+  },
+  /** 手动降级保存链接 */
+  saveLinkManual(meta: FrontMatter): Promise<Note> {
+    return unwrap(api().linkSaveManual(meta));
+  },
+
+  // ---- 标签 ----
+  listTags(): Promise<string[]> {
+    return unwrap<string[]>(api().tagList());
+  },
+
+  // ---- 检索 ----
+  search(q: string): Promise<SearchHit[]> {
+    return unwrap<SearchHit[]>(api().searchQuery(q));
+  },
+
+  // ---- 媒体 ----
+  /** 保存图片：File/Blob → 二进制 → IPC；返回 media/ 下相对路径 */
+  async saveImage(noteRel: string, file: Blob, ext?: string): Promise<string> {
+    const buffer = await file.arrayBuffer();
+    return unwrap<string>(api().mediaSaveImage({ noteRel, data: new Uint8Array(buffer), ext }));
+  },
+  /** 复制视频到知识库；返回相对路径 */
+  saveVideoCopy(srcPath: string, noteRel: string): Promise<string> {
+    return unwrap<string>(api().mediaSaveVideoCopy({ srcPath, noteRel }));
+  },
+  /** 视频引用模式：返回 file:// URI（不落盘） */
+  saveVideoRef(srcPath: string): Promise<string> {
+    return unwrap<string>(api().mediaSaveVideoRef(srcPath));
+  },
+  /** 弹出文件选择框选视频；取消返回 null */
+  pickVideo(): Promise<string | null> {
+    return unwrap<string | null>(api().mediaPickVideo());
+  },
+
+  // ---- 链接视频一键下载 ----
+  /** 解析视频链接元数据（首次调用会自动下载 yt-dlp/ffmpeg 引擎，进度经 onVideoProgress 推送） */
+  videoParse(url: string): Promise<VideoInfo> {
+    return unwrap<VideoInfo>(api().videoParse(url));
+  },
+  /** 下载链接视频（转 MP4）并复制入库；返回 media/ 下相对路径 */
+  videoDownloadCopy(url: string, noteRel: string): Promise<string> {
+    const payload: VideoDownloadCopyPayload = { url, noteRel };
+    return unwrap<string>(api().videoDownloadCopy(payload));
+  },
+  /** 下载链接音频（提取转 MP3）并复制入库；返回 media/audio/ 下相对路径 */
+  videoAudioDownloadCopy(url: string, noteRel: string): Promise<string> {
+    const payload: VideoDownloadCopyPayload = { url, noteRel };
+    return unwrap<string>(api().videoAudioDownloadCopy(payload));
+  },
+  /** 取消进行中的引擎下载/解析/视频下载任务（含「保存到知识库」复制阶段） */
+  videoCancel(): Promise<void> {
+    return unwrap<void>(api().videoCancel());
+  },
+  /** 下载被取消后丢弃本次保存新建的空条目（回收站软删除；目标笔记不受影响） */
+  videoDiscardNote(id: string): Promise<void> {
+    return unwrap<void>(api().videoDiscardNote(id));
+  },
+  /** 订阅视频下载/引擎准备进度推送，返回取消订阅函数 */
+  onVideoProgress(callback: (progress: VideoProgress) => void): () => void {
+    return api().onVideoProgress(callback);
+  },
+
+  // ---- 回收站 / 存储体检 ----
+  /** 回收站笔记列表（软删除落点 .trash/） */
+  listTrashNotes(): Promise<Note[]> {
+    return unwrap<Note[]>(api().noteListTrash());
+  },
+  /** 回收站笔记还原（移回 notes/） */
+  restoreNote(id: string): Promise<Note> {
+    return unwrap<Note>(api().noteRestore(id));
+  },
+  /** 存储体检报告（三目录字节数 + 笔记/回收站计数 + 孤儿媒体清单） */
+  storageInspect(): Promise<StorageReport> {
+    return unwrap<StorageReport>(api().storageInspect());
+  },
+  /** 孤儿媒体清理（移入 .trash/media/，可恢复不永久删）；返回移入数量 */
+  cleanOrphanMedia(): Promise<CleanOrphanResult> {
+    return unwrap<CleanOrphanResult>(api().cleanOrphanMedia());
+  },
+  /** 清空回收站（永久删除 .trash/ 内容，保留目录结构） */
+  emptyTrash(): Promise<void> {
+    return unwrap<void>(api().emptyTrash());
+  },
+
+  // ---- 配置 ----
+  getConfig(): Promise<AppConfigPublic> {
+    return unwrap<AppConfigPublic>(api().configGet());
+  },
+  setConfig(patch: ConfigPatch): Promise<AppConfigPublic> {
+    return unwrap<AppConfigPublic>(api().configSet(patch));
+  },
+  /** 弹出目录选择框（缺省选知识库根目录；options 可定制标题与默认目录）；取消返回 null */
+  chooseDir(options?: DialogChooseDirOptions): Promise<string | null> {
+    return unwrap<string | null>(api().dialogChooseDir(options));
+  },
+
+  // ---- MCP ----
+  mcpStart(): Promise<McpStatus> {
+    return unwrap<McpStatus>(api().mcpStart());
+  },
+  mcpStop(): Promise<McpStatus> {
+    return unwrap<McpStatus>(api().mcpStop());
+  },
+  mcpStatus(): Promise<McpStatus> {
+    return unwrap<McpStatus>(api().mcpStatus());
+  },
+
+  // ---- 事件订阅 ----
+  /**
+   * 订阅知识库目录外部变更（如 Agent 经 MCP 写入），返回取消订阅函数。
+   */
+  onKbChanged(callback: (files: string[]) => void): () => void {
+    return api().onKbChanged(callback);
+  },
+
+  // ---- 思源笔记同步（0.6.0）----
+  /** 测试连接（用已保存的地址与 Token；只读/版本过低同样返回结果并视为未通过） */
+  siyuanTestConnection(): Promise<SiyuanConnectionResult> {
+    return unwrap<SiyuanConnectionResult>(api().siyuanTestConnection());
+  },
+  /** 笔记本列表（含已关闭/已加密标记） */
+  siyuanListNotebooks(): Promise<SiyuanNotebook[]> {
+    return unwrap<SiyuanNotebook[]>(api().siyuanListNotebooks());
+  },
+  /** 新建笔记本（仅用户点击「新建专用笔记本」时调用） */
+  siyuanCreateNotebook(name: string): Promise<SiyuanNotebook> {
+    return unwrap<SiyuanNotebook>(api().siyuanCreateNotebook(name));
+  },
+  /** 发起同步：预检后返回快照；命中保护条件时 state=waiting-confirm，等 siyuanConfirm */
+  siyuanStart(payload: SiyuanStartPayload): Promise<SyncRunSnapshot> {
+    return unwrap<SyncRunSnapshot>(api().siyuanStart(payload));
+  },
+  /** 确认 waiting-confirm 的运行（decision/targetNotebookId/overwriteWithRefs 语义见载荷注释） */
+  siyuanConfirm(payload: SiyuanConfirmPayload): Promise<SyncRunSnapshot> {
+    return unwrap<SyncRunSnapshot>(api().siyuanConfirm(payload));
+  },
+  /** 取消运行（runId 不匹配或无运行时为空操作） */
+  siyuanCancel(runId: string): Promise<void> {
+    return unwrap<void>(api().siyuanCancel({ runId }));
+  },
+  /** 同步总览：运行态 + 最近 20 次汇总 + 自动推送常驻提示 */
+  siyuanGetOverview(): Promise<SyncOverview> {
+    return unwrap<SyncOverview>(api().siyuanGetOverview());
+  },
+  /** 批量取笔记的思源关联信息；未同步的笔记不在返回对象中 */
+  siyuanGetAssociations(ids: string[]): Promise<Record<string, SyncAssociation>> {
+    const payload: SiyuanGetAssociationsPayload = { ids };
+    return unwrap<Record<string, SyncAssociation>>(api().siyuanGetAssociations(payload));
+  },
+  /** 订阅同步进度推送（节流每 300ms 至多一条），返回取消订阅函数 */
+  onSyncProgress(callback: (progress: SyncProgress) => void): () => void {
+    return api().onSyncProgress(callback);
+  },
+
+  // ---- 批量操作（0.7.0）----
+  /** 发起批量操作：立即返回 runId+total；执行结果经 onBulkProgress 终态推送送达 */
+  bulkStart(payload: BulkStartPayload): Promise<BulkStartResult> {
+    return unwrap<BulkStartResult>(api().bulkStart(payload));
+  },
+  /** 取消进行中的批量操作（runId 不匹配或无运行时为空操作） */
+  bulkCancel(runId: string): Promise<void> {
+    return unwrap<void>(api().bulkCancel({ runId }));
+  },
+  /** 回收站计数（笔记数 + 媒体数；清空回收站确认弹窗用） */
+  bulkTrashCounts(): Promise<BulkTrashCounts> {
+    return unwrap<BulkTrashCounts>(api().bulkTrashCounts());
+  },
+  /** 在系统文件管理器中打开导出目录（P1-02） */
+  bulkReveal(dir: string): Promise<void> {
+    return unwrap<void>(api().bulkReveal({ dir }));
+  },
+  /** 订阅批量操作进度推送，返回取消订阅函数 */
+  onBulkProgress(callback: (progress: BulkProgress) => void): () => void {
+    return api().onBulkProgress(callback);
+  }
+};
+
+/**
+ * 知识库内相对路径 → 可渲染 URL。
+ * 主进程 kbmedia 协议处理器按 pathname 还原相对路径（含路径穿越防护）。
+ */
+export function toMediaUrl(relPath: string): string {
+  const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  return `kbmedia://kb/${normalized.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** 常见视频扩展名（渲染时决定 <img> → <video> 替换） */
+const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.mkv', '.avi', '.m4v'];
+
+/** 常见音频扩展名（渲染时决定 <img> → <audio> 替换） */
+const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.flac', '.wav', '.ogg', '.opus', '.aac'];
+
+/** 判断相对路径是否为视频文件 */
+export function isVideoRelPath(relPath: string): boolean {
+  const lower = relPath.toLowerCase();
+  return VIDEO_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+/** 判断相对路径是否为音频文件 */
+export function isAudioRelPath(relPath: string): boolean {
+  const lower = relPath.toLowerCase();
+  return AUDIO_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}

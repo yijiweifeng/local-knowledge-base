@@ -1,0 +1,133 @@
+/**
+ * IPC 契约静态一致性检查（main ↔ preload ↔ shared）：
+ * 1. shared/ipc.ts 定义的每个频道，preload 与 main/ipc-handlers 都必须出现（无遗漏/无孤儿频道）
+ * 2. 错误码集合与 core 层 CoreErrorCode 对齐（CONFLICT / INVALID_PATH / NOT_FOUND / VALIDATION / INTERNAL）
+ * 3. preload 不泄漏 Node/Electron 原生对象（仅 contextBridge + ipcRenderer.invoke）
+ * 说明：main/preload 依赖 Electron 无法直接 import，故做源码级静态断言。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { IPC } from '../ipc';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const srcRoot = join(here, '..', '..');
+
+async function readSrc(rel: string): Promise<string> {
+  return readFile(join(srcRoot, rel), 'utf8');
+}
+
+/** main → renderer 推送频道（无 ipcMain.handle，由主进程 webContents.send 发送） */
+const PUSH_CHANNELS = new Set(['KbChanged']);
+
+describe('IPC 频道契约（shared/ipc.ts ↔ preload ↔ main）', () => {
+  const preloadSrc = readSrc('preload/index.ts');
+  const handlersSrc = readSrc('main/ipc-handlers.ts');
+  const mainSrc = readSrc('main/index.ts');
+
+  it('preload 覆盖全部 IPC 频道', async () => {
+    const preload = await preloadSrc;
+    for (const [key, channel] of Object.entries(IPC)) {
+      expect(preload, `preload 缺少频道引用: ${key}=${channel}`).toContain(`IPC.${key}`);
+      expect(channel).toMatch(/^[a-z]+:[a-zA-Z]+$/);
+    }
+  });
+
+  it('main/ipc-handlers 注册全部请求频道，推送频道由主进程发送', async () => {
+    const [handlers, main] = await Promise.all([handlersSrc, mainSrc]);
+    for (const [key, channel] of Object.entries(IPC)) {
+      if (PUSH_CHANNELS.has(key)) {
+        expect(main, `主进程缺少推送频道发送: ${key}=${channel}`).toContain(`IPC.${key}`);
+      } else {
+        expect(handlers, `ipc-handlers 缺少频道注册: ${key}=${channel}`).toContain(`IPC.${key}`);
+      }
+    }
+  });
+
+  it('频道值全局唯一（无重复注册冲突）', () => {
+    const values = Object.values(IPC);
+    expect(new Set(values).size).toBe(values.length);
+  });
+
+  it('preload 仅暴露白名单：不导入 Node/Electron 原生模块之外内容', async () => {
+    const preload = await preloadSrc;
+    // 只允许 import electron 与 shared/ipc
+    const imports = [...preload.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
+    for (const imp of imports) {
+      expect(['electron', '../shared/ipc']).toContain(imp);
+    }
+    // 不得直接暴露 require/process/fs
+    expect(preload).not.toMatch(/\brequire\s*\(/);
+    expect(preload).not.toMatch(/\bprocess\./);
+  });
+});
+
+describe('错误码契约', () => {
+  it('IPC 错误码文档约定齐全（CONFLICT/INVALID_PATH/NOT_FOUND）', async () => {
+    const ipcSrc = await readSrc('shared/ipc.ts');
+    for (const code of ['CONFLICT', 'INVALID_PATH', 'NOT_FOUND', 'VALIDATION', 'INTERNAL']) {
+      expect(ipcSrc).toContain(code);
+    }
+  });
+
+  it('core 层错误码与 IPC 错误码字符串集合一致', async () => {
+    // core/safe-fs.ts 的 CoreErrorCode 联合类型应包含全部 IPC 码
+    const coreSrc = await readSrc('core/safe-fs.ts');
+    const match = coreSrc.match(/export type CoreErrorCode = ([^;]+);/);
+    expect(match).not.toBeNull();
+    const coreCodes = match![1]
+      .split('|')
+      .map((s) => s.trim().replace(/'/g, ''))
+      .sort();
+    expect(coreCodes).toEqual(['CONFLICT', 'INTERNAL', 'INVALID_PATH', 'NOT_FOUND', 'VALIDATION']);
+  });
+});
+
+describe('批量操作频道显式断言（0.7.0；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('5 个频道线名固定（bulk:start / bulk:cancel / bulk:trashCounts / bulk:reveal / bulk:progress）', () => {
+    expect(IPC.BulkStart).toBe('bulk:start');
+    expect(IPC.BulkCancel).toBe('bulk:cancel');
+    expect(IPC.BulkTrashCounts).toBe('bulk:trashCounts');
+    expect(IPC.BulkReveal).toBe('bulk:reveal');
+    expect(IPC.BulkProgress).toBe('bulk:progress');
+  });
+
+  it('bulk:progress 为推送频道：经 handlers 内 broadcastBulkProgress 发送，不注册 ipcMain.handle', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('export function broadcastBulkProgress');
+    expect(handlers).toContain('win.webContents.send(IPC.BulkProgress, progress)');
+    expect(handlers).not.toMatch(/ipcMain\.handle\(\s*IPC\.BulkProgress/);
+  });
+
+  it('4 个批量请求频道在 handlers 注册并委托 BulkManager / shell', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    for (const key of ['BulkStart', 'BulkCancel', 'BulkTrashCounts', 'BulkReveal'] as const) {
+      expect(handlers).toContain(`IPC.${key}`);
+    }
+    expect(handlers).toContain('ctx.bulk.start(payload)');
+    expect(handlers).toContain('ctx.bulk.cancel(payload.runId)');
+    expect(handlers).toContain('ctx.bulk.trashCounts()');
+    // shell.openPath 属 Electron 能力，只出现在 ipc-handlers（不进 core 与 manager）
+    expect(handlers).toContain('shell.openPath(dir)');
+  });
+
+  it('批量 core 模块不依赖 electron（共享知识硬约定）', async () => {
+    for (const file of ['core/bulk/bulk-service.ts', 'core/bulk/export-service.ts', 'core/bulk/export-naming.ts', 'main/bulk-manager.ts']) {
+      const src = await readSrc(file);
+      expect(src, `${file} 不得 import electron`).not.toMatch(/from\s+'electron'/);
+    }
+  });
+
+  it('dialog:chooseDir options 扩展契约：可选参数、缺省标题不变、defaultPath 透传（0.7.0 增量向后兼容）', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    const ipcSrc = await readSrc('shared/ipc.ts');
+    // KbApi 签名：options 为可选参数（既有无参调用方不受影响）
+    expect(ipcSrc).toMatch(/dialogChooseDir\(options\?: DialogChooseDirOptions\)/);
+    // 处理器：可选参数接收；缺省时标题回退既有文案「选择知识库根目录」（不得改变）
+    expect(handlers).toMatch(/IPC\.DialogChooseDir,\s*handle\(async \(_e, options\?: DialogChooseDirOptions\)/);
+    expect(handlers).toContain(`options?.title ?? '选择知识库根目录'`);
+    // defaultPath 非空才透传（导出面板 P1-02 会话内记住上次目录）
+    expect(handlers).toContain('options?.defaultPath');
+  });
+});

@@ -1,0 +1,501 @@
+/**
+ * 轻量全局状态存储：useSyncExternalStore 驱动的极简 store。
+ * P0 单窗口场景不引入 redux/zustand；组件用 useApp(selector) 订阅切片。
+ */
+import { useSyncExternalStore } from 'react';
+import type {
+  AppConfigPublic,
+  BulkProgress,
+  BulkResult,
+  BulkTagMode,
+  McpStatus,
+  Note,
+  NoteType,
+  SearchHit,
+  SiyuanSyncDirection,
+  SyncOverview,
+  SyncProgress
+} from '../../shared/types';
+import type { BulkStartPayload } from '../../shared/ipc';
+import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
+import { KbError, kb } from '../api/kb';
+
+/** 底部状态栏的一次性消息 */
+export interface StatusMessage {
+  kind: 'info' | 'error';
+  text: string;
+}
+
+/** 全局应用状态 */
+export interface AppState {
+  /** 首屏数据是否加载完成 */
+  ready: boolean;
+  config: AppConfigPublic | null;
+  /** 全量笔记列表（updatedAt 倒序） */
+  notes: Note[];
+  /** 全部标签 */
+  tags: string[];
+  /** 列表过滤：类型 / 标签（null = 不过滤） */
+  filterType: NoteType | null;
+  filterTag: string | null;
+  /** 搜索结果（null = 非搜索模式，展示 notes 列表） */
+  searchHits: SearchHit[] | null;
+  searchQuery: string;
+  /** 是否处于回收站视图（true = ItemList 展示 .trash/ 笔记 + 还原按钮） */
+  viewTrash: boolean;
+  /** 回收站笔记列表（viewTrash=true 时同步刷新） */
+  trashNotes: Note[];
+  /** 当前选中笔记 */
+  selectedId: string | null;
+  selected: Note | null;
+  /** 选中笔记的文件 mtime（编辑提交的乐观锁基准） */
+  selectedMtimeMs: number;
+  /** 是否处于编辑模式 */
+  editing: boolean;
+  mcpStatus: McpStatus | null;
+  settingsOpen: boolean;
+  linkCollectorOpen: boolean;
+  videoSaverOpen: boolean;
+  statusMessage: StatusMessage | null;
+  /** 同步面板是否打开（非模态，可随时关闭） */
+  syncPanelOpen: boolean;
+  /** 面板聚焦的方向：push=推送预览与确认；pull=拉取范围勾选 */
+  syncDirection: SiyuanSyncDirection;
+  /** 同步总览（面板打开与应用启动时拉取） */
+  syncOverview: SyncOverview | null;
+  /** 最近一条同步进度（running 期间随推送更新；终态后保留最后一次） */
+  syncProgress: SyncProgress | null;
+  /** 顶栏「推送到思源」一次点击直达：面板打开后自动发起预检（用后即清） */
+  syncAutoStart: SiyuanSyncDirection | null;
+  // ---- 批量操作（0.7.0）----
+  /** 批量管理模式开关（三形态列表共享；关闭即清空选择集） */
+  bulkMode: boolean;
+  /** 批量管理勾选的笔记 id（发起操作与「已选 N 条」按「选中 ∩ 当前视图可见」交集计算） */
+  bulkSelectedIds: string[];
+  /** 进行中的批量任务进度（null = 无任务运行；bulk:progress running 推送逐条更新） */
+  bulkProgress: BulkProgress | null;
+  /** 终态结果快照（成功/跳过/失败 + 逐条原因；操作栏汇总可关闭） */
+  bulkResult: BulkResult | null;
+  /** 导出面板是否打开 */
+  exportDialogOpen: boolean;
+  /** 打标对话框模式（null = 关闭） */
+  tagDialogMode: BulkTagMode | null;
+  /** 会话内最近一次导出目录（P1-02；仅渲染层会话态，不落盘） */
+  exportLastDir: string;
+}
+
+const initialState: AppState = {
+  ready: false,
+  config: null,
+  notes: [],
+  tags: [],
+  filterType: null,
+  filterTag: null,
+  searchHits: null,
+  searchQuery: '',
+  viewTrash: false,
+  trashNotes: [],
+  selectedId: null,
+  selected: null,
+  selectedMtimeMs: 0,
+  editing: false,
+  mcpStatus: null,
+  settingsOpen: false,
+  linkCollectorOpen: false,
+  videoSaverOpen: false,
+  statusMessage: null,
+  syncPanelOpen: false,
+  syncDirection: 'push',
+  syncOverview: null,
+  syncProgress: null,
+  syncAutoStart: null,
+  bulkMode: false,
+  bulkSelectedIds: [],
+  bulkProgress: null,
+  bulkResult: null,
+  exportDialogOpen: false,
+  tagDialogMode: null,
+  exportLastDir: ''
+};
+
+type Listener = () => void;
+
+class Store {
+  private state: AppState = initialState;
+  private readonly listeners = new Set<Listener>();
+
+  getSnapshot(): AppState {
+    return this.state;
+  }
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** 浅合并补丁并通知订阅者 */
+  set(patch: Partial<AppState>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+}
+
+export const store = new Store();
+
+/** 订阅状态切片的 React Hook（selector 返回值需引用稳定：原始值或 state 内数组） */
+export function useApp<S>(selector: (state: AppState) => S): S {
+  return useSyncExternalStore(
+    store.subscribe,
+    () => selector(store.getSnapshot())
+  );
+}
+
+/** 错误对象 → 可展示文案 */
+function messageOf(err: unknown): string {
+  if (err instanceof KbError) return err.message;
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
+
+/** 执行异步动作：异常统一落到状态栏错误消息 */
+export async function run(action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
+  }
+}
+
+// ---- 常用动作 ----
+
+/** 刷新笔记列表与标签（回收站视图开启时同步刷新回收站列表） */
+export async function refreshNotes(): Promise<void> {
+  const [notes, tags] = await Promise.all([kb.listNotes(), kb.listTags()]);
+  const patch: Partial<AppState> = { notes, tags };
+  // 回收站视图开启时同步刷新 .trash/ 列表（软删除/还原实时反映）
+  if (store.getSnapshot().viewTrash) {
+    patch.trashNotes = await kb.listTrashNotes();
+  }
+  // 选中的笔记可能已被删除/更新 → 同步刷新选中态
+  const state = store.getSnapshot();
+  if (state.selectedId) {
+    const fresh = notes.find((n) => n.meta.id === state.selectedId);
+    if (fresh) {
+      patch.selected = fresh;
+    } else {
+      patch.selected = null;
+      patch.selectedId = null;
+      patch.editing = false;
+    }
+  }
+  store.set(patch);
+}
+
+/** 选中笔记（读取全文 + mtime，退出编辑模式） */
+export async function selectNote(id: string): Promise<void> {
+  const { note, mtimeMs } = await kb.readNote(id);
+  store.set({ selectedId: id, selected: note, selectedMtimeMs: mtimeMs, editing: false });
+}
+
+/** 取消选中 */
+export function clearSelection(): void {
+  store.set({ selectedId: null, selected: null, selectedMtimeMs: 0, editing: false });
+}
+
+/** 进入编辑模式 */
+export function startEditing(): void {
+  store.set({ editing: true });
+}
+
+/** 保存当前编辑中的笔记（返回更新后的笔记；CONFLICT 异常向上抛给编辑器处理） */
+export async function saveSelected(draft: { title: string; tags: string[]; body: string; summary?: string }): Promise<Note> {
+  const state = store.getSnapshot();
+  const current = state.selected;
+  if (!current) {
+    throw new KbError('INTERNAL', '没有选中的笔记，无法保存');
+  }
+  const patch: Note = {
+    ...current,
+    meta: {
+      ...current.meta,
+      title: draft.title,
+      tags: draft.tags,
+      ...(draft.summary !== undefined ? { summary: draft.summary } : {})
+    },
+    body: draft.body
+  };
+  const updated = await kb.updateNote(current.meta.id, patch, state.selectedMtimeMs);
+  const notes = store.getSnapshot().notes.map((n) => (n.meta.id === updated.meta.id ? updated : n));
+  store.set({ notes, selected: updated, editing: false, statusMessage: { kind: 'info', text: '已保存' } });
+  await refreshTags();
+  return updated;
+}
+
+/** 刷新标签列表 */
+export async function refreshTags(): Promise<void> {
+  const tags = await kb.listTags();
+  store.set({ tags });
+}
+
+/** 新建空白笔记并进入编辑模式 */
+export async function createBlankNote(): Promise<Note> {
+  const note = await kb.createNote({
+    meta: {
+      id: '',
+      type: 'note',
+      title: '未命名笔记',
+      tags: [],
+      createdAt: '',
+      updatedAt: ''
+    },
+    body: '',
+    relativePath: '',
+    absolutePath: undefined
+  });
+  await refreshNotes();
+  await selectNote(note.meta.id);
+  store.set({ editing: true });
+  return note;
+}
+
+/** 删除当前选中笔记（软删除：移入 .trash/ 回收站，可一键还原） */
+export async function deleteSelected(): Promise<void> {
+  const state = store.getSnapshot();
+  if (!state.selected) return;
+  const id = state.selected.meta.id;
+  const title = state.selected.meta.title;
+  if (!window.confirm(`确认删除「${title}」？将移入回收站，可一键还原。`)) return;
+  await kb.deleteNote(id);
+  clearSelection();
+  await refreshNotes();
+  store.set({ statusMessage: { kind: 'info', text: '已移入回收站' } });
+}
+
+/** 回收站笔记还原（移回 notes/，刷新列表与回收站视图） */
+export async function restoreFromTrash(id: string): Promise<void> {
+  await kb.restoreNote(id);
+  await refreshNotes();
+  store.set({ statusMessage: { kind: 'info', text: '已还原' } });
+}
+
+// ---- 思源同步 ----
+
+/** 刷新同步总览（运行态 + 常驻提示）；失败静默（不打扰主流程，面板内有错误展示） */
+export async function refreshSyncOverview(): Promise<void> {
+  try {
+    const overview = await kb.siyuanGetOverview();
+    store.set({ syncOverview: overview });
+  } catch {
+    // 总览拉取失败不影响界面主功能
+  }
+}
+
+/** 打开同步面板并聚焦指定方向（顶栏「推送到思源 / 从思源拉取」与状态入口共用；autoStart=一次点击直达预检） */
+export function openSyncPanel(direction: SiyuanSyncDirection, autoStart = false): void {
+  store.set({ syncPanelOpen: true, syncDirection: direction, syncAutoStart: autoStart ? direction : null });
+  void run(refreshSyncOverview);
+}
+
+/** 关闭同步面板（非模态：关闭不打断进行中的运行，顶栏状态入口继续显示进度） */
+export function closeSyncPanel(): void {
+  store.set({ syncPanelOpen: false });
+}
+
+// ---- 批量操作（0.7.0）----
+
+/**
+ * 当前视图可见的笔记 id（纯函数；ItemList 与 BulkActionBar 共用）。
+ * 全选范围与「选中 ∩ 可见」交集的同口径来源（PRD 裁定 4：全选 = 当前视图全部条目）。
+ */
+export function computeVisibleIds(s: {
+  viewTrash: boolean;
+  notes: Note[];
+  trashNotes: Note[];
+  filterType: NoteType | null;
+  filterTag: string | null;
+  searchHits: SearchHit[] | null;
+}): string[] {
+  if (s.viewTrash) return s.trashNotes.map((n) => n.meta.id);
+  if (s.searchHits !== null) return s.searchHits.map((h) => h.id);
+  const filterType = s.filterType;
+  const filterTag = s.filterTag;
+  let result = s.notes;
+  if (filterType) result = result.filter((n) => n.meta.type === filterType);
+  if (filterTag) result = result.filter((n) => n.meta.tags.includes(filterTag));
+  return result.map((n) => n.meta.id);
+}
+
+/** 选中 ∩ 当前视图可见 id（设计 1.3（1）：防 watcher 刷新后选中集混入已被外部删除的笔记） */
+export function bulkSelectedInVisible(state: AppState): string[] {
+  const visible = new Set(computeVisibleIds(state));
+  return state.bulkSelectedIds.filter((id) => visible.has(id));
+}
+
+/** 切换批量管理开关：关闭时清空选择集；执行期间锁定（UNCLEAR 2 裁定） */
+export function toggleBulkMode(): void {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null) return;
+  store.set(state.bulkMode ? { bulkMode: false, bulkSelectedIds: [] } : { bulkMode: true });
+}
+
+/** 切换单条勾选（toggle 语义，天然支持 P1-01 的 Ctrl 追加预留）；执行期间锁定 */
+export function toggleBulkSelected(id: string): void {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null || !state.bulkMode) return;
+  const set = new Set(state.bulkSelectedIds);
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+  store.set({ bulkSelectedIds: [...set] });
+}
+
+/** 全选（范围 = 当前视图可见列表，由调用方经 computeVisibleIds 传入）；执行期间锁定 */
+export function selectAllBulk(visibleIds: string[]): void {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null) return;
+  store.set({ bulkSelectedIds: [...visibleIds] });
+}
+
+/** 清空选择集（视图签名变化 / 手动清空共用）；执行期间锁定 */
+export function clearBulkSelection(): void {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null) return;
+  if (state.bulkSelectedIds.length === 0) return;
+  store.set({ bulkSelectedIds: [] });
+}
+
+/** 发起批量任务（共用底座）：单任务锁、选中 ∩ 可见交集、bulk:start；失败落状态栏 */
+async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boolean> {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null) {
+    store.set({ statusMessage: { kind: 'error', text: '已有批量操作正在进行，请等待完成' } });
+    return false;
+  }
+  const ids = bulkSelectedInVisible(state);
+  if (ids.length === 0) {
+    store.set({ statusMessage: { kind: 'error', text: '请先勾选要操作的笔记' } });
+    return false;
+  }
+  try {
+    await kb.bulkStart({ ...request, ids });
+    // 新任务开始即清除上一次终态汇总（运行中进度经 bulk:progress 推送更新）
+    store.set({ bulkResult: null });
+    return true;
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
+    return false;
+  }
+}
+
+/** 批量移入回收站：超过 BULK_BATCH_THRESHOLD 条先二次确认（文案含确切条数、说明可还原，裁定 5） */
+export async function bulkTrashSelected(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null) return;
+  const ids = bulkSelectedInVisible(state);
+  if (ids.length === 0) return;
+  if (ids.length > BULK_BATCH_THRESHOLD) {
+    const ok = window.confirm(`将移入回收站 ${ids.length} 条笔记。回收站中的笔记可逐条还原。是否继续？`);
+    if (!ok) return;
+  }
+  await startBulkRun({ operation: 'trash' });
+}
+
+/** 批量添加/移除标签（打标对话框收集后调用；不二次确认，裁定 5）；返回是否成功发起 */
+export async function bulkTagSelected(tags: string[], tagMode: BulkTagMode): Promise<boolean> {
+  return startBulkRun({ operation: 'tag', tags, tagMode });
+}
+
+/** 批量还原所选（回收站视图；不二次确认，裁定 5；同 id 冲突由主进程跳过并报告） */
+export async function bulkRestoreSelected(): Promise<void> {
+  await startBulkRun({ operation: 'restore' });
+}
+
+/** 批量导出（导出面板选定目录与媒体开关后调用）；成功后会话内记住目录（P1-02）；返回是否成功发起 */
+export async function bulkExportSelected(dir: string, includeMedia: boolean): Promise<boolean> {
+  const trimmed = dir.trim();
+  if (trimmed.length === 0) {
+    store.set({ statusMessage: { kind: 'error', text: '请先选择导出目录' } });
+    return false;
+  }
+  const ok = await startBulkRun({ operation: 'export', dir: trimmed, includeMedia });
+  if (ok) store.set({ exportLastDir: trimmed });
+  return ok;
+}
+
+/** 取消进行中的批量任务（终态由 bulk:progress 推送表达，设计 1.8） */
+export async function bulkCancelRun(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.bulkProgress === null) return;
+  try {
+    await kb.bulkCancel(state.bulkProgress.runId);
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
+  }
+}
+
+/**
+ * bulk:progress 订阅入口（App.tsx 接线调用）：
+ * running 更新进度态；终态清空选择、记录结果快照、状态栏摘要并主动刷新列表一次（现行惯例）。
+ */
+export function handleBulkProgress(progress: BulkProgress): void {
+  if (progress.state === 'running') {
+    store.set({ bulkProgress: progress });
+    return;
+  }
+  const patch: Partial<AppState> = {
+    bulkProgress: null,
+    bulkResult: progress.result ?? null,
+    bulkSelectedIds: []
+  };
+  if (progress.message !== undefined && progress.message.length > 0) {
+    patch.statusMessage = { kind: progress.state === 'failed' ? 'error' : 'info', text: progress.message };
+  }
+  store.set(patch);
+  void run(refreshNotes);
+}
+
+/** 打开导出面板 */
+export function openExportDialog(): void {
+  store.set({ exportDialogOpen: true });
+}
+
+/** 关闭导出面板（执行期间禁用关闭：进度与取消须可见直至终态） */
+export function closeExportDialog(): void {
+  if (store.getSnapshot().bulkProgress !== null) return;
+  store.set({ exportDialogOpen: false });
+}
+
+/** 打开打标对话框（add=添加 / remove=移除） */
+export function openTagDialog(mode: BulkTagMode): void {
+  store.set({ tagDialogMode: mode });
+}
+
+/** 关闭打标对话框（执行期间同上禁用） */
+export function closeTagDialog(): void {
+  if (store.getSnapshot().bulkProgress !== null) return;
+  store.set({ tagDialogMode: null });
+}
+
+/** 关闭终态结果汇总（操作栏「关闭」按钮） */
+export function dismissBulkResult(): void {
+  store.set({ bulkResult: null });
+}
+
+/**
+ * 清空回收站（回收站视图入口；与设置 → 存储体检面板入口语义完全一致，设计 1.7）：
+ * 先取计数（bulk:trashCounts）供确认文案，确认后复用既有 storage:emptyTrash 频道。
+ */
+export async function emptyTrashWithConfirm(): Promise<void> {
+  const counts = await kb.bulkTrashCounts();
+  const ok = window.confirm(
+    `回收站内有 ${counts.noteCount} 条笔记、${counts.mediaCount} 个媒体文件。清空后将被永久删除，不可恢复。是否继续？`
+  );
+  if (!ok) return;
+  await kb.emptyTrash();
+  await refreshNotes();
+  const patch: Partial<AppState> = { statusMessage: { kind: 'info', text: '回收站已清空' } };
+  // 空闲时顺带清空选择集（回收站条目已不存在）；执行期间不动选择（锁定）
+  if (store.getSnapshot().bulkProgress === null) patch.bulkSelectedIds = [];
+  store.set(patch);
+}

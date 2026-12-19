@@ -1,0 +1,339 @@
+/**
+ * Electron 主进程入口：app 生命周期、窗口创建、IPC 注册、MCP 子进程管理。
+ * 数据流：UI → preload → IPC → core → 文件系统；主进程自身不直接触碰知识库文件。
+ */
+import { app, BrowserWindow, protocol, shell } from 'electron';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import type { AppConfig, McpConfig } from '../shared/types';
+import { IPC } from '../shared/ipc';
+import {
+  DEFAULT_MCP_PORT,
+  ENGINES_DIR_NAME,
+  INDEX_DIR_NAME,
+  SIYUAN_BATCH_DELETE_COUNT,
+  SIYUAN_BATCH_DELETE_RATIO,
+  SIYUAN_LARGE_CREATE_COUNT,
+  SIYUAN_LARGE_UPDATE_COUNT
+} from '../shared/constants';
+import { InvalidPathError, assertNoTraversal } from '../core/safe-fs';
+import { VaultWatcher } from '../core/vault-watcher';
+import type { CoreServiceBundle } from './ipc-handlers';
+import { BulkManager } from './bulk-manager';
+import { McpManager } from './mcp-manager';
+import { ConfigStore } from './config-store';
+import { SiyuanSyncManager } from './siyuan-sync-manager';
+import { broadcastBulkProgress, broadcastSiyuanProgress, createCoreServices, registerIpcHandlers, type AppContext } from './ipc-handlers';
+
+// 部分 GPU 驱动对超长文档的瓦片光栅化会失败，留下空白（纯白）渲染块；
+// 光栅化改走软件实现（GPU 合成不受影响，文本类应用代价可忽略）
+app.commandLine.appendSwitch('disable-gpu-rasterization');
+
+/** 当前知识库根目录（kbmedia 协议处理器动态读取，支持设置中切换后即时生效） */
+let currentKbRoot = '';
+let mainWindow: BrowserWindow | null = null;
+let mcpManager: McpManager | null = null;
+let vaultWatcher: VaultWatcher | null = null;
+let syncManager: SiyuanSyncManager | null = null;
+let bulkManager: BulkManager | null = null;
+
+/** 挂载知识库目录监听：外部变更（MCP/其他进程写入）→ 推送渲染层实时刷新；同步管理器知悉（自动推送 T03 接入） */
+function attachWatcher(services: CoreServiceBundle): void {
+  vaultWatcher?.stop();
+  vaultWatcher = new VaultWatcher(services.vault, ({ files }) => {
+    mainWindow?.webContents.send(IPC.KbChanged, files);
+    syncManager?.notifyLocalChanged(files);
+  });
+  vaultWatcher.start();
+}
+
+// kbmedia 自定义协议：渲染层用它加载知识库内媒体文件，
+// 统一 dev（http 页面）与生产（file 页面）两种场景，且 CSP 只放行该协议。
+// stream: true 必须开启——否则 Chromium 将响应视为不可流式资源，
+// <video>/<audio> 直接报错（MEDIA_ELEMENT_ERROR: Format error）。
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'kbmedia',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
+  }
+]);
+
+/** 默认应用配置：知识库根目录放 userData/kb（设计假设 1）；仅在无配置文件或字段非法时补位 */
+function defaultConfig(): AppConfig {
+  return {
+    kbRoot: join(app.getPath('userData'), 'kb'),
+    mediaLayout: 'fixed',
+    mcp: { transport: 'stdio', port: DEFAULT_MCP_PORT, autoStart: false },
+    // 思源同步默认值（0.6.0 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置
+    siyuan: {
+      baseUrl: '',
+      token: '',
+      autoPush: false,
+      thresholds: {
+        largeUpdateCount: SIYUAN_LARGE_UPDATE_COUNT,
+        largeCreateCount: SIYUAN_LARGE_CREATE_COUNT,
+        batchDeleteCount: SIYUAN_BATCH_DELETE_COUNT,
+        batchDeleteRatio: SIYUAN_BATCH_DELETE_RATIO
+      },
+      connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
+    }
+  };
+}
+
+/** Node 可读流 → Web ReadableStream（供 Response 流式响应） */
+function nodeToWebStream(node: Readable): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      node.on('data', (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)));
+      node.on('end', () => controller.close());
+      node.on('error', (err) => controller.error(err));
+    },
+    cancel() {
+      node.destroy();
+    }
+  });
+}
+
+/** 解析 bytes=a-b / bytes=a- / bytes=-n 形式的 Range 头；非法返回 null */
+function parseByteRange(header: string, size: number): { start: number; end: number } | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start: number;
+  let end: number;
+  if (m[1] === '') {
+    // 后缀区间：最后 n 字节
+    const suffix = parseInt(m[2], 10);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = parseInt(m[1], 10);
+    end = m[2] === '' ? size - 1 : Math.min(parseInt(m[2], 10), size - 1);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) return null;
+  return { start, end };
+}
+
+/** kbmedia://kb/<relpath> → 知识库内文件响应（路径穿越防护 + HTTP Range 支持） */
+async function handleMediaRequest(request: Request): Promise<Response> {
+  try {
+    const url = new URL(request.url);
+    const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    if (!rel) return new Response('Not Found', { status: 404 });
+    assertNoTraversal(rel);
+    const root = resolve(currentKbRoot);
+    const abs = resolve(root, rel);
+    if (abs !== root && !abs.startsWith(root + sep)) {
+      throw new InvalidPathError('媒体路径越界');
+    }
+    if (!existsSync(abs)) return new Response('Not Found', { status: 404 });
+    const stat = statSync(abs);
+    const contentType = extensionMime(abs) ?? 'application/octet-stream';
+    // Range 请求（<video> 拖动进度条 / moov 元数据在文件尾部的 MP4 必需）→ 206 部分内容
+    const rangeHeader = request.headers.get('range');
+    if (rangeHeader) {
+      const range = parseByteRange(rangeHeader, stat.size);
+      if (range) {
+        const length = range.end - range.start + 1;
+        return new Response(nodeToWebStream(createReadStream(abs, { start: range.start, end: range.end })), {
+          status: 206,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Length': String(length),
+            'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`,
+            'Accept-Ranges': 'bytes'
+          }
+        });
+      }
+    }
+    return new Response(nodeToWebStream(createReadStream(abs)), {
+      headers: {
+        'Content-Type': contentType,
+        'Content-Length': String(stat.size),
+        'Accept-Ranges': 'bytes'
+      }
+    });
+  } catch {
+    return new Response('Not Found', { status: 404 });
+  }
+}
+
+/** 按扩展名推断媒体 MIME 类型 */
+function extensionMime(abs: string): string | undefined {
+  const ext = abs.slice(abs.lastIndexOf('.') + 1).toLowerCase();
+  const map: Record<string, string> = {
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+    mov: 'video/quicktime',
+    mkv: 'video/x-matroska',
+    avi: 'video/x-msvideo',
+    m4v: 'video/x-m4v',
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    flac: 'audio/flac',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    opus: 'audio/ogg',
+    aac: 'audio/aac',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    svg: 'image/svg+xml',
+    bmp: 'image/bmp',
+    ico: 'image/x-icon'
+  };
+  return map[ext];
+}
+
+/** 创建主窗口并加载渲染层 */
+async function createWindow(): Promise<void> {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 840,
+    minWidth: 960,
+    minHeight: 600,
+    title: '本地知识库',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  // 外链一律交给系统浏览器，渲染层禁止开新窗口
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (devUrl) {
+    await mainWindow.loadURL(devUrl);
+    mainWindow.webContents.openDevTools({ mode: 'detach' });
+  } else {
+    await mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+// 单实例：再次启动时聚焦已有窗口
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady()
+    .then(async () => {
+      protocol.handle('kbmedia', handleMediaRequest);
+
+      // 配置读写集中在 ConfigStore：get() 始终返回最近一次成功保存的值
+      const configStore = new ConfigStore(app.getPath('userData'), defaultConfig());
+      if (configStore.loaded.source !== 'primary') {
+        console.warn('[config] 本次未使用主配置文件:', configStore.loaded.recovered ?? configStore.loaded.source);
+      }
+      const config = configStore.get();
+      currentKbRoot = config.kbRoot;
+      const indexDir = join(app.getPath('userData'), INDEX_DIR_NAME);
+      const services = await createCoreServices(config.kbRoot, config.mediaLayout, indexDir);
+      mcpManager = new McpManager(() => ({ kbRoot: currentKbRoot, indexDir }));
+      syncManager = new SiyuanSyncManager({
+        getConfig: () => configStore.get(),
+        saveConfig: (next) => {
+          configStore.replace(next);
+        },
+        pushProgress: broadcastSiyuanProgress,
+        services
+      });
+      // 批量操作管理器（0.7.0）：服务包引用与 syncManager 共享（kbRoot 切换后原地替换自动跟随）
+      bulkManager = new BulkManager({
+        services,
+        pushProgress: broadcastBulkProgress
+      });
+
+      /** 知识库目录/布局切换后，让运行中的 MCP 子进程跟随新目录（未运行则不动；重启失败不阻断切换） */
+      const followMcp = async (mcp: McpConfig): Promise<void> => {
+        const manager = mcpManager;
+        if (!manager) return;
+        const status = await manager.status();
+        if (!status.running) return;
+        try {
+          await manager.restart(mcp);
+        } catch (err) {
+          console.error('[mcp] 知识库目录变更后重启失败:', err);
+        }
+      };
+
+      const ctx: AppContext = {
+        getConfig: () => configStore.get(),
+        saveConfig: (next) => {
+          configStore.replace(next);
+        },
+        rebuildVault: async (next) => {
+          // 先建新服务包：目录不可用等错误在此抛出，此时配置与内存态都未改动
+          const bundle = await createCoreServices(next.kbRoot, next.mediaLayout, indexDir);
+          configStore.replace(next);
+          Object.assign(services, bundle);
+          currentKbRoot = next.kbRoot;
+          // 根目录切换后监听挂到新目录
+          attachWatcher(services);
+          await followMcp(next.mcp);
+        },
+        services,
+        mcp: mcpManager,
+        enginesDir: join(app.getPath('userData'), ENGINES_DIR_NAME),
+        sync: syncManager,
+        bulk: bulkManager
+      };
+
+      registerIpcHandlers(ctx);
+
+      await createWindow();
+
+      // 监听知识库目录外部变更，实现免重启实时刷新
+      attachWatcher(services);
+
+      // 自动推送开关已开启时，启动调度一次（覆盖应用关闭期间的改动，UNCLEAR 11 裁定）
+      syncManager.onAppReady();
+
+      // 配置中勾选了自启动时拉起 MCP 子进程
+      if (ctx.getConfig().mcp.autoStart) {
+        await mcpManager.start(ctx.getConfig().mcp).catch((err: unknown) => {
+          console.error('[mcp] 自启动失败:', err);
+        });
+      }
+
+      app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+      });
+    })
+    .catch((err: unknown) => {
+      console.error('[main] 启动失败:', err);
+      app.quit();
+    });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  // 退出前立即回收 MCP 子进程（同步 kill，避免子进程孤儿化）；同步与批量管理器一并处置
+  app.on('before-quit', () => {
+    vaultWatcher?.stop();
+    mcpManager?.stopImmediate();
+    syncManager?.dispose();
+    bulkManager?.dispose();
+  });
+}
