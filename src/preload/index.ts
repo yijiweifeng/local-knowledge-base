@@ -80,6 +80,8 @@ const kbApi: KbApi = {
   importRun: (payload) => invoke(IPC.ImportRun, payload),
   importCancel: () => invoke(IPC.ImportCancel),
   importPickFile: () => invoke(IPC.ImportPickFile),
+  // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
+  exportHtml: (payload) => invoke(IPC.ExportHtml, payload),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
   onKbChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {

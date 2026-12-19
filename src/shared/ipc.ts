@@ -178,7 +178,10 @@ export const IPC = {
   /** main → renderer 推送：导入进度（载荷为 ImportProgressEvent，逐条推送，终态附 result） */
   ImportProgress: 'import:progress',
   /** 选择单个 Markdown 文件（openFile + .md/.markdown 过滤；取消返回 null——media:pickVideo 先例形态） */
-  ImportPickFile: 'import:pickFile'
+  ImportPickFile: 'import:pickFile',
+  // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
+  /** 导出当前笔记为自包含 HTML（载荷 ExportHtmlPayload；主进程命名规划 + SafeFs 原子写；返回 { fileName }） */
+  ExportHtml: 'export:html'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -441,6 +444,25 @@ export interface ImportRunTotal {
   total: number;
 }
 
+// ---- 单篇 HTML 导出频道载荷（0.11.0 批次 4 C11）----
+
+/** export:html 载荷（渲染层组装的完整自包含 HTML 文档；主进程命名规划 + 原子写落盘） */
+export interface ExportHtmlPayload {
+  /** 导出目录（绝对路径，dialog:chooseDir 选定 + exportLastDir 会话记忆） */
+  dir: string;
+  /** 笔记 id（命名回退基准：标题清洗为空时用） */
+  noteId: string;
+  /** 笔记标题（sanitizeFileStem 清洗为文件名主干） */
+  title: string;
+  /** 完整自包含 HTML 文档字符串（内嵌浅色样式表，零外链） */
+  html: string;
+}
+
+/** export:html 响应：落盘文件名（同名序号惯例由 uniqueFileName 保证） */
+export interface ExportHtmlResult {
+  fileName: string;
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -586,6 +608,9 @@ export interface KbApi {
    * @returns 取消订阅函数
    */
   onImportProgress(callback: (progress: ImportProgressEvent) => void): () => void;
+  // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
+  /** 导出当前笔记为自包含 HTML：主进程命名规划（ExportNaming 同源 + .html 既有名扫描）+ SafeFs 原子写；返回落盘文件名 */
+  exportHtml(payload: ExportHtmlPayload): Promise<IpcResult<ExportHtmlResult>>;
 }
 
 declare global {

@@ -12,11 +12,12 @@
  * 批次 3 T05 增量：adv.filter.toggle（切换高级过滤面板，P1）。
  * 批次 4 T01 增量：data.backup（备份与恢复——打开 BackupDialog 模态）。
  * 批次 4 T02 增量：data.import（导入 Markdown——打开 ImportDialog 模态；T04 空态按钮接线复用）。
+ * 批次 4 T03 增量：note.exportHtml（导出当前笔记为 HTML，P1；与 ViewerEditor「⇗ 导出」同动作）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, openBackupDialog, openImportDialog, openSyncPanel, run, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openImportDialog, openSyncPanel, run, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
 
@@ -315,6 +316,20 @@ export function buildCommandActions(): CommandAction[] {
       // 0.11.0 批次 4 T02（设计 1.5.4）：打开导入对话框（模态；T04 空态【导入 Markdown】按钮接线复用本动作）
       run: () => {
         openImportDialog();
+      }
+    },
+    {
+      id: 'note.exportHtml',
+      label: '导出当前笔记为 HTML',
+      keywords: ['导出', 'HTML', 'export', '分享', '自包含'],
+      group: '动作',
+      // 0.11.0 批次 4 T03（设计 1.6.3 P1）：与 ViewerEditor「⇗ 导出」按钮同一动作（守卫同构：有选中且非编辑态）
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        void run(exportCurrentHtml);
       }
     },
     {

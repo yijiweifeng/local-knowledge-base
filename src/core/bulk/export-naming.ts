@@ -51,19 +51,21 @@ export const ExportNaming = {
   },
 
   /**
-   * 同名冲突去重（设计 1.6）：基准名 `<stem>.md` 已被占用时追加序号
-   * `<stem> (2).md`、`<stem> (3).md`……
+   * 同名冲突去重（设计 1.6）：基准名 `<stem><ext>` 已被占用时追加序号
+   * `<stem> (2)<ext>`、`<stem> (3)<ext>`……
    * @param stem 清洗后的文件名主干（不含扩展名）
-   * @param taken 已占用文件名集合（导出目录既有 .md ∪ 本批次已规划名；
+   * @param taken 已占用文件名集合（导出目录既有名 ∪ 本批次已规划名；
    *              大小写不敏感比较——集合内应为小写形态，适配 Windows）
-   * @returns 未冲突的完整文件名（含 .md）。本函数不修改 taken，
+   * @param ext 扩展名（含点；0.11.0 批次 4 C11 只增参数——缺省 '.md' 行为与现状完全一致，
+   *            HTML 导出传 '.html'；既有调用方零改动零回归）
+   * @returns 未冲突的完整文件名（含扩展名）。本函数不修改 taken，
    *          调用方须把返回值加入 taken（同批次后续篇目参与比对）。
    */
-  uniqueFileName(stem: string, taken: Set<string>): string {
-    const base = `${stem}.md`;
+  uniqueFileName(stem: string, taken: Set<string>, ext: string = '.md'): string {
+    const base = `${stem}${ext}`;
     if (!taken.has(base.toLowerCase())) return base;
     for (let n = 2; ; n += 1) {
-      const candidate = `${stem} (${n}).md`;
+      const candidate = `${stem} (${n})${ext}`;
       if (!taken.has(candidate.toLowerCase())) return candidate;
     }
   },

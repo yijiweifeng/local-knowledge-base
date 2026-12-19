@@ -294,3 +294,24 @@ describe('导入生态频道显式断言（0.11.0 批次 4 C10；上方循环已
     expect(src).toMatch(/export const AUDIO_EXTS/);
   });
 });
+
+describe('单篇 HTML 导出频道显式断言（0.11.0 批次 4 C11；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('export:html 线名固定', () => {
+    expect(IPC.ExportHtml).toBe('export:html');
+  });
+
+  it('export:html 在 handlers 注册：载荷 {dir,noteId,title,html} → {fileName}；命名 ExportNaming 同源 + SafeFs 原子写', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.ExportHtml');
+    // 命名规划与导出域同源（sanitizeFileStem + uniqueFileName .html 扩展参数）
+    expect(handlers).toContain('ExportNaming.sanitizeFileStem(title, noteId)');
+    expect(handlers).toContain("ExportNaming.uniqueFileName(stem, taken, '.html')");
+    // 原子写 SafeFs 惯例（tmp + rename）
+    expect(handlers).toContain('new SafeFs().atomicWrite(join(dir, fileName), html)');
+  });
+
+  it('uniqueFileName 扩展名参数缺省零回归（export-naming 只增契约：ext 缺省 .md）', async () => {
+    const naming = await readSrc('core/bulk/export-naming.ts');
+    expect(naming).toMatch(/uniqueFileName\(stem: string, taken: Set<string>, ext: string = '\.md'\)/);
+  });
+});

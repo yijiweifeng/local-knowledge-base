@@ -4,7 +4,7 @@
  */
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { promises as fsp } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import type {
   AppConfig,
   BackupProgressEvent,
@@ -28,6 +28,7 @@ import {
   type BulkUndoPayload,
   type ConfigPatch,
   type DialogChooseDirOptions,
+  type ExportHtmlPayload,
   type HistoryCreatePayload,
   type HistoryNotePayload,
   type HistoryReadPayload,
@@ -55,6 +56,7 @@ import { VaultService } from '../core/vault';
 import { NoteService } from '../core/note-service';
 import { HistoryService } from '../core/history-service';
 import { TemplateService } from '../core/template-service';
+import { ExportNaming } from '../core/bulk/export-naming';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
@@ -814,6 +816,38 @@ export function registerIpcHandlers(ctx: AppContext): void {
       });
       if (res.canceled || res.filePaths.length === 0) return null;
       return res.filePaths[0];
+    })
+  );
+
+  // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
+  // 命名与 ExportNaming 同源（sanitizeFileStem 清洗 + uniqueFileName .html 扩展参数——缺省 .md 零回归）；
+  // fs 职责留主进程（纯函数模块不沾 fs——§8 共享约定）；原子写 SafeFs 惯例（tmp + rename）
+  ipcMain.handle(
+    IPC.ExportHtml,
+    handle(async (_e, payload: ExportHtmlPayload) => {
+      const dir = typeof payload?.dir === 'string' ? payload.dir.trim() : '';
+      if (dir.length === 0) {
+        throw new CoreError('导出目录无效', 'VALIDATION');
+      }
+      const title = typeof payload?.title === 'string' ? payload.title : '';
+      const noteId = typeof payload?.noteId === 'string' ? payload.noteId : '';
+      const html = typeof payload?.html === 'string' ? payload.html : '';
+      if (html.length === 0) {
+        throw new CoreError('导出内容为空', 'VALIDATION');
+      }
+      const dirStat = await fsp.stat(dir).catch(() => null);
+      if (dirStat === null || !dirStat.isDirectory()) {
+        throw new CoreError('导出目录不存在', 'VALIDATION');
+      }
+      // 命名规划：标题清洗（空回退笔记 id）+ .html 既有名扫描（小写形态，大小写不敏感适配 Windows）+ 同名序号
+      const stem = ExportNaming.sanitizeFileStem(title, noteId);
+      const existing = await fsp.readdir(dir).catch(() => [] as string[]);
+      const taken = new Set(
+        existing.filter((name) => name.toLowerCase().endsWith('.html')).map((name) => name.toLowerCase())
+      );
+      const fileName = ExportNaming.uniqueFileName(stem, taken, '.html');
+      await new SafeFs().atomicWrite(join(dir, fileName), html);
+      return { fileName };
     })
   );
 }

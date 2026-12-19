@@ -53,6 +53,27 @@ describe('ExportNaming.uniqueFileName（同名去重）', () => {
     ExportNaming.uniqueFileName('笔记', taken);
     expect(taken.size).toBe(0);
   });
+
+  // ---- 0.11.0 批次 4 C11 增量：扩展名参数只增（缺省零回归；HTML 导出传 .html）----
+
+  it('扩展名参数缺省与显式 .md：行为与现状完全一致（零回归断言）', () => {
+    expect(ExportNaming.uniqueFileName('笔记', new Set(), '.md')).toBe('笔记.md');
+    const taken = new Set(['笔记.md', '笔记 (2).md']);
+    expect(ExportNaming.uniqueFileName('笔记', taken, '.md')).toBe('笔记 (3).md');
+  });
+
+  it('.html 扩展名：无冲突直出、同名追加序号 (2)/(3)', () => {
+    expect(ExportNaming.uniqueFileName('周报 W51', new Set(), '.html')).toBe('周报 W51.html');
+    const taken = new Set(['周报 w51.html']); // 小写形态（调用方约定）
+    expect(ExportNaming.uniqueFileName('周报 W51', taken, '.html')).toBe('周报 W51 (2).html');
+    taken.add('周报 w51 (2).html'); // 小写形态登记（比较基准）
+    expect(ExportNaming.uniqueFileName('周报 W51', taken, '.html')).toBe('周报 W51 (3).html');
+  });
+
+  it('.html 大小写不敏感比较（与 .md 同口径）', () => {
+    const taken = new Set(['note.html', 'note (2).html']);
+    expect(ExportNaming.uniqueFileName('Note', taken, '.html')).toBe('Note (3).html');
+  });
 });
 
 describe('ExportNaming.extractMediaRefs（站内引用提取）', () => {

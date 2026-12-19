@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { deleteSelected, exportCurrentHtml, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -302,6 +302,7 @@ export function ViewerEditor(): JSX.Element {
             >
               ⛶ {focusMode ? '退出焦点' : '焦点'}
             </button>
+            <button className="btn" title="导出当前笔记为自包含 HTML（图片内嵌、离线可开）" onClick={() => void run(exportCurrentHtml)}>⇗ 导出</button>
             <button className="btn" onClick={() => void copyBody()}>复制正文</button>
             <button className="btn" onClick={() => startEditing()}>编辑</button>
             <button className="btn btn-danger" onClick={() => void run(() => deleteSelected())}>删除</button>

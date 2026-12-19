@@ -12,6 +12,8 @@ import type {
   CleanOrphanResult,
   ConfigPatch,
   DialogChooseDirOptions,
+  ExportHtmlPayload,
+  ExportHtmlResult,
   ImportRunPayload,
   ImportScanPayload,
   IpcErrorCode,
@@ -388,6 +390,12 @@ export const kb = {
   /** 订阅导入进度推送（执行期间逐条；终态附 result 与摘要），返回取消订阅函数 */
   onImportProgress(callback: (progress: ImportProgressEvent) => void): () => void {
     return api().onImportProgress(callback);
+  },
+
+  // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
+  /** 导出当前笔记为自包含 HTML：主进程命名规划 + SafeFs 原子写；返回落盘文件名 */
+  exportHtml(payload: ExportHtmlPayload): Promise<ExportHtmlResult> {
+    return unwrap<ExportHtmlResult>(api().exportHtml(payload));
   }
 };
 

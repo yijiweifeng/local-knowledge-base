@@ -3,6 +3,11 @@
  * P0 单窗口场景不引入 redux/zustand；组件用 useApp(selector) 订阅切片。
  */
 import { useSyncExternalStore } from 'react';
+import { createElement } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeRaw from 'rehype-raw';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type {
   AppConfigPublic,
   BulkOperation,
@@ -19,9 +24,18 @@ import type {
 } from '../../shared/types';
 import type { BulkStartPayload } from '../../shared/ipc';
 import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
-import { KbError, kb } from '../api/kb';
+import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
+import { rehypeCodeTables } from '../lib/rehype-code-tables';
+import {
+  buildExportHtml,
+  extractExportMediaRefs,
+  rewriteBodyForExport,
+  toFileUrl,
+  EXPORT_HTML_IMAGE_MAX_BYTES,
+  type ExportMediaAction
+} from '../lib/export-html';
 import {
   CHIP_MEDIA_KEY,
   CHIP_TAG_PREFIX,
@@ -802,4 +816,133 @@ export function clearAdvFilter(): void {
 /** 切换高级过滤面板（「过滤 ▾」按钮与命令面板 adv.filter.toggle 共用；Esc 层序见 shortcut-table） */
 export function toggleAdvancedFilterPanel(): void {
   store.set({ advancedFilterOpen: !store.getSnapshot().advancedFilterOpen });
+}
+
+// ---- 单篇 HTML 导出（0.11.0 批次 4 C11，设计 1.6）----
+
+/** 笔记类型 → 导出 meta 行徽标文本（与 ItemList/侧栏 TYPE_ITEMS 同标签） */
+const EXPORT_TYPE_LABELS: Record<NoteType, string> = { note: '图文', link: '链接', video: '视频', music: '音乐' };
+
+/** 图片扩展名 → data URI MIME（镜像 MediaService 魔数五类清单；渲染层不跨层 import core） */
+const EXPORT_IMAGE_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp'
+};
+
+/** 分块 base64（8KB 分块 + btoa——避免大 buffer 展开栈溢出；零依赖，设计 1.10） */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 8 * 1024;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/**
+ * 导出当前笔记为自包含 HTML（设计 1.6：ViewerEditor「⇗ 导出」按钮与命令面板 note.exportHtml 共用）。
+ * 守卫（selected 非 null 且非编辑态）→ 目录选择（dialog:chooseDir 复用「选择导出目录」+
+ * exportLastDir 会话记忆回写）→ 组装：
+ * ① 媒体引用预解析（解析为替换映射后改写——设计 1.6.2）：站内图片 fetch(kbmedia://) 字节
+ *    + 8MB 护栏 + 分块 base64 data URI（UNCLEAR-5：协议 supportFetchAPI 已注册，fetch 可行性
+ *    S4 隔离首验；失败按缺失占位兜底）；音视频 → toFileUrl file:// 可点击链接；缺失/过大 → 占位；
+ * ② rewriteBodyForExport 三形态改写（resolver 同步映射查表）；
+ * ③ ReactMarkdown 既有插件栈（remarkGfm + rehypeRaw + rehypeCodeTables；rehypeHeadingAnchors
+ *    为应用内导航属性不入分享产物）+ renderToStaticMarkup 静态标签片段；
+ * ④ buildExportHtml 自包含模板（内嵌浅色样式表 token 值快照；P1 类型感知 linkUrl/summary）；
+ * ⑤ kb.exportHtml 主进程命名规划 + SafeFs 原子写 → 状态栏终态（含未内嵌计数提示拼接）。
+ * 零库侵入：全程库只读（kbmedia fetch 为只读协议通道），产物只落用户选定外部目录；
+ * 思源同步零触碰。调用方经 run() 包裹，失败落状态栏。
+ */
+export async function exportCurrentHtml(): Promise<void> {
+  const state = store.getSnapshot();
+  const current = state.selected;
+  if (current === null) {
+    throw new KbError('VALIDATION', '没有选中的笔记，无法导出');
+  }
+  if (state.editing) {
+    throw new KbError('VALIDATION', '编辑态下无法导出，请先保存并退出编辑');
+  }
+  const dir = await kb.chooseDir({
+    title: '选择导出目录',
+    ...(state.exportLastDir.length > 0 ? { defaultPath: state.exportLastDir } : {})
+  });
+  if (dir === null) return; // 静默取消
+  store.set({ exportLastDir: dir });
+  const kbRoot = state.config?.kbRoot ?? '';
+  const stats = { embedded: 0, linked: 0, placeholder: 0 };
+  // ① 媒体引用预解析（异步 fetch 等先行，rewrite 阶段 resolver 纯同步查表）
+  const refs = extractExportMediaRefs(current.body);
+  const refActions = new Map<string, ExportMediaAction>();
+  for (const ref of refs) {
+    const dotIndex = ref.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? ref.slice(dotIndex).toLowerCase() : '';
+    const mime = EXPORT_IMAGE_MIME[ext];
+    if (mime !== undefined) {
+      try {
+        // kbmedia:// 协议通道 fetch（零新增读 IPC——设计 1.6.2 定夺）
+        const resp = await fetch(toMediaUrl(ref));
+        if (!resp.ok) {
+          refActions.set(ref, { kind: 'placeholder', text: `（媒体缺失：${ref}）` });
+          stats.placeholder += 1;
+          continue;
+        }
+        const buffer = await resp.arrayBuffer();
+        if (buffer.byteLength > EXPORT_HTML_IMAGE_MAX_BYTES) {
+          // 大小护栏：超限不内嵌（data URI 膨胀失控防护；不用 file:// 兜底避免路径泄露进分享产物）
+          refActions.set(ref, { kind: 'placeholder', text: `（媒体过大未内嵌：${ref}）` });
+          stats.placeholder += 1;
+          continue;
+        }
+        const dataUri = `data:${mime};base64,${bytesToBase64(new Uint8Array(buffer))}`;
+        refActions.set(ref, { kind: 'embed', dataUri });
+        stats.embedded += 1;
+      } catch {
+        // fetch 失败（文件缺失/协议异常）→ 按缺失占位处理（与引用缺失同口径）
+        refActions.set(ref, { kind: 'placeholder', text: `（媒体缺失：${ref}）` });
+        stats.placeholder += 1;
+      }
+    } else if (isVideoRelPath(ref) || isAudioRelPath(ref)) {
+      // 音视频不内嵌（体积）→ file:// 绝对路径可点击链接（浏览器本地播放尝试，UNCLEAR-4）
+      refActions.set(ref, { kind: 'link', url: toFileUrl(kbRoot, ref) });
+      stats.linked += 1;
+    } else {
+      refActions.set(ref, { kind: 'keep' });
+    }
+  }
+  // ② 正文改写（三形态；预解析映射 miss → keep 原样）
+  const rewritten = rewriteBodyForExport(current.body, ({ target }) => refActions.get(target) ?? { kind: 'keep' });
+  // ③ ReactMarkdown + renderToStaticMarkup（默认组件集产出静态标签；store 为 .ts 用 createElement）
+  const bodyHtml = renderToStaticMarkup(
+    createElement(
+      ReactMarkdown,
+      { remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaw, rehypeCodeTables] },
+      rewritten
+    )
+  );
+  // ④ 模板组装（P1 类型感知：link 类型突出 URL；摘要独立段落）
+  const html = buildExportHtml({
+    title: current.meta.title,
+    typeLabel: EXPORT_TYPE_LABELS[current.meta.type],
+    tags: current.meta.tags,
+    updatedAt: current.meta.updatedAt.slice(0, 16).replace('T', ' '),
+    bodyHtml,
+    ...(current.meta.type === 'link' && current.meta.url !== undefined && current.meta.url.length > 0
+      ? { linkUrl: current.meta.url }
+      : {}),
+    ...(current.meta.summary !== undefined && current.meta.summary.trim().length > 0
+      ? { summary: current.meta.summary }
+      : {})
+  });
+  // ⑤ 主进程命名规划 + SafeFs 原子写（同名序号惯例）
+  const { fileName } = await kb.exportHtml({ dir, noteId: current.meta.id, title: current.meta.title, html });
+  // ⑥ 状态栏终态（发生项提示按实际拼接）
+  const parts = [`已导出 ${fileName}`];
+  if (stats.linked > 0) parts.push('视频/音频未内嵌，已转为本地文件链接');
+  if (stats.placeholder > 0) parts.push(`${stats.placeholder} 个媒体未内嵌`);
+  store.set({ statusMessage: { kind: 'info', text: parts.join(' · ') } });
 }
