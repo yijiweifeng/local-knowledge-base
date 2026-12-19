@@ -6,18 +6,26 @@
  * - 大纲与折叠（0.9.0 批次 2 C03）：rehypeHeadingAnchors 渲染期注入标题锚点属性；
  *   折叠 = 整文档渲染 + DOM 级隐藏（useLayoutEffect 确定性重放，设计 1.3-D1 方案 A）；
  *   大纲面板为 .app-body 内右侧绝对定位悬浮层（不挤压 840px 阅读列）
+ * - 双向链接（0.10.0 批次 3 C01，设计 1.4.2）：fence 感知正文预处理把已解析 wiki 链接
+ *   替换为 kbnote:// 合成 href；a 组件拦截合成 href 与站内 Markdown 链接渲染为可点击内链
+ *   （hover ~400ms 复用 HoverPreviewCard 纯文本摘要）；链接面板与大纲面板三面板互斥
+ *   （setViewerPanel 助手收敛，z-index 45 同族）；全程零写文件零 IPC
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, run, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { deleteSelected, run, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
 import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type HeadingInfo } from '../lib/headings';
+import { buildLinkGraph, KBNOTE_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
+import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { MarkdownEditor } from './MarkdownEditor';
 import { OutlinePanel } from './OutlinePanel';
+import { LinkPanel } from './LinkPanel';
+import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 import type { SyncAssociation } from '../../shared/types';
 
 /** 带兜底的图片：加载失败先带缓存破坏参数重试一次，仍失败显示可见占位（不再无声留白） */
@@ -49,6 +57,12 @@ function MediaImage({ src, alt, loading }: { src: string; alt: string; loading?:
 function isMediaSrc(src: string): boolean {
   return src.startsWith('media/') || src.startsWith('./media/');
 }
+
+// ---- 内链悬浮预览定位常量（批次 3 C01；与 ItemList C31 同口径：右侧 +8px、视口上下留 8px、卡宽 320、估算高 160）----
+const LINK_PREVIEW_CARD_WIDTH = 320;
+const LINK_PREVIEW_GAP = 8;
+const LINK_PREVIEW_VIEWPORT_MARGIN = 8;
+const LINK_PREVIEW_EST_HEIGHT = 160;
 
 export function ViewerEditor(): JSX.Element {
   const selected = useApp((s) => s.selected);
@@ -87,6 +101,24 @@ export function ViewerEditor(): JSX.Element {
   const body = selected?.body ?? '';
   /** 标题提取（watcher 正文变化 → selected 更新 → useMemo 重算，大纲实时跟随） */
   const headings = useMemo<HeadingInfo[]>(() => (selected === null ? [] : extractHeadings(selected.body)), [selected]);
+
+  // ---- 双向链接（0.10.0 批次 3 C01，设计 1.4.2）----
+  const notes = useApp((s) => s.notes);
+  const linkPanelOpen = useApp((s) => s.linkPanelOpen);
+  /** 引用图（单条目缓存：notes 引用变化才重算——useMemo 与模块级缓存双保险，设计 1.3-D1） */
+  const graph = useMemo(() => buildLinkGraph(notes), [notes]);
+  /** 正文预处理：已解析 wiki 链接替换为 kbnote:// 合成链接（未解析/代码内/![[ 保留字面，视觉零回归） */
+  const renderedBody = useMemo(() => transformWikiLinks(body, graph), [body, graph]);
+  /** 内链 hover 预览（P1）：单计时器 + 组件本地态（瞬态 UI 态不入全局 store——ItemList C31 先例） */
+  const linkHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [linkPreview, setLinkPreview] = useState<HoverPreviewData | null>(null);
+  // 卸载清理：清计时器（ItemList 四件套的卸载点同款；行 leave/点击/滚动清理见阅读态闭包）
+  useEffect(
+    () => () => {
+      if (linkHoverTimer.current !== null) clearTimeout(linkHoverTimer.current);
+    },
+    []
+  );
 
   // 折叠重放（设计 1.4.4）：每次渲染后确定性重建——第一遍重置全部子元素 display 与
   // 折叠标识属性（防 React 复用节点残留），第二遍按 computeCollapseSpans 区间兄弟序隐藏。
@@ -143,6 +175,11 @@ export function ViewerEditor(): JSX.Element {
   const isLink = meta.type === 'link';
   /** 当前笔记是否已置顶（0.8.0 C25：阅读区置顶按钮状态） */
   const pinned = pinnedIds.includes(meta.id);
+  /** 当前笔记出链/入链（引用图消费；面板两节与按钮可见性同源，设计 1.4.2/1.4.3） */
+  const outLinks = graph.outBySource.get(meta.id) ?? [];
+  const inLinks = graph.inByTarget.get(meta.id) ?? [];
+  /** 入+出均空不显示「链接」按钮（OQ2 裁定，与大纲「无标题不显示」先例一致） */
+  const hasLinks = outLinks.length > 0 || inLinks.length > 0;
 
   /** 一键复制当前笔记的 Markdown 正文（阅读态下按钮可见；复制的是内存中当前 body） */
   const copyBody = async (): Promise<void> => {
@@ -154,6 +191,59 @@ export function ViewerEditor(): JSX.Element {
     }
   };
 
+  // ---- 内链悬浮预览接线（批次 3 C01，设计 1.4.2 P1；ItemList 四件套模式裁剪至阅读区场景）----
+  /** 隐藏卡片 + 清计时器（行 leave / 点击跳转 / 阅读区滚动 / 卸载共用） */
+  const hideLinkPreview = (): void => {
+    if (linkHoverTimer.current !== null) {
+      clearTimeout(linkHoverTimer.current);
+      linkHoverTimer.current = null;
+    }
+    setLinkPreview(null);
+  };
+
+  /** 内链悬停入口：HOVER_DELAY_MS 到期后以目标笔记 extractPreviewText + 事件目标 rect 出卡（纯文本零媒体） */
+  const scheduleLinkPreview = (el: HTMLElement, targetId: string): void => {
+    hideLinkPreview();
+    linkHoverTimer.current = setTimeout(() => {
+      linkHoverTimer.current = null;
+      const target = notes.find((n) => n.meta.id === targetId);
+      if (target === undefined) return; // 陈旧 id（竞态窗口）：不出卡
+      const rect = el.getBoundingClientRect();
+      let left = rect.right + LINK_PREVIEW_GAP;
+      if (window.innerWidth - rect.right < LINK_PREVIEW_CARD_WIDTH + LINK_PREVIEW_GAP * 2) {
+        left = rect.left - LINK_PREVIEW_CARD_WIDTH - LINK_PREVIEW_GAP; // 窄窗翻转（ItemList 同口径）
+      }
+      const top = Math.min(
+        Math.max(rect.top, LINK_PREVIEW_VIEWPORT_MARGIN),
+        Math.max(window.innerHeight - LINK_PREVIEW_EST_HEIGHT - LINK_PREVIEW_VIEWPORT_MARGIN, LINK_PREVIEW_VIEWPORT_MARGIN)
+      );
+      setLinkPreview({
+        title: target.meta.title,
+        type: target.meta.type,
+        updatedAt: target.meta.updatedAt,
+        summary: extractPreviewText(target.body),
+        left,
+        top
+      });
+    }, HOVER_DELAY_MS);
+  };
+
+  /** 可点击内链 span（kbnote:// 与站内 Markdown 两分支共用；点击跳转经 selectNote 单一入口） */
+  const renderWikiLink = (children: ReactNode, targetId: string): JSX.Element => (
+    <span
+      className="wiki-link"
+      title="点击打开链接目标"
+      onMouseEnter={(e) => scheduleLinkPreview(e.currentTarget, targetId)}
+      onMouseLeave={hideLinkPreview}
+      onClick={() => {
+        hideLinkPreview();
+        void run(() => selectNote(targetId));
+      }}
+    >
+      {children}
+    </span>
+  );
+
   if (editing) {
     return (
       <main className="viewer">
@@ -164,18 +254,29 @@ export function ViewerEditor(): JSX.Element {
 
   return (
     <>
-      <main className="viewer">
+      <main className="viewer" onScroll={hideLinkPreview}>
         <header className="viewer-header">
           <h2 className="viewer-title">{meta.title}</h2>
           <div className="viewer-actions">
-            {/* 大纲（0.9.0 C03）：☰ 字符图标零资源；无标题笔记不显示入口（OQ1 裁定）；激活态主色系 */}
+            {/* 大纲（0.9.0 C03）：☰ 字符图标零资源；无标题笔记不显示入口（OQ1 裁定）；激活态主色系；
+                批次 3 T01 改接 setViewerPanel（三面板互斥：开一个必关其余） */}
             {headings.length > 0 && (
               <button
                 className={`btn${outlineOpen ? ' btn-outline-active' : ''}`}
                 title={outlineOpen ? '隐藏大纲面板' : '显示大纲面板'}
-                onClick={() => store.set({ outlineOpen: !outlineOpen })}
+                onClick={() => setViewerPanel(outlineOpen ? null : 'outline')}
               >
                 ☰ 大纲
+              </button>
+            )}
+            {/* 链接（批次 3 C01）：🔗 字符图标零资源；入+出均空不显示入口（OQ2 裁定）；激活态主色系 */}
+            {hasLinks && (
+              <button
+                className={`btn${linkPanelOpen ? ' btn-panel-active' : ''}`}
+                title={linkPanelOpen ? '隐藏链接面板' : '显示链接面板'}
+                onClick={() => setViewerPanel(linkPanelOpen ? null : 'links')}
+              >
+                🔗 链接
               </button>
             )}
             {/* 焦点（0.9.0 C20）：⛶ 字符图标零资源；激活态主色系；批量任务运行中点击 no-op 静默（动作内守卫） */}
@@ -248,8 +349,26 @@ export function ViewerEditor(): JSX.Element {
                 }
                 return <MediaImage src={toMediaUrl(raw)} alt={alt ?? ''} loading="lazy" />;
               },
-              // 站内视频/音频文件链接同样内联播放
+              // 站内视频/音频文件链接同样内联播放；
+              // 批次 3 C01：既有媒体口径之前插入两分支——① kbnote:// 合成内链 ② 站内 Markdown 链接
               a: ({ href, children }) => {
+                if (href !== undefined && href !== null && href.startsWith(KBNOTE_SCHEME)) {
+                  // ① transformWikiLinks 产物：解码 id，存在 → 可点击内链；陈旧 → 降级字面文本
+                  let id: string | null = null;
+                  try {
+                    id = decodeURIComponent(href.slice(KBNOTE_SCHEME.length));
+                  } catch {
+                    id = null;
+                  }
+                  if (id !== null && graph.noteIds.has(id)) return renderWikiLink(children, id);
+                  return <>{children}</>;
+                }
+                if (href !== undefined && href !== null) {
+                  // ② 站内 Markdown 链接（notes/<id>.md 或 UUID basename）命中 → 可点击内链；
+                  // 外部链接与媒体链接行为完全不变（既有分支原样保留）
+                  const resolved = resolveNoteHref(href, graph);
+                  if (resolved !== null) return renderWikiLink(children, resolved);
+                }
                 if (href && isMediaSrc(href) && isVideoRelPath(href)) {
                   return <video src={toMediaUrl(href)} controls preload="metadata" />;
                 }
@@ -260,12 +379,16 @@ export function ViewerEditor(): JSX.Element {
               }
             }}
           >
-            {body}
+            {renderedBody}
           </ReactMarkdown>
         </article>
       </main>
       {/* 大纲悬浮面板：.app-body 内右侧绝对定位（ViewerEditor 是 .app-body 直接子元素）；无标题不渲染（双保险） */}
       {outlineOpen && headings.length > 0 && <OutlinePanel headings={headings} />}
+      {/* 链接悬浮面板（批次 3 C01）：同形态同 z-index 45 族；三面板互斥经 setViewerPanel（按钮隐藏口径的面板侧空态兜底） */}
+      {linkPanelOpen && <LinkPanel inLinks={inLinks} outLinks={outLinks} />}
+      {/* 内链 hover 预览卡（P1）：复用 ItemList 同款组件零改动；纯文本零媒体 */}
+      {linkPreview !== null && <HoverPreviewCard data={linkPreview} />}
     </>
   );
 }

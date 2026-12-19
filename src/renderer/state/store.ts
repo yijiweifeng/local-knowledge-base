@@ -98,6 +98,9 @@ export interface AppState {
   outlineOpen: boolean;
   /** 折叠中的标题 key 列表（会话态不落盘；selectNote/clearSelection 重置，watcher 正文变化修剪陈旧 key） */
   outlineCollapsed: string[];
+  // ---- 双向链接（0.10.0 批次 3 C01）----
+  /** 链接面板是否打开（会话态不落盘，outlineOpen 同款登记；三面板互斥经 setViewerPanel 收敛） */
+  linkPanelOpen: boolean;
   // ---- 焦点模式（0.9.0 批次 2 C20）----
   /** 焦点/沉浸模式（会话态不落盘，OQ4 裁定；隐藏侧栏+列表两栏、保留顶栏/状态栏；不进 overlayOpen 口径） */
   focusMode: boolean;
@@ -147,6 +150,7 @@ const initialState: AppState = {
   quickSwitcherOpen: false,
   outlineOpen: false,
   outlineCollapsed: [],
+  linkPanelOpen: false,
   focusMode: false,
   pinnedIds: [],
   recentIds: []
@@ -252,6 +256,23 @@ export function clearSelection(): void {
 /** 进入编辑模式（顺带退出焦点模式——互斥收敛为单向，避免「编辑态下 Esc 先关焦点还是先退编辑」的歧义，0.9.0 C20 设计 1.3-D3） */
 export function startEditing(): void {
   store.set({ editing: true, focusMode: false });
+}
+
+// ---- 阅读区面板（0.10.0 批次 3 C01）----
+
+/** 阅读区悬浮面板类型（三面板互斥；T01 为大纲/链接两面板，T02 扩展历史面板） */
+export type ViewerPanel = 'outline' | 'links';
+
+/**
+ * 设置阅读区面板（设计 1.4.3 三面板互斥）：打开一个必关其余；传 null 全关。
+ * 大纲按钮/链接按钮/历史按钮（T02）共用本助手；selectNote/clearSelection 不重置面板开关
+ * （面板是用户显式开关，与折叠态重置口径区分）。
+ */
+export function setViewerPanel(panel: ViewerPanel | null): void {
+  store.set({
+    outlineOpen: panel === 'outline',
+    linkPanelOpen: panel === 'links'
+  });
 }
 
 /** 保存当前编辑中的笔记（返回更新后的笔记；CONFLICT 异常向上抛给编辑器处理） */

@@ -2078,3 +2078,95 @@ audio {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
 }
+
+/* ---- 双向链接（0.10.0 批次 3 C01；全部消费 token，禁新增字面量） ---- */
+
+/* 链接悬浮面板：与大纲面板同款形态（.app-body 内右侧绝对定位，不挤压 840px 阅读列）；
+   z-index 45——阶梯登记：三面板互斥（setViewerPanel）防叠，与大纲同阶梯
+   （高于批量操作栏 5、低于同步面板 60 与遮罩 100） */
+.link-panel {
+  position: absolute;
+  right: var(--space-xl);
+  top: var(--space-lg);
+  width: var(--layout-outline-width);
+  max-height: calc(100% - 2 * var(--space-lg));
+  overflow-y: auto;
+  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+}
+
+.link-panel-title {
+  padding: var(--space-3xs) var(--space-xl);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+}
+
+.link-section {
+  margin-top: var(--space-sm);
+}
+
+.link-section-title {
+  padding: var(--space-3xs) var(--space-xl);
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+}
+
+/* 条目行：标题 + 类型徽标 + 更新时间（excerpt 经 title 属性悬浮提示，P1） */
+.link-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-xl);
+  cursor: pointer;
+  font-size: var(--font-size-body);
+  color: var(--text-dim);
+}
+
+.link-item:hover {
+  background: var(--bg-hover);
+}
+
+.link-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-item-time {
+  flex-shrink: 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 空节提示（暂无入链 / 暂无出链） */
+.link-empty {
+  padding: var(--space-xs) var(--space-xl);
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+/* 链接按钮激活态：主色系（仿 btn-outline-active / btn-focus-active 先例，🔗 字符图标零资源） */
+.btn-panel-active {
+  background: var(--accent-softer);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+
+/* 内链（kbnote:// 合成链接与站内 Markdown 链接渲染产物）：主色系 + hover 下划线 */
+.wiki-link {
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.wiki-link:hover {
+  text-decoration: underline;
+}

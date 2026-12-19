@@ -7,9 +7,10 @@
  * T05 增量：prefs.pin.toggle（置顶/取消置顶当前笔记）、view.recent（显示最近）。
  * 批次 2 T01 增量：outline.toggle（切换大纲面板）、outline.collapseAll（折叠/展开全部章节）。
  * 批次 2 T03 增量：view.focus（切换焦点模式）。
+ * 批次 3 T01 增量：links.toggle（切换链接面板）；outline.toggle 改接 setViewerPanel（三面板互斥）。
  */
 import type { NoteType } from '../../shared/types';
-import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, openSyncPanel, run, setViewerPanel, startEditing, store, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
 
@@ -201,7 +202,8 @@ export function buildCommandActions(): CommandAction[] {
         return s.selected !== null && !s.editing;
       },
       run: () => {
-        store.set({ outlineOpen: !store.getSnapshot().outlineOpen });
+        // 批次 3 T01 改接 setViewerPanel 助手（三面板互斥：开一个必关其余）
+        setViewerPanel(store.getSnapshot().outlineOpen ? null : 'outline');
       }
     },
     {
@@ -223,6 +225,21 @@ export function buildCommandActions(): CommandAction[] {
         }
         // 折叠全部（UNCLEAR-2 字面执行）：全部标题 key 入折叠集；无标题笔记天然空集
         store.set({ outlineCollapsed: extractHeadings(s.selected.body).map((h) => h.key) });
+      }
+    },
+    {
+      id: 'links.toggle',
+      label: '切换链接面板',
+      keywords: ['链接', '反链', '双向链接', 'links', 'backlinks'],
+      group: '动作',
+      // when 与 outline.toggle 同款（设计 1.4.5）；不引入 graph 依赖——
+      // 无链接笔记经本动作打开面板时显示空态（按钮隐藏口径的面板侧兜底，克制原则）
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        setViewerPanel(store.getSnapshot().linkPanelOpen ? null : 'links');
       }
     },
     {
