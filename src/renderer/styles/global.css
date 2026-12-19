@@ -1750,3 +1750,8 @@ audio {
 .shortcut-help .form-inline {
   padding: var(--space-3xs) 0;
 }
+
+/* 快速切换器（0.8.0 C24）：复用 .command-palette 家族类（无分组标题），仅结果区内边距微调 */
+.quick-switcher .palette-results {
+  padding: var(--space-xs) 0;
+}

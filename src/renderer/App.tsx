@@ -33,6 +33,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { SiyuanSyncPanel } from './components/SiyuanSyncPanel';
 import { ShortcutHelpDialog } from './components/ShortcutHelpDialog';
 import { CommandPalette } from './components/CommandPalette';
+import { QuickSwitcher } from './components/QuickSwitcher';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -120,6 +121,7 @@ export default function App(): JSX.Element {
   const viewTrash = useApp((s) => s.viewTrash);
   const shortcutHelpOpen = useApp((s) => s.shortcutHelpOpen);
   const commandPaletteOpen = useApp((s) => s.commandPaletteOpen);
+  const quickSwitcherOpen = useApp((s) => s.quickSwitcherOpen);
 
   useEffect(() => {
     void run(bootstrap);
@@ -135,6 +137,7 @@ export default function App(): JSX.Element {
         enabled: s.config?.shortcuts?.enabled ?? true, // 防御式缺省开（bootstrap 完成前 config=null 按启用处理）
         overlayOpen:
           s.commandPaletteOpen ||
+          s.quickSwitcherOpen ||
           s.shortcutHelpOpen ||
           s.settingsOpen ||
           s.syncPanelOpen ||
@@ -259,6 +262,7 @@ export default function App(): JSX.Element {
       {tagDialogMode !== null && <TagBatchDialog />}
       {shortcutHelpOpen && <ShortcutHelpDialog />}
       {commandPaletteOpen && <CommandPalette />}
+      {quickSwitcherOpen && <QuickSwitcher />}
     </div>
   );
 }

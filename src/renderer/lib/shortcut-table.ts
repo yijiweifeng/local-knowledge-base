@@ -14,9 +14,13 @@ import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
-  // ---- 浮层（固定层序取最上层一个，关闭即止；T04 将在面板后插入快速切换器）----
+  // ---- 浮层（固定层序取最上层一个，关闭即止）----
   if (s.commandPaletteOpen) {
     store.set({ commandPaletteOpen: false });
+    return;
+  }
+  if (s.quickSwitcherOpen) {
+    store.set({ quickSwitcherOpen: false });
     return;
   }
   if (s.shortcutHelpOpen) {
@@ -105,8 +109,17 @@ export function buildShortcutTable(): ShortcutDef[] {
       label: '打开命令面板',
       category: '面板',
       run: () => {
-        // 互斥由打开动作显式保证：开面板必关切换器（quickSwitcherOpen 字段 T04 落地后补对称关闭）
-        store.set({ commandPaletteOpen: true });
+        // 互斥由打开动作显式保证：开一个必关另一个
+        store.set({ commandPaletteOpen: true, quickSwitcherOpen: false });
+      }
+    },
+    {
+      id: 'switcher.open',
+      keys: 'mod+o', // T04：快速切换器（仅笔记直达）
+      label: '打开快速切换器',
+      category: '导航',
+      run: () => {
+        store.set({ quickSwitcherOpen: true, commandPaletteOpen: false });
       }
     }
   ];

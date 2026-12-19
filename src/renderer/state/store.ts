@@ -91,6 +91,8 @@ export interface AppState {
   shortcutHelpOpen: boolean;
   /** 命令面板是否打开（Ctrl/Cmd+K；与快速切换器互斥由打开动作显式保证） */
   commandPaletteOpen: boolean;
+  /** 快速切换器是否打开（Ctrl/Cmd+O；与命令面板互斥由打开动作显式保证） */
+  quickSwitcherOpen: boolean;
 }
 
 const initialState: AppState = {
@@ -128,7 +130,8 @@ const initialState: AppState = {
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
-  commandPaletteOpen: false
+  commandPaletteOpen: false,
+  quickSwitcherOpen: false
 };
 
 type Listener = () => void;

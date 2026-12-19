@@ -240,6 +240,43 @@ describe('命令表（shortcut-table.ts）', () => {
     store.set({ commandPaletteOpen: false });
   });
 
+  it('T04 增量：switcher.open 占 mod+o（导航类），注册表 mod+o 命中切换器', () => {
+    const table = buildShortcutTable();
+    const switcher = table.find((d) => d.id === 'switcher.open');
+    expect(switcher).toBeDefined();
+    expect(switcher!.keys).toBe('mod+o');
+    expect(switcher!.category).toBe('导航');
+    const reg = new ShortcutRegistry();
+    for (const d of table) reg.register(d);
+    expect(reg.match(ev('o', { ctrlKey: true }), ctx())?.id).toBe('switcher.open');
+    expect(reg.match(ev('o', { metaKey: true }), ctx())?.id).toBe('switcher.open');
+  });
+
+  it('T04 增量：面板/切换器打开动作互斥双向断言（开一个必关另一个）', () => {
+    const byId = new Map(buildShortcutTable().map((d) => [d.id, d]));
+    // 开面板必关切换器
+    store.set({ commandPaletteOpen: false, quickSwitcherOpen: true });
+    byId.get('palette.open')!.run();
+    expect(store.getSnapshot().commandPaletteOpen).toBe(true);
+    expect(store.getSnapshot().quickSwitcherOpen).toBe(false);
+    // 开切换器必关面板
+    store.set({ commandPaletteOpen: true, quickSwitcherOpen: false });
+    byId.get('switcher.open')!.run();
+    expect(store.getSnapshot().quickSwitcherOpen).toBe(true);
+    expect(store.getSnapshot().commandPaletteOpen).toBe(false);
+    store.set({ commandPaletteOpen: false, quickSwitcherOpen: false });
+  });
+
+  it('T04 增量：Esc 分层序——面板在切换器之前（先关最上层，关闭即止）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    store.set({ commandPaletteOpen: true, quickSwitcherOpen: true });
+    close.run();
+    expect(store.getSnapshot().commandPaletteOpen).toBe(false);
+    expect(store.getSnapshot().quickSwitcherOpen).toBe(true); // 关闭即止：不动下一层
+    close.run();
+    expect(store.getSnapshot().quickSwitcherOpen).toBe(false);
+  });
+
   it('T03 增量：Esc 分层最上层为命令面板（面板开着先关面板）', () => {
     const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
     store.set({ commandPaletteOpen: true, shortcutHelpOpen: true });
