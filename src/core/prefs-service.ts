@@ -61,11 +61,6 @@ export class PrefsService {
     this.fs = opts?.fs ?? new SafeFs();
   }
 
-  /** prefs.json 绝对路径（测试与诊断用） */
-  getFilePath(): string {
-    return this.filePath;
-  }
-
   /**
    * 加载：缺失 → 空态；损坏/版本不符 → 隔离 *.corrupt-<时间戳> + 空态（全程静默）；
    * 其余 IO 错误（占用/权限）向上抛（不猜测内容，sync-store 同款分层）。
