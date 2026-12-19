@@ -100,6 +100,13 @@ export interface AppState {
   tagDialogMode: BulkTagMode | null;
   /** 会话内最近一次导出目录（P1-02；仅渲染层会话态，不落盘） */
   exportLastDir: string;
+  // ---- 一键全库备份（0.11.0 批次 4 C06）----
+  /** 备份与恢复对话框是否打开（入 overlayOpen 口径与 Esc 层序——advancedFilter 之后插入，设计 §8 序表） */
+  backupDialogOpen: boolean;
+  /** 会话内最近一次备份/还原目录（backupLastDir 先例 exportLastDir 同款登记；仅渲染层会话态，不落盘） */
+  backupLastDir: string;
+  /** 备份/还原任务是否运行中（任务锁语义：运行中 Esc 与遮罩点击不关对话框——exportDialog bulkProgress 锁定先例同款；进度数据本身为组件本地态不入 store） */
+  backupRunning: boolean;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -176,6 +183,9 @@ const initialState: AppState = {
   exportDialogOpen: false,
   tagDialogMode: null,
   exportLastDir: '',
+  backupDialogOpen: false,
+  backupLastDir: '',
+  backupRunning: false,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -686,6 +696,19 @@ export function openExportDialog(): void {
 export function closeExportDialog(): void {
   if (store.getSnapshot().bulkProgress !== null) return;
   store.set({ exportDialogOpen: false });
+}
+
+// ---- 一键全库备份（0.11.0 批次 4 C06）----
+
+/** 打开备份与恢复对话框（命令面板 data.backup 动作与设置页存储体检「立即备份」入口共用） */
+export function openBackupDialog(): void {
+  store.set({ backupDialogOpen: true });
+}
+
+/** 关闭备份与恢复对话框（任务锁语义：运行中禁用关闭——进度与取消须可见直至终态，exportDialog 先例同款） */
+export function closeBackupDialog(): void {
+  if (store.getSnapshot().backupRunning) return;
+  store.set({ backupDialogOpen: false });
 }
 
 /** 打开打标对话框（add=添加 / remove=移除） */

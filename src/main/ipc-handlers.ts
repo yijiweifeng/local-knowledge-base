@@ -2,12 +2,23 @@
  * IPC 频道 → core 服务调用桥。
  * 统一 try/catch → IpcResult 信封；core 错误码原样透传给渲染层。
  */
-import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { promises as fsp } from 'node:fs';
 import { dirname } from 'node:path';
-import type { AppConfig, FrontMatter, MediaLayout, McpConfig, Note, SyncProgress } from '../shared/types';
+import type {
+  AppConfig,
+  BackupProgressEvent,
+  BackupRunResult,
+  FrontMatter,
+  MediaLayout,
+  McpConfig,
+  Note,
+  RestoreResult,
+  SyncProgress
+} from '../shared/types';
 import {
   IPC,
+  type BackupDirPayload,
   type BulkCancelPayload,
   type BulkProgress,
   type BulkRevealPayload,
@@ -46,6 +57,7 @@ import { LinkService } from '../core/link-service';
 import { MediaService } from '../core/media-service';
 import { StorageService } from '../core/storage-service';
 import { PrefsService } from '../core/prefs-service';
+import { BackupService } from '../core/backup-service';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
 import type { McpManager } from './mcp-manager';
@@ -69,6 +81,8 @@ export interface CoreServiceBundle {
   history: HistoryService;
   /** 笔记模板（0.10.0 批次 3 C04；.kbmeta/templates/，随 kbRoot 切换自动跟随） */
   templates: TemplateService;
+  /** 一键全库备份与还原（0.11.0 批次 4 C06；notes/history 注入，随 kbRoot 切换自动跟随） */
+  backup: BackupService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -123,7 +137,10 @@ export async function createCoreServices(
   // 置顶与最近存储（0.8.0 C25）：rebuildVault 经本函数随 kbRoot 重建自动跟随（与 vault/notes 同 lifecycle）
   const prefs = new PrefsService(kbRoot);
   await prefs.load();
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates };
+  // 一键全库备份（0.11.0 批次 4 C06）：notes/history 注入（还原写库仅经既有公共路径）；
+  // appVersion 以 app.getVersion() 注入（Electron 能力留 main 层，core 不 import electron）
+  const backup = new BackupService(kbRoot, { notes, history, appVersion: app.getVersion() });
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -186,6 +203,15 @@ export function broadcastBulkProgress(progress: BulkProgress): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) {
       win.webContents.send(IPC.BulkProgress, progress);
+    }
+  }
+}
+
+/** 备份/还原进度广播（0.11.0 批次 4 C06；与 broadcastBulkProgress 同做法——webContents.send 所有窗口） */
+export function broadcastBackupProgress(progress: BackupProgressEvent): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.BackupProgress, progress);
     }
   }
 }
@@ -583,4 +609,123 @@ export function registerIpcHandlers(ctx: AppContext): void {
       ctx.services.templates.create(payload.name, payload.content, payload.overwrite)
     )
   );
+
+  // ---- 一键全库备份（0.11.0 批次 4 C06）----
+  // 进度与终态统一经 backup:progress 广播（bulk:progress 同款口径）；【打开目录】复用 bulk:reveal
+  // （通道归属定夺：载荷语义即「打开目录」，与导出通用——避免 backup:reveal 重复建设）；
+  // 取消不走错误信封（与批量任务一致）：终态由推送表达，backup:cancel 幂等
+  ipcMain.handle(
+    IPC.BackupStart,
+    handle(async (_e, payload: BackupDirPayload) => {
+      let lastDone = 0;
+      let lastTotal = 0;
+      let result: BackupRunResult;
+      try {
+        result = await ctx.services.backup.start(payload, {
+          // 取消经 BackupService.cancel()（内部控制器）；此处信号仅为契约必填项
+          signal: new AbortController().signal,
+          onProgress: (e) => {
+            lastDone = e.done;
+            lastTotal = e.total;
+            broadcastBackupProgress({ phase: 'running', ...e });
+          }
+        });
+      } catch (err) {
+        broadcastBackupProgress({
+          phase: 'error',
+          done: lastDone,
+          total: lastTotal,
+          bytesCopied: 0,
+          title: '',
+          message: err instanceof CoreError ? err.message : `备份执行异常：${err instanceof Error ? err.message : String(err)}`
+        });
+        throw err; // 错误信封透传渲染层（占用/目录无效等中文原因）
+      }
+      const manifest = result.manifest;
+      const message = result.cancelled
+        ? `已取消：已复制 ${result.doneCount}/${result.totalCount} 条，产物不完整（无 manifest），请勿当作完整备份`
+        : [
+            `备份完成：笔记 ${manifest?.noteCount ?? 0} · 媒体 ${manifest?.mediaCount ?? 0} · ${formatBytesShort(result.bytesCopied)}`,
+            (manifest?.failCount ?? 0) > 0 ? `失败 ${manifest?.failCount} 条（详见清单）` : '',
+            result.selfCheck !== undefined && !result.selfCheck.ok ? `自检差异：${result.selfCheck.diff ?? ''}` : ''
+          ]
+          .filter((s) => s.length > 0)
+          .join(' · ');
+      broadcastBackupProgress({
+        phase: result.cancelled ? 'cancelled' : 'done',
+        done: result.doneCount,
+        total: result.totalCount,
+        bytesCopied: result.bytesCopied,
+        title: '',
+        result,
+        message
+      });
+      return { total: result.totalCount };
+    })
+  );
+  ipcMain.handle(
+    IPC.BackupCancel,
+    handle(async () => {
+      ctx.services.backup.cancel();
+    })
+  );
+  ipcMain.handle(
+    IPC.BackupRestorePreview,
+    handle(async (_e, payload: BackupDirPayload) => ctx.services.backup.restorePreview(payload?.dir ?? ''))
+  );
+  ipcMain.handle(
+    IPC.BackupRestore,
+    handle(async (_e, payload: BackupDirPayload) => {
+      let lastDone = 0;
+      let lastTotal = 0;
+      let lastBytes = 0;
+      let result: RestoreResult;
+      try {
+        result = await ctx.services.backup.restore(payload, {
+          signal: new AbortController().signal,
+          onProgress: (e) => {
+            lastDone = e.done;
+            lastTotal = e.total;
+            lastBytes = e.bytesCopied;
+            broadcastBackupProgress({ phase: 'running', ...e });
+          }
+        });
+      } catch (err) {
+        broadcastBackupProgress({
+          phase: 'error',
+          done: lastDone,
+          total: lastTotal,
+          bytesCopied: lastBytes,
+          title: '',
+          message: err instanceof CoreError ? err.message : `还原执行异常：${err instanceof Error ? err.message : String(err)}`
+        });
+        throw err;
+      }
+      const message = result.cancelled
+        ? `已取消：已完成部分保留（更新 ${result.updatedCount} · 新增 ${result.createdCount}）`
+        : [
+            `还原完成：更新 ${result.updatedCount} · 新增 ${result.createdCount} · 媒体复制 ${result.mediaCopied} · 跳过 ${result.mediaSkipped}`,
+            result.issues.length > 0 ? `问题 ${result.issues.length} 条（详见清单）` : ''
+          ]
+          .filter((s) => s.length > 0)
+          .join(' · ');
+      broadcastBackupProgress({
+        phase: result.cancelled ? 'cancelled' : 'done',
+        done: lastDone,
+        total: lastTotal,
+        bytesCopied: lastBytes,
+        title: '',
+        result,
+        message
+      });
+      return { total: lastTotal };
+    })
+  );
+}
+
+/** 字节数 → 人类可读（备份终态摘要用；MB/KB 一档精度） */
+function formatBytesShort(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
 }

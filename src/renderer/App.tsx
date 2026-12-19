@@ -36,6 +36,7 @@ import { ShortcutHelpDialog } from './components/ShortcutHelpDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { QuickSwitcher } from './components/QuickSwitcher';
 import { TemplateDialog } from './components/TemplateDialog';
+import { BackupDialog } from './components/BackupDialog';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -127,6 +128,7 @@ export default function App(): JSX.Element {
   const commandPaletteOpen = useApp((s) => s.commandPaletteOpen);
   const quickSwitcherOpen = useApp((s) => s.quickSwitcherOpen);
   const templateDialogOpen = useApp((s) => s.templateDialogOpen);
+  const backupDialogOpen = useApp((s) => s.backupDialogOpen);
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -179,7 +181,8 @@ export default function App(): JSX.Element {
           s.exportDialogOpen ||
           s.tagDialogMode !== null ||
           s.templateDialogOpen ||
-          s.advancedFilterOpen,
+          s.advancedFilterOpen ||
+          s.backupDialogOpen,
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -301,6 +304,7 @@ export default function App(): JSX.Element {
       {commandPaletteOpen && <CommandPalette />}
       {quickSwitcherOpen && <QuickSwitcher />}
       {templateDialogOpen && <TemplateDialog />}
+      {backupDialogOpen && <BackupDialog />}
     </div>
   );
 }

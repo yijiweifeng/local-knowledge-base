@@ -590,6 +590,115 @@ export interface HistoryStats {
   orphanIds: string[];
 }
 
+// ---- 一键全库备份与还原（0.11.0 批次 4 C06）----
+
+/**
+ * 备份清单（成功完成未取消才写 <产物目录>/backup-manifest.json，原子写）。
+ * 不完整产物无身份：取消或任务级致命失败不写；单文件失败计 failCount/issues 仍写
+ * （忠实副本语义：失败如实披露）。还原校验的身份锚（manifest 门禁）。
+ */
+export interface BackupManifest {
+  /** 清单结构版本 */
+  version: 1;
+  /** 备份完成时刻（ISO 8601 UTC） */
+  createdAt: string;
+  /** 应用版本（main 以 app.getVersion() 注入；core 不 import electron） */
+  appVersion: string;
+  /** 库根目录名 = path.basename(kbRoot) */
+  vaultName: string;
+  /** notes/ 下成功复制的 .md 篇数 */
+  noteCount: number;
+  /** media/ 下成功复制的文件数（含孤儿媒体——忠实副本） */
+  mediaCount: number;
+  /** 复制总字节数 */
+  bytes: number;
+  /** 复制耗时（毫秒） */
+  durationMs: number;
+  /** 单文件失败计数（0 = 全数成功） */
+  failCount: number;
+  /** 逐条失败清单（简体中文原因；path = 库内相对路径） */
+  issues: Array<{ path: string; message: string }>;
+}
+
+/** 备份终态结果（backup:start 等待完成；终态同时经 backup:progress 推送携带） */
+export interface BackupRunResult {
+  /** 产物目录（<用户目录>/<库根目录名>-backup-<yyyyMMdd-HHmmss>[-序号]） */
+  targetDir: string;
+  /** 是否被取消（取消后已完成部分保留；产物不完整、无 manifest） */
+  cancelled: boolean;
+  /** 清单（null = 取消或任务级失败——不完整产物无身份） */
+  manifest: BackupManifest | null;
+  /** 已处理条数 / 枚举总条数 */
+  doneCount: number;
+  totalCount: number;
+  /** 已复制字节数 */
+  bytesCopied: number;
+  /** 逐条失败清单（简体中文） */
+  issues: Array<{ path: string; message: string }>;
+  /** P1 自检：重扫产物目录与 manifest 计数/字节比对（仅 manifest 写入后执行；差异披露不修正） */
+  selfCheck?: { ok: boolean; diff?: string };
+}
+
+/** 还原预览（manifest 门禁 + id 集合 diff 统计；valid=false 时 reason 为简体中文拒绝原因） */
+export interface RestorePreview {
+  /** 门禁是否通过（manifest 存在且可解析且必备字段齐 + notes/ 子目录存在） */
+  valid: boolean;
+  /** 门禁拒绝原因（简体中文；valid=true 时缺省） */
+  reason?: string;
+  /** manifest.createdAt（有效时） */
+  backupCreatedAt?: string;
+  /** 将覆盖篇数（备份 id ∩ 当前库 id） */
+  overwriteCount: number;
+  /** 将新增篇数（备份独有 id） */
+  newCount: number;
+  /** 备份媒体总数 */
+  mediaTotal: number;
+  /** 当前库缺失待复制媒体数 */
+  mediaToCopy: number;
+  /** 不可恢复坏文件数（备份 notes/ 下 codec 解析失败或非 UUID id；设计 1.4.2 披露口径，只增可选字段） */
+  badCount?: number;
+}
+
+/** 还原终态结果（保守合并：只触碰 notes/ 与 media/；永不删除备份外笔记） */
+export interface RestoreResult {
+  /** 是否被取消（取消后已完成部分保留） */
+  cancelled: boolean;
+  /** 覆盖更新篇数（id 已存在 → safety 快照 + update） */
+  updatedCount: number;
+  /** 新增篇数（id 不存在 → create 保留原 id 与 createdAt） */
+  createdCount: number;
+  /** 媒体复制数（缺失才复制） */
+  mediaCopied: number;
+  /** 媒体同名跳过数（不覆盖现有字节） */
+  mediaSkipped: number;
+  /** 逐条问题清单（坏文件/冲突/失败；简体中文；path = 备份内相对路径） */
+  issues: Array<{ path: string; message: string }>;
+}
+
+/** backup:progress 推送载荷（执行期间逐条推送；终态附带 result 与摘要） */
+export interface BackupProgressEvent {
+  /** running=执行中；done/cancelled/error=终态 */
+  phase: 'running' | 'done' | 'cancelled' | 'error';
+  /** 已处理条数 */
+  done: number;
+  /** 总条数 */
+  total: number;
+  /** 已复制字节数 */
+  bytesCopied: number;
+  /** 当前条目相对路径 */
+  title: string;
+  /** 终态携带（备份 BackupRunResult / 还原 RestoreResult） */
+  result?: BackupRunResult | RestoreResult;
+  /** 终态摘要（简体中文） */
+  message?: string;
+}
+
+/** 备份/还原执行上下文：取消信号 + 逐条进度回调（纯数据，不依赖 electron；BulkRunContext 同构惯例） */
+export interface BackupRunContext {
+  signal: AbortSignal;
+  onProgress?: (e: Omit<BackupProgressEvent, 'phase' | 'result' | 'message'>) => void;
+}
+
 /** 存储体检报告（设置页展示 + 孤儿清理依据） */
 export interface StorageReport {
   /** 三大目录字节数（notes / media / trash） */

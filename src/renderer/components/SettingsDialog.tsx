@@ -16,7 +16,7 @@ import type {
   ThemeMode
 } from '../../shared/types';
 import { kb } from '../api/kb';
-import { refreshNotes, run, store, useApp } from '../state/store';
+import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/store';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -642,6 +642,15 @@ export function SettingsDialog(): JSX.Element {
               孤儿快照目录 {storageReport?.history?.orphanIds.length} 个（笔记已不存在；仅列清单，不自动删除）
             </div>
           )}
+        </div>
+
+        {/* 数据备份入口（0.11.0 批次 4 C06 P1，设计 1.4.5）：打开备份与恢复对话框（默认立即备份路径） */}
+        <div className="form-row">
+          <label className="form-label">数据备份</label>
+          <div className="form-inline">
+            <button className="btn" onClick={() => openBackupDialog()}>立即备份…</button>
+            <span className="form-hint">一键备份整库到自选目录，支持从备份保守还原（不含历史快照与回收站）</span>
+          </div>
         </div>
 
         <div className="form-row">

@@ -136,3 +136,9 @@ export const HISTORY_KEEP_MAX = 20;
 // ---- 笔记模板（0.10.0 批次 3 C04）----
 /** 自定义模板目录名（位于 .kbmeta/ 下，随知识库走；写权限归 TemplateService 独占，*.md） */
 export const TEMPLATES_DIR = 'templates';
+
+// ---- 一键全库备份（0.11.0 批次 4 C06）----
+/** 备份清单文件名（落用户自选备份目录的产物根；成功完成未取消才写——还原校验的身份锚） */
+export const BACKUP_MANIFEST_FILE = 'backup-manifest.json';
+/** 备份产物子目录名后缀（<库根目录名>-backup-<yyyyMMdd-HHmmss>[-序号]；同名冲突追加序号） */
+export const BACKUP_DIR_SUFFIX = '-backup';

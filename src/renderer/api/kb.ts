@@ -4,6 +4,8 @@
  * - toMediaUrl：知识库内相对路径 → kbmedia:// 特权协议 URL（dev/生产一致）
  */
 import type {
+  BackupDirPayload,
+  BackupRunTotal,
   BulkStartPayload,
   BulkStartResult,
   BulkUndoPayload,
@@ -23,6 +25,7 @@ import type {
 } from '../../shared/ipc';
 import type {
   AppConfigPublic,
+  BackupProgressEvent,
   BulkProgress,
   BulkTrashCounts,
   FetchMeta,
@@ -32,6 +35,7 @@ import type {
   McpStatus,
   Note,
   PrefsData,
+  RestorePreview,
   SearchHit,
   SiyuanConnectionResult,
   SiyuanNotebook,
@@ -333,6 +337,30 @@ export const kb = {
     const payload: TemplateCreatePayload = { name, content };
     if (overwrite !== undefined) payload.overwrite = overwrite;
     return unwrap<TemplateEntry>(api().templateCreate(payload));
+  },
+
+  // ---- 一键全库备份（0.11.0 批次 4 C06）----
+  /** 发起备份：返回枚举总数；执行期间进度与终态经 onBackupProgress 推送送达；占用中抛 KbError(VALIDATION) 中文 */
+  backupStart(payload: BackupDirPayload): Promise<BackupRunTotal> {
+    return unwrap<BackupRunTotal>(api().backupStart(payload));
+  },
+  /** 取消进行中的备份/还原任务（幂等；终态经 onBackupProgress 推送表达，取消不走错误信封） */
+  backupCancel(): Promise<void> {
+    return unwrap<void>(api().backupCancel());
+  },
+  /** 还原预览：manifest 门禁 + 统计（valid=false 拒绝，reason 简体中文；只读不触碰库） */
+  backupRestorePreview(dir: string): Promise<RestorePreview> {
+    const payload: BackupDirPayload = { dir };
+    return unwrap<RestorePreview>(api().backupRestorePreview(payload));
+  },
+  /** 发起还原：返回总数；终态经 onBackupProgress 推送送达；占用中（与备份互斥）抛 KbError(VALIDATION) */
+  backupRestore(dir: string): Promise<BackupRunTotal> {
+    const payload: BackupDirPayload = { dir };
+    return unwrap<BackupRunTotal>(api().backupRestore(payload));
+  },
+  /** 订阅备份/还原进度推送（执行期间逐条；终态附 result 与摘要），返回取消订阅函数 */
+  onBackupProgress(callback: (progress: BackupProgressEvent) => void): () => void {
+    return api().onBackupProgress(callback);
   }
 };
 

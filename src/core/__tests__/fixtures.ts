@@ -18,6 +18,7 @@ import { BulkService } from '../bulk/bulk-service';
 import { ExportService } from '../bulk/export-service';
 import { PrefsService } from '../prefs-service';
 import { TemplateService } from '../template-service';
+import { BackupService } from '../backup-service';
 
 export interface TestEnv {
   /** 知识库根目录（绝对路径） */
@@ -43,6 +44,8 @@ export interface TestEnv {
   history: HistoryService;
   /** 笔记模板（.kbmeta/templates/；0.10.0 C04 增量装配） */
   templates: TemplateService;
+  /** 一键全库备份与还原（0.11.0 批次 4 C06 增量装配；notes/history 注入，备份目录由测试另建 os.tmpdir() 临时目录） */
+  backup: BackupService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -74,6 +77,9 @@ export async function createTestEnv(): Promise<TestEnv> {
   // 置顶与最近存储装配（0.8.0 C25；与 main/ipc-handlers 的 createCoreServices 装配同源）
   const prefs = new PrefsService(root);
   await prefs.load();
+  // 一键全库备份装配（0.11.0 C06；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/history 注入，
+  // appVersion 以测试值替代 app.getVersion()）
+  const backup = new BackupService(root, { notes, history, appVersion: 'test', safeFs });
   return {
     root,
     indexDir,
@@ -90,6 +96,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     prefs,
     history,
     templates,
+    backup,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

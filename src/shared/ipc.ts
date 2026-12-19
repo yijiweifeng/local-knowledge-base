@@ -31,7 +31,9 @@ import type {
   SyncRunSnapshot,
   ThemeConfig,
   VideoInfo,
-  VideoProgress
+  VideoProgress,
+  BackupProgressEvent,
+  RestorePreview
 } from './types';
 
 /** 转出进度事件类型：preload/main 统一只从本模块导入契约类型（见 ipc-contract 测试） */
@@ -46,7 +48,9 @@ export type {
   BulkOperation,
   BulkProgress,
   BulkResult,
-  BulkTrashCounts
+  BulkTrashCounts,
+  BackupProgressEvent,
+  RestorePreview
 } from './types';
 
 /**
@@ -148,7 +152,18 @@ export const IPC = {
   /** 自定义模板列表（无参；返回 TemplateEntry[]——list 携带 body，UNCLEAR-4） */
   TemplateList: 'template:list',
   /** 创建模板（载荷 TemplateCreatePayload；同名未确认覆盖 → CONFLICT 信封中文） */
-  TemplateCreate: 'template:create'
+  TemplateCreate: 'template:create',
+  // ---- 一键全库备份（0.11.0 批次 4 C06）----
+  /** 发起备份（载荷 BackupDirPayload；返回枚举总数；进度与终态经 backup:progress 推送；占用中 ValidationError 中文） */
+  BackupStart: 'backup:start',
+  /** 取消进行中的备份/还原任务（单任务锁幂等；终态经 backup:progress 推送表达） */
+  BackupCancel: 'backup:cancel',
+  /** main → renderer 推送：备份/还原进度（载荷为 BackupProgressEvent，逐条推送，终态附 result） */
+  BackupProgress: 'backup:progress',
+  /** 还原预览（载荷 BackupDirPayload；manifest 门禁 + 统计；返回 RestorePreview） */
+  BackupRestorePreview: 'backup:restorePreview',
+  /** 发起还原（载荷 BackupDirPayload；返回总数，终态经 backup:progress 推送；占用中拒绝） */
+  BackupRestore: 'backup:restore'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -379,6 +394,18 @@ export interface TemplateCreatePayload {
   overwrite?: boolean;
 }
 
+// ---- 一键全库备份频道载荷（0.11.0 批次 4 C06）----
+
+/** backup:start / backup:restore / backup:restorePreview 共用载荷（dir = 系统对话框选定的绝对路径，非空） */
+export interface BackupDirPayload {
+  dir: string;
+}
+
+/** backup:start / backup:restore 响应：枚举总数（立即返回口径见频道注释；进度与终态经 backup:progress 推送送达） */
+export interface BackupRunTotal {
+  total: number;
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -496,6 +523,20 @@ export interface KbApi {
   templateList(): Promise<IpcResult<TemplateEntry[]>>;
   /** 创建模板（同名且未确认覆盖返回 CONFLICT 信封中文；返回落盘条目） */
   templateCreate(payload: TemplateCreatePayload): Promise<IpcResult<TemplateEntry>>;
+  // ---- 一键全库备份（0.11.0 批次 4 C06）----
+  /** 发起备份：返回枚举总数；执行期间进度与终态经 onBackupProgress 推送送达；占用中拒绝（ValidationError 中文） */
+  backupStart(payload: BackupDirPayload): Promise<IpcResult<BackupRunTotal>>;
+  /** 取消进行中的备份/还原任务（单任务锁幂等；终态经 onBackupProgress 推送表达，取消不走错误信封） */
+  backupCancel(): Promise<IpcResult<void>>;
+  /** 还原预览：manifest 门禁 + id 集合 diff 统计（valid=false 拒绝，reason 简体中文；不触碰库） */
+  backupRestorePreview(payload: BackupDirPayload): Promise<IpcResult<RestorePreview>>;
+  /** 发起还原：返回总数；终态经 onBackupProgress 推送送达；占用中拒绝（与备份互斥） */
+  backupRestore(payload: BackupDirPayload): Promise<IpcResult<BackupRunTotal>>;
+  /**
+   * 订阅备份/还原进度推送（执行期间逐条；终态附 result 与摘要）。
+   * @returns 取消订阅函数
+   */
+  onBackupProgress(callback: (progress: BackupProgressEvent) => void): () => void;
 }
 
 declare global {

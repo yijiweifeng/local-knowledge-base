@@ -218,3 +218,38 @@ describe('批量撤销频道显式断言（0.10.0 批次 3 C27；上方循环已
     expect(src, 'main/bulk-manager.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
   });
 });
+
+describe('一键全库备份频道显式断言（0.11.0 批次 4 C06；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('5 个频道线名固定（backup:start / backup:cancel / backup:progress / backup:restorePreview / backup:restore）', () => {
+    expect(IPC.BackupStart).toBe('backup:start');
+    expect(IPC.BackupCancel).toBe('backup:cancel');
+    expect(IPC.BackupProgress).toBe('backup:progress');
+    expect(IPC.BackupRestorePreview).toBe('backup:restorePreview');
+    expect(IPC.BackupRestore).toBe('backup:restore');
+  });
+
+  it('backup:progress 为推送频道：经 handlers 内 broadcastBackupProgress 发送，不注册 ipcMain.handle', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('export function broadcastBackupProgress');
+    expect(handlers).toContain('win.webContents.send(IPC.BackupProgress, progress)');
+    expect(handlers).not.toMatch(/ipcMain\.handle\(\s*IPC\.BackupProgress/);
+  });
+
+  it('4 个 backup 请求频道在 handlers 注册并委托 ctx.services.backup.*；打开目录复用 bulk:reveal 不新增', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    for (const key of ['BackupStart', 'BackupCancel', 'BackupRestorePreview', 'BackupRestore'] as const) {
+      expect(handlers).toContain(`IPC.${key}`);
+    }
+    expect(handlers).toContain('ctx.services.backup.start(payload,');
+    expect(handlers).toContain('ctx.services.backup.cancel()');
+    expect(handlers).toContain("ctx.services.backup.restorePreview(payload?.dir ?? '')");
+    expect(handlers).toContain('ctx.services.backup.restore(payload,');
+    // 通道归属定夺：【打开目录】复用 bulk:reveal → shell.openPath（避免 backup:reveal 重复建设）
+    expect(handlers).toContain('shell.openPath(dir)');
+  });
+
+  it('core/backup-service.ts 不依赖 electron（共享知识硬约定，prefs/history 先例同款）', async () => {
+    const src = await readSrc('core/backup-service.ts');
+    expect(src, 'core/backup-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+});
