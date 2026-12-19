@@ -42,7 +42,9 @@ const DEFAULTS: AppConfig = {
     },
     connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
   },
-  shortcuts: { enabled: true }
+  shortcuts: { enabled: true },
+  // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及源文件，shortcuts 段先例同款）
+  reading: { fontSize: 'medium' }
 };
 
 /** 用户上次设置的知识库目录（非默认位置） */
@@ -99,7 +101,8 @@ describe('loadConfig（读取与容错）', () => {
       mediaLayout: 'flat',
       mcp: { transport: 'http', port: 40000, autoStart: true },
       siyuan: DEFAULTS.siyuan,
-      shortcuts: DEFAULTS.shortcuts
+      shortcuts: DEFAULTS.shortcuts,
+      reading: DEFAULTS.reading
     });
   });
 
@@ -111,7 +114,8 @@ describe('loadConfig（读取与容错）', () => {
       mediaLayout: 'fixed',
       mcp: { transport: 'stdio', port: 37321, autoStart: true },
       siyuan: DEFAULTS.siyuan,
-      shortcuts: DEFAULTS.shortcuts
+      shortcuts: DEFAULTS.shortcuts,
+      reading: DEFAULTS.reading
     });
   });
 
@@ -259,7 +263,7 @@ describe('ConfigStore（内存态与磁盘态一致）', () => {
     expect(() => failing.replace(mergeConfigPatch(failing.get(), { mcp: { autoStart: true } }))).toThrow(/ENOSPC/);
     expect(failing.get().mcp.autoStart).toBe(false);
     expect(failing.get().kbRoot).toBe(USER_ROOT);
-    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan, shortcuts: DEFAULTS.shortcuts });
+    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan, shortcuts: DEFAULTS.shortcuts, reading: DEFAULTS.reading });
     expect(existsSync(`${file}.tmp`)).toBe(false);
   });
 
@@ -299,7 +303,8 @@ describe('ConfigStore（内存态与磁盘态一致）', () => {
       mediaLayout: 'fixed',
       mcp: { transport: 'stdio', port: 37321, autoStart: true },
       siyuan: DEFAULTS.siyuan,
-      shortcuts: DEFAULTS.shortcuts
+      shortcuts: DEFAULTS.shortcuts,
+      reading: DEFAULTS.reading
     });
   });
 });
@@ -496,5 +501,57 @@ describe('shortcuts 段合并与规范化（0.8.0 C23：全局快捷键总开关
     expect(onDisk['shortcuts']).toEqual({ enabled: true });
     // 重新加载：落盘值生效
     expect(loadConfig(dir, DEFAULTS).config.shortcuts.enabled).toBe(true);
+  });
+});
+
+describe('reading 段合并与规范化（0.9.0 批次 2 C19：阅读字号三档，只新增不改旧）', () => {
+  it('旧配置缺失 reading 段：规范化补 { fontSize: medium } 且既有字段原样', () => {
+    writeMain({ kbRoot: USER_ROOT, mcp: { port: 40000, autoStart: true } });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config.reading).toEqual({ fontSize: 'medium' });
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+    expect(loaded.config.mcp).toEqual({ transport: 'stdio', port: 40000, autoStart: true });
+    expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
+    expect(loaded.config.shortcuts).toEqual(DEFAULTS.shortcuts);
+  });
+
+  it('三档合法值保留；非法值（如 huge）/非字符串/段非对象回落默认 medium', () => {
+    writeMain({ reading: { fontSize: 'large' } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('large');
+    writeMain({ reading: { fontSize: 'compact' } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('compact');
+    writeMain({ reading: { fontSize: 'huge' } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('medium');
+    writeMain({ reading: { fontSize: 42 } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('medium');
+    writeMain({ reading: 'oops' });
+    expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('medium');
+  });
+
+  it('patch 只动 reading.fontSize，不碰 shortcuts/siyuan/kbRoot；未提供时沿用当前值', () => {
+    const current = mergeConfigPatch(DEFAULTS, { kbRoot: USER_ROOT, siyuan: { baseUrl: 'http://nas:6806' } });
+    const next = mergeConfigPatch(current, { reading: { fontSize: 'compact' } });
+    expect(next.reading.fontSize).toBe('compact');
+    expect(next.kbRoot).toBe(USER_ROOT);
+    expect(next.siyuan).toEqual(current.siyuan);
+    expect(next.shortcuts).toEqual(current.shortcuts);
+    // 未提供 reading 补丁时沿用当前值
+    expect(mergeConfigPatch(next, {}).reading).toEqual({ fontSize: 'compact' });
+  });
+
+  it('writeConfig 往返：reading 段落盘生效，顶层未知键原样保留', () => {
+    writeMain({ futureFlag: 1, reading: { fontSize: 'large' } });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { reading: { fontSize: 'compact' } }));
+    const onDisk = readMain();
+    expect(onDisk['futureFlag']).toBe(1);
+    expect(onDisk['reading']).toEqual({ fontSize: 'compact' });
+    // 重新加载：落盘值生效
+    expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('compact');
+  });
+
+  it('toPublicConfig 直通 reading 段（无敏感字段，顶层 spread 透出）', () => {
+    const config = mergeConfigPatch(DEFAULTS, { reading: { fontSize: 'large' } });
+    expect(toPublicConfig(config).reading).toEqual({ fontSize: 'large' });
   });
 });

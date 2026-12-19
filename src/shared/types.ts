@@ -129,6 +129,15 @@ export interface ShortcutsConfig {
   enabled: boolean;
 }
 
+/** 阅读字号档位（0.9.0 批次 2 C19 新增）：compact=14px / medium=15px（默认，与 --font-size-lg 精确等值零回归）/ large=16px */
+export type ReadingFontSize = 'compact' | 'medium' | 'large';
+
+/** 阅读排版配置（config.json 的 reading 段；旧版本配置文件缺失该段时 normalizeConfig 补默认，只新增不改旧） */
+export interface ReadingConfig {
+  /** 阅读区正文字号档位（标题体系为 em 相对制，根值一变全链等比） */
+  fontSize: ReadingFontSize;
+}
+
 /**
  * 置顶与最近存储结构（.kbmeta/prefs.json，version=PREFS_VERSION；跨进程契约）。
  * 写权限归 PrefsService 独占；笔记 .md / front-matter / 思源属性 / MCP 零接触。
@@ -153,6 +162,8 @@ export interface AppConfig {
   siyuan: SiyuanConfig;
   /** 全局快捷键配置（0.8.0 C23 新增；normalizeConfig 保证补默认，必选） */
   shortcuts: ShortcutsConfig;
+  /** 阅读排版配置（0.9.0 批次 2 C19 新增；normalizeConfig 保证补默认，必选） */
+  reading: ReadingConfig;
 }
 
 // ---- 思源笔记同步（0.6.0）----

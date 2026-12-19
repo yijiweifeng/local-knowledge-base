@@ -45,6 +45,8 @@ function baseConfig(root: string, overrides: Partial<SiyuanConfig> = {}): AppCon
     mcp: { transport: 'stdio', port: 16810, autoStart: false },
     // 0.8.0 C23：AppConfig 新增必选 shortcuts 段，测试夹具补默认值（不触及同步源文件）
     shortcuts: { enabled: true },
+    // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及同步源文件，同款先例）
+    reading: { fontSize: 'medium' },
     siyuan: {
       baseUrl: '',
       token: '',

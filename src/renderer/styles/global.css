@@ -114,6 +114,12 @@
   --font-size-2xl: 22px;
   --font-mono: Consolas, "Cascadia Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
+  /* —— 阅读字号变量链（0.9.0 批次 2 C19；默认档 = --font-size-lg 15px 精确等值零回归，
+     档位端点字面量落分区内合法；分区外 html[data-font-size] 块仅含 var() 引用） —— */
+  --reader-font-size: var(--font-size-lg);
+  --reader-font-size-compact: 14px;
+  --reader-font-size-large: 16px;
+
   /* —— 间距标准刻度（10 档；5/7/9/22/28/40/48/64px 等一次性结构值为豁免字面量） —— */
   --space-3xs: 2px;
   --space-2xs: 3px;
@@ -139,6 +145,17 @@
   --ease-standard: ease;
 }
 /* ==================== token 分区结束 ==================== */
+
+/* 阅读字号档位覆盖（0.9.0 批次 2 C19）：挂载 document.documentElement 的 data-font-size 属性
+   （App.tsx 接线，与 C14 data-theme 同惯例）；两块仅含 var() 引用零字面量，
+   medium 为分区默认值无需块。标题体系保持 em 相对制，根值一变全链等比。 */
+html[data-font-size='compact'] {
+  --reader-font-size: var(--reader-font-size-compact);
+}
+
+html[data-font-size='large'] {
+  --reader-font-size: var(--reader-font-size-large);
+}
 
 * {
   box-sizing: border-box;
@@ -782,8 +799,10 @@ audio {
 /* ---- Markdown 排版 ---- */
 
 .markdown-body {
-  font-size: var(--font-size-lg);
-  line-height: 1.78;
+  /* 字号走阅读变量链（0.9.0 C19：默认档 = --font-size-lg 15px 等值零回归）；
+     行高 1.78 → 1.8 为 P1 中文排版微调（OQ3 授权，回退口径 = 两行值还原） */
+  font-size: var(--reader-font-size);
+  line-height: 1.8;
   color: var(--text);
   word-break: break-word;
 }
@@ -825,7 +844,8 @@ audio {
 }
 
 .markdown-body p {
-  margin: 0.7em 0;
+  /* 段距 0.7em → 0.8em 为 P1 中文排版微调（OQ3 授权；em 值不触静态检查字面量断言） */
+  margin: 0.8em 0;
 }
 
 .markdown-body ul,

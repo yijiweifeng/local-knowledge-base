@@ -12,6 +12,7 @@ import type {
   Note,
   NoteType,
   PrefsData,
+  ReadingConfig,
   SearchHit,
   ShortcutsConfig,
   StorageReport,
@@ -207,6 +208,8 @@ export interface ConfigPatch {
   siyuan?: SiyuanConfigPatch;
   /** 全局快捷键补丁（0.8.0 C23；按字段合并，未提供沿用当前值） */
   shortcuts?: Partial<ShortcutsConfig>;
+  /** 阅读排版补丁（0.9.0 批次 2 C19；按字段合并，未提供沿用当前值） */
+  reading?: Partial<ReadingConfig>;
 }
 
 // ---- 思源同步频道载荷 ----

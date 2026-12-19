@@ -79,7 +79,9 @@ function defaultConfig(): AppConfig {
       connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
     },
     // 全局快捷键默认值（0.8.0 C23 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置
-    shortcuts: { enabled: true }
+    shortcuts: { enabled: true },
+    // 阅读排版默认值（0.9.0 批次 2 C19 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置
+    reading: { fontSize: 'medium' }
   };
 }
 

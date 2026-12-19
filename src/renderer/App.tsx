@@ -130,6 +130,14 @@ export default function App(): JSX.Element {
     void run(bootstrap);
   }, []);
 
+  // 根属性接线（0.9.0 批次 2）：阅读字号档位 → document.documentElement 的 data-font-size 属性。
+  // 变更即保存 → store.config 更新 → 属性重设 → CSS 变量链即时生效（C19）；
+  // bootstrap 前缺省 medium 与现状一致（默认档 var 等值链零回归；C14 data-theme 同区组织同惯例）
+  const fontSize = useApp((s) => s.config?.reading?.fontSize);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font-size', fontSize ?? 'medium');
+  }, [fontSize]);
+
   // 全局快捷键接线（C23，T02）：单一 window keydown 监听——
   // 从 store 快照与 document.activeElement 构造上下文 → registry.match → 命中即 preventDefault + run。
   // 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定）：Esc 关闭只走注册表分层处理器这一个入口。

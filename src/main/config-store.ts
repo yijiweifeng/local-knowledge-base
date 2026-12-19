@@ -85,6 +85,7 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
   const thresholdsRaw = isPlainObject(siyuanRaw['thresholds']) ? siyuanRaw['thresholds'] : {};
   const connectionRaw = isPlainObject(siyuanRaw['connection']) ? siyuanRaw['connection'] : {};
   const shortcutsRaw = isPlainObject(raw['shortcuts']) ? raw['shortcuts'] : {};
+  const readingRaw = isPlainObject(raw['reading']) ? raw['reading'] : {};
   const defaultThresholds = defaults.siyuan.thresholds;
   const posInt = (value: unknown): number | null =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
@@ -127,6 +128,15 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
       // 旧版本配置文件缺失 shortcuts 段（或字段非法）时补默认值（设计 1.5.6：只新增不改旧，siyuan 段先例）
       enabled:
         typeof shortcutsRaw['enabled'] === 'boolean' ? shortcutsRaw['enabled'] : defaults.shortcuts.enabled
+    },
+    reading: {
+      // 旧版本配置文件缺失 reading 段（或档位非法）时补默认值（0.9.0 批次 2 C19：只新增不改旧，shortcuts 段先例）
+      fontSize:
+        readingRaw['fontSize'] === 'compact' ||
+        readingRaw['fontSize'] === 'medium' ||
+        readingRaw['fontSize'] === 'large'
+          ? readingRaw['fontSize']
+          : defaults.reading.fontSize
     }
   };
 }
@@ -149,7 +159,9 @@ export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppCon
       connection: { ...current.siyuan.connection, ...(siyuanPatch.connection ?? {}) }
     },
     // 全局快捷键段按字段合并（0.8.0 C23：未提供的字段沿用当前值）
-    shortcuts: { ...current.shortcuts, ...(patch.shortcuts ?? {}) }
+    shortcuts: { ...current.shortcuts, ...(patch.shortcuts ?? {}) },
+    // 阅读排版段按字段合并（0.9.0 批次 2 C19：未提供的字段沿用当前值）
+    reading: { ...current.reading, ...(patch.reading ?? {}) }
   };
 }
 

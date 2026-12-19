@@ -10,6 +10,7 @@ import type {
   McpConfig,
   McpStatus,
   McpTransport,
+  ReadingFontSize,
   SiyuanConnectionResult,
   StorageReport
 } from '../../shared/types';
@@ -131,6 +132,11 @@ export function SettingsDialog(): JSX.Element {
   /** 更新全局快捷键总开关（0.8.0 C23；变更即持久化，渲染层接线处即时生效无需重启） */
   const changeShortcuts = useCallback((enabled: boolean): void => {
     void run(async () => { await applyPatch({ shortcuts: { enabled } }); });
+  }, [applyPatch]);
+
+  /** 更新阅读字号档位（0.9.0 批次 2 C19；变更即持久化，App 的 data-font-size 属性接线即时生效） */
+  const changeFontSize = useCallback((fontSize: ReadingFontSize): void => {
+    void run(async () => { await applyPatch({ reading: { fontSize } }); });
   }, [applyPatch]);
 
   /** 地址提交（失焦/回车）：非 http/https 即时提示、不落盘 */
@@ -305,6 +311,46 @@ export function SettingsDialog(): JSX.Element {
               平铺（media/）
             </label>
           </div>
+        </div>
+
+        <div className="settings-divider" />
+        <div className="sidebar-title">阅读</div>
+
+        <div className="form-row">
+          <label className="form-label">阅读字号</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="reading-font-size"
+                checked={config.reading.fontSize === 'compact'}
+                onChange={() => changeFontSize('compact')}
+                disabled={busy}
+              />
+              小（14px）
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="reading-font-size"
+                checked={config.reading.fontSize === 'medium'}
+                onChange={() => changeFontSize('medium')}
+                disabled={busy}
+              />
+              标准（15px，与当前观感一致）
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="reading-font-size"
+                checked={config.reading.fontSize === 'large'}
+                onChange={() => changeFontSize('large')}
+                disabled={busy}
+              />
+              大（16px）
+            </label>
+          </div>
+          <div className="form-hint">切换立即生效，重启后仍然有效。</div>
         </div>
 
         <div className="settings-divider" />
