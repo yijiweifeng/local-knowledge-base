@@ -1,0 +1,69 @@
+sequenceDiagram
+    autonumber
+    title 批次 1 主干时序：快捷键派发 → 命令面板 → 打开笔记 → 最近记录落盘 → 置顶切换
+    participant U as 用户
+    participant W as window keydown 接线（App.tsx）
+    participant R as ShortcutRegistry（lib/shortcuts.ts）
+    participant S as store（AppState 与动作）
+    participant P as CommandPalette 组件
+    participant F as fuzzy（lib/fuzzy.ts）
+    participant V as ViewerEditor / ItemList / Sidebar
+    participant K as api/kb（渲染层包装）
+    participant PRE as preload 白名单
+    participant H as ipc-handlers（main）
+    participant PS as PrefsService（core）
+    participant FS as 文件系统（.kbmeta/prefs.json）
+
+    Note over U,R: 阶段一 · 快捷键派发（T02 接线，互斥规则在纯逻辑 match 内判定）
+    U->>W: 按下 Ctrl/Cmd+K
+    W->>S: getSnapshot()（config / 浮层布尔 / 编辑态）
+    W->>W: 构造上下文 enabled=shortcuts.enabled、overlayOpen、inInput
+    W->>R: match(event, ctx)
+    alt 总开关关 / 浮层开且非 Esc / 输入态裸键 / when 为假
+        R-->>W: null（静默：不 preventDefault、不弹提示）
+    else 命中 palette.open
+        R-->>W: ShortcutDef
+        W->>W: e.preventDefault()
+        W->>S: run() → set({ commandPaletteOpen: true, quickSwitcherOpen: false })
+    end
+
+    Note over S,F: 阶段二 · 面板检索（T03：模糊匹配纯函数，跨组上限 50 条）
+    S-->>P: 订阅通知 → 挂载浮层，输入框自动聚焦
+    U->>P: 输入「报销」
+    P->>F: fuzzyRank(查询, 笔记标题集, 50) 与 fuzzyRank(查询, 动作 label+keywords, 50)
+    F-->>P: 分数降序结果（全等＞前缀＞子串＞子序列）
+    P->>P: 按 动作→视图→笔记 分组渲染（空查询=置顶→最近→常用动作）
+    U->>P: ↑↓ 移动高亮，Enter 执行
+    P->>S: 先关面板（commandPaletteOpen: false）再执行选中项
+
+    Note over S,FS: 阶段三 · 打开笔记并记录最近（T05：selectNote 成功路径唯一记录点）
+    alt 选中动作
+        P->>S: 动作 run()（如 note.create；siyuan.push 先经 gateSiyuan 门槛）
+    else 选中笔记
+        P->>S: selectNote(id)
+        S->>K: readNote(id)
+        K->>PRE: note:read
+        PRE->>H: 委托 NoteService.readWithMtime
+        H-->>S: note + mtimeMs → set({ selectedId, selected, editing: false })
+        S--)K: prefsRecordRecent(id)（fire-and-forget，失败静默）
+        K->>PRE: prefs:recordRecent { id }
+        PRE->>H: 委托 ctx.services.prefs.recordRecent(id)
+        H->>PS: recordRecent(id)（内部 promise 链串行化）
+        PS->>PS: UUID 校验 → MRU 去重前置 → 截断 RECENT_MAX=20 → 剪枝已删除 id
+        PS->>FS: SafeFs.atomicWrite（tmp + rename 原子写）
+        PS-->>S: PrefsData → set({ recentIds })
+        S-->>V: 侧栏「最近」分区实时刷新（展示前 10）
+    end
+
+    Note over U,FS: 阶段四 · 置顶切换（零侵入边界：笔记 .md 字节不变）
+    U->>V: 阅读区「★ 置顶」按钮（或面板增量动作）
+    V->>S: run(() => togglePin(id))
+    S->>K: prefsTogglePin(id)
+    K->>PRE: prefs:togglePin { id }
+    PRE->>H: 委托 ctx.services.prefs.togglePin(id)
+    H->>PS: togglePin(id)（串行化）
+    PS->>PS: UUID 校验 → pins 增/删（pins 不剪枝，还原可恢复置顶）
+    PS->>FS: atomicWrite（tmp + rename）
+    PS-->>S: PrefsData → set({ pinnedIds, recentIds })
+    S-->>V: ItemList 置顶分组实时重排（仅普通列表模式，OQ7 规则）
+    Note over FS: 验收断言：notes/*.md 字节 hash 不变、siyuan-sync.json 不变、noteFingerprint 不变

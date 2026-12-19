@@ -1,0 +1,121 @@
+classDiagram
+    direction LR
+
+    %% ========== 快捷键体系（T02～T04） ==========
+    class KeyboardEventLike {
+        +string key
+        +boolean ctrlKey
+        +boolean metaKey
+        +boolean altKey
+        +boolean shiftKey
+    }
+    class ShortcutDef {
+        +string id
+        +string keys
+        +string label
+        +ShortcutCategory category
+        +Function when
+        +Function run
+    }
+    class ShortcutContext {
+        +boolean enabled
+        +boolean overlayOpen
+        +boolean inInput
+    }
+    class ShortcutRegistry {
+        -Map byId
+        -Map byCombo
+        +register(def: ShortcutDef) void
+        +unregister(id: string) void
+        +clear() void
+        +list() ShortcutDef 列表
+        +findCombo(keys: string) ShortcutDef
+        +match(event: KeyboardEventLike, ctx: ShortcutContext) ShortcutDef
+    }
+    class ShortcutTableModule {
+        <<模块 lib/shortcut-table.ts>>
+        +buildShortcutTable() ShortcutDef 列表
+        +shortcutRegistry ShortcutRegistry
+    }
+    ShortcutRegistry o-- ShortcutDef : 注册表持有
+    ShortcutTableModule ..> ShortcutRegistry : 构建并注册
+    ShortcutTableModule ..> ShortcutDef : 产出命令表
+    ShortcutRegistry ..> ShortcutContext : match 入参
+    ShortcutRegistry ..> KeyboardEventLike : match 入参
+
+    %% ========== 模糊匹配与命令面板（T03/T04） ==========
+    class FuzzyModule {
+        <<模块 lib/fuzzy.ts>>
+        +fuzzyScore(query: string, target: string) number
+        +fuzzyRank(query, items, limit) FuzzyMatch 数组
+    }
+    class CommandAction {
+        +string id
+        +string label
+        +string[] keywords
+        +string group
+        +Function run
+        +Function when
+    }
+    class CommandsModule {
+        <<模块 lib/commands.ts>>
+        +buildCommandActions() CommandAction 列表
+    }
+    class SiyuanGateModule {
+        <<模块 lib/siyuan-gate.ts>>
+        +gateSiyuan() boolean
+    }
+    class CommandPalette {
+        <<组件>>
+        -string query
+        -number activeIndex
+        +open() void
+        +close() void
+    }
+    class QuickSwitcher {
+        <<组件>>
+        -string query
+        -number activeIndex
+    }
+    CommandsModule ..> CommandAction : 构建动作目录
+    CommandsModule ..> SiyuanGateModule : 思源推拉 gate
+    CommandPalette ..> FuzzyModule : 笔记与动作模糊匹配
+    CommandPalette ..> CommandsModule : 动作清单
+    QuickSwitcher ..> FuzzyModule : 仅标题匹配
+
+    %% ========== 置顶与最近（T05） ==========
+    class PrefsData {
+        +number version
+        +string[] pins
+        +string[] recent
+    }
+    class PrefsService {
+        -string filePath
+        -SafeFs fs
+        -PrefsData data
+        -Promise queue
+        +load() void
+        +getData() PrefsData
+        +get() PrefsData
+        +togglePin(id: string) PrefsData
+        +recordRecent(id: string) PrefsData
+    }
+    class KbApiPrefs {
+        <<preload 白名单子集>>
+        +prefsGet() Promise
+        +prefsTogglePin(id) Promise
+        +prefsRecordRecent(id) Promise
+    }
+    class AppStateSlice {
+        <<store.ts AppState 增量字段>>
+        +string[] pinnedIds
+        +string[] recentIds
+        +number searchFocusTick
+        +number editorSaveTick
+        +boolean shortcutHelpOpen
+        +boolean commandPaletteOpen
+        +boolean quickSwitcherOpen
+    }
+    PrefsService o-- PrefsData : 内存快照
+    KbApiPrefs ..> PrefsService : IPC 委托（main）
+    AppStateSlice ..> KbApiPrefs : 经 api/kb 包装调用
