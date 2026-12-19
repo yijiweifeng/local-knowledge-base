@@ -1,0 +1,207 @@
+classDiagram
+    direction LR
+
+    %% ========== 批次 4（v0.11.0 数据与收尾）类图 · 与 system_design.md §3 内嵌图一致 ==========
+    %% «模块» = 纯函数模块（无实例状态）；«组件» = React 组件
+
+    %% ========== C06 一键全库备份与还原（T01） ==========
+    class BackupManifest {
+        +number version
+        +string createdAt
+        +string appVersion
+        +string vaultName
+        +number noteCount
+        +number mediaCount
+        +number bytes
+        +number durationMs
+        +number failCount
+        +Array issues
+    }
+    class BackupRunResult {
+        +string targetDir
+        +boolean cancelled
+        +BackupManifest manifest
+        +number doneCount
+        +number totalCount
+        +number bytesCopied
+        +Array issues
+        +object selfCheck
+    }
+    class RestorePreview {
+        +boolean valid
+        +string reason
+        +string backupCreatedAt
+        +number overwriteCount
+        +number newCount
+        +number mediaTotal
+        +number mediaToCopy
+    }
+    class RestoreResult {
+        +boolean cancelled
+        +number updatedCount
+        +number createdCount
+        +number mediaCopied
+        +number mediaSkipped
+        +Array issues
+    }
+    class BackupProgressEvent {
+        +string phase
+        +number done
+        +number total
+        +number bytesCopied
+        +string title
+        +object result
+        +string message
+    }
+    class BackupService {
+        -string kbRoot
+        -NoteService notes
+        -HistoryService history
+        -string appVersion
+        -AbortController controller
+        -boolean busy
+        +start(payload, ctx) Promise~BackupRunResult~
+        +restorePreview(dir) Promise~RestorePreview~
+        +restore(payload, ctx) Promise~RestoreResult~
+        +cancel() void
+        -runFilesSerial(items, ctx, step) Promise
+        -streamCopy(src, dest, signal) Promise~number~
+        -enumerateBackupItems() Promise~BackupItem[]~
+        -validateManifest(dir) Promise~BackupManifest~
+    }
+    class BackupDialog {
+        <<组件>>
+        +dir string
+        +phase idle-running-done
+        +preview RestorePreview
+        +result BackupRunResult
+    }
+
+    %% ========== C10 导入生态（T02） ==========
+    class ImportScanItem {
+        +string relPath
+        +string title
+    }
+    class ImportScanResult {
+        +string dir
+        +boolean insideVault
+        +number fileCount
+        +ImportScanItem[] samples
+        +number mediaRefCount
+        +number duplicateTitleCount
+        +boolean tooManyFiles
+    }
+    class ImportRunResult {
+        +boolean cancelled
+        +number createdCount
+        +number failedCount
+        +number mediaCopied
+        +number mediaMissing
+        +Array issues
+    }
+    class ImportProgressEvent {
+        +string phase
+        +number done
+        +number total
+        +string title
+        +object result
+        +string message
+    }
+    class ImportService {
+        -string kbRoot
+        -NoteService notes
+        -MediaService media
+        -FrontmatterCodec codec
+        -AbortController controller
+        -boolean busy
+        +scan(dir) Promise~ImportScanResult~
+        +run(payload, ctx) Promise~ImportRunResult~
+        +cancel() void
+        -enumerateMdFiles(dir) Promise~string[]~
+        -parseSourceRaw(raw, stem) ParsedSource
+        -extractFirstH1(body) string
+        -localizeMedia(body, noteRel, srcFile, ctx) Promise
+    }
+    class ImportDialog {
+        <<组件>>
+        +scan ImportScanResult
+        +phase idle-preview-running-done
+        +result ImportRunResult
+    }
+
+    %% ========== C11 单篇 HTML 导出（T03） ==========
+    class ExportHtmlModule {
+        <<模块 lib/export-html.ts>>
+        +rewriteBodyForExport(body, resolve) string
+        +toFileUrl(kbRoot, mediaRel) string
+        +buildExportHtml(input) string
+        +extractExportMediaRefs(body) string[]
+        +EXPORT_HTML_IMAGE_MAX_BYTES number
+    }
+    class ExportMediaAction {
+        <<type>>
+        embed dataUri
+        link url
+        placeholder text
+        keep
+    }
+    class ExportNamingX {
+        <<core/bulk/export-naming.ts 扩展>>
+        +sanitizeFileStem(title, id) string
+        +uniqueFileName(stem, taken, ext='.md') string
+        +extractMediaRefs(body) string[]
+    }
+    class ExportHtmlPayload {
+        +string dir
+        +string noteId
+        +string title
+        +string html
+    }
+
+    %% ========== C16 空状态（T04） ==========
+    class EmptyState {
+        <<组件>>
+        +string icon
+        +string title
+        +string description
+        +ReactNode actions
+        +string className
+    }
+
+    %% ========== store 增量 ==========
+    class AppStateSlice4 {
+        <<store.ts 增量字段（会话态不落盘）>>
+        +boolean backupDialogOpen
+        +string backupLastDir
+        +boolean importDialogOpen
+        +string importLastDir
+    }
+
+    %% ========== 关系 ==========
+    BackupService o-- BackupManifest : 成功完成（未取消）才写
+    BackupService ..> BackupRunResult : start 产出
+    BackupService ..> RestorePreview : restorePreview 产出（manifest 门禁）
+    BackupService ..> RestoreResult : restore 产出
+    BackupService ..> BackupProgressEvent : onProgress 推送
+    BackupService ..> NoteService : update(history:'skip') / create（保留原 id）
+    BackupService ..> HistoryService : create(noteId,'safety')（注入方法）
+    BackupDialog ..> RestorePreview : 统计预览
+    BackupDialog ..> BackupRunResult : 结果卡
+    BackupDialog ..> AppStateSlice4 : backupDialogOpen / backupLastDir
+    ImportService ..> ImportScanResult : scan 产出
+    ImportService ..> ImportRunResult : run 产出
+    ImportService ..> ImportProgressEvent : onProgress 推送
+    ImportService o-- ImportScanItem : samples 前 10
+    ImportService ..> MediaService : saveImage / saveVideoByCopy / saveAudioByCopy
+    ImportService ..> NoteService : create（id 恒新 UUID，纯新增）
+    ImportService ..> FrontmatterCodec : sanitizeTags / buildMeta
+    ImportDialog ..> ImportScanResult : 预览确认面板
+    ImportDialog ..> AppStateSlice4 : importDialogOpen / importLastDir
+    ExportHtmlModule ..> ExportMediaAction : resolver 四态
+    ExportNamingX ..> ExportHtmlModule : 命名同源（.html 扩展参数）
+    ExportHtmlModule ..> ExportHtmlPayload : 组装后经 export:html 落盘
+    EmptyState ..> ImportDialog : actions 插槽【导入 Markdown】= openImportDialog（T02 动作）
+
+    note for BackupService "备份白名单：notes/ + media/ 整树 + siyuan-sync.json + prefs.json + templates/；排除 history/、.trash/、corrupt 现场；单任务锁（备份/还原互斥）"
+    note for ImportService "宽限解析：gray-matter 直接消费（不走 codec.parseFull 严格校验）；标题回退链 frontmatter → H1 → 文件名主干 → 未命名笔记"
+    note for ExportHtmlModule "模板 CSS = 手写内嵌浅色固定值（token 值快照，token 调整时手工同步）；零外链；图片 8MB 护栏"
