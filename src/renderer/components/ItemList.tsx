@@ -6,8 +6,11 @@
  * 【清空回收站…】且批量模式下隐藏单条【还原】按钮（UNCLEAR 9 裁定）。
  * 置顶分组（0.8.0 C25，OQ7 规则）：仅普通列表模式（无过滤/搜索/回收站）且存在置顶时，
  * 置顶笔记成组置顶（组头「置顶」+ ★ 行标），其余保持原序；computeVisibleIds 口径零改动。
+ * 悬浮预览（0.9.0 批次 2 C31，设计 1.7.3）：普通列表（含置顶组）与搜索模式行 hover
+ * ~400ms 出纯文本摘要卡（零 IPC——数据源 = 内存 Note.body）；回收站/批量模式不触发；
+ * 计时器清理四件套：行 leave / 行点击（rowClick 入口）/ 列表滚动 / 守卫态变化或卸载。
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note, SearchHit } from '../../shared/types';
 import {
   bulkSelectedInVisible,
@@ -23,6 +26,8 @@ import {
   toggleBulkSelected,
   useApp
 } from '../state/store';
+import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
+import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 
 /** 类型徽标文案 */
 const TYPE_LABEL: Record<Note['meta']['type'], string> = {
@@ -31,6 +36,12 @@ const TYPE_LABEL: Record<Note['meta']['type'], string> = {
   video: '视频',
   music: '音乐'
 };
+
+// ---- 悬浮预览定位常量（设计 1.7.2：右侧 +8px、视口上下留 8px、卡宽 320、估算高 clamp 基准）----
+const PREVIEW_CARD_WIDTH = 320; // 与 CSS max-width 同值（定位计算基准）
+const PREVIEW_GAP = 8; // 行与卡片间距
+const PREVIEW_VIEWPORT_MARGIN = 8; // 视口上下留边
+const PREVIEW_EST_HEIGHT = 160; // 估算高（top clamp 基准；卡片实际高度随内容自适应）
 
 /** 列表头部批量控件（三形态统一）：开关 + 开启时「已选 N 条 [全选] [清空]」；执行期间禁用 */
 function BulkHeaderControls({ visibleIds }: { visibleIds: string[] }): JSX.Element {
@@ -143,8 +154,71 @@ export function ItemList(): JSX.Element {
   );
   const selectedSet = useMemo(() => new Set(bulkSelectedIds), [bulkSelectedIds]);
 
-  /** 行点击：批量模式切换勾选（不进阅读区）；普通模式进入阅读区（设计 1.12） */
+  // ---- 悬浮预览接线（0.9.0 批次 2 C31，设计 1.7.3）----
+  /** 触发白名单守卫：普通列表（含置顶组）与搜索模式触发；回收站/批量模式不触发（PRD 口径的代码表达） */
+  const previewEnabled = !bulkMode && !viewTrash;
+  /** 单计时器（ref）：行 onMouseEnter 起 HOVER_DELAY_MS 定时，到期写组件本地 state（预览卡不入全局 store——纯列表交互态） */
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [preview, setPreview] = useState<HoverPreviewData | null>(null);
+
+  /** 清理计时器（清理四件套共用） */
+  const clearHoverTimer = (): void => {
+    if (hoverTimer.current !== null) {
+      clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+  };
+
+  /** 隐藏卡片 + 清计时器（行 leave / 行点击 / 列表滚动 / 守卫态变化共用） */
+  const hidePreview = (): void => {
+    clearHoverTimer();
+    setPreview(null);
+  };
+
+  /**
+   * 行悬停入口：HOVER_DELAY_MS 到期后以行 getBoundingClientRect() 计算 fixed 定位并写展示数据。
+   * 定位（设计 1.7.2）：默认行右侧 +8px、top 对齐行顶并 clamp 进视口（上下留 8px）；
+   * 右侧空间不足（320 + 16 px）翻转到行左侧（UNCLEAR-7：hover 瞬态可接受，pointer-events none 不阻断交互）。
+   */
+  const schedulePreview = (el: HTMLElement, build: () => Omit<HoverPreviewData, 'left' | 'top'>): void => {
+    clearHoverTimer();
+    setPreview(null);
+    hoverTimer.current = setTimeout(() => {
+      hoverTimer.current = null;
+      const rect = el.getBoundingClientRect();
+      let left = rect.right + PREVIEW_GAP;
+      if (window.innerWidth - rect.right < PREVIEW_CARD_WIDTH + PREVIEW_GAP * 2) {
+        left = rect.left - PREVIEW_CARD_WIDTH - PREVIEW_GAP; // 窄窗翻转
+      }
+      const top = Math.min(
+        Math.max(rect.top, PREVIEW_VIEWPORT_MARGIN),
+        Math.max(window.innerHeight - PREVIEW_EST_HEIGHT - PREVIEW_VIEWPORT_MARGIN, PREVIEW_VIEWPORT_MARGIN)
+      );
+      setPreview({ ...build(), left, top });
+    }, HOVER_DELAY_MS);
+  };
+
+  /** 普通行展示数据：内存 Note 全量 body 提取纯文本摘要；link 类型拼 meta.url（零 IPC） */
+  const notePreviewData = (note: Note): Omit<HoverPreviewData, 'left' | 'top'> => ({
+    title: note.meta.title,
+    type: note.meta.type,
+    updatedAt: note.meta.updatedAt,
+    summary: extractPreviewText(note.body),
+    url: note.meta.type === 'link' ? note.meta.url : undefined
+  });
+
+  // 清理第四件套：守卫态变化（进入批量/回收站）与组件卸载——清计时器与卡片
+  useEffect(() => {
+    if (!previewEnabled) hidePreview();
+    return () => {
+      clearHoverTimer();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps —— previewEnabled 派生自 bulkMode/viewTrash， hidePreview 引用稳定语义
+  }, [previewEnabled]);
+
+  /** 行点击：批量模式切换勾选（不进阅读区）；普通模式进入阅读区（设计 1.12）；入口即隐藏预览卡（清理第二件套） */
   const rowClick = (id: string): void => {
+    hidePreview();
     if (bulkMode) toggleBulkSelected(id);
     else void run(() => selectNote(id));
   };
@@ -155,6 +229,9 @@ export function ItemList(): JSX.Element {
       key={note.meta.id}
       className={`list-item${selectedId === note.meta.id ? ' active' : ''}`}
       onClick={() => rowClick(note.meta.id)}
+      /* 悬浮预览白名单接线：previewEnabled 时挂 hover 处理器（回收站分支完全不挂） */
+      onMouseEnter={previewEnabled ? (e) => schedulePreview(e.currentTarget, () => notePreviewData(note)) : undefined}
+      onMouseLeave={previewEnabled ? hidePreview : undefined}
     >
       <div className="list-item-title">
         {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
@@ -227,7 +304,7 @@ export function ItemList(): JSX.Element {
   // ---- 搜索模式 ----
   if (searchHits !== null) {
     return (
-      <section className={sectionClass}>
+      <section className={sectionClass} onScroll={previewEnabled ? hidePreview : undefined}>
         <div className="list-header list-header-bulk">
           <span>搜索「{searchQuery}」 · {searchHits.length} 条命中</span>
           <BulkHeaderControls visibleIds={visibleIds} />
@@ -240,6 +317,12 @@ export function ItemList(): JSX.Element {
               key={hit.id}
               className={`list-item${selectedId === hit.id ? ' active' : ''}`}
               onClick={() => rowClick(hit.id)}
+              /* 悬浮预览接线：数据源 = noteById 内存全量 body；陈旧命中降级（UNCLEAR-11） */
+              onMouseEnter={previewEnabled ? (e) => schedulePreview(e.currentTarget, () => {
+                if (note === undefined) return { title: hit.id, summary: extractPreviewText(hit.snippet) };
+                return notePreviewData(note);
+              }) : undefined}
+              onMouseLeave={previewEnabled ? hidePreview : undefined}
             >
               <div className="list-item-title">
                 {bulkMode && <BulkRowCheck checked={selectedSet.has(hit.id)} id={hit.id} />}
@@ -251,6 +334,7 @@ export function ItemList(): JSX.Element {
             </div>
           );
         })}
+        {preview !== null && <HoverPreviewCard data={preview} />}
       </section>
     );
   }
@@ -267,7 +351,7 @@ export function ItemList(): JSX.Element {
   const restNotes = pinnedNotes.length > 0 ? filtered.filter((n) => !pinnedSet.has(n.meta.id)) : filtered;
 
   return (
-    <section className={sectionClass}>
+    <section className={sectionClass} onScroll={previewEnabled ? hidePreview : undefined}>
       <div className="list-header list-header-bulk">
         <span>共 {filtered.length} 条</span>
         <BulkHeaderControls visibleIds={visibleIds} />
@@ -280,6 +364,7 @@ export function ItemList(): JSX.Element {
         </>
       )}
       {restNotes.map((note) => renderNoteRow(note, false))}
+      {preview !== null && <HoverPreviewCard data={preview} />}
     </section>
   );
 }

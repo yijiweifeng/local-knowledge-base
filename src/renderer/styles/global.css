@@ -1924,3 +1924,68 @@ audio {
   border-color: var(--accent-border);
   color: var(--accent-strong);
 }
+
+/* ---- 悬浮预览卡片（0.9.0 批次 2 C31；全部消费 token，禁新增字面量） ---- */
+
+/* 悬浮预览卡：position: fixed（脱离 .item-list 的 overflow 裁剪；left/top 由 ItemList
+   以行 getBoundingClientRect() 计算经内联样式传入）；pointer-events: none 永不拦截
+   行点击/悬停（P1 口径由样式保证而非事件逻辑）；z-index 40 阶梯登记（高于批量操作栏 5、
+   低于同步面板 60 与遮罩 100）。max-width 320px 为定位计算同源的结构值（.modal-wide 620px 先例）。 */
+.hover-preview-card {
+  position: fixed;
+  max-width: 320px;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.hover-preview-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.hover-preview-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--font-size-body);
+  color: var(--text);
+}
+
+.hover-preview-meta {
+  margin-top: var(--space-3xs);
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* link 类型 URL 行（摘要行前拼接展示，PRD 口径）：最多 2 行省略 */
+.hover-preview-url {
+  margin-top: var(--space-2xs);
+  font-size: var(--font-size-caption);
+  color: var(--accent-strong);
+  word-break: break-all;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 摘要段：最多 4 行省略（设计 1.7.2） */
+.hover-preview-summary {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-caption);
+  line-height: 1.55;
+  color: var(--text-dim);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
