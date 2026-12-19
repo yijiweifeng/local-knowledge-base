@@ -82,6 +82,13 @@ export interface AppState {
   tagDialogMode: BulkTagMode | null;
   /** 会话内最近一次导出目录（P1-02；仅渲染层会话态，不落盘） */
   exportLastDir: string;
+  // ---- 全局快捷键（0.8.0 C23）----
+  /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
+  searchFocusTick: number;
+  /** 编辑器保存计数（注册表 editor.save 递增；MarkdownEditor 监听 tick 调 doSave，CONFLICT 确认流留在组件内） */
+  editorSaveTick: number;
+  /** 快捷键帮助面板是否打开（? 键 / 命令面板动作） */
+  shortcutHelpOpen: boolean;
 }
 
 const initialState: AppState = {
@@ -115,7 +122,10 @@ const initialState: AppState = {
   bulkResult: null,
   exportDialogOpen: false,
   tagDialogMode: null,
-  exportLastDir: ''
+  exportLastDir: '',
+  searchFocusTick: 0,
+  editorSaveTick: 0,
+  shortcutHelpOpen: false
 };
 
 type Listener = () => void;

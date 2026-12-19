@@ -17,6 +17,8 @@ import {
   store,
   useApp
 } from './state/store';
+import type { ShortcutContext } from './lib/shortcuts';
+import { shortcutRegistry } from './lib/shortcut-table';
 import { Sidebar } from './components/Sidebar';
 import { ItemList } from './components/ItemList';
 import { ViewerEditor } from './components/ViewerEditor';
@@ -28,7 +30,16 @@ import { LinkCollector } from './components/LinkCollector';
 import { VideoSaver } from './components/VideoSaver';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SiyuanSyncPanel } from './components/SiyuanSyncPanel';
+import { ShortcutHelpDialog } from './components/ShortcutHelpDialog';
 import { StatusBar } from './components/StatusBar';
+
+/** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
+function isInInput(el: Element | null): boolean {
+  if (el === null) return false;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return true;
+  return (el as HTMLElement).isContentEditable === true;
+}
 
 /** 首屏数据加载 */
 async function bootstrap(): Promise<void> {
@@ -105,9 +116,37 @@ export default function App(): JSX.Element {
   const exportDialogOpen = useApp((s) => s.exportDialogOpen);
   const tagDialogMode = useApp((s) => s.tagDialogMode);
   const viewTrash = useApp((s) => s.viewTrash);
+  const shortcutHelpOpen = useApp((s) => s.shortcutHelpOpen);
 
   useEffect(() => {
     void run(bootstrap);
+  }, []);
+
+  // 全局快捷键接线（C23，T02）：单一 window keydown 监听——
+  // 从 store 快照与 document.activeElement 构造上下文 → registry.match → 命中即 preventDefault + run。
+  // 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定）：Esc 关闭只走注册表分层处理器这一个入口。
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const s = store.getSnapshot();
+      const ctx: ShortcutContext = {
+        enabled: s.config?.shortcuts?.enabled ?? true, // 防御式缺省开（bootstrap 完成前 config=null 按启用处理）
+        overlayOpen:
+          s.shortcutHelpOpen ||
+          s.settingsOpen ||
+          s.syncPanelOpen ||
+          s.linkCollectorOpen ||
+          s.videoSaverOpen ||
+          s.exportDialogOpen ||
+          s.tagDialogMode !== null,
+        inInput: isInInput(document.activeElement)
+      };
+      const def = shortcutRegistry.match(e, ctx);
+      if (def === null) return;
+      e.preventDefault();
+      def.run();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   // 知识库目录发生外部变更（如 Agent 经 MCP 写入）时实时刷新列表，无需重启
@@ -230,6 +269,7 @@ export default function App(): JSX.Element {
       {syncPanelOpen && <SiyuanSyncPanel />}
       {exportDialogOpen && <ExportDialog />}
       {tagDialogMode !== null && <TagBatchDialog />}
+      {shortcutHelpOpen && <ShortcutHelpDialog />}
     </div>
   );
 }

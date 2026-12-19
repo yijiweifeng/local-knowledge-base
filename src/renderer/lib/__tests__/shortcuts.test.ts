@@ -1,0 +1,268 @@
+/**
+ * 全局快捷键体系单测（C23，T02；node 环境——shortcuts.ts 零 DOM/store 依赖硬约定 + shortcut-table 经 store 绑定）：
+ * 组合键解析/规范化（Escape→esc、符号键忽略修饰位、mod 宽容 Ctrl/Cmd）、注册冲突抛错、
+ * 三档互斥判定序（总开关/浮层/输入态）、when 谓词、formatCombo 平台文案、命令表无冲突与必备 id。
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  ShortcutRegistry,
+  formatCombo,
+  isBareDef,
+  normalizeCombo,
+  normalizeSpec,
+  parseCombo,
+  type KeyboardEventLike,
+  type ShortcutContext,
+  type ShortcutDef
+} from '../shortcuts';
+import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
+import { store } from '../../state/store';
+
+/** 伪造键盘事件（KeyboardEventLike 结构子集） */
+function ev(key: string, opts: Partial<Pick<KeyboardEventLike, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>> = {}): KeyboardEventLike {
+  return { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...opts };
+}
+
+/** 构造匹配上下文（缺省全开：总开关开、无浮层、非输入态） */
+function ctx(opts: Partial<ShortcutContext> = {}): ShortcutContext {
+  return { enabled: true, overlayOpen: false, inInput: false, ...opts };
+}
+
+/** 构造测试用快捷键定义 */
+function def(id: string, keys: string, opts: Partial<ShortcutDef> = {}): ShortcutDef {
+  return { id, keys, label: `测试-${id}`, category: '其他', run: () => undefined, ...opts };
+}
+
+describe('组合键 spec 解析（parseCombo）', () => {
+  it("'mod+k' / 'esc' / '?' / 'mod+shift+p' 解析为修饰键前缀 + 主键", () => {
+    expect(parseCombo('mod+k')).toEqual({ mods: ['mod'], key: 'k' });
+    expect(parseCombo('esc')).toEqual({ mods: [], key: 'esc' });
+    expect(parseCombo('?')).toEqual({ mods: [], key: '?' });
+    expect(parseCombo('mod+shift+p')).toEqual({ mods: ['mod', 'shift'], key: 'p' });
+    expect(parseCombo('alt+f')).toEqual({ mods: ['alt'], key: 'f' });
+  });
+
+  it('空 spec / 缺主键 / 非法修饰键抛中文错误（开发期失败）', () => {
+    expect(() => parseCombo('')).toThrow(/不能为空/);
+    expect(() => parseCombo('mod+')).toThrow(/缺少主键/);
+    expect(() => parseCombo('ctrl+k')).toThrow(/非法修饰键/);
+  });
+});
+
+describe('事件规范化（normalizeCombo）', () => {
+  it('Escape → esc；大小写混合的多字符键小写化', () => {
+    expect(normalizeCombo(ev('Escape'))).toBe('esc');
+    expect(normalizeCombo(ev('Enter'))).toBe('enter');
+    expect(normalizeCombo(ev('F2'))).toBe('f2');
+  });
+
+  it('单字符符号键忽略修饰键位（字符本身已蕴含 shift 状态）', () => {
+    expect(normalizeCombo(ev('?'))).toBe('?');
+    expect(normalizeCombo(ev('?', { shiftKey: true }))).toBe('?');
+    expect(normalizeCombo(ev('?', { ctrlKey: true, shiftKey: true }))).toBe('?');
+  });
+
+  it('mod 宽容匹配：Ctrl 或 Cmd 任一都归一为 mod+', () => {
+    expect(normalizeCombo(ev('k', { ctrlKey: true }))).toBe('mod+k');
+    expect(normalizeCombo(ev('k', { metaKey: true }))).toBe('mod+k');
+    expect(normalizeCombo(ev('k', { ctrlKey: true, metaKey: true }))).toBe('mod+k');
+    expect(normalizeCombo(ev('s', { metaKey: true }))).toBe('mod+s');
+  });
+
+  it('裸键与 alt/shift 前缀拼装', () => {
+    expect(normalizeCombo(ev('k'))).toBe('k');
+    expect(normalizeCombo(ev('k', { altKey: true }))).toBe('alt+k');
+    expect(normalizeCombo(ev('Enter', { shiftKey: true }))).toBe('shift+enter');
+    expect(normalizeCombo(ev('p', { shiftKey: true, ctrlKey: true }))).toBe('mod+p');
+  });
+
+  it('normalizeSpec 与 normalizeCombo 输出同构（小写去空白）', () => {
+    expect(normalizeSpec(' MOD+K ')).toBe('mod+k');
+    expect(normalizeSpec('Esc')).toBe('esc');
+  });
+});
+
+describe('裸键判定（isBareDef）', () => {
+  it('不含 mod/alt/shift 即裸键', () => {
+    expect(isBareDef(def('a', 'esc'))).toBe(true);
+    expect(isBareDef(def('b', '?'))).toBe(true);
+    expect(isBareDef(def('c', 'mod+k'))).toBe(false);
+    expect(isBareDef(def('d', 'alt+f'))).toBe(false);
+  });
+});
+
+describe('ShortcutRegistry 注册与冲突检测', () => {
+  it('注册后可枚举（注册序）与按 spec 查找', () => {
+    const reg = new ShortcutRegistry();
+    reg.register(def('x', 'mod+k'));
+    reg.register(def('y', 'esc'));
+    expect(reg.list().map((d) => d.id)).toEqual(['x', 'y']);
+    expect(reg.findCombo('mod+k')?.id).toBe('x');
+    expect(reg.findCombo('MOD+K')?.id).toBe('x'); // spec 大小写不敏感
+    expect(reg.findCombo('mod+o')).toBeUndefined();
+  });
+
+  it('重复组合键注册抛中文冲突错误（不覆盖、不去重）', () => {
+    const reg = new ShortcutRegistry();
+    reg.register(def('search.focus', 'mod+k'));
+    expect(() => reg.register(def('palette.open', 'mod+k'))).toThrow(/快捷键冲突/);
+    expect(reg.list()).toHaveLength(1); // 冲突注册不改变注册表
+  });
+
+  it('重复 id 注册抛中文冲突错误', () => {
+    const reg = new ShortcutRegistry();
+    reg.register(def('editor.save', 'mod+s'));
+    expect(() => reg.register(def('editor.save', 'mod+alt+s'))).toThrow(/快捷键冲突/);
+  });
+
+  it('unregister 后组合键可被复用；clear 清空', () => {
+    const reg = new ShortcutRegistry();
+    reg.register(def('a', 'mod+k'));
+    reg.unregister('a');
+    expect(() => reg.register(def('b', 'mod+k'))).not.toThrow();
+    reg.unregister('not-exist'); // 不存在时静默
+    reg.register(def('c', 'esc'));
+    reg.clear();
+    expect(reg.list()).toHaveLength(0);
+    expect(() => reg.register(def('d', 'esc'))).not.toThrow();
+  });
+
+  it('非法 spec 在注册期即抛错', () => {
+    const reg = new ShortcutRegistry();
+    expect(() => reg.register(def('bad', 'ctrl+k'))).toThrow(/非法修饰键/);
+  });
+});
+
+describe('match 互斥判定序（设计 1.5.3）', () => {
+  const reg = new ShortcutRegistry();
+  reg.register(def('search.focus', 'mod+k'));
+  reg.register(def('editor.save', 'mod+s', { when: () => store.getSnapshot().editing === true }));
+  reg.register(def('overlay.close', 'esc'));
+  reg.register(def('help.open', '?'));
+
+  it('总开关关：全部静默（含 Esc/S/K/?）', () => {
+    expect(reg.match(ev('Escape'), ctx({ enabled: false }))).toBeNull();
+    expect(reg.match(ev('s', { ctrlKey: true }), ctx({ enabled: false }))).toBeNull();
+    expect(reg.match(ev('k', { ctrlKey: true }), ctx({ enabled: false }))).toBeNull();
+    expect(reg.match(ev('?'), ctx({ enabled: false }))).toBeNull();
+  });
+
+  it('未注册组合返回 null', () => {
+    expect(reg.match(ev('j', { ctrlKey: true }), ctx())).toBeNull();
+  });
+
+  it('浮层开：只放行 Esc，其余组合静默', () => {
+    expect(reg.match(ev('Escape'), ctx({ overlayOpen: true }))?.id).toBe('overlay.close');
+    expect(reg.match(ev('k', { ctrlKey: true }), ctx({ overlayOpen: true }))).toBeNull();
+    expect(reg.match(ev('?'), ctx({ overlayOpen: true }))).toBeNull();
+  });
+
+  it('输入态：裸键 ? 被拦；Esc 与带修饰键组合放行', () => {
+    expect(reg.match(ev('?'), ctx({ inInput: true }))).toBeNull();
+    expect(reg.match(ev('Escape'), ctx({ inInput: true }))?.id).toBe('overlay.close');
+    // editor.save 带 when 谓词（仅编辑态）：输入态 + 编辑态下带修饰键组合放行
+    store.set({ editing: true });
+    try {
+      expect(reg.match(ev('s', { ctrlKey: true }), ctx({ inInput: true }))?.id).toBe('editor.save');
+      expect(reg.match(ev('k', { metaKey: true }), ctx({ inInput: true }))?.id).toBe('search.focus');
+    } finally {
+      store.set({ editing: false });
+    }
+  });
+
+  it('when 谓词为假不响应（editor.save 仅编辑态）', () => {
+    store.set({ editing: false });
+    expect(reg.match(ev('s', { ctrlKey: true }), ctx())).toBeNull();
+    store.set({ editing: true });
+    try {
+      expect(reg.match(ev('s', { ctrlKey: true }), ctx())?.id).toBe('editor.save');
+    } finally {
+      store.set({ editing: false });
+    }
+  });
+
+  it('浮层开 + 输入态叠加：Esc 仍放行（浮层只放行 Esc 优先）', () => {
+    expect(reg.match(ev('Escape'), ctx({ overlayOpen: true, inInput: true }))?.id).toBe('overlay.close');
+  });
+});
+
+describe('formatCombo 平台文案（帮助面板与 chip 共用单一来源）', () => {
+  it('mod 组合键按平台显示 Ctrl / ⌘', () => {
+    expect(formatCombo('mod+k', false)).toBe('Ctrl K');
+    expect(formatCombo('mod+k', true)).toBe('⌘ K');
+    expect(formatCombo('mod+shift+p', false)).toBe('Ctrl Shift P');
+    expect(formatCombo('alt+f', true)).toBe('⌥ F');
+  });
+
+  it('esc 与符号键的平台无关文案', () => {
+    expect(formatCombo('esc', false)).toBe('Esc');
+    expect(formatCombo('esc', true)).toBe('Esc');
+    expect(formatCombo('?', false)).toBe('?');
+    expect(formatCombo('?', true)).toBe('?');
+  });
+});
+
+describe('命令表（shortcut-table.ts）', () => {
+  it('buildShortcutTable() 全量注册无冲突（新注册表逐一注册不抛错）', () => {
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of buildShortcutTable()) reg.register(d);
+    }).not.toThrow();
+    expect(reg.list()).toHaveLength(buildShortcutTable().length);
+  });
+
+  it('T02 必备 id 齐全且键位符合首期命令表', () => {
+    const table = buildShortcutTable();
+    const byId = new Map(table.map((d) => [d.id, d]));
+    expect(byId.get('search.focus')?.keys).toBe('mod+k'); // T02 时语义不变（T03 迁 mod+f）
+    expect(byId.get('editor.save')?.keys).toBe('mod+s');
+    expect(byId.get('overlay.close')?.keys).toBe('esc');
+    expect(byId.get('help.open')?.keys).toBe('?');
+    expect(byId.get('editor.save')?.category).toBe('编辑');
+    expect(byId.get('search.focus')?.category).toBe('导航');
+  });
+
+  it('每条定义 label 非空（帮助面板行文案）且单例注册表与命令表一致', () => {
+    for (const d of buildShortcutTable()) {
+      expect(d.label.length, `${d.id} label 为空`).toBeGreaterThan(0);
+    }
+    expect(shortcutRegistry.list().map((d) => d.id)).toEqual(buildShortcutTable().map((d) => d.id));
+  });
+
+  it('search.focus / editor.save 动作经 store 计数字段触达（只增不清零）', () => {
+    const table = new Map(buildShortcutTable().map((d) => [d.id, d]));
+    const before = store.getSnapshot().searchFocusTick;
+    table.get('search.focus')!.run();
+    expect(store.getSnapshot().searchFocusTick).toBe(before + 1);
+    const saveBefore = store.getSnapshot().editorSaveTick;
+    table.get('editor.save')!.run();
+    expect(store.getSnapshot().editorSaveTick).toBe(saveBefore + 1);
+  });
+
+  it('overlay.close 分层：帮助面板开着先关面板，其次退出编辑，最后清搜索态', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // 层 1：浮层
+    store.set({ shortcutHelpOpen: true, editing: true, searchQuery: 'x', searchHits: [] });
+    close.run();
+    expect(store.getSnapshot().shortcutHelpOpen).toBe(false);
+    expect(store.getSnapshot().editing).toBe(true); // 关闭即止：不动下一层
+    // 层 2：编辑态
+    close.run();
+    expect(store.getSnapshot().editing).toBe(false);
+    // 层 3：搜索态
+    expect(store.getSnapshot().searchQuery).toBe('x');
+    close.run();
+    expect(store.getSnapshot().searchHits).toBeNull();
+    expect(store.getSnapshot().searchQuery).toBe('');
+    // 全空：静默无副作用
+    expect(() => close.run()).not.toThrow();
+  });
+
+  it('help.open 动作打开帮助面板', () => {
+    const open = buildShortcutTable().find((d) => d.id === 'help.open')!;
+    store.set({ shortcutHelpOpen: false });
+    open.run();
+    expect(store.getSnapshot().shortcutHelpOpen).toBe(true);
+    store.set({ shortcutHelpOpen: false });
+  });
+});

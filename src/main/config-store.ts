@@ -84,6 +84,7 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
   const siyuanRaw = isPlainObject(raw['siyuan']) ? raw['siyuan'] : {};
   const thresholdsRaw = isPlainObject(siyuanRaw['thresholds']) ? siyuanRaw['thresholds'] : {};
   const connectionRaw = isPlainObject(siyuanRaw['connection']) ? siyuanRaw['connection'] : {};
+  const shortcutsRaw = isPlainObject(raw['shortcuts']) ? raw['shortcuts'] : {};
   const defaultThresholds = defaults.siyuan.thresholds;
   const posInt = (value: unknown): number | null =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
@@ -121,6 +122,11 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
         readonly: connectionRaw['readonly'] === true,
         testedAt: typeof connectionRaw['testedAt'] === 'string' ? connectionRaw['testedAt'] : ''
       }
+    },
+    shortcuts: {
+      // 旧版本配置文件缺失 shortcuts 段（或字段非法）时补默认值（设计 1.5.6：只新增不改旧，siyuan 段先例）
+      enabled:
+        typeof shortcutsRaw['enabled'] === 'boolean' ? shortcutsRaw['enabled'] : defaults.shortcuts.enabled
     }
   };
 }
@@ -141,7 +147,9 @@ export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppCon
       token: siyuanPatch.token === undefined ? current.siyuan.token : siyuanPatch.token.trim(),
       thresholds: { ...current.siyuan.thresholds, ...(siyuanPatch.thresholds ?? {}) },
       connection: { ...current.siyuan.connection, ...(siyuanPatch.connection ?? {}) }
-    }
+    },
+    // 全局快捷键段按字段合并（0.8.0 C23：未提供的字段沿用当前值）
+    shortcuts: { ...current.shortcuts, ...(patch.shortcuts ?? {}) }
   };
 }
 

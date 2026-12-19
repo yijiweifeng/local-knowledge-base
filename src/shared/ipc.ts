@@ -12,6 +12,7 @@ import type {
   Note,
   NoteType,
   SearchHit,
+  ShortcutsConfig,
   StorageReport,
   SiyuanConfig,
   SiyuanConnectionResult,
@@ -196,6 +197,8 @@ export interface ConfigPatch {
   mcp?: Partial<McpConfig>;
   /** 思源配置补丁；渲染层拿不到真实 Token（省略=保持，空串=清除） */
   siyuan?: SiyuanConfigPatch;
+  /** 全局快捷键补丁（0.8.0 C23；按字段合并，未提供沿用当前值） */
+  shortcuts?: Partial<ShortcutsConfig>;
 }
 
 // ---- 思源同步频道载荷 ----

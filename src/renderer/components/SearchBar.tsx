@@ -13,22 +13,18 @@ const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgent);
 
 export function SearchBar(): JSX.Element {
   const searchHits = useApp((s) => s.searchHits);
+  const searchFocusTick = useApp((s) => s.searchFocusTick);
   const [input, setInput] = useState('');
   const timerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 全局快捷键：Ctrl/Cmd+K 聚焦搜索框（输入框内 Esc 清空并退出搜索模式）
+  // 全局快捷键 search.focus（注册表统一派发）→ store 计数字段触达：tick>0 且变化时聚焦并全选。
+  // 首渲染 tick=0 不触发；输入框内 Esc 清空为组件级行为（先于 window 分层处理器，天然幂等）。
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    if (searchFocusTick <= 0) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [searchFocusTick]);
 
   // 外部清空（如切换过滤器）时同步输入框
   useEffect(() => {

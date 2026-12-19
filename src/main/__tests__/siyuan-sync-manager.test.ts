@@ -43,6 +43,8 @@ function baseConfig(root: string, overrides: Partial<SiyuanConfig> = {}): AppCon
     kbRoot: root,
     mediaLayout: 'fixed',
     mcp: { transport: 'stdio', port: 16810, autoStart: false },
+    // 0.8.0 C23：AppConfig 新增必选 shortcuts 段，测试夹具补默认值（不触及同步源文件）
+    shortcuts: { enabled: true },
     siyuan: {
       baseUrl: '',
       token: '',

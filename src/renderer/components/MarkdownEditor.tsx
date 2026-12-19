@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { KbError, kb } from '../api/kb';
-import { run, saveSelected, store } from '../state/store';
+import { run, saveSelected, store, useApp } from '../state/store';
 
 /** 从剪贴板/文件列表中提取图片文件 */
 function extractImages(items: FileList | File[] | null | undefined): File[] {
@@ -116,19 +116,15 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
     }
   }, [note.relativePath, insertAtCursor]);
 
-  // 快捷键：Ctrl/Cmd+S 保存；Esc 退出编辑
+  // 全局快捷键接线（C23，T02）：Ctrl/Cmd+S 保存与编辑态 Esc 退出均由 App 的注册表统一派发——
+  // editor.save 命中后递增 editorSaveTick，本组件监听 tick 变化调 doSave（CONFLICT 确认流保留在组件内）。
+  const editorSaveTick = useApp((s) => s.editorSaveTick);
+  const lastSaveTickRef = useRef(editorSaveTick);
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        void doSave();
-      } else if (e.key === 'Escape') {
-        store.set({ editing: false });
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [doSave]);
+    if (editorSaveTick === lastSaveTickRef.current) return; // 首渲染与 doSave 重建不触发
+    lastSaveTickRef.current = editorSaveTick;
+    void doSave();
+  }, [editorSaveTick, doSave]);
 
   return (
     <div

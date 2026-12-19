@@ -128,6 +128,11 @@ export function SettingsDialog(): JSX.Element {
     void run(async () => { await applyPatch({ siyuan: patch }); });
   }, [applyPatch]);
 
+  /** 更新全局快捷键总开关（0.8.0 C23；变更即持久化，渲染层接线处即时生效无需重启） */
+  const changeShortcuts = useCallback((enabled: boolean): void => {
+    void run(async () => { await applyPatch({ shortcuts: { enabled } }); });
+  }, [applyPatch]);
+
   /** 地址提交（失焦/回车）：非 http/https 即时提示、不落盘 */
   const commitUrl = useCallback((): void => {
     const text = urlText.trim();
@@ -300,6 +305,22 @@ export function SettingsDialog(): JSX.Element {
               平铺（media/）
             </label>
           </div>
+        </div>
+
+        <div className="settings-divider" />
+        <div className="sidebar-title">通用</div>
+
+        <div className="form-row">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={config.shortcuts.enabled}
+              onChange={(e) => changeShortcuts(e.target.checked)}
+              disabled={busy}
+            />
+            启用全局快捷键
+          </label>
+          <div className="form-hint">关闭后所有全局快捷键（Ctrl/Cmd 组合键、? 、Esc 分层）静默失效，鼠标操作不受影响。</div>
         </div>
 
         <div className="settings-divider" />

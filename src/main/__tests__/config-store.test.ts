@@ -41,7 +41,8 @@ const DEFAULTS: AppConfig = {
       batchDeleteRatio: SIYUAN_BATCH_DELETE_RATIO
     },
     connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
-  }
+  },
+  shortcuts: { enabled: true }
 };
 
 /** 用户上次设置的知识库目录（非默认位置） */
@@ -97,7 +98,8 @@ describe('loadConfig（读取与容错）', () => {
       kbRoot: USER_ROOT,
       mediaLayout: 'flat',
       mcp: { transport: 'http', port: 40000, autoStart: true },
-      siyuan: DEFAULTS.siyuan
+      siyuan: DEFAULTS.siyuan,
+      shortcuts: DEFAULTS.shortcuts
     });
   });
 
@@ -108,7 +110,8 @@ describe('loadConfig（读取与容错）', () => {
       kbRoot: DEFAULTS.kbRoot,
       mediaLayout: 'fixed',
       mcp: { transport: 'stdio', port: 37321, autoStart: true },
-      siyuan: DEFAULTS.siyuan
+      siyuan: DEFAULTS.siyuan,
+      shortcuts: DEFAULTS.shortcuts
     });
   });
 
@@ -256,7 +259,7 @@ describe('ConfigStore（内存态与磁盘态一致）', () => {
     expect(() => failing.replace(mergeConfigPatch(failing.get(), { mcp: { autoStart: true } }))).toThrow(/ENOSPC/);
     expect(failing.get().mcp.autoStart).toBe(false);
     expect(failing.get().kbRoot).toBe(USER_ROOT);
-    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan });
+    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan, shortcuts: DEFAULTS.shortcuts });
     expect(existsSync(`${file}.tmp`)).toBe(false);
   });
 
@@ -295,7 +298,8 @@ describe('ConfigStore（内存态与磁盘态一致）', () => {
       futureFlag: 1,
       mediaLayout: 'fixed',
       mcp: { transport: 'stdio', port: 37321, autoStart: true },
-      siyuan: DEFAULTS.siyuan
+      siyuan: DEFAULTS.siyuan,
+      shortcuts: DEFAULTS.shortcuts
     });
   });
 });
@@ -450,5 +454,47 @@ describe('应用数据目录身份（设置不随版本更新丢失的前提）'
     >;
     expect(pkg['name']).toBe('local-knowledge-base');
     expect(pkg['productName']).toBeUndefined();
+  });
+});
+
+describe('shortcuts 段合并与规范化（0.8.0 C23：全局快捷键总开关，只新增不改旧）', () => {
+  it('旧配置缺失 shortcuts 段：规范化补 { enabled: true } 且既有字段原样', () => {
+    writeMain({ kbRoot: USER_ROOT, mcp: { port: 40000, autoStart: true } });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config.shortcuts).toEqual({ enabled: true });
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+    expect(loaded.config.mcp).toEqual({ transport: 'stdio', port: 40000, autoStart: true });
+    expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
+  });
+
+  it('enabled: false 原样保留；非法值（非布尔/段非对象）回落默认', () => {
+    writeMain({ shortcuts: { enabled: false } });
+    expect(loadConfig(dir, DEFAULTS).config.shortcuts.enabled).toBe(false);
+    writeMain({ shortcuts: { enabled: 'yes' } });
+    expect(loadConfig(dir, DEFAULTS).config.shortcuts.enabled).toBe(true);
+    writeMain({ shortcuts: 'oops' });
+    expect(loadConfig(dir, DEFAULTS).config.shortcuts.enabled).toBe(true);
+  });
+
+  it('patch 只动 shortcuts.enabled，不碰 siyuan/mcp/kbRoot', () => {
+    const current = mergeConfigPatch(DEFAULTS, { kbRoot: USER_ROOT, siyuan: { baseUrl: 'http://nas:6806' } });
+    const next = mergeConfigPatch(current, { shortcuts: { enabled: false } });
+    expect(next.shortcuts.enabled).toBe(false);
+    expect(next.kbRoot).toBe(USER_ROOT);
+    expect(next.siyuan).toEqual(current.siyuan);
+    expect(next.mcp).toEqual(current.mcp);
+    // 未提供 shortcuts 补丁时沿用当前值
+    expect(mergeConfigPatch(next, {}).shortcuts).toEqual({ enabled: false });
+  });
+
+  it('writeConfig 往返：shortcuts 段落盘生效，顶层未知键原样保留', () => {
+    writeMain({ futureFlag: 1, shortcuts: { enabled: false } });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { shortcuts: { enabled: true } }));
+    const onDisk = readMain();
+    expect(onDisk['futureFlag']).toBe(1);
+    expect(onDisk['shortcuts']).toEqual({ enabled: true });
+    // 重新加载：落盘值生效
+    expect(loadConfig(dir, DEFAULTS).config.shortcuts.enabled).toBe(true);
   });
 });

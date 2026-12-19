@@ -123,6 +123,12 @@ export interface McpStatus {
   detail?: string;
 }
 
+/** 全局快捷键配置（0.8.0 C23 新增；旧版本配置文件缺失该段时补默认值，不改动已有设置） */
+export interface ShortcutsConfig {
+  /** 总开关：关闭后所有全局快捷键（Ctrl/Cmd 组合键、? 、Esc 分层）静默失效，鼠标操作不受影响 */
+  enabled: boolean;
+}
+
 /** 应用配置（userData/config.json 持久化结构） */
 export interface AppConfig {
   /** 知识库根目录（用户数据目录，与代码目录分离） */
@@ -133,6 +139,8 @@ export interface AppConfig {
   mcp: McpConfig;
   /** 思源笔记同步配置（0.6.0 新增；旧版本配置文件缺失该段时补默认值，不改动已有设置） */
   siyuan: SiyuanConfig;
+  /** 全局快捷键配置（0.8.0 C23 新增；normalizeConfig 保证补默认，必选） */
+  shortcuts: ShortcutsConfig;
 }
 
 // ---- 思源笔记同步（0.6.0）----

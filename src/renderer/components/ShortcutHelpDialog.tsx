@@ -1,0 +1,47 @@
+/**
+ * 快捷键帮助面板（C23，v0.8.0 批次 1）：模态浮层，内容 = 注册表命令清单按分类分组（组内按注册序）。
+ * 关闭 = 遮罩点击 / 关闭按钮 / 全局 Esc（注册表分层处理器）；本组件不添加 window 级 Esc 监听（共享约定）。
+ * 样式复用既有 modal/form/tag-chip/status-spacer 类（T02 不新增 CSS；.shortcut-help 细化样式随 T03 落地）。
+ */
+import { formatCombo, type ShortcutCategory, type ShortcutDef } from '../lib/shortcuts';
+import { shortcutRegistry } from '../lib/shortcut-table';
+import { store } from '../state/store';
+
+/** 平台判定（与 SearchBar 同口径：⌘ / Ctrl 等符号按平台显示） */
+const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgent);
+
+/** 帮助面板分组显示序（设计 1.5.7） */
+const CATEGORY_ORDER: readonly ShortcutCategory[] = ['导航', '编辑', '面板', '其他'];
+
+export function ShortcutHelpDialog(): JSX.Element {
+  const defs: readonly ShortcutDef[] = shortcutRegistry.list();
+  const close = (): void => {
+    store.set({ shortcutHelpOpen: false });
+  };
+  const groups = CATEGORY_ORDER.map(
+    (category) => [category, defs.filter((d) => d.category === category)] as const
+  ).filter(([, list]) => list.length > 0);
+
+  return (
+    <div className="modal-mask shortcut-help" onClick={close}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">快捷键</div>
+        {groups.map(([category, list]) => (
+          <div className="form-row" key={category}>
+            <div className="form-label">{category}</div>
+            {list.map((d) => (
+              <div className="form-inline" key={d.id}>
+                <span>{d.label}</span>
+                <span className="status-spacer" />
+                <span className="tag-chip">{formatCombo(d.keys, IS_MAC)}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        <div className="modal-actions">
+          <button className="btn btn-primary" onClick={close}>关闭</button>
+        </div>
+      </div>
+    </div>
+  );
+}
