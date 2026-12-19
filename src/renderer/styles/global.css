@@ -143,6 +143,13 @@
   --duration-fast: 0.15s;
   --duration-base: 0.25s;
   --ease-standard: ease;
+  /* C18 动效 token 增补（0.11.0 批次 4，设计 1.8.1——只增不改；不列入 tokens.test 必备名单，
+     C19 --reader-font-size 家族先例：必备名单是最小集，分区内新增 token 天然合法）。
+     不增 --duration-slow——六项入场全部落既有 fast/base 档（150–250ms 区间），从简 */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-distance-sm: 4px;
+  --motion-translate-md: 8px;
+  --motion-scale-press: 0.98;
 }
 
 /* 深色模式 token 覆盖分区（C14，批次 2 T05）：仅覆盖颜色类 token，结构类（圆角/字号/间距/布局/动效/阴影）沿用浅色。
@@ -323,7 +330,8 @@ button,
 .search-input,
 .editor-input,
 .editor-textarea {
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  /* C18 ③⑥（设计 1.8.2）：过渡族追加 transform 一项（ease-out 入场档；既有四项 ease-standard 原样） */
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -331,6 +339,28 @@ button,
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* ==================== 微交互分区（0.11.0 批次 4 C18，设计 1.8.1/1.8.2） ====================
+   三枚 keyframes（只动 opacity/transform——合成层动画，零布局属性动画红线）+ 按压反馈两枚。
+   入场动效为主、退场即时（React 条件渲染卸载即消失，零退场状态机——设计 1.8.2 克制裁定；
+   animationend + 延迟卸载属复杂度倒挂不做）。reduced-motion 由上方全局规则自动归零全部新增
+   动效——零逐组件处理、零 JS 动效、零 matchMedia。大列表无 stagger（P2 默认不做）。
+   六项落点消费规则就近追加于既有类名块（①modal 家族/②右侧面板/④悬浮卡/⑤chip），
+   深色模式：动效 token 属结构族（暗色覆盖分区不动），观感只动 transform/opacity 自然一致。 */
+
+@keyframes kb-fade-in    { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kb-rise-in    { from { opacity: 0; transform: translateY(var(--motion-translate-md)); } to { opacity: 1; transform: translateY(0); } }
+@keyframes kb-rise-sm-in { from { opacity: 0; transform: translateY(var(--motion-distance-sm)); } to { opacity: 1; transform: translateY(0); } }
+
+/* ⑥ 按钮按压反馈（过渡族已含 transform 项；:active 仅动 transform，克制——不新增大面积阴影过渡） */
+.btn:active {
+  transform: scale(var(--motion-scale-press));
+}
+
+/* ③ 列表行按压反馈（.list-item 已含过渡族 transform 项；仅动 transform） */
+.list-item:active {
+  transform: scale(var(--motion-scale-press));
 }
 
 /* ---- 布局骨架 ---- */
@@ -852,6 +882,9 @@ audio {
   background: linear-gradient(160deg, var(--bg-alt), var(--accent-softer));
   font-size: var(--font-size-2xl);
   line-height: 1;
+  /* P2 顺带（设计 1.7.3 × C18 联动，迭代 5）：空态图标入场淡入——只动 opacity；
+     reduced-motion 全局归零沿用；「最近」分区空态文案微调未做（P2 可选、无定稿文案不自造） */
+  animation: kb-fade-in var(--duration-fast) var(--ease-out) both;
 }
 
 .empty-state-title {
@@ -1207,6 +1240,9 @@ audio {
   align-items: center;
   justify-content: center;
   z-index: 100;
+  /* C18 ①（设计 1.8.2）：遮罩淡入——只追加 animation 属性，既有静态样式零改动；
+     覆盖 modal-mask 家族全部模态（含本批新增 BackupDialog/ImportDialog） */
+  animation: kb-fade-in var(--duration-fast) var(--ease-out) both;
 }
 
 .modal {
@@ -1218,6 +1254,8 @@ audio {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
+  /* C18 ①（设计 1.8.2）：模态面板入场——淡入 + 8px 位移；.modal-wide 等变体继承天然覆盖 */
+  animation: kb-rise-in var(--duration-base) var(--ease-out) both;
 }
 
 .modal-wide {
@@ -1975,6 +2013,8 @@ audio {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   z-index: 45;
+  /* C18 ②（设计 1.8.2）：右侧悬浮面板入场——淡入 + 4px 位移；z-index 45 族与三面板互斥逻辑零改动 */
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
 }
 
 .outline-title {
@@ -2085,6 +2125,8 @@ audio {
   box-shadow: var(--shadow-lg);
   pointer-events: none;
   z-index: 40;
+  /* C18 ④（设计 1.8.2）：hover 预览卡入场——淡入 + 4px 位移，fast 档；inline left/top 定位零改动 */
+  animation: kb-rise-sm-in var(--duration-fast) var(--ease-out) both;
 }
 
 .hover-preview-head {
@@ -2152,6 +2194,8 @@ audio {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   z-index: 45;
+  /* C18 ②（设计 1.8.2）：右侧悬浮面板入场——淡入 + 4px 位移；z-index 45 族与三面板互斥逻辑零改动 */
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
 }
 
 .link-panel-title {
@@ -2244,6 +2288,8 @@ audio {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   z-index: 45;
+  /* C18 ②（设计 1.8.2）：右侧悬浮面板入场——淡入 + 4px 位移；z-index 45 族与三面板互斥逻辑零改动 */
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
 }
 
 .history-head {
@@ -2483,6 +2529,8 @@ audio {
   color: var(--accent-strong);
   font-size: var(--font-size-micro);
   line-height: 20px; /* chip 行高结构值（豁免档，search-kbd line-height 16px 先例同族） */
+  /* C18 ⑤（设计 1.8.2）：过滤 chip 出现——淡入；chip 行容器 .search-chip-row 不动 */
+  animation: kb-fade-in var(--duration-fast) var(--ease-out) both;
 }
 
 .search-chip-x {
@@ -2526,6 +2574,8 @@ audio {
   gap: var(--space-sm);
   max-height: 60vh; /* 视口相对结构值（豁免档，modal 86vh / palette 70vh 先例同款） */
   overflow-y: auto;
+  /* C18 ④（设计 1.8.2）：搜索栏下挂卡入场——淡入 + 4px 位移，fast 档；下挂定位容器零改动 */
+  animation: kb-rise-sm-in var(--duration-fast) var(--ease-out) both;
 }
 
 .filter-section-title {
