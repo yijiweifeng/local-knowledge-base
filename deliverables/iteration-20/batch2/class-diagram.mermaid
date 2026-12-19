@@ -1,0 +1,102 @@
+classDiagram
+    direction LR
+
+    %% ========== C03 大纲与折叠（T01） ==========
+    class HeadingInfo {
+        +number level
+        +string text
+        +number orderIndex
+        +string key
+    }
+    class CollapseSpan {
+        +string startKey
+        +string stopKey
+    }
+    class HeadingsModule {
+        <<模块 lib/headings.ts>>
+        +extractHeadings(body: string) HeadingInfo[]
+        +normalizeHeadingText(raw: string) string
+        +headingKey(level, text, orderIndex) string
+        +computeCollapseSpans(headings, collapsedKeys) CollapseSpan[]
+        +findContainingCollapsedKeys(targetKey, collapsedKeys, headings) string[]
+        +computeActiveHeadingIndex(tops, viewportTop, threshold) number
+    }
+    class RehypeAnchorsModule {
+        <<模块 lib/rehype-heading-anchors.ts>>
+        +rehypeHeadingAnchors() Function
+    }
+    class OutlinePanel {
+        <<组件>>
+        -number activeIndex
+        +jumpTo(key: string) void
+    }
+    HeadingsModule ..> HeadingInfo : 产出
+    HeadingsModule ..> CollapseSpan : 产出
+    RehypeAnchorsModule ..> HeadingsModule : 共用 normalizeHeadingText/headingKey
+    OutlinePanel ..> HeadingsModule : spy/包含判定
+    OutlinePanel ..> HeadingInfo : 条目渲染与折叠控件
+
+    %% ========== C19/C14 配置增量（T02/T05） ==========
+    class ReadingFontSize {
+        <<type>>
+        compact = 14px
+        medium = 15px 默认
+        large = 16px
+    }
+    class ReadingConfig {
+        +ReadingFontSize fontSize
+    }
+    class ThemeMode {
+        <<type>>
+        light 默认
+        dark
+        system
+    }
+    class ThemeConfig {
+        +ThemeMode mode
+    }
+    class AppConfigDelta {
+        <<AppConfig 增量字段>>
+        +ReadingConfig reading
+        +ThemeConfig theme
+    }
+    AppConfigDelta o-- ReadingConfig : 只增不改
+    AppConfigDelta o-- ThemeConfig : 只增不改
+    ReadingConfig o-- ReadingFontSize
+    ThemeConfig o-- ThemeMode
+
+    %% ========== store 增量切片（T01/T03，会话态不落盘） ==========
+    class AppStateSlice {
+        <<store.ts AppState 增量字段>>
+        +boolean outlineOpen
+        +string[] outlineCollapsed
+        +boolean focusMode
+    }
+    class FocusActions {
+        <<store.ts 增量动作>>
+        +toggleFocusMode() void
+        +startEditing() 互斥清 focusMode
+        +selectNote() 重置 outlineCollapsed
+    }
+
+    %% ========== C31 悬浮预览（T04） ==========
+    class PreviewTextModule {
+        <<模块 lib/preview-text.ts>>
+        +extractPreviewText(body, maxChars) string
+        +HOVER_DELAY_MS = 400
+        +PREVIEW_MAX_CHARS = 200
+        +PREVIEW_EMPTY_TEXT string
+    }
+    class HoverPreviewCard {
+        <<组件>>
+        +number left
+        +number top
+        +string title
+        +string summary
+    }
+    HoverPreviewCard ..> PreviewTextModule : 摘要常量与空文案
+
+    %% ========== 关系 ==========
+    OutlinePanel ..> AppStateSlice : 订阅 outlineOpen/outlineCollapsed
+    FocusActions ..> AppStateSlice : 维护 focusMode
+    PreviewTextModule ..> AppStateSlice : 无（零 IPC：ItemList 直读内存 Note.body）

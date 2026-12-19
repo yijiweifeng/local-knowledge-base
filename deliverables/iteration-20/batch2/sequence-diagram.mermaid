@@ -1,0 +1,63 @@
+sequenceDiagram
+    autonumber
+    title 批次 2 主干时序：大纲提取与锚点渲染 → 点击定位与折叠 → hover 预览零 IPC → 主题/字号配置即时生效
+    participant U as 用户
+    participant S as store（AppState 与动作）
+    participant V as ViewerEditor 组件
+    participant H as headings（lib/headings.ts）
+    participant RA as rehype-heading-anchors（lib/rehype-heading-anchors.ts）
+    participant RM as ReactMarkdown 渲染管线
+    participant OP as OutlinePanel 组件
+    participant IL as ItemList / HoverPreviewCard
+    participant PT as preview-text（lib/preview-text.ts）
+    participant SD as SettingsDialog
+    participant K as api/kb（config:set 既有通道）
+    participant CS as ConfigStore（main，normalize/merge）
+    participant D as document.documentElement
+
+    Note over U,RM: 阶段一 · 大纲提取与锚点渲染（T01：key 单一事实源）
+    U->>S: selectNote(id)（outlineCollapsed 重置 []）
+    S-->>V: selected.body 更新 → 订阅渲染
+    V->>H: extractHeadings(body)（行扫描：ATX/Setext、围栏排除、orderIndex）
+    H-->>V: HeadingInfo[]（含 key = level|归一化文本|orderIndex）
+    V->>RM: ReactMarkdown 渲染（remarkGfm + rehypeRaw + rehypeCodeTables + rehypeHeadingAnchors）
+    RM->>RA: visitor 遍历 hast 树收集 h1–h6
+    RA->>H: normalizeHeadingText(textContent) / headingKey(...)（同口径共用）
+    RA-->>RM: 注入 data-kb-key / data-kb-level / data-kb-order
+    RM-->>V: DOM 标题带 key 属性（大纲条目与 DOM 一一对应）
+    V-->>OP: outlineOpen && headings.length > 0 → 挂载大纲面板（.app-body 右侧悬浮层）
+
+    Note over U,OP: 阶段二 · 点击定位与章节折叠（T01：DOM 级隐藏，整文档渲染不切割）
+    U->>OP: 点击大纲条目（目标可能处于折叠隐藏区间）
+    OP->>H: findContainingCollapsedKeys(targetKey, outlineCollapsed, headings)
+    alt 目标被上游折叠包含
+        OP->>S: 展开包含它的折叠 key（outlineCollapsed 修剪）
+    end
+    OP->>OP: rAF → querySelector('[data-kb-key]') → scrollIntoView（reduced-motion 时 behavior auto）
+    U->>OP: 点 ‣ 折叠控件
+    OP->>S: outlineCollapsed 增/删 key
+    S-->>V: useLayoutEffect 重放（依赖 body/outlineCollapsed/headings）
+    V->>H: computeCollapseSpans(headings, outlineCollapsed)
+    H-->>V: span 列表（startKey → stopKey 或文档尾）
+    V->>V: 重置子元素 display → 兄弟序隐藏至 stop 标题；折叠中标题写 data-kb-collapsed（‣ 标识）
+    Note over V: watcher 正文变化 → headings 重算 + 陈旧 key 修剪（不保留过期折叠锚点）；笔记 .md 零触碰
+
+    Note over U,PT: 阶段三 · 列表行 hover 预览（T04：零 IPC 边界，数据源 = 内存 Note.body）
+    U->>IL: 普通列表/搜索模式行 onMouseEnter（守卫 !bulkMode && !viewTrash）
+    IL->>IL: 起 HOVER_DELAY_MS(400) 计时器（useRef）
+    alt 计时到期前 leave / 行点击 / 列表滚动 / 守卫态变化 / 卸载
+        IL->>IL: clearTimeout + 不显示（四清理点）
+    else 到期
+        IL->>PT: extractPreviewText(note.body, 200)（剥围栏/图片/HTML/链接保留锚文本/记号 → 码点截断）
+        PT-->>IL: 纯文本摘要（空 → PREVIEW_EMPTY_TEXT；link 类型组件层拼 meta.url）
+        IL->>IL: 行 getBoundingClientRect → fixed 定位（右侧 +8px，不足翻转；pointer-events none；z-index 40）
+    end
+    Note over IL,PT: 全程无 kb.* 调用、无 kbmedia:// 请求、无文件写入；悬停前后 .md 字节 hash 不变（验收断言）
+
+    Note over U,D: 阶段四 · 主题与字号配置即时生效（T02/T05：零新增 IPC，复用 config:set）
+    U->>SD: 「外观」三态 / 「阅读」三档单选
+    SD->>K: applyPatch({ theme: { mode } } / { reading: { fontSize } })（config:set 既有频道）
+    K->>CS: mergeConfigPatch（只动新段）→ 原子写 userData/config.json（旧配置缺段补默认 medium/light）
+    CS-->>S: 响应配置 → store.config 更新
+    S-->>D: App effect 重跑：data-font-size = reading.fontSize；data-theme = (mode==='dark' || (mode==='system' && matchMedia matches)) ? dark : light
+    Note over D: CSS 即时生效——[data-font-size] 块覆盖 --reader-font-size（默认 = var(--font-size-lg) 15px 等值零回归）；[data-theme="dark"] 整组覆盖 token（分区边界内）；matchMedia change 事件驱动 system 态实时跟随；免重启
