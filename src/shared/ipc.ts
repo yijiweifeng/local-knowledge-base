@@ -27,6 +27,7 @@ import type {
   SyncOverview,
   SyncProgress,
   SyncRunSnapshot,
+  ThemeConfig,
   VideoInfo,
   VideoProgress
 } from './types';
@@ -210,6 +211,8 @@ export interface ConfigPatch {
   shortcuts?: Partial<ShortcutsConfig>;
   /** 阅读排版补丁（0.9.0 批次 2 C19；按字段合并，未提供沿用当前值） */
   reading?: Partial<ReadingConfig>;
+  /** 主题补丁（0.9.0 批次 2 C14；按字段合并，未提供沿用当前值） */
+  theme?: Partial<ThemeConfig>;
 }
 
 // ---- 思源同步频道载荷 ----

@@ -67,6 +67,42 @@ const SCALE_PX = new Set([2, 3, 4, 6, 8, 10, 12, 14, 16, 24]);
 /** 间距属性（padding/margin/gap 家族）判定 */
 const SPACING_PROP_RE = /^(padding|margin|gap|row-gap|column-gap)(-(top|right|bottom|left|inline|block)(-(start|end))?)?$/;
 
+/**
+ * C14 深色模式覆盖完整性名单（批次 2 T05，设计 1.8.3 基准表除组合型/结构型豁免项——防漏调校）：
+ * 豁免登记于 global.css 暗色块内注释——--brand-gradient/--ring（var 组装自动随）、
+ * --shadow-* 家族（暗底阴影感知弱沿用）、圆角/字号/间距/布局/动效结构全家族、
+ * --font-mono、--reader-font-size 家族（C19 变量链与主题无关）。
+ * 本测试只钉「覆盖完整性」不钉具体值（暗色基准值 ±微调权在实施，UNCLEAR-8；不许改 token 名与名单）。
+ */
+const COLOR_TOKENS = [
+  // 表面分层
+  '--bg', '--surface', '--bg-alt', '--bg-hover', '--border', '--border-strong',
+  // 文字字阶
+  '--text', '--text-dim', '--text-faint',
+  // 主色族（除 --brand-gradient 组合型豁免）
+  '--accent', '--accent-strong', '--accent-soft', '--accent-softer',
+  '--on-accent', '--accent-deep', '--accent-bright',
+  '--accent-border', '--accent-border-strong', '--accent-strong-border',
+  '--accent-ring', '--accent-selection', '--accent-pulse', '--sheen',
+  // 语义色
+  '--danger', '--danger-soft', '--danger-border', '--danger-border-strong', '--danger-ring',
+  '--ok', '--ok-ring', '--mark', '--mark-text',
+  '--warn', '--warn-ring', '--warn-border', '--warn-bg', '--warn-fg',
+  // 徽标色
+  '--warn-badge-bg', '--warn-badge-fg',
+  '--badge-note-bg',
+  '--badge-link-bg', '--badge-link-fg',
+  '--badge-video-bg', '--badge-video-fg',
+  '--badge-music-bg', '--badge-music-fg',
+  // 代码/引用/输入底 + 滚动条 + 遮罩
+  '--code-bg', '--code-fg', '--code-fg-strong', '--quote-bg', '--input-bg',
+  '--scrollbar-thumb', '--scrollbar-thumb-hover',
+  '--mask-bg'
+] as const;
+
+/** 暗色覆盖分区选择器（带花括号形态：文件头注释亦提及该选择器，须以块形态定位） */
+const DARK_SELECTOR = '[data-theme="dark"] {';
+
 async function readCss(): Promise<string> {
   return readFile(cssPath, 'utf8');
 }
@@ -187,5 +223,42 @@ describe('C13 设计 token 系统（global.css 静态检查）', () => {
     // 边框宽与 z-index 层级数不进 token 体系
     expect(body).toMatch(/border:\s*1px solid/);
     expect(body).toMatch(/z-index:\s*100/);
+  });
+});
+
+describe('C14 深色模式覆盖分区（批次 2 T05，设计 1.8.2/1.8.3 静态检查）', () => {
+  /** 提取暗色覆盖分区文本（选择器起至 token 分区结束标记） */
+  function darkBlock(css: string): string {
+    const start = css.indexOf(DARK_SELECTOR);
+    if (start < 0) throw new Error('深色模式覆盖分区缺失（[data-theme="dark"] 块未找到）');
+    return css.slice(start, css.indexOf(SECTION_END));
+  }
+
+  it('暗色覆盖分区位于 token 分区边界之内（:root 块之后、「token 分区结束」标记之前）', async () => {
+    const css = await readCss();
+    const start = css.indexOf(DARK_SELECTOR);
+    expect(start, '暗色覆盖分区缺失').toBeGreaterThan(-1);
+    expect(start).toBeGreaterThan(css.indexOf(':root'));
+    expect(start).toBeLessThan(css.indexOf(SECTION_END));
+  });
+
+  it('COLOR_TOKENS 名单（1.8.3 基准表除豁免项）在暗色分区内全部有覆盖定义（防漏调校）', async () => {
+    const block = darkBlock(await readCss());
+    const missing = COLOR_TOKENS.filter((name) => !new RegExp(`${name}\\s*:`).test(block));
+    expect(missing, `暗色分区缺失覆盖定义: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('color-scheme: dark 声明于暗色分区内（原生控件/滚动条 UA 协调通道）', async () => {
+    const block = darkBlock(await readCss());
+    expect(block).toMatch(/color-scheme:\s*dark\s*;/);
+  });
+
+  it('分区外仍零字面量断言不变（暗色字面量全落分区内，① 无需开口子）', async () => {
+    // 显式重述①口径于暗色分区落地后：分区外（body）不得因暗色实现产生任何豁免开口
+    const { body } = splitSections(await readCss());
+    const hex = [...body.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+    const rgb = [...body.matchAll(/\brgba?\(/g)].map((m) => m[0]);
+    expect(hex, `分区外残留 hex 字面量: ${hex.join(', ')}`).toEqual([]);
+    expect(rgb, `分区外残留 rgb/rgba 字面量: ${rgb.join(', ')}`).toEqual([]);
   });
 });

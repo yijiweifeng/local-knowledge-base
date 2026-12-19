@@ -138,6 +138,15 @@ export interface ReadingConfig {
   fontSize: ReadingFontSize;
 }
 
+/** 主题模式（0.9.0 批次 2 C14 新增；默认 light = 与现状一致，旧 config 无 theme 字段行为不变） */
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+/** 主题配置（config.json 的 theme 段；缺失/非法时 normalizeConfig 回落 light，只新增不改旧） */
+export interface ThemeConfig {
+  /** 主题模式：light=浅色（默认）/ dark=深色 / system=跟随系统（matchMedia 实时跟随，免重启） */
+  mode: ThemeMode;
+}
+
 /**
  * 置顶与最近存储结构（.kbmeta/prefs.json，version=PREFS_VERSION；跨进程契约）。
  * 写权限归 PrefsService 独占；笔记 .md / front-matter / 思源属性 / MCP 零接触。
@@ -164,6 +173,8 @@ export interface AppConfig {
   shortcuts: ShortcutsConfig;
   /** 阅读排版配置（0.9.0 批次 2 C19 新增；normalizeConfig 保证补默认，必选） */
   reading: ReadingConfig;
+  /** 主题配置（0.9.0 批次 2 C14 新增；normalizeConfig 保证补默认 light，必选） */
+  theme: ThemeConfig;
 }
 
 // ---- 思源笔记同步（0.6.0）----

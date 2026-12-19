@@ -139,6 +139,25 @@ export default function App(): JSX.Element {
     document.documentElement.setAttribute('data-font-size', fontSize ?? 'medium');
   }, [fontSize]);
 
+  // 主题接线（0.9.0 批次 2 C14，设计 1.3-D2/1.8.2）：theme.mode → document.documentElement 的
+  // data-theme 属性（恒设置 light/dark 二值——light 无对应覆盖块完全惰性 → 浅色零回归）。
+  // system 态经 matchMedia('(prefers-color-scheme: dark)') 实时监听跟随系统明暗（免重启）；
+  // 挂载点选 html 而非 .app：body 背景/滚动条/原生控件 UA 样式（color-scheme）都挂在根上，
+  // 且与 data-font-size 同一挂载惯例。有效主题 = mode==='dark' || (mode==='system' && mq.matches)。
+  const themeMode = useApp((s) => s.config?.theme?.mode);
+  useEffect(() => {
+    const mode = themeMode ?? 'light';
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = (): void => {
+      const dark = mode === 'dark' || (mode === 'system' && mq.matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    };
+    apply();
+    // 跟随系统实时监听（mode 非 system 时监听器仍在但 apply 幂等无副作用）
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [themeMode]);
+
   // 全局快捷键接线（C23，T02）：单一 window keydown 监听——
   // 从 store 快照与 document.activeElement 构造上下文 → registry.match → 命中即 preventDefault + run。
   // 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定）：Esc 关闭只走注册表分层处理器这一个入口。

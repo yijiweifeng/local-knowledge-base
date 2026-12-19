@@ -144,6 +144,95 @@
   --duration-base: 0.25s;
   --ease-standard: ease;
 }
+
+/* 深色模式 token 覆盖分区（C14，批次 2 T05）：仅覆盖颜色类 token，结构类（圆角/字号/间距/布局/动效/阴影）沿用浅色。
+   置于 token 分区边界之内（「token 分区结束」标记之前）——暗色 hex/rgba 字面量落在「唯一允许字面量区域」内，
+   tokens.test「分区外零字面量」断言无需开口子；覆盖完整性由 COLOR_TOKENS 名单钉死（防漏调校）。
+   挂载：document.documentElement data-theme="dark"（App.tsx 接线，恒设置 light/dark 二值；
+   light 无本覆盖块完全惰性 → 浅色零回归）。组件选择器与 TSX 零改动（红线，仅本分区 + 根属性接线 + 外观分区三处）。
+   值为设计 1.8.3 调校基准（画布 < 表面 < 悬浮暗色阶梯；主色同族青绿提亮保暗底对比；正文 --text 对
+   --surface 对比度约 12:1 ≥ 4.5:1）；终值以隔离手工全视图走查为准（UNCLEAR-8）。 */
+[data-theme="dark"] {
+  /* 原生控件/滚动条 UA 协调（PRD「本期仅 color-scheme」通道；浅色侧不加 color-scheme: light，零回归优先） */
+  color-scheme: dark;
+
+  /* 表面分层：画布最暗层 → 表面 → 输入/次级底 → 悬停底 */
+  --bg: #0f1418;
+  --surface: #161c22;
+  --bg-alt: #1b232b;
+  --bg-hover: #222c36;
+  --border: #29333d;
+  --border-strong: #39454f;
+
+  /* 墨色字阶（正文对表面 ≈ 12:1；次级 ≈ 6.5:1；弱文字为元信息级非正文） */
+  --text: #e4e9ee;
+  --text-dim: #a3adb8;
+  --text-faint: #717d89;
+
+  /* 主色：同族青绿提亮（对表面 ≈ 8:1）；文字态更亮档；on-accent 亮主色按钮上深字保对比 */
+  --accent: #2dd4bf;
+  --accent-strong: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-softer: #12352f;
+  --on-accent: #062a25;
+  --accent-deep: #14b8a6;
+  --accent-bright: #7df0e0;
+  /* --brand-gradient 不覆盖：var 组装自动随 accent 系（组合型豁免） */
+  --accent-border: rgba(45, 212, 191, 0.4);
+  --accent-border-strong: rgba(45, 212, 191, 0.55);
+  --accent-strong-border: rgba(94, 234, 212, 0.35);
+  --accent-ring: rgba(45, 212, 191, 0.25);
+  --accent-selection: rgba(45, 212, 191, 0.3);
+  --accent-pulse: rgba(45, 212, 191, 0.18);
+  --sheen: rgba(255, 255, 255, 0.06);
+
+  /* 语义色：暗底提亮、底暗字亮；高亮反相（暗琥珀底 + 亮黄字） */
+  --danger: #f16a6e;
+  --danger-soft: rgba(241, 106, 110, 0.12);
+  --danger-border: rgba(241, 106, 110, 0.4);
+  --danger-border-strong: rgba(241, 106, 110, 0.55);
+  --danger-ring: rgba(241, 106, 110, 0.2);
+  --ok: #4cc47f;
+  --ok-ring: rgba(76, 196, 127, 0.22);
+  --mark: #57450b;
+  --mark-text: #ffe9a8;
+  --warn: #f5a524;
+  --warn-ring: rgba(245, 165, 36, 0.2);
+  --warn-border: rgba(245, 165, 36, 0.45);
+  --warn-bg: #32270d;
+  --warn-fg: #fcd34d;
+
+  /* 徽标色：同值不同角色逐一定暗值 */
+  --warn-badge-bg: #32270d;
+  --warn-badge-fg: #fbbf24;
+  --badge-note-bg: #12352f;
+  --badge-link-bg: #0f2a44;
+  --badge-link-fg: #7cc0f7;
+  --badge-video-bg: #32270d;
+  --badge-video-fg: #fbbf24;
+  --badge-music-bg: #3a1530;
+  --badge-music-fg: #f7a8c9;
+
+  /* 代码 / 引用 / 输入底 */
+  --code-bg: #10161c;
+  --code-fg: #b8c2cc;
+  --code-fg-strong: #dde4ea;
+  --quote-bg: #132420;
+  --input-bg: #10161c;
+
+  /* 滚动条 */
+  --scrollbar-thumb: #39454f;
+  --scrollbar-thumb-hover: #4a5764;
+
+  /* 遮罩加深 */
+  --mask-bg: rgba(0, 0, 0, 0.6);
+
+  /* 豁免登记（结构类/组合型，不覆盖）：圆角/字号/间距/布局/动效全家族、--shadow-*
+     （暗底上阴影感知弱，沿用）、--ring 与 --brand-gradient（var 组装自动随）、--font-mono、
+     --reader-font-size 家族（C19 变量链与主题无关）、--layout-*。
+     媒体元素（markdown-body 内 img/video）暗色不特殊处理（P1 口径：原生控件不随主题可接受；
+     图片降 brightness 留 P2 不承诺）。 */
+}
 /* ==================== token 分区结束 ==================== */
 
 /* 阅读字号档位覆盖（0.9.0 批次 2 C19）：挂载 document.documentElement 的 data-font-size 属性

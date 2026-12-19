@@ -12,7 +12,8 @@ import type {
   McpTransport,
   ReadingFontSize,
   SiyuanConnectionResult,
-  StorageReport
+  StorageReport,
+  ThemeMode
 } from '../../shared/types';
 import { kb } from '../api/kb';
 import { refreshNotes, run, store, useApp } from '../state/store';
@@ -137,6 +138,11 @@ export function SettingsDialog(): JSX.Element {
   /** 更新阅读字号档位（0.9.0 批次 2 C19；变更即持久化，App 的 data-font-size 属性接线即时生效） */
   const changeFontSize = useCallback((fontSize: ReadingFontSize): void => {
     void run(async () => { await applyPatch({ reading: { fontSize } }); });
+  }, [applyPatch]);
+
+  /** 更新主题模式（0.9.0 批次 2 C14；变更即持久化，App 的 data-theme + matchMedia 接线即时生效免重启） */
+  const changeTheme = useCallback((mode: ThemeMode): void => {
+    void run(async () => { await applyPatch({ theme: { mode } }); });
   }, [applyPatch]);
 
   /** 地址提交（失焦/回车）：非 http/https 即时提示、不落盘 */
@@ -311,6 +317,46 @@ export function SettingsDialog(): JSX.Element {
               平铺（media/）
             </label>
           </div>
+        </div>
+
+        <div className="settings-divider" />
+        <div className="sidebar-title">外观</div>
+
+        <div className="form-row">
+          <label className="form-label">主题</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="theme-mode"
+                checked={config.theme.mode === 'light'}
+                onChange={() => changeTheme('light')}
+                disabled={busy}
+              />
+              浅色
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="theme-mode"
+                checked={config.theme.mode === 'dark'}
+                onChange={() => changeTheme('dark')}
+                disabled={busy}
+              />
+              深色
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="theme-mode"
+                checked={config.theme.mode === 'system'}
+                onChange={() => changeTheme('system')}
+                disabled={busy}
+              />
+              跟随系统
+            </label>
+          </div>
+          <div className="form-hint">切换立即生效，无需重启；「跟随系统」实时跟随操作系统明暗设置。</div>
         </div>
 
         <div className="settings-divider" />
