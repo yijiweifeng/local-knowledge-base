@@ -133,6 +133,7 @@
   --layout-reader-width: 840px;
   --layout-modal-width: 480px;
   --layout-palette-width: 560px;
+  --layout-outline-width: 240px; /* 大纲悬浮面板宽度（0.9.0 C03；--layout-palette-width 先例入分区） */
   --duration-fast: 0.15s;
   --duration-base: 0.25s;
   --ease-standard: ease;
@@ -1791,4 +1792,97 @@ audio {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---- 大纲与折叠（0.9.0 批次 2 C03；全部消费 token，禁新增字面量） ---- */
+
+/* 大纲悬浮面板：.app-body 内右侧绝对定位（不挤压 840px 阅读列）；
+   z-index 45——阶梯登记：高于批量操作栏 5、低于同步面板 60 与遮罩 100 */
+.outline-panel {
+  position: absolute;
+  right: var(--space-xl);
+  top: var(--space-lg);
+  width: var(--layout-outline-width);
+  max-height: calc(100% - 2 * var(--space-lg));
+  overflow-y: auto;
+  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+}
+
+.outline-title {
+  padding: var(--space-3xs) var(--space-xl);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+}
+
+/* 条目行：层级缩进经 --outline-level 自定义属性传入（style 内联，零字面量）；
+   基础内边距 + (层级-1) × 刻度缩进 */
+.outline-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-xl);
+  padding-left: calc(var(--space-xl) + (var(--outline-level) - 1) * var(--space-xl));
+  cursor: pointer;
+  font-size: var(--font-size-body);
+  color: var(--text-dim);
+}
+
+.outline-item:hover {
+  background: var(--bg-hover);
+}
+
+/* 当前阅读视点对应项：主色高亮（scroll spy，P1） */
+.outline-item-active {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.outline-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 折叠控件（▾ 展开态 / ‣ 折叠态字符，零资源原则）：按钮语义、去默认样式 */
+.outline-collapse-btn {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: var(--font-size-caption);
+  line-height: 1;
+}
+
+.outline-collapse-btn:hover {
+  color: var(--text);
+}
+
+/* 折叠中的标题视觉标识（设计 1.4.4）：文尾追加 ‣ 淡化标记 */
+.viewer-body [data-kb-collapsed]::after {
+  content: ' ‣';
+  color: var(--text-faint);
+}
+
+/* 锚点滚动留边：标题跳转不贴视口顶（设计 1.4.3） */
+.viewer-body [data-kb-key] {
+  scroll-margin-top: var(--space-xl);
+}
+
+/* 大纲按钮激活态：主色系（仿 btn-pin-active 先例，☰ 字符图标零资源） */
+.btn-outline-active {
+  background: var(--accent-softer);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
 }

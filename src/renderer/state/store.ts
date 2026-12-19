@@ -93,6 +93,11 @@ export interface AppState {
   commandPaletteOpen: boolean;
   /** 快速切换器是否打开（Ctrl/Cmd+O；与命令面板互斥由打开动作显式保证） */
   quickSwitcherOpen: boolean;
+  // ---- 大纲与折叠（0.9.0 批次 2 C03）----
+  /** 大纲面板是否打开（会话态不落盘，OQ2 裁定；exportLastDir 先例注释同款登记；默认 false） */
+  outlineOpen: boolean;
+  /** 折叠中的标题 key 列表（会话态不落盘；selectNote/clearSelection 重置，watcher 正文变化修剪陈旧 key） */
+  outlineCollapsed: string[];
   // ---- 置顶与最近（0.8.0 C25）----
   /** 置顶笔记 id（.kbmeta/prefs.json；不剪枝——还原后可恢复置顶；refreshNotes 联动刷新） */
   pinnedIds: string[];
@@ -137,6 +142,8 @@ const initialState: AppState = {
   shortcutHelpOpen: false,
   commandPaletteOpen: false,
   quickSwitcherOpen: false,
+  outlineOpen: false,
+  outlineCollapsed: [],
   pinnedIds: [],
   recentIds: []
 };
@@ -222,10 +229,10 @@ export async function refreshNotes(): Promise<void> {
     .catch(() => undefined);
 }
 
-/** 选中笔记（读取全文 + mtime，退出编辑模式；成功后记录最近访问） */
+/** 选中笔记（读取全文 + mtime，退出编辑模式；成功后记录最近访问；顺带重置折叠态——OQ2 会话态口径） */
 export async function selectNote(id: string): Promise<void> {
   const { note, mtimeMs } = await kb.readNote(id);
-  store.set({ selectedId: id, selected: note, selectedMtimeMs: mtimeMs, editing: false });
+  store.set({ selectedId: id, selected: note, selectedMtimeMs: mtimeMs, editing: false, outlineCollapsed: [] });
   // 记录最近（OQ5 裁定口径：被打开即记录）：所有打开路径（列表/搜索/面板/切换器/最近分区/新建后选中）
   // 都经本函数，单一记录点天然全覆盖；fire-and-forget 不阻塞选笔记、失败静默
   void kb.prefsRecordRecent(id)
@@ -233,9 +240,9 @@ export async function selectNote(id: string): Promise<void> {
     .catch(() => undefined);
 }
 
-/** 取消选中 */
+/** 取消选中（顺带重置折叠态——OQ2 会话态口径，与 selectNote 同款） */
 export function clearSelection(): void {
-  store.set({ selectedId: null, selected: null, selectedMtimeMs: 0, editing: false });
+  store.set({ selectedId: null, selected: null, selectedMtimeMs: 0, editing: false, outlineCollapsed: [] });
 }
 
 /** 进入编辑模式 */

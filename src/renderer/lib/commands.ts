@@ -5,9 +5,11 @@
  * （siyuan-gate.ts 单一来源，提示文案与顶栏逐字一致）。
  * 「打开笔记（模糊）」为面板内建笔记组，不在动作目录。
  * T05 增量：prefs.pin.toggle（置顶/取消置顶当前笔记）、view.recent（显示最近）。
+ * 批次 2 T01 增量：outline.toggle（切换大纲面板）、outline.collapseAll（折叠/展开全部章节）。
  */
 import type { NoteType } from '../../shared/types';
 import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store, togglePin } from '../state/store';
+import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
 
 /** 侧栏「最近」分区 DOM id（Sidebar 渲染锚点；view.recent 动作 scrollIntoView 定位用） */
@@ -43,6 +45,8 @@ export function buildCommandActions(): CommandAction[] {
   const buildState = store.getSnapshot();
   const selectedPinned =
     buildState.selected !== null && buildState.pinnedIds.includes(buildState.selected.meta.id);
+  // 折叠全部/展开全部动作的 label 随折叠集状态切换（同构建时刻读取惯例，设计 1.4.5）
+  const collapseAllLabel = buildState.outlineCollapsed.length === 0 ? '折叠全部章节' : '展开全部章节';
   return [
     {
       id: 'note.create',
@@ -170,6 +174,40 @@ export function buildCommandActions(): CommandAction[] {
           const id = current.selected.meta.id;
           void run(() => togglePin(id));
         }
+      }
+    },
+    {
+      id: 'outline.toggle',
+      label: '切换大纲面板',
+      keywords: ['大纲', '目录', 'outline', 'toc'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        store.set({ outlineOpen: !store.getSnapshot().outlineOpen });
+      }
+    },
+    {
+      id: 'outline.collapseAll',
+      label: collapseAllLabel,
+      keywords: ['折叠', '展开', '章节', 'collapse', 'expand', 'outline'],
+      group: '动作',
+      // when 与 outline.toggle 同款（不依赖 headings——无标题笔记动作仍可见但 run 空集 no-op，UNCLEAR-9）
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        const s = store.getSnapshot();
+        if (s.selected === null) return;
+        if (s.outlineCollapsed.length > 0) {
+          store.set({ outlineCollapsed: [] });
+          return;
+        }
+        // 折叠全部（UNCLEAR-2 字面执行）：全部标题 key 入折叠集；无标题笔记天然空集
+        store.set({ outlineCollapsed: extractHeadings(s.selected.body).map((h) => h.key) });
       }
     },
     {
