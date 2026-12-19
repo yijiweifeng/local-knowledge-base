@@ -98,6 +98,9 @@ export interface AppState {
   outlineOpen: boolean;
   /** 折叠中的标题 key 列表（会话态不落盘；selectNote/clearSelection 重置，watcher 正文变化修剪陈旧 key） */
   outlineCollapsed: string[];
+  // ---- 焦点模式（0.9.0 批次 2 C20）----
+  /** 焦点/沉浸模式（会话态不落盘，OQ4 裁定；隐藏侧栏+列表两栏、保留顶栏/状态栏；不进 overlayOpen 口径） */
+  focusMode: boolean;
   // ---- 置顶与最近（0.8.0 C25）----
   /** 置顶笔记 id（.kbmeta/prefs.json；不剪枝——还原后可恢复置顶；refreshNotes 联动刷新） */
   pinnedIds: string[];
@@ -144,6 +147,7 @@ const initialState: AppState = {
   quickSwitcherOpen: false,
   outlineOpen: false,
   outlineCollapsed: [],
+  focusMode: false,
   pinnedIds: [],
   recentIds: []
 };
@@ -245,9 +249,9 @@ export function clearSelection(): void {
   store.set({ selectedId: null, selected: null, selectedMtimeMs: 0, editing: false, outlineCollapsed: [] });
 }
 
-/** 进入编辑模式 */
+/** 进入编辑模式（顺带退出焦点模式——互斥收敛为单向，避免「编辑态下 Esc 先关焦点还是先退编辑」的歧义，0.9.0 C20 设计 1.3-D3） */
 export function startEditing(): void {
-  store.set({ editing: true });
+  store.set({ editing: true, focusMode: false });
 }
 
 /** 保存当前编辑中的笔记（返回更新后的笔记；CONFLICT 异常向上抛给编辑器处理） */
@@ -387,6 +391,22 @@ export function toggleBulkMode(): void {
   const state = store.getSnapshot();
   if (state.bulkProgress !== null) return;
   store.set(state.bulkMode ? { bulkMode: false, bulkSelectedIds: [] } : { bulkMode: true });
+}
+
+/**
+ * 切换焦点模式（0.9.0 批次 2 C20，设计 1.3-D3 互斥矩阵）：
+ * - 进入时若批量任务未运行（bulkProgress === null）顺带退出批量管理（清选择集，
+ *   与 toggleBulkMode 关闭同语义）；运行中 no-op 静默（when 守卫 + 动作内守卫双保险，UNCLEAR-3）；
+ * - 会话态不落盘（OQ4 裁定）；退出路径：按钮再点 / Esc 分层处理器焦点层 / startEditing 自动清。
+ */
+export function toggleFocusMode(): void {
+  const state = store.getSnapshot();
+  if (state.focusMode) {
+    store.set({ focusMode: false });
+    return;
+  }
+  if (state.bulkProgress !== null) return; // 批量任务运行中：no-op 静默
+  store.set({ focusMode: true, bulkMode: false, bulkSelectedIds: [] });
 }
 
 /** 切换单条勾选（toggle 语义，天然支持 P1-01 的 Ctrl 追加预留）；执行期间锁定 */

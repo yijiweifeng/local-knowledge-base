@@ -125,6 +125,7 @@ export default function App(): JSX.Element {
   const shortcutHelpOpen = useApp((s) => s.shortcutHelpOpen);
   const commandPaletteOpen = useApp((s) => s.commandPaletteOpen);
   const quickSwitcherOpen = useApp((s) => s.quickSwitcherOpen);
+  const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
     void run(bootstrap);
@@ -222,7 +223,9 @@ export default function App(): JSX.Element {
   const blocked = config?.siyuan === undefined || !config.siyuan.connectionPassed;
 
   return (
-    <div className="app">
+    // 焦点模式（0.9.0 C20）：根类名 focus-mode 驱动 CSS 隐藏侧栏/列表/批量栏（顶栏/状态栏保留，OQ4 裁定）；
+    // 不重排组件树，阅读区 flex:1 自动占满、840px 居中由既有 .viewer > * max-width 规则天然保持
+    <div className={`app${focusMode ? ' focus-mode' : ''}`}>
       <header className="topbar">
         <div className="topbar-brand">本地知识库</div>
         <SearchBar />

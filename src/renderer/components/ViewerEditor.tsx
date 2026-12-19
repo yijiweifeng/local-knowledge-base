@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, run, startEditing, store, togglePin, useApp } from '../state/store';
+import { deleteSelected, run, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -80,6 +80,8 @@ export function ViewerEditor(): JSX.Element {
   // ---- 大纲与折叠（0.9.0 批次 2 C03）----
   const outlineOpen = useApp((s) => s.outlineOpen);
   const outlineCollapsed = useApp((s) => s.outlineCollapsed);
+  /** 焦点模式（0.9.0 批次 2 C20）：阅读区焦点按钮状态；编辑态下 header 整体被编辑器替换，按钮天然不可见 */
+  const focusMode = useApp((s) => s.focusMode);
   /** 阅读区正文容器（折叠 DOM 级隐藏的行走锚点；编辑态/空态不渲染，ref 为 null） */
   const bodyRef = useRef<HTMLElement | null>(null);
   const body = selected?.body ?? '';
@@ -176,6 +178,14 @@ export function ViewerEditor(): JSX.Element {
                 ☰ 大纲
               </button>
             )}
+            {/* 焦点（0.9.0 C20）：⛶ 字符图标零资源；激活态主色系；批量任务运行中点击 no-op 静默（动作内守卫） */}
+            <button
+              className={`btn${focusMode ? ' btn-focus-active' : ''}`}
+              title={focusMode ? '退出焦点模式（Esc）' : '进入焦点模式（Ctrl/Cmd+E）'}
+              onClick={() => toggleFocusMode()}
+            >
+              ⛶ {focusMode ? '退出焦点' : '焦点'}
+            </button>
             <button className="btn" onClick={() => void copyBody()}>复制正文</button>
             <button className="btn" onClick={() => startEditing()}>编辑</button>
             <button className="btn btn-danger" onClick={() => void run(() => deleteSelected())}>删除</button>

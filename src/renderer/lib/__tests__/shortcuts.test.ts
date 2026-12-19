@@ -16,7 +16,15 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { store } from '../../state/store';
+import { startEditing, store } from '../../state/store';
+import type { Note } from '../../../shared/types';
+
+/** 测试用最小笔记对象（focus.toggle when 守卫的「有选中」断言用） */
+const TEST_NOTE: Note = {
+  meta: { id: 'test-note', type: 'note', title: '测试笔记', tags: [], createdAt: '', updatedAt: '' },
+  body: '',
+  relativePath: 'notes/test-note.md'
+};
 
 /** 伪造键盘事件（KeyboardEventLike 结构子集） */
 function ev(key: string, opts: Partial<Pick<KeyboardEventLike, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>> = {}): KeyboardEventLike {
@@ -328,5 +336,98 @@ describe('命令表（shortcut-table.ts）', () => {
     open.run();
     expect(store.getSnapshot().shortcutHelpOpen).toBe(true);
     store.set({ shortcutHelpOpen: false });
+  });
+
+  // ---- 批次 2 T03 增量：C20 焦点模式（设计 §8 固定序表同步：浮层 → 焦点 → 编辑态 → 搜索态）----
+
+  it('T03 增量：mod+e 注册 focus.toggle（全表无冲突，Ctrl/Cmd+E 均命中）', () => {
+    const table = buildShortcutTable();
+    const focus = table.find((d) => d.id === 'focus.toggle');
+    expect(focus).toBeDefined();
+    expect(focus!.keys).toBe('mod+e');
+    expect(focus!.label).toBe('切换焦点模式');
+    expect(focus!.category).toBe('导航');
+    const reg = new ShortcutRegistry();
+    for (const d of table) reg.register(d); // 全表注册不抛错：mod+e 与既有 k/o/f/s/?/Esc 无冲突
+    // when 守卫要求有选中且非编辑态：先置 store 状态再断言 match 命中
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: false, bulkProgress: null, focusMode: false });
+    try {
+      expect(reg.match(ev('e', { ctrlKey: true }), ctx())?.id).toBe('focus.toggle');
+      expect(reg.match(ev('e', { metaKey: true }), ctx())?.id).toBe('focus.toggle');
+    } finally {
+      store.set({ selected: null, selectedId: null, focusMode: false });
+    }
+  });
+
+  it('T03 增量：focus.toggle when 守卫——无选中/编辑态/批量运行中不响应', () => {
+    const focus = buildShortcutTable().find((d) => d.id === 'focus.toggle')!;
+    store.set({ selected: null, selectedId: null, editing: false, bulkProgress: null, focusMode: false });
+    // 无选中 → 不响应
+    expect(focus.when!()).toBe(false);
+    // 有选中 + 编辑态 → 不响应
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: true });
+    expect(focus.when!()).toBe(false);
+    // 有选中 + 批量任务运行中 → 不响应（when 守卫与动作内守卫双保险）
+    store.set({
+      editing: false,
+      bulkProgress: { runId: 'r1', operation: 'trash', state: 'running', current: 0, total: 1, successCount: 0, skipCount: 0, failCount: 0 }
+    });
+    expect(focus.when!()).toBe(false);
+    // 有选中 + 非编辑态 + 无批量运行 → 响应
+    store.set({ bulkProgress: null });
+    expect(focus.when!()).toBe(true);
+    store.set({ selected: null, selectedId: null });
+  });
+
+  it('T03 增量：focus.toggle run——切换 focusMode；进入顺带清批量态，运行中 no-op 静默', () => {
+    const focus = buildShortcutTable().find((d) => d.id === 'focus.toggle')!;
+    store.set({
+      selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: false, bulkProgress: null,
+      focusMode: false, bulkMode: true, bulkSelectedIds: ['a', 'b']
+    });
+    focus.run(); // 进入：顺带退出批量管理（与 toggleBulkMode 关闭同语义）
+    expect(store.getSnapshot().focusMode).toBe(true);
+    expect(store.getSnapshot().bulkMode).toBe(false);
+    expect(store.getSnapshot().bulkSelectedIds).toEqual([]);
+    focus.run(); // 再点退出
+    expect(store.getSnapshot().focusMode).toBe(false);
+    // 批量任务运行中：no-op 静默（动作内守卫）
+    store.set({ bulkProgress: { runId: 'r2', operation: 'tag', state: 'running', current: 0, total: 2, successCount: 0, skipCount: 0, failCount: 0 } });
+    focus.run();
+    expect(store.getSnapshot().focusMode).toBe(false);
+    store.set({ selected: null, selectedId: null, bulkProgress: null });
+  });
+
+  it('T03 增量：Esc 分层新序——浮层 → 焦点 → 编辑态 → 搜索态（关闭即止，OQ4 裁定）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // 层 1：浮层开着先关浮层（焦点不动）
+    store.set({ commandPaletteOpen: true, focusMode: true, editing: false });
+    close.run();
+    expect(store.getSnapshot().commandPaletteOpen).toBe(false);
+    expect(store.getSnapshot().focusMode).toBe(true);
+    // 层 2：无浮层有焦点先退焦点（编辑态不动）
+    store.set({ editing: true });
+    close.run();
+    expect(store.getSnapshot().focusMode).toBe(false);
+    expect(store.getSnapshot().editing).toBe(true);
+    // 层 3：退编辑态
+    close.run();
+    expect(store.getSnapshot().editing).toBe(false);
+    // 层 4：清搜索态
+    store.set({ searchQuery: 'x', searchHits: [] });
+    close.run();
+    expect(store.getSnapshot().searchHits).toBeNull();
+    expect(store.getSnapshot().searchQuery).toBe('');
+  });
+
+  it('T03 增量：overlay.close label 含焦点层文案；startEditing 自动退出焦点（互斥单向收敛）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('退出焦点模式');
+    // startEditing 顺带清 focusMode（设计 1.3-D3：互斥收敛为单向，避免 Esc 层序歧义）
+    store.set({ focusMode: true, editing: false });
+    startEditing();
+    expect(store.getSnapshot().editing).toBe(true);
+    expect(store.getSnapshot().focusMode).toBe(false);
+    store.set({ editing: false, focusMode: false });
   });
 });

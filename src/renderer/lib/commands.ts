@@ -6,9 +6,10 @@
  * 「打开笔记（模糊）」为面板内建笔记组，不在动作目录。
  * T05 增量：prefs.pin.toggle（置顶/取消置顶当前笔记）、view.recent（显示最近）。
  * 批次 2 T01 增量：outline.toggle（切换大纲面板）、outline.collapseAll（折叠/展开全部章节）。
+ * 批次 2 T03 增量：view.focus（切换焦点模式）。
  */
 import type { NoteType } from '../../shared/types';
-import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, openSyncPanel, run, startEditing, store, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
 
@@ -115,6 +116,20 @@ export function buildCommandActions(): CommandAction[] {
         // P1 最小实现（UNCLEAR-3 裁定）：滚动定位到侧栏「最近」分区，不做新视图；
         // 分区隐藏（最近为空）时静默无操作
         document.getElementById(SIDEBAR_RECENT_SECTION_ID)?.scrollIntoView({ block: 'nearest' });
+      }
+    },
+    {
+      id: 'view.focus',
+      label: '切换焦点模式',
+      keywords: ['焦点', '沉浸', '专注', 'focus', 'immersion'],
+      group: '视图',
+      // when 守卫与 focus.toggle 快捷键同款（设计 1.6）：有选中 && 非编辑态 && 无批量任务运行
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing && s.bulkProgress === null;
+      },
+      run: () => {
+        toggleFocusMode();
       }
     },
     ...TYPE_FILTER_LABELS.map(

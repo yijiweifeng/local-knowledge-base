@@ -2,15 +2,17 @@
  * 快捷键命令表（C23 绑定层，v0.8.0 批次 1）：把纯逻辑注册表与 store 动作绑定。
  * 允许 import store（动作绑定层），不得 import 组件；跨组件触达走 store 计数字段惯例
  * （searchFocusTick / editorSaveTick，先例 syncAutoStart：初值 0、只增不清零）。
- * 首期命令表随迭代增量演进：T02 四条 → T03 增 palette.open（search.focus 迁 mod+f）→ T04 增 switcher.open。
+ * 首期命令表随迭代增量演进：T02 四条 → T03 增 palette.open（search.focus 迁 mod+f）→ T04 增 switcher.open
+ * → 批次 2 T03 增 focus.toggle（mod+e 焦点模式）+ Esc 分层插入焦点层（浮层 → 焦点 → 编辑态 → 搜索态）。
  */
-import { closeExportDialog, closeSyncPanel, closeTagDialog, store } from '../state/store';
+import { closeExportDialog, closeSyncPanel, closeTagDialog, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 
 /**
- * Esc 分层处理器（单一事实源：注册表动作 overlay.close；设计 1.5.5 固定层序，关闭即止）：
- * 浮层（固定层序取最上层一个）→ 编辑态退出 → 搜索态清空。
- * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口。
+ * Esc 分层处理器（单一事实源：注册表动作 overlay.close；设计 1.5.5 固定层序 + 批次 2 C20 焦点层插入，关闭即止）：
+ * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
+ * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
+ * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -49,6 +51,11 @@ function closeTopLayer(): void {
   }
   if (s.tagDialogMode !== null) {
     closeTagDialog(); // 同上：锁定语义保留
+    return;
+  }
+  // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
+  if (s.focusMode) {
+    store.set({ focusMode: false });
     return;
   }
   // ---- 编辑态退出（迁移自 MarkdownEditor 原 window 监听行为）----
@@ -90,7 +97,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层 / 退出编辑 / 清空搜索',
+      label: '关闭浮层 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },
@@ -120,6 +127,20 @@ export function buildShortcutTable(): ShortcutDef[] {
       category: '导航',
       run: () => {
         store.set({ quickSwitcherOpen: true, commandPaletteOpen: false });
+      }
+    },
+    {
+      id: 'focus.toggle',
+      keys: 'mod+e', // 批次 2 C20：与既有 k/o/f/s/?/Esc 无冲突（注册表冲突检测开发期钉死）
+      label: '切换焦点模式',
+      category: '导航',
+      // when 守卫（设计 1.6）：有选中 && 非编辑态 && 无批量任务运行；总开关关时经 match 第 1 步静默失效
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing && s.bulkProgress === null;
+      },
+      run: () => {
+        toggleFocusMode();
       }
     }
   ];
