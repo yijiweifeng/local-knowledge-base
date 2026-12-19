@@ -18,6 +18,19 @@ export const PREVIEW_EMPTY_TEXT = '暂无正文预览';
 /** 代码围栏开：≤3 前导空格 + ≥3 个连续 ` 或 ~ */
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
 
+/** 图片语法（剥离管线②与媒体检测共用——口径单一来源） */
+const IMAGE_SYNTAX_RE_G = /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g;
+const IMAGE_SYNTAX_RE = /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/;
+
+/** media/ 路径引用（含 ./ 前缀形态；存储体检 MEDIA_REF_PATTERN 同口径的宽松判定） */
+const MEDIA_PATH_RE = /(\.\/)?media\//;
+
+/** 链接/引用目标括号段（媒体扩展名判定用） */
+const LINK_TARGET_RE = /\]\(([^)]*)\)/g;
+
+/** 音视频扩展名（与 api/kb.ts 的 VIDEO_EXTENSIONS/AUDIO_EXTENSIONS 同清单——lib 层零依赖原则本地登记） */
+const AUDIO_VIDEO_EXT_RE = /\.(mp4|webm|mov|mkv|avi|m4v|mp3|m4a|flac|wav|ogg|opus|aac)$/i;
+
 /**
  * 代码围栏整段移除（含开闭围栏行本身）；未闭合围栏至文档尾全部移除。
  * 闭围栏须同字符且长度 ≥ 开围栏（与 headings.ts 提取器同口径）。
@@ -88,8 +101,8 @@ function stripEmphasis(text: string): string {
 export function extractPreviewText(body: string, maxChars = PREVIEW_MAX_CHARS): string {
   // ① 代码围栏
   let text = stripFences(body);
-  // ② 图片语法整段弃（含媒体相对路径引用）
-  text = text.replace(/!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g, '');
+  // ② 图片语法整段弃（含媒体相对路径引用；与 detectMediaReferences 共用正则——口径单一来源）
+  text = text.replace(IMAGE_SYNTAX_RE_G, '');
   // ③ HTML 标签（含自动链接 <url>）
   text = text.replace(/<[^>]+>/g, '');
   // ④ 链接保留锚文本（内联与引用式）
@@ -109,4 +122,21 @@ export function extractPreviewText(body: string, maxChars = PREVIEW_MAX_CHARS): 
   const chars = Array.from(text);
   if (chars.length > maxChars) return `${chars.slice(0, maxChars).join('')}…`;
   return text;
+}
+/**
+ * 媒体引用检测（0.10.0 批次 3 C28，设计 1.8.1）：图片语法 / media/ 路径引用 /
+ * 音视频扩展名链接目标——复用本模块既有剥离正则集（口径单一来源）。
+ * 代码围栏内先剥离（stripFences 同款口径）：代码示例中的媒体语法不算真实媒体引用。
+ * C28 组合过滤的媒体三态判定消费；单测增量落 preview-text.test.ts。
+ */
+export function detectMediaReferences(body: string): boolean {
+  const text = stripFences(body);
+  if (IMAGE_SYNTAX_RE.test(text)) return true;
+  if (MEDIA_PATH_RE.test(text)) return true;
+  for (const m of text.matchAll(LINK_TARGET_RE)) {
+    // 目标去 hash/query 后按扩展名判定（与 kb.ts isVideoRelPath/isAudioRelPath 同清单）
+    const target = m[1].split(/[#?]/)[0];
+    if (AUDIO_VIDEO_EXT_RE.test(target)) return true;
+  }
+  return false;
 }

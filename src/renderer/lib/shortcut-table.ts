@@ -4,14 +4,15 @@
  * （searchFocusTick / editorSaveTick，先例 syncAutoStart：初值 0、只增不清零）。
  * 首期命令表随迭代增量演进：T02 四条 → T03 增 palette.open（search.focus 迁 mod+f）→ T04 增 switcher.open
  * → 批次 2 T03 增 focus.toggle（mod+e 焦点模式）+ Esc 分层插入焦点层（浮层 → 焦点 → 编辑态 → 搜索态）
- * → 批次 3 T03 Esc 分层插入模板对话框层（tagDialog 之后，设计 §8 固定序表同步）。
+ * → 批次 3 T03 Esc 分层插入模板对话框层（tagDialog 之后，设计 §8 固定序表同步）
+ * → 批次 3 T05 Esc 分层插入高级过滤面板层（templateDialog 之后，最终序表同步）。
  */
 import { closeExportDialog, closeSyncPanel, closeTagDialog, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 
 /**
  * Esc 分层处理器（单一事实源：注册表动作 overlay.close；设计 1.5.5 固定层序 + 批次 2 C20 焦点层插入
- * + 批次 3 T03 模板对话框层插入，关闭即止）：
+ * + 批次 3 T03 模板对话框层插入 + 批次 3 T05 高级过滤面板层插入，关闭即止）：
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
@@ -61,6 +62,12 @@ function closeTopLayer(): void {
     store.set({ templateDialogOpen: false });
     return;
   }
+  // ---- 高级过滤面板（0.10.0 批次 3 C28 插入层：设计 §8 最终固定序表同步——
+  // 浮层（… templateDialog → advancedFilter）→ 焦点模式 → 编辑态 → 搜索态）----
+  if (s.advancedFilterOpen) {
+    store.set({ advancedFilterOpen: false });
+    return;
+  }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
   if (s.focusMode) {
     store.set({ focusMode: false });
@@ -105,7 +112,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层或对话框 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框/过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },

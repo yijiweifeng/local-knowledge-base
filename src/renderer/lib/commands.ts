@@ -9,11 +9,12 @@
  * 批次 2 T03 增量：view.focus（切换焦点模式）。
  * 批次 3 T01 增量：links.toggle（切换链接面板）；outline.toggle 改接 setViewerPanel（三面板互斥）。
  * 批次 3 T03 增量：template.new（从模板新建）、template.save（保存为模板，同名覆盖确认流）。
+ * 批次 3 T05 增量：adv.filter.toggle（切换高级过滤面板，P1）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, openSyncPanel, run, setViewerPanel, startEditing, store, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, openSyncPanel, run, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
 
@@ -282,6 +283,16 @@ export function buildCommandActions(): CommandAction[] {
           }
           store.set({ statusMessage: { kind: 'info', text: '已保存为模板' } });
         });
+      }
+    },
+    {
+      id: 'adv.filter.toggle',
+      label: '切换高级过滤',
+      keywords: ['过滤', '高级', '筛选', 'filter', 'advanced'],
+      group: '视图',
+      // P1（设计 1.8.2）：与 SearchBar「过滤 ▾」按钮同一动作入口（toggleAdvancedFilterPanel）
+      run: () => {
+        toggleAdvancedFilterPanel();
       }
     },
     {

@@ -462,4 +462,47 @@ describe('命令表（shortcut-table.ts）', () => {
     const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
     expect(src).toContain('s.templateDialogOpen');
   });
+
+  // ---- 批次 3 T05 增量：C28 高级过滤层（设计 §8 最终固定序表同步：
+  // 浮层（… templateDialog → advancedFilter）→ 焦点模式 → 编辑态 → 搜索态）----
+
+  it('T05 增量（批次 3）：advancedFilter 入 Esc 层序——templateDialog 之后、焦点模式之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // templateDialog 在 advancedFilter 之上：两者同开先关模板对话框
+    store.set({ templateDialogOpen: true, advancedFilterOpen: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().templateDialogOpen).toBe(false);
+    expect(store.getSnapshot().advancedFilterOpen).toBe(true); // 关闭即止：不动下一层
+    // 无上层浮层：advancedFilter 先于焦点模式关闭
+    store.set({ advancedFilterOpen: true, focusMode: true });
+    close.run();
+    expect(store.getSnapshot().advancedFilterOpen).toBe(false);
+    expect(store.getSnapshot().focusMode).toBe(true);
+    // 最终序走查：焦点 → 编辑态 → 搜索态
+    store.set({ focusMode: false, editing: true });
+    close.run();
+    expect(store.getSnapshot().editing).toBe(false);
+    store.set({ editing: false, searchQuery: 'x', searchHits: [] });
+    close.run();
+    expect(store.getSnapshot().searchHits).toBeNull();
+    expect(store.getSnapshot().searchQuery).toBe('');
+  });
+
+  it('T05 增量（批次 3）：App.tsx overlayOpen 布尔名单含 advancedFilterOpen（源码级静态断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).toContain('s.advancedFilterOpen');
+  });
+
+  it('T05 增量（批次 3）：overlay.close label 含过滤面板文案；命令表全量注册无冲突', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('过滤面板');
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of buildShortcutTable()) reg.register(d);
+    }).not.toThrow();
+  });
 });

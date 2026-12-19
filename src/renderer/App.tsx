@@ -178,7 +178,8 @@ export default function App(): JSX.Element {
           s.videoSaverOpen ||
           s.exportDialogOpen ||
           s.tagDialogMode !== null ||
-          s.templateDialogOpen,
+          s.templateDialogOpen ||
+          s.advancedFilterOpen,
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);

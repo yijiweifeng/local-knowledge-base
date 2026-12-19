@@ -9,6 +9,8 @@
  * 悬浮预览（0.9.0 批次 2 C31，设计 1.7.3）：普通列表（含置顶组）与搜索模式行 hover
  * ~400ms 出纯文本摘要卡（零 IPC——数据源 = 内存 Note.body）；回收站/批量模式不触发；
  * 计时器清理四件套：行 leave / 行点击（rowClick 入口）/ 列表滚动 / 守卫态变化或卸载。
+ * 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）：搜索/普通两模式经 filterHitsByAdvanced /
+ * filterNotesByAdvanced 同一纯函数收敛（侧栏语义零变化；watcher 刷新自动复滤）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note, SearchHit } from '../../shared/types';
@@ -27,6 +29,7 @@ import {
   useApp
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
+import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 
 /** 类型徽标文案 */
@@ -115,6 +118,8 @@ export function ItemList(): JSX.Element {
   const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
   const running = useApp((s) => s.bulkProgress !== null);
   const pinnedIds = useApp((s) => s.pinnedIds);
+  /** 高级过滤状态（0.10.0 批次 3 C28：搜索/普通两模式经组合过滤纯函数收敛） */
+  const advFilter = useApp((s) => s.advFilter);
   /** 操作栏可能可见（选中 ≥1 / 执行中 / 有终态汇总）→ 列表留底部内边距不遮挡最后一条 */
   const barVisible = useApp((s) => s.bulkMode || s.bulkProgress !== null || s.bulkResult !== null);
 
@@ -125,13 +130,18 @@ export function ItemList(): JSX.Element {
     return map;
   }, [notes]);
 
-  /** 普通列表：应用类型/标签过滤 */
-  const filtered = useMemo(() => {
-    let result = notes;
-    if (filterType) result = result.filter((n) => n.meta.type === filterType);
-    if (filterTag) result = result.filter((n) => n.meta.tags.includes(filterTag));
-    return result;
-  }, [notes, filterType, filterTag]);
+  /**
+   * 普通列表：类型/标签/高级过滤经同一纯函数收敛（设计 1.8.2——侧栏语义零变化：
+   * filterNotesByAdvanced 的 matchesSidebar 即原内联 filterType/filterTag 判定的同构表达；
+   * 无任何激活条件时早退同引用，memo 稳定性不变）。watcher 刷新 notes 新引用自动复滤。
+   */
+  const filtered = useMemo(
+    () => filterNotesByAdvanced(notes, advFilter, { filterType, filterTag }),
+    [notes, advFilter, filterType, filterTag]
+  );
+
+  /** 过滤激活态（空结果引导文案判定：「无符合过滤条件的结果」vs 既有空态文案） */
+  const hasActiveFilters = !isFilterEmpty(advFilter) || filterType !== null || filterTag !== null;
 
   /**
    * 视图签名清理（设计 1.3（1）/UNCLEAR 2 裁定）：
@@ -303,14 +313,22 @@ export function ItemList(): JSX.Element {
 
   // ---- 搜索模式 ----
   if (searchHits !== null) {
+    /**
+     * 组合过滤（0.10.0 批次 3 C28，设计 1.8.1）：陈旧命中剔除 + 高级过滤 + 侧栏交集
+     * （UNCLEAR-10 行为增量：现状搜索模式未叠加侧栏过滤，按 PRD「∩ 既有侧栏过滤」叠加）；
+     * snippet 保留（命中行渲染复用既有形态）。computeVisibleIds 零改动（UNCLEAR-6）。
+     */
+    const visibleHits = filterHitsByAdvanced(searchHits, noteById, advFilter, { filterType, filterTag });
     return (
       <section className={sectionClass} onScroll={previewEnabled ? hidePreview : undefined}>
         <div className="list-header list-header-bulk">
-          <span>搜索「{searchQuery}」 · {searchHits.length} 条命中</span>
+          <span>搜索「{searchQuery}」 · {visibleHits.length} 条命中</span>
           <BulkHeaderControls visibleIds={visibleIds} />
         </div>
-        {searchHits.length === 0 && <div className="list-empty">无命中结果</div>}
-        {searchHits.map((hit: SearchHit) => {
+        {visibleHits.length === 0 && (
+          <div className="list-empty">{hasActiveFilters ? '无符合过滤条件的结果' : '无命中结果'}</div>
+        )}
+        {visibleHits.map((hit: SearchHit) => {
           const note = noteById.get(hit.id);
           return (
             <div
@@ -356,7 +374,11 @@ export function ItemList(): JSX.Element {
         <span>共 {filtered.length} 条</span>
         <BulkHeaderControls visibleIds={visibleIds} />
       </div>
-      {filtered.length === 0 && <div className="list-empty">暂无条目，点击顶部「新建笔记」开始</div>}
+      {filtered.length === 0 && (
+        <div className="list-empty">
+          {hasActiveFilters ? '无符合过滤条件的结果' : '暂无条目，点击顶部「新建笔记」开始'}
+        </div>
+      )}
       {pinnedNotes.length > 0 && (
         <>
           <div className="pin-section-title">置顶</div>

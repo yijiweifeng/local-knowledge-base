@@ -22,6 +22,14 @@ import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
 import { KbError, kb } from '../api/kb';
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
+import {
+  CHIP_MEDIA_KEY,
+  CHIP_TAG_PREFIX,
+  CHIP_TIME_KEY,
+  CHIP_TYPE_PREFIX,
+  EMPTY_ADV_FILTER,
+  type AdvancedFilterState
+} from '../lib/advanced-filter';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -119,6 +127,11 @@ export interface AppState {
   templateDialogOpen: boolean;
   /** 模板新建的光标落位偏移（会话态；MarkdownEditor 挂载 effect 一次性消费后清 null——设计 1.6.3） */
   pendingEditorCursor: number | null;
+  // ---- 高级过滤（0.10.0 批次 3 C28）----
+  /** 高级过滤状态（会话态不落盘——P2 组合记忆亦不做；初值 EMPTY_ADV_FILTER） */
+  advFilter: AdvancedFilterState;
+  /** 高级过滤面板是否打开（内联下挂非模态浮层；入 overlayOpen 口径与 Esc 层序——templateDialog 之后插入） */
+  advancedFilterOpen: boolean;
   // ---- 焦点模式（0.9.0 批次 2 C20）----
   /** 焦点/沉浸模式（会话态不落盘，OQ4 裁定；隐藏侧栏+列表两栏、保留顶栏/状态栏；不进 overlayOpen 口径） */
   focusMode: boolean;
@@ -174,6 +187,8 @@ const initialState: AppState = {
   historyOpen: false,
   templateDialogOpen: false,
   pendingEditorCursor: null,
+  advFilter: EMPTY_ADV_FILTER,
+  advancedFilterOpen: false,
   focusMode: false,
   pinnedIds: [],
   recentIds: []
@@ -705,4 +720,40 @@ export async function emptyTrashWithConfirm(): Promise<void> {
   // 空闲时顺带清空选择集（回收站条目已不存在）；执行期间不动选择（锁定）
   if (store.getSnapshot().bulkProgress === null) patch.bulkSelectedIds = [];
   store.set(patch);
+}
+// ---- 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）----
+
+/** 高级过滤状态浅合并补丁（变更即纯内存即时重算，无防抖——watcher 刷新经 notes 新引用自动复滤） */
+export function setAdvFilter(patch: Partial<AdvancedFilterState>): void {
+  store.set({ advFilter: { ...store.getSnapshot().advFilter, ...patch } });
+}
+
+/**
+ * chip 单独移除（状态机解析 activeFilterChips 的 key）：
+ * type:<类型> / tag:<标签> 从多选集移除；time 清预设（自定义日期保留——重选 custom 即恢复）；
+ * media 回 'all'。未知 key 静默 no-op。
+ */
+export function removeFilterChip(key: string): void {
+  const f = store.getSnapshot().advFilter;
+  if (key.startsWith(CHIP_TYPE_PREFIX)) {
+    const type = key.slice(CHIP_TYPE_PREFIX.length) as NoteType;
+    setAdvFilter({ types: f.types.filter((t) => t !== type) });
+  } else if (key.startsWith(CHIP_TAG_PREFIX)) {
+    const tag = key.slice(CHIP_TAG_PREFIX.length);
+    setAdvFilter({ tags: f.tags.filter((t) => t !== tag) });
+  } else if (key === CHIP_TIME_KEY) {
+    setAdvFilter({ timePreset: null });
+  } else if (key === CHIP_MEDIA_KEY) {
+    setAdvFilter({ media: 'all' });
+  }
+}
+
+/** 清除全部过滤条件（chip 行「清除全部」；重置为 EMPTY_ADV_FILTER） */
+export function clearAdvFilter(): void {
+  store.set({ advFilter: EMPTY_ADV_FILTER });
+}
+
+/** 切换高级过滤面板（「过滤 ▾」按钮与命令面板 adv.filter.toggle 共用；Esc 层序见 shortcut-table） */
+export function toggleAdvancedFilterPanel(): void {
+  store.set({ advancedFilterOpen: !store.getSnapshot().advancedFilterOpen });
 }

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HOVER_DELAY_MS, PREVIEW_EMPTY_TEXT, PREVIEW_MAX_CHARS, extractPreviewText } from '../preview-text';
+import { HOVER_DELAY_MS, PREVIEW_EMPTY_TEXT, PREVIEW_MAX_CHARS, detectMediaReferences, extractPreviewText } from '../preview-text';
 
 describe('常量单一来源（共享约定 §8）', () => {
   it('HOVER_DELAY_MS=400 / PREVIEW_MAX_CHARS=200 / PREVIEW_EMPTY_TEXT 文案', () => {
@@ -157,5 +157,40 @@ describe('extractPreviewText · 零侵入断言（笔记 .md 字节不变）', (
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+// ---- 批次 3 T05 增量（0.10.0 C28）：detectMediaReferences 媒体引用检测 ----
+
+describe('detectMediaReferences 媒体引用检测（0.10.0 批次 3 C28，设计 1.8.1）', () => {
+  it('图片语法命中（复用剥离管线②同一正则——口径单一来源）', () => {
+    expect(detectMediaReferences('![alt](media/images/x.png)')).toBe(true);
+    expect(detectMediaReferences('![alt](x.png)')).toBe(true);
+  });
+
+  it('media/ 路径引用命中（含 ./ 前缀形态）', () => {
+    expect(detectMediaReferences('见 media/videos/a.mp4 详情')).toBe(true);
+    expect(detectMediaReferences('引用 ./media/x')).toBe(true);
+  });
+
+  it('音视频扩展名链接目标命中（大小写不敏感）', () => {
+    expect(detectMediaReferences('[视频](media/videos/a.mp4)')).toBe(true);
+    expect(detectMediaReferences('[音频](media/audio/b.mp3)')).toBe(true);
+    expect(detectMediaReferences('[v](x.MOV)')).toBe(true);
+    expect(detectMediaReferences('[v](media/x.webm#t=1)')).toBe(true); // hash 剥离后按扩展名判定
+  });
+
+  it('无媒体 → false', () => {
+    expect(detectMediaReferences('纯文本内容')).toBe(false);
+    expect(detectMediaReferences('[链接](https://example.com)')).toBe(false);
+    expect(detectMediaReferences('')).toBe(false);
+  });
+
+  it('代码围栏内媒体语法不算（stripFences 同口径先行剥离）', () => {
+    expect(detectMediaReferences('```\n![a](media/x.png)\n```')).toBe(false);
+    expect(detectMediaReferences('~~~\nmedia/videos/a.mp4\n~~~')).toBe(false);
+  });
+
+  it('围栏外与围栏内混合：围栏外命中即 true', () => {
+    expect(detectMediaReferences('```\ncode\n```\n![a](b.png)')).toBe(true);
   });
 });
