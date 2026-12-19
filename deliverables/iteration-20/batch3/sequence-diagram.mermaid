@@ -1,0 +1,82 @@
+sequenceDiagram
+    autonumber
+    title 批次 3 主干时序：C01 链接解析与反链零 IPC → C05 自动快照与还原 → C04 模板创建 → C27 批量撤销 → C28 组合过滤
+    participant U as 用户
+    participant S as store（AppState 与动作）
+    participant V as ViewerEditor / LinkPanel / HistoryPanel
+    participant WL as wiki-links（lib/wiki-links.ts）
+    participant NS as NoteService（core，钩子接线）
+    participant HS as HistoryService（core）
+    participant BM as BulkManager / BulkService（主进程）
+    participant K as api/kb（IPC 白名单）
+    participant IL as ItemList / SearchBar / FilterPanel
+    participant AF as advanced-filter（lib/advanced-filter.ts）
+
+    Note over U,AF: 阶段一 · C01 链接解析与反链（T01：零 IPC 零写文件）
+    U->>S: refreshNotes（watcher/增删改 → notes 新引用）
+    S-->>V: 订阅通知
+    V->>WL: buildLinkGraph(notes)（useMemo；单条目缓存——引用未变 O(1) 直返）
+    WL-->>V: LinkGraph（titleToId/歧义集/出链/入链）
+    V->>V: transformWikiLinks(body, graph) 预处理（已解析 [[标题]] → kbnote:// 合成链接）
+    U->>V: 点击内链（a 组件拦截 kbnote:// 或站内 notes/ 目标）
+    V->>S: run(() => selectNote(id))（未解析保留 [[原文]] 字面，不可点击）
+    U->>V: 「🔗 链接」按钮（有链接才显示）→ setViewerPanel('links')（三面板互斥）
+    V-->>U: LinkPanel 入链/出链两节（点击跳转；空态简体中文提示）
+    Note over V,HS: 全程零 kb.* 调用、零文件写入——笔记 .md 字节 hash 与 siyuan-sync.json 不变
+
+    Note over U,AF: 阶段二 · C05 自动快照 → 手动快照 → 还原（T02：四渠道 + 旁路）
+    U->>S: 编辑器保存（note:update）／ MCP 进程 update_note（bin.ts 已装配同一钩子）
+    S->>NS: update(id, patch, baseMtimeMs, options)
+    NS->>NS: 读磁盘当前全文 content（mtime 乐观锁校验）
+    NS->>HS: historyHook.onBeforeOverwrite(id, content, nextBody, options)
+    alt options.history === 'skip'（思源拉取覆盖 / 还原路径）
+        HS-->>NS: 直接返回（拉取侧保持既有 snapshotToTrash 回收站快照）
+    else nextBody === content 的 body（纯打标/元数据变更）
+        HS-->>NS: 跳过（内容历史语义，cap 防噪音）
+    else nextBody === 最新快照 body（重复内容）
+        HS-->>NS: 跳过（去重）
+    else 内容确有变化
+        HS->>HS: atomicWrite(.kbmeta/history/<id>/<ts>__auto.md，完整序列化副本)
+        HS->>HS: cap 20 淘汰最旧（文件名序）
+        HS-->>NS: 完成（钩子异常 try/catch 仅日志，不断主写路径）
+    end
+    NS->>NS: 正常写路径（原子写 + 索引回调 + watcher 实时刷新）
+    U->>V: 「💾 快照」按钮 / 历史面板按钮
+    V->>K: historyCreate(noteId, 'manual')
+    K->>HS: create（恒写不去重）→ HistoryEntry
+    U->>V: 历史面板选条目 → 「还原到此版本」→ window.confirm（明示影响）
+    V->>K: historyRestore(noteId, file)
+    K->>HS: restore(id, file)
+    HS->>HS: 读快照解析 → 读当前全文 → create(id, 'safety') 安全快照（恒写）
+    HS->>NS: readWithMtime → update(patch, mtime, { history: 'skip' })（ConflictError 中文透传不强覆）
+    NS-->>V: watcher 触发刷新 → selectNote 重载 + 历史列表重拉
+
+    Note over U,AF: 阶段三 · C04 模板新建与光标落位（T03）
+    U->>S: 命令面板 template.new → templateDialogOpen: true
+    S-->>V: TemplateDialog 挂载 → kb.templateList()（内置常量 + 自定义 .kbmeta/templates/ 分组）
+    U->>V: 选定模板
+    V->>S: createNoteFromTemplate：title=模板名 → applyPlaceholders（date/time/title 替换、{{cursor}} 记录偏移并移除）
+    S->>K: noteCreate（复用既有通道，零新写路径）→ refreshNotes → selectNote(id)
+    S->>S: store.set({ editing: true, pendingEditorCursor: offset })
+    S-->>V: MarkdownEditor effect 消费 pendingEditorCursor → focus + setSelectionRange + 清字段（一次性）
+
+    Note over U,AF: 阶段四 · C27 批量打标 → 任务前快照 → 撤销（T04：会话态 + runSerial 复用）
+    U->>S: 勾选发起 bulkTagSelected → startBulkRun
+    S->>S: pendingBulkRequest = { operation:'tag', ids }；lastBulkUndo = null（旧撤销失效）
+    S->>BM: bulk:start（校验通过立即返回 runId+total）
+    BM->>BM: BulkService.tag 逐篇：有变化篇 update 之前 history.create(id, 'bulk')（快照失败该篇 fail）
+    BM-->>S: bulk:progress 终态推送（result.undoSnapshots = 成功篇 {id, file}）
+    S->>S: lastBulkUndo = buildUndoRecord(pendingBulkRequest, result)（成功 id = 请求 − issues）
+    U->>S: 结果栏「撤销」→ window.confirm（条数/冲突策略/安全快照提示）→ bulkUndo
+    S->>BM: bulk:undo { operation, ids, snapshots }
+    BM->>BM: 复用 runSerial：tag 逐 ref history.restore（safety 快照 + mtime 锁）；trash 逐 id notes.restore（同 id 冲突 skip）
+    BM-->>S: bulk:progress 终态（operation:'undo'）→ 结果栏撤销终态清单；lastBulkUndo = null（一次性）
+
+    Note over U,AF: 阶段五 · C28 组合过滤即时生效（T05：渲染层纯函数零后端）
+    U->>IL: 「过滤 ▾」→ advancedFilterOpen: true（入 overlayOpen 与 Esc 层序）
+    U->>IL: FilterPanel 选条件（类型/标签/时间/媒体）
+    IL->>S: setAdvFilter（纯内存）
+    IL->>AF: 搜索模式 filterHitsByAdvanced(searchHits, noteById, advFilter, {filterType, filterTag})；普通模式 filterNotesByAdvanced(notes, …)
+    AF-->>IL: AND 叠加结果（媒体检测 detectMediaReferences；时间边界本地时区）
+    IL-->>U: 结果即时重渲染（watcher 刷新 notes 新引用自动复滤）；chip 行 × 单独移除 / 清除全部
+    Note over IL,AF: 既有全文检索/侧栏过滤/命令面板过滤动作全部保留不替代；computeVisibleIds 零改动

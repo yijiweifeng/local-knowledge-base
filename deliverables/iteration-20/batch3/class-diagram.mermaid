@@ -1,0 +1,229 @@
+classDiagram
+    direction LR
+
+    %% ========== C01 双向链接与反链面板（T01） ==========
+    class WikiLinksModule {
+        <<模块 lib/wiki-links.ts>>
+        +extractBodyLinks(body: string) RawBodyLink[]
+        +buildLinkGraph(notes: Note[]) LinkGraph
+        +transformWikiLinks(body: string, graph: LinkGraph) string
+        +resolveNoteHref(href: string, graph: LinkGraph) string
+    }
+    class RawBodyLink {
+        +string kind
+        +string target
+        +string anchorText
+        +number orderIndex
+        +number lineIndex
+    }
+    class ParsedLink {
+        +string targetId
+        +string anchorText
+        +string kind
+        +number orderIndex
+        +string excerpt
+    }
+    class InLinkRef {
+        +string sourceId
+        +string sourceTitle
+        +NoteType sourceType
+        +string updatedAt
+        +string excerpt
+    }
+    class LinkGraph {
+        +Map titleToId
+        +Set ambiguousTitles
+        +Set noteIds
+        +Map outBySource
+        +Map inByTarget
+    }
+    class LinkPanel {
+        <<组件>>
+        +InLinkRef[] inLinks
+        +ParsedLink[] outLinks
+        +jumpTo(id: string) void
+    }
+    WikiLinksModule ..> RawBodyLink : 提取产出
+    WikiLinksModule ..> LinkGraph : 引用图（单条目缓存，notes 引用为键）
+    LinkGraph o-- ParsedLink : 出链
+    LinkGraph o-- InLinkRef : 入链
+    LinkPanel ..> LinkGraph : 消费当前笔记两节
+    LinkPanel ..> ParsedLink : 条目渲染
+
+    %% ========== C05 版本历史（T02） ==========
+    class HistorySource {
+        <<type>>
+        auto
+        manual
+        bulk
+        safety
+    }
+    class HistoryEntry {
+        +string file
+        +string ts
+        +HistorySource source
+        +number bytes
+    }
+    class NoteHistoryHook {
+        <<interface core/note-service.ts>>
+        +onBeforeOverwrite(id, previousContent, nextBody, options) Promise
+    }
+    class HistoryService {
+        -string historyDir
+        -NoteService notes
+        -SafeFs fs
+        -Promise queue
+        +list(noteId: string) Promise
+        +read(noteId: string, file: string) Promise
+        +create(noteId: string, source: HistorySource) Promise
+        +restore(noteId: string, file: string) Promise
+        +onBeforeOverwrite(id, prev, next, opts) Promise
+        +stats() Promise
+    }
+    class HistoryPanel {
+        <<组件>>
+        +HistoryEntry[] entries
+        +string selectedFile
+        +preview() void
+        +restoreConfirmed() void
+    }
+    HistoryService ..|> NoteHistoryHook : 实现（NoteService.setHistoryHook 晚注入）
+    HistoryService o-- HistoryEntry : list/create 产出
+    HistoryEntry ..> HistorySource : 来源标记（文件名 ts__source.md 编码）
+    HistoryPanel ..> HistoryEntry : 列表/预览/还原
+
+    %% ========== C04 笔记模板（T03） ==========
+    class TemplatesModule {
+        <<模块 lib/templates.ts>>
+        +TemplateDef[] BUILTIN_TEMPLATES
+        +applyPlaceholders(body, ctx) TemplateDraft
+    }
+    class TemplateDef {
+        +string name
+        +string body
+    }
+    class TemplateDraft {
+        +string body
+        +number cursorOffset
+    }
+    class TemplateNameModule {
+        <<模块 shared/template-name.ts>>
+        +sanitizeTemplateFileName(raw: string) string
+        +number TEMPLATE_NAME_MAX
+    }
+    class TemplateEntry {
+        +string name
+        +number bytes
+        +string body
+    }
+    class TemplateService {
+        -string templatesDir
+        -SafeFs fs
+        +list() Promise
+        +create(name, content, overwrite) Promise
+    }
+    class TemplateDialog {
+        <<组件>>
+        +TemplateEntry[] custom
+        +string query
+        +select(t) void
+    }
+    TemplatesModule ..> TemplateDef : 内置集常量
+    TemplatesModule ..> TemplateDraft : 占位符替换产出
+    TemplateService ..> TemplateEntry : 扫描/写入产出
+    TemplateService ..> TemplateNameModule : 写入名清洗（同一来源）
+    TemplateDialog ..> TemplatesModule : 内置分组
+    TemplateDialog ..> TemplateService : 自定义分组（经 kb.templateList）
+
+    %% ========== C27 批量撤销（T04） ==========
+    class BulkUndoRecord {
+        +string operation
+        +string[] ids
+        +SnapshotRef[] snapshots
+    }
+    class SnapshotRef {
+        +string id
+        +string file
+    }
+    class BulkUndoModule {
+        <<模块 lib/bulk-undo.ts>>
+        +buildUndoRecord(request, result) BulkUndoRecord
+        +undoConfirmText(record) string
+        +undoHintText(result) string
+    }
+    class BulkServiceDelta {
+        <<core/bulk/bulk-service.ts 增量>>
+        +constructor(vault, notes, history) void
+        +tag(ids, tags, mode, ctx) Promise
+    }
+    class BulkManagerDelta {
+        <<main/bulk-manager.ts 增量>>
+        +undo(payload) Promise
+    }
+    BulkUndoModule ..> BulkUndoRecord : 构建（成功 id = 请求 − issues）
+    BulkUndoRecord o-- SnapshotRef : tag 类快照引用
+    BulkServiceDelta ..> HistoryService : 注入（tag 步骤 update 前 bulk 快照）
+    BulkManagerDelta ..> BulkServiceDelta : makeServices 传入 history
+    BulkManagerDelta ..> HistoryService : tag 撤销逐 ref restore
+
+    %% ========== C28 组合过滤（T05） ==========
+    class AdvancedFilterState {
+        +NoteType[] types
+        +string[] tags
+        +TimePreset timePreset
+        +string customFrom
+        +string customTo
+        +MediaMode media
+    }
+    class AdvancedFilterModule {
+        <<模块 lib/advanced-filter.ts>>
+        +matchesAdvancedFilter(note, f, now) boolean
+        +filterHitsByAdvanced(hits, noteById, f, sidebar, now) SearchHit[]
+        +filterNotesByAdvanced(notes, f, sidebar, now) Note[]
+        +timeRangeBounds(f, now) number[]
+        +activeFilterChips(f) FilterChip[]
+        +isFilterEmpty(f) boolean
+    }
+    class FilterChip {
+        +string key
+        +string label
+    }
+    class PreviewTextModuleDelta {
+        <<lib/preview-text.ts 增量>>
+        +detectMediaReferences(body: string) boolean
+    }
+    class FilterPanel {
+        <<组件>>
+        +AdvancedFilterState filter
+        +setDimension(patch) void
+    }
+    AdvancedFilterModule ..> AdvancedFilterState : 入参
+    AdvancedFilterModule ..> FilterChip : chip 行描述
+    AdvancedFilterModule ..> PreviewTextModuleDelta : 媒体检测口径复用
+    FilterPanel ..> AdvancedFilterModule : chip/边界
+    FilterPanel ..> AdvancedFilterState : setAdvFilter
+
+    %% ========== store 增量切片（跨特性） ==========
+    class AppStateSlice {
+        <<store.ts AppState 增量字段>>
+        +boolean linkPanelOpen
+        +boolean historyOpen
+        +boolean templateDialogOpen
+        +number pendingEditorCursor
+        +BulkUndoRecord lastBulkUndo
+        +object pendingBulkRequest
+        +AdvancedFilterState advFilter
+        +boolean advancedFilterOpen
+        +setViewerPanel(panel) void
+    }
+    AppStateSlice ..> BulkUndoRecord : lastBulkUndo（会话态不落盘）
+    AppStateSlice ..> AdvancedFilterState : advFilter（会话态）
+
+    %% ========== NoteService 契约增量 ==========
+    class NoteServiceDelta {
+        <<core/note-service.ts 增量>>
+        +setHistoryHook(hook) void
+        +update(id, patch, baseMtimeMs, options) Promise
+    }
+    NoteServiceDelta o-- NoteHistoryHook : 晚注入（IndexWriter 同款模式）
+    NoteServiceDelta ..> HistoryService : 主进程与 MCP bin 装配；WriteOptions.history=skip 旁路
