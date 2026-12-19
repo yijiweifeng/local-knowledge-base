@@ -8,8 +8,11 @@
  * 批次 2 T01 增量：outline.toggle（切换大纲面板）、outline.collapseAll（折叠/展开全部章节）。
  * 批次 2 T03 增量：view.focus（切换焦点模式）。
  * 批次 3 T01 增量：links.toggle（切换链接面板）；outline.toggle 改接 setViewerPanel（三面板互斥）。
+ * 批次 3 T03 增量：template.new（从模板新建）、template.save（保存为模板，同名覆盖确认流）。
  */
 import type { NoteType } from '../../shared/types';
+import { sanitizeTemplateFileName } from '../../shared/template-name';
+import { KbError, kb } from '../api/kb';
 import { createBlankNote, deleteSelected, openSyncPanel, run, setViewerPanel, startEditing, store, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { gateSiyuan } from './siyuan-gate';
@@ -240,6 +243,45 @@ export function buildCommandActions(): CommandAction[] {
       },
       run: () => {
         setViewerPanel(store.getSnapshot().linkPanelOpen ? null : 'links');
+      }
+    },
+    {
+      id: 'template.new',
+      label: '从模板新建',
+      keywords: ['模板', 'template', '新建', '从模板'],
+      group: '动作',
+      run: () => {
+        // 模态对话框（TemplateDialog 纳入 overlayOpen 口径与 Esc 层序——tagDialog 之后插入，设计 1.6.3）
+        store.set({ templateDialogOpen: true });
+      }
+    },
+    {
+      id: 'template.save',
+      label: '保存为模板',
+      keywords: ['模板', '保存', 'template', 'save'],
+      group: '动作',
+      when: () => store.getSnapshot().selected !== null,
+      run: () => {
+        void run(async () => {
+          const current = store.getSnapshot();
+          if (current.selected === null) return;
+          const title = current.selected.meta.title;
+          const body = current.selected.body;
+          // 清洗标题（失败抛 TemplateNameError → run 落状态栏；主进程侧同源二次清洗防御）
+          const cleanName = sanitizeTemplateFileName(title);
+          try {
+            await kb.templateCreate(cleanName, body);
+          } catch (err) {
+            // 同名覆盖确认（唯一潜在破坏点有确认框兜底，设计 1.6.3）：CONFLICT → confirm → overwrite:true 重试
+            if (err instanceof KbError && err.code === 'CONFLICT') {
+              if (!window.confirm(`将覆盖同名模板：「${cleanName}」，是否继续？`)) return;
+              await kb.templateCreate(cleanName, body, true);
+            } else {
+              throw err;
+            }
+          }
+          store.set({ statusMessage: { kind: 'info', text: '已保存为模板' } });
+        });
       }
     },
     {

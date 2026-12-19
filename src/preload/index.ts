@@ -65,6 +65,9 @@ const kbApi: KbApi = {
   historyRead: (payload) => invoke(IPC.HistoryRead, payload),
   historyCreate: (payload) => invoke(IPC.HistoryCreate, payload),
   historyRestore: (payload) => invoke(IPC.HistoryRestore, payload),
+  // ---- 笔记模板（0.10.0 批次 3 C04）----
+  templateList: () => invoke(IPC.TemplateList),
+  templateCreate: (payload) => invoke(IPC.TemplateCreate, payload),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
   onKbChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {

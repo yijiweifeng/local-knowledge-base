@@ -17,6 +17,7 @@ import { SiyuanSyncStore } from '../siyuan/siyuan-sync-store';
 import { BulkService } from '../bulk/bulk-service';
 import { ExportService } from '../bulk/export-service';
 import { PrefsService } from '../prefs-service';
+import { TemplateService } from '../template-service';
 
 export interface TestEnv {
   /** 知识库根目录（绝对路径） */
@@ -40,6 +41,8 @@ export interface TestEnv {
   prefs: PrefsService;
   /** 版本历史快照（.kbmeta/history/；0.10.0 C05 增量装配，钩子已晚注入 notes） */
   history: HistoryService;
+  /** 笔记模板（.kbmeta/templates/；0.10.0 C04 增量装配） */
+  templates: TemplateService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -65,6 +68,8 @@ export async function createTestEnv(): Promise<TestEnv> {
   // 批量操作服务装配（0.7.0；与 main/ipc-handlers 的 BulkManager 装配同源：vault/notes/safeFs 注入）
   const bulk = new BulkService(vault, notes);
   const exporter = new ExportService(vault, notes, safeFs);
+  // 笔记模板装配（0.10.0 C04；与 main/ipc-handlers 的 createCoreServices 装配同源）
+  const templates = new TemplateService(root);
   // 置顶与最近存储装配（0.8.0 C25；与 main/ipc-handlers 的 createCoreServices 装配同源）
   const prefs = new PrefsService(root);
   await prefs.load();
@@ -83,6 +88,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     exporter,
     prefs,
     history,
+    templates,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

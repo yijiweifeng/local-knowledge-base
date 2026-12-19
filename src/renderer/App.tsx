@@ -35,6 +35,7 @@ import { SiyuanSyncPanel } from './components/SiyuanSyncPanel';
 import { ShortcutHelpDialog } from './components/ShortcutHelpDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { QuickSwitcher } from './components/QuickSwitcher';
+import { TemplateDialog } from './components/TemplateDialog';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -125,6 +126,7 @@ export default function App(): JSX.Element {
   const shortcutHelpOpen = useApp((s) => s.shortcutHelpOpen);
   const commandPaletteOpen = useApp((s) => s.commandPaletteOpen);
   const quickSwitcherOpen = useApp((s) => s.quickSwitcherOpen);
+  const templateDialogOpen = useApp((s) => s.templateDialogOpen);
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -175,7 +177,8 @@ export default function App(): JSX.Element {
           s.linkCollectorOpen ||
           s.videoSaverOpen ||
           s.exportDialogOpen ||
-          s.tagDialogMode !== null,
+          s.tagDialogMode !== null ||
+          s.templateDialogOpen,
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -296,6 +299,7 @@ export default function App(): JSX.Element {
       {shortcutHelpOpen && <ShortcutHelpDialog />}
       {commandPaletteOpen && <CommandPalette />}
       {quickSwitcherOpen && <QuickSwitcher />}
+      {templateDialogOpen && <TemplateDialog />}
     </div>
   );
 }

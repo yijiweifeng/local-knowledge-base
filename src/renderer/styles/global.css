@@ -2295,3 +2295,49 @@ audio {
   padding: 0 var(--space-xl) var(--space-sm);
   font-size: var(--font-size-caption);
 }
+
+/* ---- 笔记模板（0.10.0 批次 3 C04；复用 modal 家族与 token，禁新增字面量） ---- */
+
+/* 过滤输入框：复用 search-input 形态，下间距入分区 */
+.template-filter-input {
+  width: 100%;
+  margin-bottom: var(--space-lg);
+}
+
+/* 模板列表：内置/自定义两组共用；视口相对高度（结构值豁免档，86vh/70vh 先例同款） */
+.template-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* 条目 = 名称 + 摘要行（内置为常量描述文案，自定义为正文首行） */
+.template-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.template-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-border);
+}
+
+.template-item-name {
+  font-size: var(--font-size-body);
+  color: var(--text);
+}
+
+.template-item-summary {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

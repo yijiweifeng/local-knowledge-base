@@ -179,3 +179,23 @@ describe('本地版本历史频道显式断言（0.10.0 批次 3 C05；上方循
     expect(src, 'core/history-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
   });
 });
+
+describe('笔记模板频道显式断言（0.10.0 批次 3 C04；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('2 个频道线名固定（template:list / template:create）', () => {
+    expect(IPC.TemplateList).toBe('template:list');
+    expect(IPC.TemplateCreate).toBe('template:create');
+  });
+
+  it('2 个 template 频道在 handlers 注册并委托 ctx.services.templates.*', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.TemplateList');
+    expect(handlers).toContain('IPC.TemplateCreate');
+    expect(handlers).toContain('ctx.services.templates.list()');
+    expect(handlers).toContain('ctx.services.templates.create(payload.name, payload.content, payload.overwrite)');
+  });
+
+  it('core/template-service.ts 不依赖 electron（共享知识硬约定，prefs 先例同款）', async () => {
+    const src = await readSrc('core/template-service.ts');
+    expect(src, 'core/template-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+});

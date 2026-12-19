@@ -30,6 +30,7 @@ import {
   type SiyuanGetAssociationsPayload,
   type SiyuanStartPayload,
   type SaveVideoCopyPayload,
+  type TemplateCreatePayload,
   type VideoDownloadCopyPayload
 } from '../shared/ipc';
 import { CoreError, SafeFs } from '../core/safe-fs';
@@ -37,6 +38,7 @@ import { siyuanTestedFp } from '../core/siyuan/siyuan-client';
 import { VaultService } from '../core/vault';
 import { NoteService } from '../core/note-service';
 import { HistoryService } from '../core/history-service';
+import { TemplateService } from '../core/template-service';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
@@ -64,6 +66,8 @@ export interface CoreServiceBundle {
   prefs: PrefsService;
   /** 版本历史快照（0.10.0 批次 3 C05；.kbmeta/history/，随 kbRoot 切换自动跟随） */
   history: HistoryService;
+  /** 笔记模板（0.10.0 批次 3 C04；.kbmeta/templates/，随 kbRoot 切换自动跟随） */
+  templates: TemplateService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -113,10 +117,12 @@ export async function createCoreServices(
   const linkService = new LinkService(notes, fetcher);
   const media = new MediaService(vault, safeFs);
   const storage = new StorageService(vault, history);
+  // 笔记模板（0.10.0 批次 3 C04）：.kbmeta/templates/ 扫描与写入（rebuildVault 随 kbRoot 自动跟随）
+  const templates = new TemplateService(kbRoot);
   // 置顶与最近存储（0.8.0 C25）：rebuildVault 经本函数随 kbRoot 重建自动跟随（与 vault/notes 同 lifecycle）
   const prefs = new PrefsService(kbRoot);
   await prefs.load();
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history };
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -556,5 +562,19 @@ export function registerIpcHandlers(ctx: AppContext): void {
   ipcMain.handle(
     IPC.HistoryRestore,
     handle(async (_e, payload: HistoryRestorePayload) => ctx.services.history.restore(payload.noteId, payload.file))
+  );
+
+  // ---- 笔记模板（0.10.0 批次 3 C04）----
+  // 同名冲突 → TemplateService 抛 ConflictError → 信封 CONFLICT（渲染层确认后 overwrite:true 重试）；
+  // 空名/清洗失败 → ValidationError → 信封 VALIDATION
+  ipcMain.handle(
+    IPC.TemplateList,
+    handle(async () => ctx.services.templates.list())
+  );
+  ipcMain.handle(
+    IPC.TemplateCreate,
+    handle(async (_e, payload: TemplateCreatePayload) =>
+      ctx.services.templates.create(payload.name, payload.content, payload.overwrite)
+    )
   );
 }

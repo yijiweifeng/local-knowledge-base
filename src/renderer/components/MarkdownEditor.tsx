@@ -126,6 +126,21 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
     void doSave();
   }, [editorSaveTick, doSave]);
 
+  // 模板新建光标落位（0.10.0 批次 3 C04，设计 1.6.3）：pendingEditorCursor 非 null（且编辑态已置）→
+  // textarea focus + setSelectionRange 落位（滚动到视口）→ 一次性消费清字段；
+  // 普通「新建」/「编辑」路径字段恒 null，零影响。
+  const pendingEditorCursor = useApp((s) => s.pendingEditorCursor);
+  useEffect(() => {
+    if (pendingEditorCursor === null) return;
+    const el = bodyRef.current;
+    if (el === null) return; // 挂载未完成：字段保留，下次渲染再消费
+    el.focus();
+    // 偏移夹取进正文长度（模板清洗后光标标记已移除，理论不越界；防御式兜底）
+    const offset = Math.min(Math.max(pendingEditorCursor, 0), el.value.length);
+    el.setSelectionRange(offset, offset);
+    store.set({ pendingEditorCursor: null });
+  }, [pendingEditorCursor]);
+
   return (
     <div
       className="editor"

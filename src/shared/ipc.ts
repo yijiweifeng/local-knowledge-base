@@ -141,7 +141,12 @@ export const IPC = {
   /** 手动快照（载荷 HistoryCreatePayload；恒写不去重；返回 HistoryEntry） */
   HistoryCreate: 'history:create',
   /** 还原到指定版本（载荷 HistoryRestorePayload；安全快照 + 正常保存链；返回 Note；冲突 CONFLICT 中文透传） */
-  HistoryRestore: 'history:restore'
+  HistoryRestore: 'history:restore',
+  // ---- 笔记模板（0.10.0 批次 3 C04）----
+  /** 自定义模板列表（无参；返回 TemplateEntry[]——list 携带 body，UNCLEAR-4） */
+  TemplateList: 'template:list',
+  /** 创建模板（载荷 TemplateCreatePayload；同名未确认覆盖 → CONFLICT 信封中文） */
+  TemplateCreate: 'template:create'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -340,6 +345,26 @@ export interface HistoryCreatePayload {
 /** history:restore 载荷（同 HistoryReadPayload 结构；独立类型名保持频道语义清晰） */
 export type HistoryRestorePayload = HistoryReadPayload;
 
+// ---- 笔记模板频道载荷（0.10.0 批次 3 C04）----
+
+/** 模板条目（template:list / template:create 响应；list 携带 body——UNCLEAR-4 避免第三频道） */
+export interface TemplateEntry {
+  /** 模板名（清洗后，不含 .md 扩展名） */
+  name: string;
+  /** 正文字节数 */
+  bytes: number;
+  /** 模板正文（含 {{date}}/{{time}}/{{title}}/{{cursor}} 占位符原文） */
+  body: string;
+}
+
+/** template:create 载荷（name 由主进程清洗；同名且 overwrite !== true → CONFLICT 信封） */
+export interface TemplateCreatePayload {
+  name: string;
+  content: string;
+  /** 同名覆盖确认（渲染层 window.confirm 后以 true 重试——唯一潜在破坏点有确认兜底） */
+  overwrite?: boolean;
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -447,6 +472,11 @@ export interface KbApi {
   historyCreate(payload: HistoryCreatePayload): Promise<IpcResult<HistoryEntry>>;
   /** 还原到指定版本（还原前自动安全快照；mtime 冲突 CONFLICT 中文透传不强覆；返回更新后的笔记） */
   historyRestore(payload: HistoryRestorePayload): Promise<IpcResult<Note>>;
+  // ---- 笔记模板（0.10.0 批次 3 C04）----
+  /** 自定义模板列表（.kbmeta/templates/*.md；目录缺失 → 空列表） */
+  templateList(): Promise<IpcResult<TemplateEntry[]>>;
+  /** 创建模板（同名且未确认覆盖返回 CONFLICT 信封中文；返回落盘条目） */
+  templateCreate(payload: TemplateCreatePayload): Promise<IpcResult<TemplateEntry>>;
 }
 
 declare global {

@@ -16,6 +16,8 @@ import type {
   SiyuanConfirmPayload,
   SiyuanGetAssociationsPayload,
   SiyuanStartPayload,
+  TemplateCreatePayload,
+  TemplateEntry,
   VideoDownloadCopyPayload
 } from '../../shared/ipc';
 import type {
@@ -314,6 +316,18 @@ export const kb = {
   /** 还原到指定版本（还原前自动安全快照；mtime 冲突抛 KbError(CONFLICT) 由 UI 确认流处理） */
   historyRestore(noteId: string, file: string): Promise<Note> {
     return unwrap<Note>(api().historyRestore({ noteId, file }));
+  },
+
+  // ---- 笔记模板（0.10.0 批次 3 C04）----
+  /** 自定义模板列表（.kbmeta/templates/*.md；目录缺失 → 空列表；list 携带 body——UNCLEAR-4） */
+  templateList(): Promise<TemplateEntry[]> {
+    return unwrap<TemplateEntry[]>(api().templateList());
+  },
+  /** 创建模板（同名且未确认覆盖抛 KbError(CONFLICT)——UI 确认后以 overwrite:true 重试） */
+  templateCreate(name: string, content: string, overwrite?: boolean): Promise<TemplateEntry> {
+    const payload: TemplateCreatePayload = { name, content };
+    if (overwrite !== undefined) payload.overwrite = overwrite;
+    return unwrap<TemplateEntry>(api().templateCreate(payload));
   }
 };
 

@@ -19,6 +19,7 @@ import type {
 import type { BulkStartPayload } from '../../shared/ipc';
 import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
 import { KbError, kb } from '../api/kb';
+import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -104,6 +105,11 @@ export interface AppState {
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 历史面板是否打开（会话态不落盘；三面板互斥经 setViewerPanel 收敛；T02 扩展） */
   historyOpen: boolean;
+  // ---- 笔记模板（0.10.0 批次 3 C04）----
+  /** 模板选择对话框是否打开（入 overlayOpen 口径与 Esc 层序——tagDialog 之后插入，设计 1.6.3） */
+  templateDialogOpen: boolean;
+  /** 模板新建的光标落位偏移（会话态；MarkdownEditor 挂载 effect 一次性消费后清 null——设计 1.6.3） */
+  pendingEditorCursor: number | null;
   // ---- 焦点模式（0.9.0 批次 2 C20）----
   /** 焦点/沉浸模式（会话态不落盘，OQ4 裁定；隐藏侧栏+列表两栏、保留顶栏/状态栏；不进 overlayOpen 口径） */
   focusMode: boolean;
@@ -155,6 +161,8 @@ const initialState: AppState = {
   outlineCollapsed: [],
   linkPanelOpen: false,
   historyOpen: false,
+  templateDialogOpen: false,
+  pendingEditorCursor: null,
   focusMode: false,
   pinnedIds: [],
   recentIds: []
@@ -354,6 +362,38 @@ export async function createBlankNote(): Promise<Note> {
   await selectNote(note.meta.id);
   store.set({ editing: true });
   return note;
+}
+
+/**
+ * 从模板新建笔记（0.10.0 批次 3 C04，设计 1.6.3）：标题 = 模板名 →
+ * 占位符替换（{{date}}/{{time}}/{{title}}/{{cursor}}，本地时区 date/time）→
+ * 复用既有 note:create（零新写路径）→ refreshNotes → selectNote →
+ * 进入编辑态 + 光标落位（pendingEditorCursor 一次性消费，MarkdownEditor effect）→ 关对话框。
+ * 无 {{cursor}} 标记时偏移 0（正文起始）。
+ */
+export async function createNoteFromTemplate(template: { name: string; body: string }): Promise<void> {
+  const now = new Date();
+  const draft = applyPlaceholders(template.body, {
+    date: localDateStamp(now),
+    time: localTimeLabel(now),
+    title: template.name
+  });
+  const note = await kb.createNote({
+    meta: {
+      id: '',
+      type: 'note',
+      title: template.name,
+      tags: [],
+      createdAt: '',
+      updatedAt: ''
+    },
+    body: draft.body,
+    relativePath: '',
+    absolutePath: undefined
+  });
+  await refreshNotes();
+  await selectNote(note.meta.id);
+  store.set({ editing: true, pendingEditorCursor: draft.cursorOffset, templateDialogOpen: false });
 }
 
 /** 删除当前选中笔记（软删除：移入 .trash/ 回收站，可一键还原） */

@@ -430,4 +430,36 @@ describe('命令表（shortcut-table.ts）', () => {
     expect(store.getSnapshot().focusMode).toBe(false);
     store.set({ editing: false, focusMode: false });
   });
+
+  // ---- 批次 3 T03 增量：C04 模板对话框层（设计 §8 固定序表同步：
+  // 浮层（… tagDialog → templateDialog）→ 焦点模式 → 编辑态 → 搜索态）----
+
+  it('T03 增量（批次 3）：templateDialog 入 Esc 层序——tagDialog 之后、焦点模式之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // 命令面板在模板对话框之上：先关面板（关闭即止，templateDialog 不动）
+    store.set({ commandPaletteOpen: true, templateDialogOpen: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().commandPaletteOpen).toBe(false);
+    expect(store.getSnapshot().templateDialogOpen).toBe(true);
+    // tagDialog 在 templateDialog 之前：两者同开先关 tagDialog
+    store.set({ tagDialogMode: 'add', templateDialogOpen: true });
+    close.run();
+    expect(store.getSnapshot().tagDialogMode).toBeNull();
+    expect(store.getSnapshot().templateDialogOpen).toBe(true);
+    // 无上层浮层：templateDialog 先于焦点模式关闭
+    store.set({ tagDialogMode: null, templateDialogOpen: true, focusMode: true });
+    close.run();
+    expect(store.getSnapshot().templateDialogOpen).toBe(false);
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('T03 增量（批次 3）：App.tsx overlayOpen 布尔名单含 templateDialogOpen（源码级静态断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).toContain('s.templateDialogOpen');
+  });
 });

@@ -132,3 +132,7 @@ export const RECENT_MAX = 20;
 export const HISTORY_DIR = 'history';
 /** 单篇快照容量上限：写后按文件名序淘汰最旧（删除失败静默不阻断） */
 export const HISTORY_KEEP_MAX = 20;
+
+// ---- 笔记模板（0.10.0 批次 3 C04）----
+/** 自定义模板目录名（位于 .kbmeta/ 下，随知识库走；写权限归 TemplateService 独占，*.md） */
+export const TEMPLATES_DIR = 'templates';
