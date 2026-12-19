@@ -26,6 +26,7 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { OutlinePanel } from './OutlinePanel';
 import { LinkPanel } from './LinkPanel';
 import { HistoryPanel } from './HistoryPanel';
+import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 import type { SyncAssociation } from '../../shared/types';
 
@@ -167,9 +168,11 @@ export function ViewerEditor(): JSX.Element {
     );
   }
   if (!selected) {
+    // ⑦ 阅读区未选择空态（0.11.0 批次 4 C16，设计 1.7.2）：EmptyState 统一形态；
+    // 「正在初始化…」（!ready 分支）保持轻文本原样——loading ≠ empty 语义区分（设计 1.7.3）
     return (
       <main className="viewer">
-        <div className="viewer-empty">从左侧选择一条笔记，或点击「新建笔记」</div>
+        <EmptyState className="viewer-empty" icon="📖" title="选择一条笔记" description="从左侧列表选择，或新建笔记" />
       </main>
     );
   }

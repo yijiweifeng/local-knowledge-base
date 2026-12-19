@@ -7,6 +7,7 @@
 import { useMemo } from 'react';
 import { run, selectNote, store, useApp } from '../state/store';
 import { SIDEBAR_RECENT_SECTION_ID } from '../lib/commands';
+import { EmptyState } from './EmptyState';
 import type { Note, NoteType } from '../../shared/types';
 
 /** 类型过滤按钮定义 */
@@ -83,7 +84,8 @@ export function Sidebar(): JSX.Element {
               {tag}
             </button>
           ))}
-          {tags.length === 0 && <div className="sidebar-empty">暂无标签</div>}
+          {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮 */}
+          {tags.length === 0 && <EmptyState className="sidebar-empty" icon="🏷" title="暂无标签" />}
         </div>
       </div>
 

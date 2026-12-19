@@ -13,6 +13,7 @@ import { kb } from '../api/kb';
 import { createNoteFromTemplate, run, store } from '../state/store';
 import { BUILTIN_TEMPLATES } from '../lib/templates';
 import { fuzzyRank } from '../lib/fuzzy';
+import { EmptyState } from './EmptyState';
 
 /** 内置模板摘要描述（常量文案；TemplateDef 接口保持 { name, body } 设计原样，描述独立登记） */
 const BUILTIN_DESCRIPTIONS: Record<string, string> = {
@@ -101,9 +102,13 @@ export function TemplateDialog(): JSX.Element {
           <label className="form-label">我的模板（.kbmeta/templates/）</label>
           {loadFailed && <div className="form-hint form-hint-error">自定义模板加载失败，请关闭后重试</div>}
           {!loadFailed && customMatches.length === 0 && (
-            <div className="bulk-progress-text">
-              {query.trim().length > 0 ? '无匹配模板' : '暂无自定义模板；「保存为模板」动作可将当前笔记存入该目录'}
-            </div>
+            query.trim().length > 0
+              ? <div className="bulk-progress-text">无匹配模板</div>
+              : (
+                /* ⑥ 自定义模板空态（0.11.0 批次 4 C16，设计 1.7.2 文案定稿）；
+                   过滤无匹配为搜索态非库空态——保持既有轻文本（设计 1.7.3 语义区分口径） */
+                <EmptyState icon="📋" title="暂无自定义模板" description="「保存为模板」动作可将当前笔记存入 .kbmeta/templates/" />
+              )
           )}
           <div className="template-list">
             {customMatches.map(({ item }) => (

@@ -827,6 +827,57 @@ audio {
   background: linear-gradient(160deg, var(--bg-alt), var(--accent-softer));
 }
 
+/* ==================== 空态统一分区（0.11.0 批次 4 C16，设计 1.7.1） ====================
+   EmptyState 组件形态：字符图标渐变容器（viewer-empty::before 52px 渐变方角先例收编，
+   token 渐变 --bg-alt/--accent-softer 族）+ 主/副文案 + 行动按钮插槽（.btn 家族复用）。
+   全部颜色/圆角/字号走既有 token，零新增字面量——暗色 [data-theme="dark"] 覆盖分区自动适配；
+   布局槽位由接入方 className 挂接原空态类（list-empty/viewer-empty/history-empty/
+   palette-empty/sidebar-empty/filter-empty），本分区不定义槽位 padding/margin（槽位不变纯形态升级）。 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  text-align: center;
+}
+
+.empty-state-icon {
+  width: 52px; /* 先例收编：viewer-empty::before 同值一次性结构值（与 48/64px 豁免同族） */
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(160deg, var(--bg-alt), var(--accent-softer));
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+}
+
+.empty-state-title {
+  font-size: var(--font-size-body-lg);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.empty-state-desc {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+.empty-state-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+/* ⑦ 双装饰互斥（设计 1.7.2）：EmptyState 挂 viewer-empty 槽位时 ::before 渐方块退场，
+   装饰职责由 .empty-state-icon 渐变容器承接（二选一不叠加）；加载态「正在初始化…」
+   无 EmptyState 挂接，::before 照旧生效（loading ≠ empty 语义区分） */
+.empty-state.viewer-empty::before {
+  content: none;
+}
+
 .viewer-header {
   display: flex;
   align-items: center;

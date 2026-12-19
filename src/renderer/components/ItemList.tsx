@@ -11,14 +11,20 @@
  * 计时器清理四件套：行 leave / 行点击（rowClick 入口）/ 列表滚动 / 守卫态变化或卸载。
  * 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）：搜索/普通两模式经 filterHitsByAdvanced /
  * filterNotesByAdvanced 同一纯函数收敛（侧栏语义零变化；watcher 刷新自动复滤）。
+ * 空状态（0.11.0 批次 4 C16，设计 1.7.2）：①列表空（新库）②搜索无结果③过滤无结果④回收站空
+ * 四处裸文本改挂 EmptyState 统一形态（文案定稿 PRD §3.1 逐字；行动按钮复用既有动作零新逻辑）；
+ * 加载态「加载中…」保持轻文本不入空态（loading ≠ empty 语义区分，设计 1.7.3）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note, SearchHit } from '../../shared/types';
 import {
   bulkSelectedInVisible,
+  clearAdvFilter,
   clearBulkSelection,
   computeVisibleIds,
+  createBlankNote,
   emptyTrashWithConfirm,
+  openImportDialog,
   restoreFromTrash,
   run,
   selectAllBulk,
@@ -30,6 +36,7 @@ import {
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
+import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 
 /** 类型徽标文案 */
@@ -39,6 +46,32 @@ const TYPE_LABEL: Record<Note['meta']['type'], string> = {
   video: '视频',
   music: '音乐'
 };
+
+/**
+ * ③ 过滤无结果空态（0.11.0 批次 4 C16，设计 1.7.2；搜索/普通列表两分支共用同一形态）：
+ * 【清除全部过滤】= clearAdvFilter()（chip 行既有动作）+ 侧栏类型/标签过滤重置（命令面板 view.all 同语义）。
+ */
+function filterNoResults(): JSX.Element {
+  return (
+    <EmptyState
+      className="list-empty"
+      icon="🧹"
+      title="没有符合当前过滤条件的笔记"
+      description="移除部分过滤条件再试"
+      actions={
+        <button
+          className="btn"
+          onClick={() => {
+            clearAdvFilter();
+            store.set({ filterType: null, filterTag: null });
+          }}
+        >
+          清除全部过滤
+        </button>
+      }
+    />
+  );
+}
 
 // ---- 悬浮预览定位常量（设计 1.7.2：右侧 +8px、视口上下留 8px、卡宽 320、估算高 clamp 基准）----
 const PREVIEW_CARD_WIDTH = 320; // 与 CSS max-width 同值（定位计算基准）
@@ -284,7 +317,9 @@ export function ItemList(): JSX.Element {
             <BulkHeaderControls visibleIds={visibleIds} />
           </span>
         </div>
-        {trashNotes.length === 0 && <div className="list-empty">回收站为空</div>}
+        {trashNotes.length === 0 && (
+          <EmptyState className="list-empty" icon="🗑" title="回收站是空的" description="删除的笔记会移入这里，可随时恢复" />
+        )}
         {trashNotes.map((note) => (
           <div key={note.meta.id} className="list-item" onClick={() => rowClick(note.meta.id)}>
             <div className="list-item-title">
@@ -326,7 +361,20 @@ export function ItemList(): JSX.Element {
           <BulkHeaderControls visibleIds={visibleIds} />
         </div>
         {visibleHits.length === 0 && (
-          <div className="list-empty">{hasActiveFilters ? '无符合过滤条件的结果' : '无命中结果'}</div>
+          hasActiveFilters ? filterNoResults() : (
+            <EmptyState
+              className="list-empty"
+              icon="🔍"
+              title="未找到匹配的笔记"
+              description="换个关键词试试，或清除搜索后浏览全部"
+              actions={
+                /* 【清除搜索】沿用既有 Esc 清空语义动作（shortcut-table search 层同款 set） */
+                <button className="btn" onClick={() => store.set({ searchHits: null, searchQuery: '' })}>
+                  清除搜索
+                </button>
+              }
+            />
+          )
         )}
         {visibleHits.map((hit: SearchHit) => {
           const note = noteById.get(hit.id);
@@ -375,9 +423,26 @@ export function ItemList(): JSX.Element {
         <BulkHeaderControls visibleIds={visibleIds} />
       </div>
       {filtered.length === 0 && (
-        <div className="list-empty">
-          {hasActiveFilters ? '无符合过滤条件的结果' : '暂无条目，点击顶部「新建笔记」开始'}
-        </div>
+        hasActiveFilters
+          ? filterNoResults()
+          : (
+            <EmptyState
+              className="list-empty"
+              icon="🗒"
+              title="知识库还是空的"
+              description="新建第一条笔记，或导入已有的 Markdown 文件"
+              actions={
+                <>
+                  <button className="btn" onClick={() => void run(async () => { await createBlankNote(); })}>
+                    新建笔记
+                  </button>
+                  <button className="btn" onClick={() => openImportDialog()}>
+                    导入 Markdown
+                  </button>
+                </>
+              }
+            />
+          )
       )}
       {pinnedNotes.length > 0 && (
         <>

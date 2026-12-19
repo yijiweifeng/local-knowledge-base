@@ -17,6 +17,7 @@ import remarkGfm from 'remark-gfm';
 import type { HistoryEntry } from '../../shared/types';
 import { kb } from '../api/kb';
 import { restoreFromHistory, run, saveSnapshot } from '../state/store';
+import { EmptyState } from './EmptyState';
 
 /** 来源中文标签（文件名 source 编码 → 展示；设计 1.5.1 映射在渲染层） */
 const SOURCE_LABEL: Record<HistoryEntry['source'], string> = {
@@ -105,7 +106,10 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
       </div>
       <div className="history-list">
         {loadFailed && <div className="history-empty">历史加载失败，请关闭面板后重试</div>}
-        {!loadFailed && entries.length === 0 && <div className="history-empty">暂无快照；保存笔记将自动生成快照</div>}
+        {!loadFailed && entries.length === 0 && (
+          /* ⑤ 历史面板空态（0.11.0 批次 4 C16，设计 1.7.2 文案定稿）；加载失败提示保持轻文本原样（设计 1.7.3） */
+          <EmptyState className="history-empty" icon="⟲" title="暂无快照" description="保存笔记时会自动生成快照，也可点击「快照」手动保存" />
+        )}
         {entries.map((entry) => (
           <div
             key={entry.file}

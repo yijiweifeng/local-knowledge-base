@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { buildCommandActions, type CommandAction } from '../lib/commands';
 import { fuzzyRank } from '../lib/fuzzy';
+import { EmptyState } from './EmptyState';
 import { run, selectNote, store, useApp } from '../state/store';
 
 /** 结果上限（跨组合计，设计 1.6.3） */
@@ -184,10 +185,8 @@ export function CommandPalette(): JSX.Element {
         />
         <div className="palette-results">
           {entries.length === 0 && (
-            <div className="palette-empty">
-              <div>无匹配的笔记或动作</div>
-              <div className="palette-empty-hint">可输入笔记标题或命令关键字</div>
-            </div>
+            /* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：文案沿用既有定稿，无行动按钮 */
+            <EmptyState className="palette-empty" icon="🔍" title="无匹配的笔记或动作" description="可输入笔记标题或命令关键字" />
           )}
           {defaultMode
             ? defaultSections.map((section) => (

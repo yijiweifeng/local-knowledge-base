@@ -7,6 +7,7 @@
  */
 import type { NoteType } from '../../shared/types';
 import { setAdvFilter, useApp } from '../state/store';
+import { EmptyState } from './EmptyState';
 import type { MediaMode, TimePreset } from '../lib/advanced-filter';
 
 /** 类型多选项（与侧栏 TYPE_ITEMS / 命令面板 TYPE_FILTER_LABELS 同语义同文案） */
@@ -73,7 +74,8 @@ export function FilterPanel(): JSX.Element {
 
       <div className="filter-section">
         <div className="filter-section-title">标签</div>
-        {tags.length === 0 && <div className="filter-empty">暂无标签</div>}
+        {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮 */}
+        {tags.length === 0 && <EmptyState className="filter-empty" icon="🏷" title="暂无标签" />}
         <div className="filter-chips">
           {tags.map((tag) => (
             <button
