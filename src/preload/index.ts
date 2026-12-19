@@ -60,6 +60,11 @@ const kbApi: KbApi = {
   prefsGet: () => invoke(IPC.PrefsGet),
   prefsTogglePin: (id) => invoke(IPC.PrefsTogglePin, { id }),
   prefsRecordRecent: (id) => invoke(IPC.PrefsRecordRecent, { id }),
+  // ---- 本地版本历史（0.10.0 批次 3 C05）----
+  historyList: (payload) => invoke(IPC.HistoryList, payload),
+  historyRead: (payload) => invoke(IPC.HistoryRead, payload),
+  historyCreate: (payload) => invoke(IPC.HistoryCreate, payload),
+  historyRestore: (payload) => invoke(IPC.HistoryRestore, payload),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
   onKbChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {

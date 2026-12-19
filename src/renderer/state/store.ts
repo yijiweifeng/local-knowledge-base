@@ -101,6 +101,9 @@ export interface AppState {
   // ---- 双向链接（0.10.0 批次 3 C01）----
   /** 链接面板是否打开（会话态不落盘，outlineOpen 同款登记；三面板互斥经 setViewerPanel 收敛） */
   linkPanelOpen: boolean;
+  // ---- 本地版本历史（0.10.0 批次 3 C05）----
+  /** 历史面板是否打开（会话态不落盘；三面板互斥经 setViewerPanel 收敛；T02 扩展） */
+  historyOpen: boolean;
   // ---- 焦点模式（0.9.0 批次 2 C20）----
   /** 焦点/沉浸模式（会话态不落盘，OQ4 裁定；隐藏侧栏+列表两栏、保留顶栏/状态栏；不进 overlayOpen 口径） */
   focusMode: boolean;
@@ -151,6 +154,7 @@ const initialState: AppState = {
   outlineOpen: false,
   outlineCollapsed: [],
   linkPanelOpen: false,
+  historyOpen: false,
   focusMode: false,
   pinnedIds: [],
   recentIds: []
@@ -258,21 +262,47 @@ export function startEditing(): void {
   store.set({ editing: true, focusMode: false });
 }
 
-// ---- 阅读区面板（0.10.0 批次 3 C01）----
+// ---- 阅读区面板（0.10.0 批次 3 C01/C05）----
 
-/** 阅读区悬浮面板类型（三面板互斥；T01 为大纲/链接两面板，T02 扩展历史面板） */
-export type ViewerPanel = 'outline' | 'links';
+/** 阅读区悬浮面板类型（三面板互斥；T01 大纲/链接，T02 扩展历史） */
+export type ViewerPanel = 'outline' | 'links' | 'history';
 
 /**
  * 设置阅读区面板（设计 1.4.3 三面板互斥）：打开一个必关其余；传 null 全关。
- * 大纲按钮/链接按钮/历史按钮（T02）共用本助手；selectNote/clearSelection 不重置面板开关
+ * 大纲按钮/链接按钮/历史按钮共用本助手；selectNote/clearSelection 不重置面板开关
  * （面板是用户显式开关，与折叠态重置口径区分）。
  */
 export function setViewerPanel(panel: ViewerPanel | null): void {
   store.set({
     outlineOpen: panel === 'outline',
-    linkPanelOpen: panel === 'links'
+    linkPanelOpen: panel === 'links',
+    historyOpen: panel === 'history'
   });
+}
+
+/**
+ * 保存手动快照（viewer-actions「💾 快照」按钮与历史面板同动作；设计 1.5.4）。
+ * 调用方经 run() 包裹，失败落状态栏；成功后状态栏提示（历史列表为面板本地态，由面板自行重拉）。
+ */
+export async function saveSnapshot(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.selected === null) {
+    throw new KbError('VALIDATION', '没有选中的笔记，无法保存快照');
+  }
+  await kb.historyCreate(state.selected.meta.id, 'manual');
+  store.set({ statusMessage: { kind: 'info', text: '已保存快照' } });
+}
+
+/**
+ * 还原到指定历史版本（历史面板确认框明示影响后调用；设计 1.5.1 restore 序列）。
+ * 主进程侧：还原前自动安全快照（safety）+ mtime 乐观锁 + 正常保存链（watcher 实时刷新）；
+ * ConflictError 中文透传不强覆（调用方经 run() 包裹落状态栏）。成功后重载选中笔记。
+ */
+export async function restoreFromHistory(noteId: string, file: string): Promise<Note> {
+  const restored = await kb.historyRestore(noteId, file);
+  await selectNote(noteId); // 重载阅读区（watcher 触发前的即时刷新；列表数据经 refreshNotes 链路跟随）
+  store.set({ statusMessage: { kind: 'info', text: '已还原到所选版本' } });
+  return restored;
 }
 
 /** 保存当前编辑中的笔记（返回更新后的笔记；CONFLICT 异常向上抛给编辑器处理） */

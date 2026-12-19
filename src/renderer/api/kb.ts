@@ -24,6 +24,8 @@ import type {
   BulkTrashCounts,
   FetchMeta,
   FrontMatter,
+  HistoryEntry,
+  HistorySource,
   McpStatus,
   Note,
   PrefsData,
@@ -293,6 +295,25 @@ export const kb = {
   /** 记录最近访问（MRU 去重前置 + 容量截断 + 剪枝；返回更新后的数据） */
   prefsRecordRecent(id: string): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsRecordRecent(id));
+  },
+
+  // ---- 本地版本历史（0.10.0 批次 3 C05）----
+  /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法抛 KbError(VALIDATION)） */
+  historyList(noteId: string): Promise<HistoryEntry[]> {
+    return unwrap<HistoryEntry[]>(api().historyList({ noteId }));
+  },
+  /** 快照正文读取（面板只读预览；缺失/损坏抛 KbError(NOT_FOUND) 中文） */
+  async historyRead(noteId: string, file: string): Promise<string> {
+    const { body } = await unwrap<{ body: string }>(api().historyRead({ noteId, file }));
+    return body;
+  },
+  /** 手动快照（恒写不去重；source 缺省 manual；返回新条目） */
+  historyCreate(noteId: string, source?: HistorySource): Promise<HistoryEntry> {
+    return unwrap<HistoryEntry>(api().historyCreate({ noteId, source }));
+  },
+  /** 还原到指定版本（还原前自动安全快照；mtime 冲突抛 KbError(CONFLICT) 由 UI 确认流处理） */
+  historyRestore(noteId: string, file: string): Promise<Note> {
+    return unwrap<Note>(api().historyRestore({ noteId, file }));
   }
 };
 

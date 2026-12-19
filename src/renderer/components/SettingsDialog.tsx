@@ -627,6 +627,23 @@ export function SettingsDialog(): JSX.Element {
           <div className="form-hint">笔记 {storageReport?.noteCount ?? 0} 条 · 回收站 {storageReport?.trashCount ?? 0} 条</div>
         </div>
 
+        {/* 版本历史快照摘要行（0.10.0 批次 3 C05 P1，设计 1.5.4）：篇数/份数/字节数；
+            孤儿目录仅列清单不自动删除（OQ4 保守裁定） */}
+        <div className="form-row">
+          <label className="form-label">版本历史快照</label>
+          <div className="form-inline">
+            <span>
+              {storageReport?.history?.dirs ?? 0} 篇 · {storageReport?.history?.files ?? 0} 份 ·{' '}
+              {formatBytes(storageReport?.history?.bytes ?? 0)}
+            </span>
+          </div>
+          {(storageReport?.history?.orphanIds.length ?? 0) > 0 && (
+            <div className="form-hint">
+              孤儿快照目录 {storageReport?.history?.orphanIds.length} 个（笔记已不存在；仅列清单，不自动删除）
+            </div>
+          )}
+        </div>
+
         <div className="form-row">
           <label className="form-label">孤儿媒体（未被引用）</label>
           <div className="form-inline">

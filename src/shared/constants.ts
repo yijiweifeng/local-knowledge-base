@@ -126,3 +126,9 @@ export const PREFS_FILE_NAME = 'prefs.json';
 export const PREFS_VERSION = 1;
 /** 最近列表容量上限（主进程剪枝与渲染层共用同一口径） */
 export const RECENT_MAX = 20;
+
+// ---- 本地版本历史（0.10.0 批次 3 C05）----
+/** 快照目录名（位于 .kbmeta/ 下，随知识库走；写权限归 HistoryService 独占，bulk 经注入方法间接写入） */
+export const HISTORY_DIR = 'history';
+/** 单篇快照容量上限：写后按文件名序淘汰最旧（删除失败静默不阻断） */
+export const HISTORY_KEEP_MAX = 20;

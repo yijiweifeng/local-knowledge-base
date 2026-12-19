@@ -14,6 +14,10 @@ import {
   type BulkStartPayload,
   type ConfigPatch,
   type DialogChooseDirOptions,
+  type HistoryCreatePayload,
+  type HistoryNotePayload,
+  type HistoryReadPayload,
+  type HistoryRestorePayload,
   type IpcErrorCode,
   type IpcResult,
   type NoteListFilter,
@@ -32,6 +36,7 @@ import { CoreError, SafeFs } from '../core/safe-fs';
 import { siyuanTestedFp } from '../core/siyuan/siyuan-client';
 import { VaultService } from '../core/vault';
 import { NoteService } from '../core/note-service';
+import { HistoryService } from '../core/history-service';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
@@ -57,6 +62,8 @@ export interface CoreServiceBundle {
   fetcher: LinkFetcherImpl;
   /** 置顶与最近存储（0.8.0 C25；.kbmeta/prefs.json，随 kbRoot 切换自动跟随） */
   prefs: PrefsService;
+  /** 版本历史快照（0.10.0 批次 3 C05；.kbmeta/history/，随 kbRoot 切换自动跟随） */
+  history: HistoryService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -97,15 +104,19 @@ export async function createCoreServices(
   const notes = new NoteService(vault, safeFs);
   const search = new SearchService(vault, notes, indexDir);
   notes.setIndexWriter(search);
+  // 版本历史快照（0.10.0 批次 3 C05）：notes 先建、history 后建、晚注入钩子
+  // （与 notes.setIndexWriter(search) 同序惯例；rebuildVault 随 kbRoot 自动跟随）
+  const history = new HistoryService(kbRoot, notes);
+  notes.setHistoryHook(history);
   const tags = new TagService(notes);
   const fetcher = new LinkFetcherImpl();
   const linkService = new LinkService(notes, fetcher);
   const media = new MediaService(vault, safeFs);
-  const storage = new StorageService(vault);
+  const storage = new StorageService(vault, history);
   // 置顶与最近存储（0.8.0 C25）：rebuildVault 经本函数随 kbRoot 重建自动跟随（与 vault/notes 同 lifecycle）
   const prefs = new PrefsService(kbRoot);
   await prefs.load();
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs };
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -523,5 +534,27 @@ export function registerIpcHandlers(ctx: AppContext): void {
   ipcMain.handle(
     IPC.PrefsRecordRecent,
     handle(async (_e, payload: PrefsIdPayload) => ctx.services.prefs.recordRecent(payload.id))
+  );
+
+  // ---- 本地版本历史（0.10.0 批次 3 C05）----
+  // noteId 非法（非 UUID）/ file 路径穿越 → HistoryService 抛 ValidationError → 信封 VALIDATION；
+  // 缺失/损坏 → NotFoundError 中文透传；还原 mtime 冲突 → ConflictError 中文透传不强覆
+  ipcMain.handle(
+    IPC.HistoryList,
+    handle(async (_e, payload: HistoryNotePayload) => ctx.services.history.list(payload.noteId))
+  );
+  ipcMain.handle(
+    IPC.HistoryRead,
+    handle(async (_e, payload: HistoryReadPayload) => ({
+      body: await ctx.services.history.read(payload.noteId, payload.file)
+    }))
+  );
+  ipcMain.handle(
+    IPC.HistoryCreate,
+    handle(async (_e, payload: HistoryCreatePayload) => ctx.services.history.create(payload.noteId, payload.source))
+  );
+  ipcMain.handle(
+    IPC.HistoryRestore,
+    handle(async (_e, payload: HistoryRestorePayload) => ctx.services.history.restore(payload.noteId, payload.file))
   );
 }

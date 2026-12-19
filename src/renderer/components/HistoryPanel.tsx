@@ -1,0 +1,141 @@
+/**
+ * C05 历史悬浮面板（批次 3 T02，设计 1.5.4）：.app-body 内右侧绝对定位悬浮层
+ * （与大纲/链接面板同形态同 z-index 45 族；三面板互斥经 setViewerPanel）。
+ * - 列表条目 = 时间（ts 本地化 MM-DD HH:mm:ss）+ 字节数（KB 一位小数）+ 来源徽标
+ *   （自动/手动/批量/还原前，badge-* 家族新类全 token 消费）；
+ * - 选中条目 → 只读预览：history:read 返回 body 以 markdown-body 风格 ReactMarkdown 渲染
+ *   （面板内滚动区；零媒体加载口径同正文——img 渲染为空）；
+ * - 「还原到此版本」→ window.confirm 明示影响 → history:restore（主进程侧安全快照 +
+ *   mtime 乐观锁 + 正常保存链）→ statusMessage + selectNote 重载 + 历史列表重拉（本地态）；
+ * - 「保存快照」按钮与 viewer-actions「💾 快照」入口同动作（saveSnapshot）；
+ * - 面板打开时拉 history:list（本地 state 不入全局 store——瞬态 UI 态惯例）；
+ *   失败静默显示空态 + 重试提示。
+ */
+import { useCallback, useEffect, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import type { HistoryEntry } from '../../shared/types';
+import { kb } from '../api/kb';
+import { restoreFromHistory, run, saveSnapshot } from '../state/store';
+
+/** 来源中文标签（文件名 source 编码 → 展示；设计 1.5.1 映射在渲染层） */
+const SOURCE_LABEL: Record<HistoryEntry['source'], string> = {
+  auto: '自动',
+  manual: '手动',
+  bulk: '批量',
+  safety: '还原前'
+};
+
+/** 字节数 → KB 一位小数 */
+function formatBytes(bytes: number): string {
+  return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+/** ISO ts → 本地 MM-DD HH:mm:ss（解析失败回退原文） */
+function formatTs(ts: string): string {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return ts;
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
+  const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [previewBody, setPreviewBody] = useState<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  /** 拉取历史列表（面板打开与还原后重拉；失败静默空态 + 重试提示） */
+  const reload = useCallback(async (): Promise<void> => {
+    try {
+      const list = await kb.historyList(noteId);
+      setEntries(list);
+      setLoadFailed(false);
+    } catch {
+      setEntries([]);
+      setLoadFailed(true);
+    }
+  }, [noteId]);
+
+  // 面板打开/切换笔记：重置选中与预览并拉取列表
+  useEffect(() => {
+    setSelectedFile(null);
+    setPreviewBody(null);
+    setPreviewFailed(false);
+    void reload();
+  }, [reload]);
+
+  /** 选中条目 → 只读预览（缺失/损坏落失败提示，不阻断面板） */
+  const selectEntry = async (file: string): Promise<void> => {
+    setSelectedFile(file);
+    setPreviewFailed(false);
+    try {
+      const body = await kb.historyRead(noteId, file);
+      setPreviewBody(body);
+    } catch {
+      setPreviewBody(null);
+      setPreviewFailed(true);
+    }
+  };
+
+  /** 还原到此版本：确认框明示影响（条数外溢由主进程安全快照与乐观锁兜底）→ 还原 → 列表重拉 */
+  const restore = (entry: HistoryEntry): void => {
+    const ok = window.confirm(
+      `还原到 ${formatTs(entry.ts)} 版本？当前内容将被覆盖；还原前会自动保存当前版本为安全快照。`
+    );
+    if (!ok) return;
+    void run(async () => {
+      await restoreFromHistory(noteId, entry.file);
+      setSelectedFile(null);
+      setPreviewBody(null);
+      await reload();
+    });
+  };
+
+  const selectedEntry = entries.find((entry) => entry.file === selectedFile) ?? null;
+
+  return (
+    <aside className="history-panel">
+      <div className="history-head">
+        <span className="history-title">历史</span>
+        <button className="btn btn-sm" title="手动保存当前版本快照" onClick={() => void run(saveSnapshot)}>
+          保存快照
+        </button>
+      </div>
+      <div className="history-list">
+        {loadFailed && <div className="history-empty">历史加载失败，请关闭面板后重试</div>}
+        {!loadFailed && entries.length === 0 && <div className="history-empty">暂无快照；保存笔记将自动生成快照</div>}
+        {entries.map((entry) => (
+          <div
+            key={entry.file}
+            className={`history-item${selectedFile === entry.file ? ' history-item-active' : ''}`}
+            onClick={() => void selectEntry(entry.file)}
+          >
+            <span className="history-item-time">{formatTs(entry.ts)}</span>
+            <span className={`badge badge-history-${entry.source}`}>{SOURCE_LABEL[entry.source]}</span>
+            <span className="history-item-bytes">{formatBytes(entry.bytes)}</span>
+          </div>
+        ))}
+      </div>
+      {selectedEntry !== null && (
+        <div className="history-preview-wrap">
+          <div className="history-preview-head">
+            <button className="btn btn-sm" onClick={() => restore(selectedEntry)}>
+              还原到此版本
+            </button>
+          </div>
+          <div className="history-preview markdown-body">
+            {previewFailed && <div className="history-empty">快照内容加载失败</div>}
+            {!previewFailed && previewBody !== null && (
+              // 零媒体加载口径同正文：快照预览不渲染图片（相对路径在面板上下文无意义）
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>
+                {previewBody}
+              </ReactMarkdown>
+            )}
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}

@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, run, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { deleteSelected, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -25,6 +25,7 @@ import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { MarkdownEditor } from './MarkdownEditor';
 import { OutlinePanel } from './OutlinePanel';
 import { LinkPanel } from './LinkPanel';
+import { HistoryPanel } from './HistoryPanel';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 import type { SyncAssociation } from '../../shared/types';
 
@@ -105,6 +106,8 @@ export function ViewerEditor(): JSX.Element {
   // ---- 双向链接（0.10.0 批次 3 C01，设计 1.4.2）----
   const notes = useApp((s) => s.notes);
   const linkPanelOpen = useApp((s) => s.linkPanelOpen);
+  /** 历史面板开关（0.10.0 批次 3 C05，设计 1.5.4；三面板互斥经 setViewerPanel） */
+  const historyOpen = useApp((s) => s.historyOpen);
   /** 引用图（单条目缓存：notes 引用变化才重算——useMemo 与模块级缓存双保险，设计 1.3-D1） */
   const graph = useMemo(() => buildLinkGraph(notes), [notes]);
   /** 正文预处理：已解析 wiki 链接替换为 kbnote:// 合成链接（未解析/代码内/![[ 保留字面，视觉零回归） */
@@ -279,6 +282,18 @@ export function ViewerEditor(): JSX.Element {
                 🔗 链接
               </button>
             )}
+            {/* 历史（批次 3 C05）：⟲ 字符图标零资源；面板开关（三面板互斥）；激活态主色系 */}
+            <button
+              className={`btn${historyOpen ? ' btn-panel-active' : ''}`}
+              title={historyOpen ? '隐藏历史面板' : '显示版本历史面板'}
+              onClick={() => setViewerPanel(historyOpen ? null : 'history')}
+            >
+              ⟲ 历史
+            </button>
+            {/* 快照（批次 3 C05）：💾 字符图标零资源；手动快照恒写（失败经 run 落状态栏） */}
+            <button className="btn" title="手动保存当前版本快照" onClick={() => void run(saveSnapshot)}>
+              💾 快照
+            </button>
             {/* 焦点（0.9.0 C20）：⛶ 字符图标零资源；激活态主色系；批量任务运行中点击 no-op 静默（动作内守卫） */}
             <button
               className={`btn${focusMode ? ' btn-focus-active' : ''}`}
@@ -387,6 +402,8 @@ export function ViewerEditor(): JSX.Element {
       {outlineOpen && headings.length > 0 && <OutlinePanel headings={headings} />}
       {/* 链接悬浮面板（批次 3 C01）：同形态同 z-index 45 族；三面板互斥经 setViewerPanel（按钮隐藏口径的面板侧空态兜底） */}
       {linkPanelOpen && <LinkPanel inLinks={inLinks} outLinks={outLinks} />}
+      {/* 历史悬浮面板（批次 3 C05）：同形态同 z-index 45 族；三面板互斥经 setViewerPanel */}
+      {historyOpen && <HistoryPanel noteId={meta.id} />}
       {/* 内链 hover 预览卡（P1）：复用 ItemList 同款组件零改动；纯文本零媒体 */}
       {linkPreview !== null && <HoverPreviewCard data={linkPreview} />}
     </>

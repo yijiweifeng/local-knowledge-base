@@ -1874,7 +1874,9 @@ export class SiyuanSyncEngine {
       relativePath: existing.relativePath
     };
     try {
-      await deps.notes.update(noteId, patch, mtimeMs, { preserveUpdatedAt: true });
+      // history:'skip'（0.10.0 批次 3 C05 一行旁路）：拉取覆盖不产生版本历史自动快照——
+      // 既有 snapshotToTrash 回收站快照独立保留（OQ5 裁定：两套快照语义并存互不干扰）
+      await deps.notes.update(noteId, patch, mtimeMs, { preserveUpdatedAt: true, history: 'skip' });
     } catch (err) {
       if (err instanceof ConflictError) {
         // 用户正在编辑：不覆盖（已入回收站的快照保留了本次同步前状态，无害）

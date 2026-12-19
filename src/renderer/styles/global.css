@@ -2170,3 +2170,128 @@ audio {
 .wiki-link:hover {
   text-decoration: underline;
 }
+
+/* ---- 本地版本历史（0.10.0 批次 3 C05；全部消费 token，禁新增字面量） ---- */
+
+/* 历史悬浮面板：与大纲/链接面板同形态（.app-body 内右侧绝对定位）；
+   z-index 45——阶梯登记：三面板互斥（setViewerPanel）防叠，同阶梯 */
+.history-panel {
+  position: absolute;
+  right: var(--space-xl);
+  top: var(--space-lg);
+  width: var(--layout-outline-width);
+  max-height: calc(100% - 2 * var(--space-lg));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+}
+
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-3xs) var(--space-xl);
+}
+
+.history-title {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+}
+
+/* 列表区：弹性占据上部（选中预览出现时让位）；独立滚动 */
+.history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: var(--space-2xs);
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-xl);
+  cursor: pointer;
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+.history-item:hover {
+  background: var(--bg-hover);
+}
+
+/* 选中条目：主色软底（与 outline-item-active 同族语义） */
+.history-item-active {
+  background: var(--accent-softer);
+  color: var(--accent-strong);
+}
+
+.history-item-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-item-bytes {
+  margin-left: auto;
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 来源徽标：badge-* 家族新类，全 token 消费（既有徽标色族复用，零新增 token） */
+.badge-history-auto {
+  background: var(--badge-note-bg);
+  color: var(--accent-strong);
+}
+
+.badge-history-manual {
+  background: var(--badge-link-bg);
+  color: var(--badge-link-fg);
+}
+
+.badge-history-bulk {
+  background: var(--badge-video-bg);
+  color: var(--badge-video-fg);
+}
+
+.badge-history-safety {
+  background: var(--warn-badge-bg);
+  color: var(--warn-badge-fg);
+}
+
+.history-empty {
+  padding: var(--space-xs) var(--space-xl);
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+/* 选中条目预览区：头部还原按钮 + 只读正文滚动区（markdown-body 风格） */
+.history-preview-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-2xs);
+}
+
+.history-preview-head {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-xs) var(--space-xl);
+}
+
+.history-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-xl) var(--space-sm);
+  font-size: var(--font-size-caption);
+}

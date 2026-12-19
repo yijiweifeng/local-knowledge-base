@@ -9,6 +9,7 @@ import { basename, extname, join } from 'node:path';
 import { MEDIA_DIR } from '../shared/constants';
 import type { StorageReport } from '../shared/types';
 import { VaultService } from './vault';
+import type { HistoryService } from './history-service';
 
 /**
  * 笔记/回收站正文中的媒体引用提取（POSIX 风格相对路径）。
@@ -24,7 +25,12 @@ const PATH_CHAR_PATTERN = /[A-Za-z0-9._-]/;
 const TMP_SUFFIX = '.tmp';
 
 export class StorageService {
-  constructor(private readonly vault: VaultService) {}
+  constructor(
+    private readonly vault: VaultService,
+    /** 版本历史服务（0.10.0 批次 3 C05 P1 可选注入：体检报告附快照统计与孤儿清单；
+     *  缺省 null = 报告不含 history 字段，行为与现状完全一致——快照扫描实体在 HistoryService.stats） */
+    private readonly history: HistoryService | null = null
+  ) {}
 
   /** 目录字节数递归汇总（跳过 .tmp 临时文件；目录不存在视为 0） */
   private async dirBytes(dir: string): Promise<number> {
@@ -111,12 +117,17 @@ export class StorageService {
     };
     await scanDir(mediaAbs);
 
+    // 版本历史快照统计（0.10.0 批次 3 C05 P1）：注入 HistoryService 时附报告
+    // （篇数/份数/字节数/孤儿目录清单——孤儿仅列清单不自动删除，OQ4 保守裁定）
+    const historyStats = this.history !== null ? await this.history.stats() : undefined;
+
     return {
       dirSizes: { notes: notesBytes, media: mediaBytes, trash: trashBytes },
       totalBytes: notesBytes + mediaBytes + trashBytes,
       noteCount,
       trashCount,
-      orphans
+      orphans,
+      ...(historyStats !== undefined ? { history: historyStats } : {})
     };
   }
 

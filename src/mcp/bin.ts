@@ -11,6 +11,7 @@ import { INDEX_DIR_NAME } from '../shared/constants';
 import { VaultService } from '../core/vault';
 import { SafeFs, defaultUserDataDir } from '../core/safe-fs';
 import { NoteService } from '../core/note-service';
+import { HistoryService } from '../core/history-service';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
 import { SiyuanSyncStore } from '../core/siyuan/siyuan-sync-store';
@@ -103,6 +104,9 @@ async function main(): Promise<void> {
   const search = new SearchService(vault, notes, opts.indexDir);
   // 依赖倒置：写入端在 create/update/delete 后回调索引重建
   notes.setIndexWriter(search);
+  // 版本历史（0.10.0 批次 3 C05）：MCP 写入同经 NoteService 钩子链，与应用行为一致
+  const history = new HistoryService(opts.root, notes);
+  notes.setHistoryHook(history);
   const tags = new TagService(notes);
 
   // 思源同步记录只读装配（P1-11）：MCP 进程只拿 --root，不接触应用配置与 Token（设计 1.5/1.6 S7）。

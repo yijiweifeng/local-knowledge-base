@@ -20,6 +20,16 @@ export interface IndexWriter {
   reindexDoc(id: string): Promise<void>;
 }
 
+/**
+ * 版本历史钩子接口（0.10.0 批次 3 C05，IndexWriter 同款依赖倒置晚注入）：
+ * NoteService.update 在 atomicWrite 前回调，HistoryService 实现（setHistoryHook 注入）。
+ * 约定：钩子内部 IO 错误向上抛给 NoteService 捕获仅日志——绝不断主写路径；
+ * options.history === 'skip' 时钩子应直接返回（思源拉取覆盖与还原路径显式旁路）。
+ */
+export interface NoteHistoryHook {
+  onBeforeOverwrite(id: string, previousContent: string, nextBody: string, options?: WriteOptions): Promise<void>;
+}
+
 /** readWithMtime 的返回结构 */
 export interface NoteWithMtime {
   note: Note;
@@ -30,9 +40,13 @@ export interface NoteWithMtime {
  * create / update 的可选行为（设计第 3 节「对现有代码的最小改动点」）。
  * preserveUpdatedAt：以传入的 meta.updatedAt 为准（拉取时保留思源的更新时间，P0-17）；
  * 缺省（false）时行为与旧版完全一致——updatedAt 一律写当前时间。
+ * history（0.10.0 批次 3 C05 只增字段）：'skip' = 本次写入不产生自动快照
+ * （思源拉取覆盖与版本还原路径显式传入——前者保持既有回收站快照独立、后者安全快照已覆盖当前态防双份）；
+ * 缺省 = 自动快照语义（应用保存与 MCP 写入同经本服务，双入口行为一致）。
  */
 export interface WriteOptions {
   preserveUpdatedAt?: boolean;
+  history?: 'skip';
 }
 
 /** 文件是否存在（不存在返回 false） */
@@ -47,6 +61,8 @@ async function fileExists(file: string): Promise<boolean> {
 
 export class NoteService {
   private indexer: IndexWriter | null = null;
+  /** 版本历史钩子（0.10.0 批次 3 C05；IndexWriter 同款晚注入，缺省 null = 零行为变化） */
+  private historyHook: NoteHistoryHook | null = null;
 
   constructor(
     private readonly vault: VaultService,
@@ -57,6 +73,11 @@ export class NoteService {
   /** 注入索引写入器（可晚于构造注入；传 null 移除） */
   setIndexWriter(indexer: IndexWriter | null): void {
     this.indexer = indexer;
+  }
+
+  /** 注入版本历史钩子（可晚于构造注入；传 null 移除——与 setIndexWriter 同序惯例） */
+  setHistoryHook(hook: NoteHistoryHook | null): void {
+    this.historyHook = hook;
   }
 
   /** 当前时间戳（ISO 8601 UTC） */
@@ -127,6 +148,16 @@ export class NoteService {
     }
     merged.tags = this.codec.sanitizeTags(merged.tags);
     const body = patch.body !== undefined ? patch.body : current.body;
+    // 版本历史自动快照（0.10.0 批次 3 C05）：atomicWrite 前回调钩子——
+    // content 为磁盘当前完整序列化文本、body 为即将写入的正文（钩子两态齐备）；
+    // 钩子异常 try/catch 仅日志，绝不断主写路径（skip 标志由钩子内部判定）
+    if (this.historyHook) {
+      try {
+        await this.historyHook.onBeforeOverwrite(id, content, body, options);
+      } catch (err) {
+        console.error(`[note-service] 版本历史快照钩子失败（id=${id}）:`, err);
+      }
+    }
     await this.safeFs.atomicWrite(abs, this.codec.serialize(merged, body));
     await this.notifyIndex(id);
     return { meta: merged, body, relativePath: this.vault.noteRelPath(id), absolutePath: abs };

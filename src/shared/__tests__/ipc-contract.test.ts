@@ -154,3 +154,28 @@ describe('置顶与最近频道显式断言（0.8.0 C25；上方循环已自动�
     expect(src, 'core/prefs-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
   });
 });
+
+describe('本地版本历史频道显式断言（0.10.0 批次 3 C05；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('4 个频道线名固定（history:list / history:read / history:create / history:restore）', () => {
+    expect(IPC.HistoryList).toBe('history:list');
+    expect(IPC.HistoryRead).toBe('history:read');
+    expect(IPC.HistoryCreate).toBe('history:create');
+    expect(IPC.HistoryRestore).toBe('history:restore');
+  });
+
+  it('4 个 history 频道在 handlers 注册并委托 ctx.services.history.*', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    for (const key of ['HistoryList', 'HistoryRead', 'HistoryCreate', 'HistoryRestore'] as const) {
+      expect(handlers).toContain(`IPC.${key}`);
+    }
+    expect(handlers).toContain('ctx.services.history.list(payload.noteId)');
+    expect(handlers).toContain('ctx.services.history.read(payload.noteId, payload.file)');
+    expect(handlers).toContain('ctx.services.history.create(payload.noteId, payload.source)');
+    expect(handlers).toContain('ctx.services.history.restore(payload.noteId, payload.file)');
+  });
+
+  it('core/history-service.ts 不依赖 electron（共享知识硬约定，prefs 先例同款）', async () => {
+    const src = await readSrc('core/history-service.ts');
+    expect(src, 'core/history-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+});

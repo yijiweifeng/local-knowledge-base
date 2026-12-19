@@ -6,6 +6,8 @@ import type {
   BulkTrashCounts,
   FetchMeta,
   FrontMatter,
+  HistoryEntry,
+  HistorySource,
   MediaLayout,
   McpConfig,
   McpStatus,
@@ -130,7 +132,16 @@ export const IPC = {
   /** 切换笔记置顶（载荷 PrefsIdPayload；返回更新后的 PrefsData） */
   PrefsTogglePin: 'prefs:togglePin',
   /** 记录最近访问（载荷 PrefsIdPayload；MRU 去重前置 + 容量截断 + 剪枝；返回更新后的 PrefsData） */
-  PrefsRecordRecent: 'prefs:recordRecent'
+  PrefsRecordRecent: 'prefs:recordRecent',
+  // ---- 本地版本历史（0.10.0 批次 3 C05）----
+  /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
+  HistoryList: 'history:list',
+  /** 快照正文读取（载荷 HistoryReadPayload；返回 { body }；缺失/损坏 → NOT_FOUND 中文） */
+  HistoryRead: 'history:read',
+  /** 手动快照（载荷 HistoryCreatePayload；恒写不去重；返回 HistoryEntry） */
+  HistoryCreate: 'history:create',
+  /** 还原到指定版本（载荷 HistoryRestorePayload；安全快照 + 正常保存链；返回 Note；冲突 CONFLICT 中文透传） */
+  HistoryRestore: 'history:restore'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -306,6 +317,29 @@ export interface PrefsIdPayload {
   id: string;
 }
 
+// ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
+
+/** history:list 载荷（noteId 非 UUID 形态 → VALIDATION 错误） */
+export interface HistoryNotePayload {
+  noteId: string;
+}
+
+/** history:read / history:restore 载荷（file 含路径分隔符或 `..` → VALIDATION 错误，主进程侧防目录穿越） */
+export interface HistoryReadPayload {
+  noteId: string;
+  /** 快照文件名（<yyyyMMdd-HHmmss-SSS>__<source>.md 严格形态） */
+  file: string;
+}
+
+/** history:create 载荷（source 可选，缺省 manual；恒写不去重） */
+export interface HistoryCreatePayload {
+  noteId: string;
+  source?: HistorySource;
+}
+
+/** history:restore 载荷（同 HistoryReadPayload 结构；独立类型名保持频道语义清晰） */
+export type HistoryRestorePayload = HistoryReadPayload;
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -404,6 +438,15 @@ export interface KbApi {
   prefsTogglePin(id: string): Promise<IpcResult<PrefsData>>;
   /** 记录最近访问（MRU 去重前置 + 容量截断 RECENT_MAX + 剪枝；返回更新后的数据） */
   prefsRecordRecent(id: string): Promise<IpcResult<PrefsData>>;
+  // ---- 本地版本历史（0.10.0 批次 3 C05）----
+  /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
+  historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;
+  /** 快照正文读取（面板只读预览；缺失/损坏 → NOT_FOUND 中文；file 非法 → VALIDATION） */
+  historyRead(payload: HistoryReadPayload): Promise<IpcResult<{ body: string }>>;
+  /** 手动快照（恒写不去重；source 缺省 manual；返回新条目） */
+  historyCreate(payload: HistoryCreatePayload): Promise<IpcResult<HistoryEntry>>;
+  /** 还原到指定版本（还原前自动安全快照；mtime 冲突 CONFLICT 中文透传不强覆；返回更新后的笔记） */
+  historyRestore(payload: HistoryRestorePayload): Promise<IpcResult<Note>>;
 }
 
 declare global {

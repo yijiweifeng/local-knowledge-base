@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { VaultService } from '../vault';
 import { SafeFs } from '../safe-fs';
 import { NoteService } from '../note-service';
+import { HistoryService } from '../history-service';
 import { SearchService } from '../search/search-service';
 import { TagService } from '../tag-service';
 import { MediaService } from '../media-service';
@@ -37,6 +38,8 @@ export interface TestEnv {
   exporter: ExportService;
   /** 置顶与最近存储（.kbmeta/prefs.json；0.8.0 C25 增量装配） */
   prefs: PrefsService;
+  /** 版本历史快照（.kbmeta/history/；0.10.0 C05 增量装配，钩子已晚注入 notes） */
+  history: HistoryService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -51,9 +54,12 @@ export async function createTestEnv(): Promise<TestEnv> {
   const notes = new NoteService(vault, safeFs);
   const search = new SearchService(vault, notes, indexDir);
   notes.setIndexWriter(search);
+  // 版本历史快照装配（0.10.0 C05；与 ipc-handlers.createCoreServices 同序：notes 先建、history 后建、晚注入）
+  const history = new HistoryService(root, notes);
+  notes.setHistoryHook(history);
   const tags = new TagService(notes);
   const media = new MediaService(vault, safeFs);
-  const storage = new StorageService(vault);
+  const storage = new StorageService(vault, history);
   const syncStore = new SiyuanSyncStore(root);
   await syncStore.load();
   // 批量操作服务装配（0.7.0；与 main/ipc-handlers 的 BulkManager 装配同源：vault/notes/safeFs 注入）
@@ -76,6 +82,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     bulk,
     exporter,
     prefs,
+    history,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

@@ -553,6 +553,35 @@ export interface BulkTrashCounts {
   mediaCount: number;
 }
 
+// ---- 本地版本历史（0.10.0 批次 3 C05）----
+
+/** 快照来源（编码于快照文件名，零 sidecar）：auto=自动（保存钩子）/ manual=手动 / bulk=批量打标前 / safety=还原前 */
+export type HistorySource = 'auto' | 'manual' | 'bulk' | 'safety';
+
+/** 单条版本快照条目（.kbmeta/history/<noteId>/<ts>__<source>.md；ts 与 source 编码于文件名） */
+export interface HistoryEntry {
+  /** 快照文件名（<yyyyMMdd-HHmmss-SSS>__<source>.md；同毫秒冲突追加 -2/-3 序号） */
+  file: string;
+  /** 快照时间（ISO 8601，由文件名 ts 本地时间换算） */
+  ts: string;
+  /** 来源 */
+  source: HistorySource;
+  /** 快照字节数 */
+  bytes: number;
+}
+
+/** 快照存储体检（P1：设置页存储体检面板摘要行；孤儿目录仅列清单不自动删除，OQ4 保守裁定） */
+export interface HistoryStats {
+  /** 有快照的笔记篇数（.kbmeta/history/ 子目录数） */
+  dirs: number;
+  /** 快照总份数 */
+  files: number;
+  /** 快照总字节数 */
+  bytes: number;
+  /** 孤儿目录 id 清单（id 在 notes/ 与 .trash/ 均不存在；仅列清单不自动删除） */
+  orphanIds: string[];
+}
+
 /** 存储体检报告（设置页展示 + 孤儿清理依据） */
 export interface StorageReport {
   /** 三大目录字节数（notes / media / trash） */
@@ -573,4 +602,6 @@ export interface StorageReport {
     relPath: string;
     size: number;
   }>;
+  /** 版本历史快照统计（0.10.0 批次 3 C05 P1；未注入 HistoryService 时缺省不渲染该摘要行——只增可选字段） */
+  history?: HistoryStats;
 }
