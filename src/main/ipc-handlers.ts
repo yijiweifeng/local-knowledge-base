@@ -12,6 +12,7 @@ import {
   type BulkProgress,
   type BulkRevealPayload,
   type BulkStartPayload,
+  type BulkUndoPayload,
   type ConfigPatch,
   type DialogChooseDirOptions,
   type HistoryCreatePayload,
@@ -508,6 +509,11 @@ export function registerIpcHandlers(ctx: AppContext): void {
     handle(async (_e, payload: BulkCancelPayload) => {
       await ctx.bulk.cancel(payload.runId);
     })
+  );
+  // 批量撤销（0.10.0 批次 3 C27）：单任务锁与批量互斥；终态经 bulk:progress 推送（operation: 'undo'）
+  ipcMain.handle(
+    IPC.BulkUndo,
+    handle(async (_e, payload: BulkUndoPayload) => ctx.bulk.undo(payload))
   );
   ipcMain.handle(
     IPC.BulkTrashCounts,

@@ -126,6 +126,8 @@ export const IPC = {
   BulkReveal: 'bulk:reveal',
   /** main → renderer 推送：批量操作进度（载荷为 BulkProgress，逐条推送，终态附 result） */
   BulkProgress: 'bulk:progress',
+  /** 批量操作撤销（0.10.0 批次 3 C27；载荷 BulkUndoPayload——trash 移回 / tag 快照还原，单任务锁与批量互斥） */
+  BulkUndo: 'bulk:undo',
   // ---- 置顶与最近（0.8.0 C25）----
   /** 获取置顶与最近数据（无参；recent 已按笔记文件存在性剪枝） */
   PrefsGet: 'prefs:get',
@@ -309,6 +311,18 @@ export interface BulkStartResult {
   total: number;
 }
 
+/**
+ * bulk:undo 载荷（0.10.0 批次 3 C27）。
+ * trash 口径：ids = 成功移入回收站的笔记 id（撤销 = 移回活跃区，回收站语义唯一事实源，OQ8）；
+ * tag 口径：snapshots 为还原的唯一依据（任务前 bulk 快照逐篇经 HistoryService.restore 还原，
+ * 内含安全快照 + mtime 乐观锁）；ids 供确认文案条数与展示。
+ */
+export interface BulkUndoPayload {
+  operation: 'trash' | 'tag';
+  ids: string[];
+  snapshots: Array<{ id: string; file: string }>;
+}
+
 /** dialog:chooseDir 可选选项（0.7.0 扩展；缺省时行为与现状完全一致） */
 export interface DialogChooseDirOptions {
   /** 对话框标题（缺省为「选择知识库根目录」） */
@@ -451,6 +465,11 @@ export interface KbApi {
   bulkTrashCounts(): Promise<IpcResult<BulkTrashCounts>>;
   /** 在系统文件管理器中打开导出目录（P1-02；目录无效或调起失败返回中文错误） */
   bulkReveal(payload: BulkRevealPayload): Promise<IpcResult<void>>;
+  /**
+   * 批量操作撤销（0.10.0 批次 3 C27）：校验通过立即返回 runId+total，执行结果经 onBulkProgress
+   * 终态推送送达（operation: 'undo'）；单任务锁与批量任务互斥；trash 同 id 冲突跳过、tag 冲突计失败。
+   */
+  bulkUndo(payload: BulkUndoPayload): Promise<IpcResult<BulkStartResult>>;
   /**
    * 订阅批量操作进度推送（执行期间逐条；终态附 result）。
    * @returns 取消订阅函数

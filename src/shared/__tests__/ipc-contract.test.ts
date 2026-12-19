@@ -199,3 +199,22 @@ describe('笔记模板频道显式断言（0.10.0 批次 3 C04；上方循环已
     expect(src, 'core/template-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
   });
 });
+
+describe('批量撤销频道显式断言（0.10.0 批次 3 C27；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('bulk:undo 线名固定', () => {
+    expect(IPC.BulkUndo).toBe('bulk:undo');
+  });
+
+  it('bulk:undo 在 handlers 注册并委托 ctx.bulk.undo（终态经 bulk:progress 推送口径不变）', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.BulkUndo');
+    expect(handlers).toContain('ctx.bulk.undo(payload)');
+    // 撤销不新开推送频道：终态复用 bulk:progress（broadcastBulkProgress 既有发送点）
+    expect(handlers).toContain('export function broadcastBulkProgress');
+  });
+
+  it('bulk-manager.ts 不依赖 electron（共享知识硬约定，bulk 先例同款）', async () => {
+    const src = await readSrc('main/bulk-manager.ts');
+    expect(src, 'main/bulk-manager.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+});

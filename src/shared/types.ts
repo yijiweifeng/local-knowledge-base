@@ -467,8 +467,12 @@ export interface SyncPlan {
 
 // ---- 批量操作（0.7.0）----
 
-/** 批量操作类型：trash=移入回收站；tag=打标签；restore=还原；export=导出 */
-export type BulkOperation = 'trash' | 'tag' | 'restore' | 'export';
+/**
+ * 批量操作类型：trash=移入回收站；tag=打标签；restore=还原；export=导出；
+ * undo=撤销（0.10.0 批次 3 C27 只增——仅经 bulk:progress 终态推送表达，bulk:start 仍拒 undo，
+ * VALID_OPERATIONS 不变）。
+ */
+export type BulkOperation = 'trash' | 'tag' | 'restore' | 'export' | 'undo';
 
 /** 批量标签模式：add=并集（幂等，已有者不重复）；remove=差集（只删指定标签） */
 export type BulkTagMode = 'add' | 'remove';
@@ -500,6 +504,8 @@ export interface BulkResult {
   mediaCopied?: number;
   /** 仅导出：存在缺失媒体引用的笔记篇数 */
   mediaMissingNotes?: number;
+  /** 仅打标成功篇：任务前快照引用（0.10.0 批次 3 C27 只增；渲染层撤销记录的唯一还原依据） */
+  undoSnapshots?: Array<{ id: string; file: string }>;
 }
 
 /** bulk:progress 推送载荷（执行期间逐条推送；终态附带 result） */
@@ -543,6 +549,8 @@ export interface BulkOutcome {
   cancelled: boolean;
   /** 已处理条数（success + skip + fail） */
   doneCount: number;
+  /** 打标成功篇的任务前快照引用（0.10.0 批次 3 C27 只增；编排层复制入 BulkResult.undoSnapshots） */
+  undoSnapshots?: Array<{ id: string; file: string }>;
 }
 
 /** 回收站计数（清空回收站确认弹窗用） */

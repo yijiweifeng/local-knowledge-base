@@ -4,7 +4,10 @@
  * - 普通/搜索视图：已选 N 条 │ [移入回收站] [添加标签] [移除标签] [导出]；
  * - 回收站视图：已选 N 条 │ [还原所选] [清空回收站…]；
  * - 执行中：按钮禁用，显示 n/N 进度与【取消】（UNCLEAR 10 裁定：执行期间一律显示）；
- * - 终态后：显示结果汇总（成功/跳过/失败 + 逐条原因，可关闭）。
+ * - 终态后：显示结果汇总（成功/跳过/失败 + 逐条原因，可关闭）；
+ * - 撤销（0.10.0 批次 3 C27）：lastBulkUndo 存在且 operation 匹配时结果汇总显示「撤销」按钮
+ *   + P1 提示文案；点击 → window.confirm 明示影响 → bulkUndo（终态经 bulk:progress 推送，
+ *   结果栏显示撤销终态清单、撤销按钮消失——一次性语义）。
  */
 import { useMemo } from 'react';
 import type { BulkOperation, BulkResult } from '../../shared/types';
@@ -12,6 +15,7 @@ import {
   bulkCancelRun,
   bulkRestoreSelected,
   bulkTrashSelected,
+  bulkUndo,
   computeVisibleIds,
   dismissBulkResult,
   emptyTrashWithConfirm,
@@ -20,19 +24,35 @@ import {
   run,
   useApp
 } from '../state/store';
+import { undoConfirmText, undoHintText } from '../lib/bulk-undo';
 
-/** 操作类型中文名（进度行与结果汇总共用） */
+/** 操作类型中文名（进度行与结果汇总共用；0.10.0 C27 增 undo） */
 const OPERATION_LABEL: Record<BulkOperation, string> = {
   trash: '移入回收站',
   tag: '打标签',
   restore: '还原',
-  export: '导出'
+  export: '导出',
+  undo: '撤销'
 };
 
-/** 终态结果汇总：计数 + 导出特有信息 + 逐条原因（可关闭，设计 1.12） */
+/** 终态结果汇总：计数 + 导出特有信息 + 逐条原因（可关闭，设计 1.12）；撤销按钮与 P1 提示（C27） */
 function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
+  const lastBulkUndo = useApp((s) => s.lastBulkUndo);
   const failText = result.failCount > 0 ? ` · 失败 ${result.failCount}` : '';
   const skipText = result.skipCount > 0 ? ` · 跳过 ${result.skipCount}` : '';
+  /** 撤销按钮可见条件：记录存在且 operation 匹配（仅最近一次已完成 trash/tag 任务） */
+  const undoable = lastBulkUndo !== null && result.operation === lastBulkUndo.operation;
+  const hint = undoable ? undoHintText(result) : null;
+
+  /** 撤销点击：确认框明示影响（条数/冲突策略/安全快照提示）→ 确认才执行，取消不执行 */
+  const onUndoClick = (): void => {
+    if (lastBulkUndo === null) return;
+    if (!window.confirm(undoConfirmText(lastBulkUndo))) return;
+    void run(async () => {
+      await bulkUndo(lastBulkUndo);
+    });
+  };
+
   return (
     <div className="bulk-result">
       <div className="bulk-result-head">
@@ -41,10 +61,18 @@ function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
           {skipText}
           {failText}
         </span>
-        <button className="btn btn-sm" onClick={() => dismissBulkResult()}>
-          关闭
-        </button>
+        <span className="bulk-result-actions">
+          {undoable && (
+            <button className="btn btn-sm" onClick={onUndoClick}>
+              撤销
+            </button>
+          )}
+          <button className="btn btn-sm" onClick={() => dismissBulkResult()}>
+            关闭
+          </button>
+        </span>
       </div>
+      {hint !== null && <div className="bulk-undo-hint">{hint}</div>}
       {result.operation === 'export' && result.exportDir !== undefined && (
         <div className="bulk-result-meta">
           输出目录：{result.exportDir}

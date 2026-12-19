@@ -6,6 +6,7 @@
 import type {
   BulkStartPayload,
   BulkStartResult,
+  BulkUndoPayload,
   CleanOrphanResult,
   ConfigPatch,
   DialogChooseDirOptions,
@@ -279,6 +280,10 @@ export const kb = {
   /** 在系统文件管理器中打开导出目录（P1-02） */
   bulkReveal(dir: string): Promise<void> {
     return unwrap<void>(api().bulkReveal({ dir }));
+  },
+  /** 批量撤销（0.10.0 批次 3 C27：立即返回 runId+total；终态经 onBulkProgress 推送 operation:'undo'） */
+  bulkUndo(payload: BulkUndoPayload): Promise<BulkStartResult> {
+    return unwrap<BulkStartResult>(api().bulkUndo(payload));
   },
   /** 订阅批量操作进度推送，返回取消订阅函数 */
   onBulkProgress(callback: (progress: BulkProgress) => void): () => void {

@@ -56,6 +56,8 @@ const kbApi: KbApi = {
   bulkCancel: (payload) => invoke(IPC.BulkCancel, payload),
   bulkTrashCounts: () => invoke(IPC.BulkTrashCounts),
   bulkReveal: (payload) => invoke(IPC.BulkReveal, payload),
+  // ---- 批量撤销（0.10.0 批次 3 C27）----
+  bulkUndo: (payload) => invoke(IPC.BulkUndo, payload),
   // ---- 置顶与最近（0.8.0 C25）----
   prefsGet: () => invoke(IPC.PrefsGet),
   prefsTogglePin: (id) => invoke(IPC.PrefsTogglePin, { id }),

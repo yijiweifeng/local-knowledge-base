@@ -66,7 +66,8 @@ export async function createTestEnv(): Promise<TestEnv> {
   const syncStore = new SiyuanSyncStore(root);
   await syncStore.load();
   // 批量操作服务装配（0.7.0；与 main/ipc-handlers 的 BulkManager 装配同源：vault/notes/safeFs 注入）
-  const bulk = new BulkService(vault, notes);
+  // 0.10.0 C27 增量：history 传参注入（打标任务前快照与撤销还原；与 BulkManager.makeServices 同源）
+  const bulk = new BulkService(vault, notes, history);
   const exporter = new ExportService(vault, notes, safeFs);
   // 笔记模板装配（0.10.0 C04；与 main/ipc-handlers 的 createCoreServices 装配同源）
   const templates = new TemplateService(root);

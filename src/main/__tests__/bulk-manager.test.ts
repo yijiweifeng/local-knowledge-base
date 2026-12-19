@@ -6,14 +6,15 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fsp } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { BulkProgress } from '../../shared/types';
+import type { BulkProgress, Note } from '../../shared/types';
 import type { BulkStartPayload } from '../../shared/ipc';
 import { createTestEnv, type TestEnv } from '../../core/__tests__/fixtures';
-import { NoteService } from '../../core/note-service';
-import { SafeFs } from '../../core/safe-fs';
+import { NoteService, type WriteOptions } from '../../core/note-service';
+import { HistoryService } from '../../core/history-service';
+import { ConflictError, SafeFs } from '../../core/safe-fs';
 import { BulkManager } from '../bulk-manager';
 
 /** 删除可延迟的 NoteService 子类：为「执行中再发起」与取消场景制造确定性的时间窗 */
@@ -32,6 +33,10 @@ interface Harness {
   exportDir: string;
   /** 替换默认 notes 服务（慢删除场景） */
   useSlowNotes(): SlowDeleteNoteService;
+  /** 0.10.0 C27 增量：替换 notes 服务（慢还原等撤销编排场景） */
+  useNotes(next: NoteService): void;
+  /** 0.10.0 C27 增量：替换 history 服务（撤销还原冲突注入场景） */
+  useHistory(next: HistoryService): void;
 }
 
 let h: Harness;
@@ -51,10 +56,12 @@ beforeEach(async () => {
   const exportDir = await mkdtemp(join(tmpdir(), 'kb-bulk-mgr-'));
   const progress: BulkProgress[] = [];
   let notesRef: NoteService = env.notes;
+  // 0.10.0 C27 增量：BulkServices.history 必选字段——测试夹具补默认 env.history（与 createCoreServices 装配同源）
+  let historyRef: HistoryService = env.history;
   const manager = new BulkManager({
-    // services 按引用读取字段：useSlowNotes 原地替换 notesRef 即可生效
+    // services 按引用读取字段：useSlowNotes/useNotes/useHistory 原地替换即可生效
     get services() {
-      return { vault: env.vault, notes: notesRef };
+      return { vault: env.vault, notes: notesRef, history: historyRef };
     },
     pushProgress: (p: BulkProgress): void => {
       progress.push(p);
@@ -69,6 +76,12 @@ beforeEach(async () => {
       const slow = new SlowDeleteNoteService(env.vault, new SafeFs());
       notesRef = slow;
       return slow;
+    },
+    useNotes: (next: NoteService): void => {
+      notesRef = next;
+    },
+    useHistory: (next: HistoryService): void => {
+      historyRef = next;
     }
   };
 });
@@ -88,6 +101,23 @@ async function waitForTerminal(timeoutMs = 5000): Promise<BulkProgress> {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('等待批量任务终态超时');
+}
+
+/**
+ * 等待 mark 之后出现的新终态推送（0.10.0 C27 撤销编排用例专用）：
+ * 同一测试内先后两个任务（如 trash → undo）时，waitForTerminal 会读到上一任务的旧终态——
+ * 以发起前记录的 progress 长度为界，只认新推送（running 跳过、终态即返）。
+ */
+async function waitForTerminalAfter(mark: number, timeoutMs = 5000): Promise<BulkProgress> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (let i = mark; i < h.progress.length; i += 1) {
+      const p = h.progress[i];
+      if (p.state !== 'running') return p;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('等待新终态推送超时');
 }
 
 function trashPayload(ids: string[]): BulkStartPayload {
@@ -368,5 +398,186 @@ describe('BulkManager.trashCounts（回收站计数委托）', () => {
 
   it('空回收站 → 0/0', async () => {
     expect(await h.manager.trashCounts()).toEqual({ noteCount: 0, mediaCount: 0 });
+  });
+});
+
+// ---- 批次 3 T04 增量（0.10.0 C27）：BulkManager.undo 撤销编排 ----
+
+/** 还原可延迟的 NoteService 子类（撤销取消场景的确定性时间窗；SlowDeleteNoteService 同款先例） */
+class SlowRestoreNoteService extends NoteService {
+  public delayMs = 30;
+  async restore(id: string): Promise<Note> {
+    await new Promise((resolve) => setTimeout(resolve, this.delayMs));
+    return super.restore(id);
+  }
+}
+
+describe('BulkManager.undo 撤销编排（0.10.0 批次 3 C27，设计 1.7.2）', () => {
+  it('trash 撤销：逐 id 移回活跃区，终态 operation=undo 附 result 与中文摘要', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i += 1) ids.push(await createNote(`撤销笔记 ${i}`));
+    await h.manager.start(trashPayload(ids));
+    await waitForTerminal();
+    expect(await h.env.vault.listTrashFiles()).toHaveLength(3);
+
+    const mark = h.progress.length;
+    const res = await h.manager.undo({ operation: 'trash', ids, snapshots: [] });
+    expect(res.total).toBe(3);
+    const terminal = await waitForTerminalAfter(mark);
+    expect(terminal.state).toBe('completed');
+    expect(terminal.operation).toBe('undo');
+    expect(terminal.result?.operation).toBe('undo');
+    expect(terminal.result?.successCount).toBe(3);
+    expect(terminal.message).toContain('已移回 3 条');
+    // 文件事实：回到 notes/、.trash/ 清空（id 不变）
+    expect(await h.env.vault.listNoteFiles()).toHaveLength(3);
+    expect(await h.env.vault.listTrashFiles()).toHaveLength(0);
+  });
+
+  it('trash 撤销：活跃区同 id 冲突计 skip 并报告（不覆盖，与回收站手动还原单条语义一致）', async () => {
+    const id = await createNote('冲突笔记');
+    await h.manager.start(trashPayload([id]));
+    await waitForTerminal();
+    // 模拟其他程序以同 id 重新写入活跃区（手动落盘合法 front-matter）
+    await writeFile(
+      join(h.env.root, 'notes', `${id}.md`),
+      `---\nid: "${id}"\ntype: "note"\ntitle: "同 id 新笔记"\ntags: []\ncreatedAt: "2026-01-01T00:00:00.000Z"\nupdatedAt: "2026-01-01T00:00:00.000Z"\n---\n\n新内容\n`,
+      'utf8'
+    );
+    const mark = h.progress.length;
+    await h.manager.undo({ operation: 'trash', ids: [id], snapshots: [] });
+    const terminal = await waitForTerminalAfter(mark);
+    expect(terminal.state).toBe('completed');
+    expect(terminal.result?.successCount).toBe(0);
+    expect(terminal.result?.skipCount).toBe(1);
+    expect(terminal.result?.issues[0].message).toContain('笔记已存在');
+    // 活跃区内容未被覆盖
+    const raw = await fsp.readFile(join(h.env.root, 'notes', `${id}.md`), 'utf8');
+    expect(raw).toContain('新内容');
+  });
+
+  it('tag 撤销：任务前快照逐篇还原 + undoSnapshots 随打标终态透传 + safety 快照生成', async () => {
+    const id = await createNote('打标笔记');
+    await h.manager.start({ operation: 'tag', ids: [id], tags: ['工作'], tagMode: 'add' });
+    const tagTerminal = await waitForTerminal();
+    expect(tagTerminal.result?.operation).toBe('tag');
+    // undoSnapshots 透传（渲染层撤销记录的唯一还原依据）
+    expect(tagTerminal.result?.undoSnapshots).toHaveLength(1);
+    expect(tagTerminal.result?.undoSnapshots?.[0].id).toBe(id);
+    expect((await h.env.notes.read(id)).meta.tags).toEqual(['工作']);
+
+    const mark = h.progress.length;
+    await h.manager.undo({ operation: 'tag', ids: [id], snapshots: tagTerminal.result!.undoSnapshots! });
+    const terminal = await waitForTerminalAfter(mark);
+    expect(terminal.operation).toBe('undo');
+    expect(terminal.result?.successCount).toBe(1);
+    expect(terminal.message).toContain('撤销完成：还原 1 篇');
+    // 标签回到操作前 + 还原前安全快照留档
+    expect((await h.env.notes.read(id)).meta.tags).toEqual([]);
+    const entries = await h.env.history.list(id);
+    expect(entries.filter((e) => e.source === 'safety')).toHaveLength(1);
+    expect(entries.filter((e) => e.source === 'bulk')).toHaveLength(1);
+  });
+
+  it('tag 撤销：还原窗口 mtime 冲突 → 该篇 fail「笔记已被其他程序修改」中文', async () => {
+    /** update 首次抛 ConflictError 的 NoteService 子类（模拟还原窗口内被并发修改） */
+    class ConflictOnceNoteService extends NoteService {
+      public failNextUpdate = false;
+      async update(id: string, patch: Note, baseMtimeMs: number, options?: WriteOptions): Promise<Note> {
+        if (this.failNextUpdate) {
+          this.failNextUpdate = false;
+          throw new ConflictError('笔记已被其他进程修改（基准 mtime=1，当前=2），请重新加载后再保存', 2);
+        }
+        return super.update(id, patch, baseMtimeMs, options);
+      }
+    }
+    const conflict = new ConflictOnceNoteService(h.env.vault, new SafeFs());
+    h.useHistory(new HistoryService(h.env.root, conflict));
+    const id = await createNote('打标笔记');
+    await h.manager.start({ operation: 'tag', ids: [id], tags: ['工作'], tagMode: 'add' });
+    const tagTerminal = await waitForTerminal();
+    expect(tagTerminal.result?.successCount).toBe(1);
+    conflict.failNextUpdate = true;
+    const mark = h.progress.length;
+    await h.manager.undo({ operation: 'tag', ids: [id], snapshots: tagTerminal.result!.undoSnapshots! });
+    const terminal = await waitForTerminalAfter(mark);
+    expect(terminal.operation).toBe('undo');
+    expect(terminal.result?.failCount).toBe(1);
+    expect(terminal.result?.issues[0].message).toBe('笔记已被其他程序修改');
+    // 标签未被覆盖（打标结果保持）
+    expect((await h.env.notes.read(id)).meta.tags).toEqual(['工作']);
+  });
+
+  it('部分取消：只撤成功部分（取消在条目边界生效，已完成保留）', async () => {
+    const slow = new SlowRestoreNoteService(h.env.vault, new SafeFs());
+    slow.delayMs = 30;
+    h.useNotes(slow);
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i += 1) ids.push(await createNote(`撤销笔记 ${i}`));
+    await h.manager.start(trashPayload(ids));
+    await waitForTerminal();
+    expect(await h.env.vault.listTrashFiles()).toHaveLength(4);
+
+    const mark = h.progress.length;
+    const { runId } = await h.manager.undo({ operation: 'trash', ids, snapshots: [] });
+    // 等到至少 1 条撤销完成后取消（窗口内 doneCount ∈ [1,3]）
+    const deadline = Date.now() + 5000;
+    while (h.progress.filter((p) => p.operation === 'undo' && p.state === 'running').length < 1 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await h.manager.cancel(runId);
+    const terminal = await waitForTerminalAfter(mark);
+    expect(terminal.state).toBe('cancelled');
+    expect(terminal.operation).toBe('undo');
+    const done = terminal.result ? terminal.result.successCount + terminal.result.skipCount + terminal.result.failCount : 0;
+    expect(done).toBeGreaterThanOrEqual(1);
+    expect(done).toBeLessThan(4); // 只撤成功部分
+    expect(terminal.message).toContain('已取消');
+    // 文件事实与计数一致：已移回的回到 notes/，剩余的留在 .trash/
+    expect(await h.env.vault.listNoteFiles()).toHaveLength(done);
+    expect(await h.env.vault.listTrashFiles()).toHaveLength(4 - done);
+  });
+
+  it('单任务锁互斥：批量运行中 undo 被拒；undo 运行中 start 被拒', async () => {
+    // 方向一：批量（慢删除）运行中发起 undo
+    h.useSlowNotes().delayMs = 40;
+    const id1 = await createNote('互斥笔记一');
+    const startPromise = h.manager.start(trashPayload([id1]));
+    await expect(h.manager.undo({ operation: 'trash', ids: [id1], snapshots: [] })).rejects.toThrow('已有批量操作正在进行');
+    await startPromise;
+    await waitForTerminal();
+    // 方向二：undo（慢还原）运行中发起批量
+    const id2 = await createNote('互斥笔记二');
+    await h.env.notes.delete(id2); // 先入回收站供撤销移回
+    const slow = new SlowRestoreNoteService(h.env.vault, new SafeFs());
+    slow.delayMs = 40;
+    h.useNotes(slow);
+    const mark = h.progress.length;
+    await h.manager.undo({ operation: 'trash', ids: [id2], snapshots: [] });
+    await expect(h.manager.start(trashPayload([id1]))).rejects.toThrow('已有批量操作正在进行');
+    await waitForTerminalAfter(mark); // undo 终态 = 单任务占用已释放
+    // 终态后占用释放：可再次发起
+    const id3 = await createNote('互斥笔记三');
+    const res = await h.manager.start(trashPayload([id3]));
+    expect(res.total).toBe(1);
+    const mark2 = h.progress.length;
+    await waitForTerminalAfter(mark2);
+  });
+
+  it('undo 载荷校验：operation 非 trash/tag、trash 空 ids、tag 空 snapshots → ValidationError', async () => {
+    await expect(
+      h.manager.undo({ operation: 'export' as unknown as 'trash' | 'tag', ids: ['a'], snapshots: [] })
+    ).rejects.toThrow('不支持的撤销操作类型');
+    await expect(h.manager.undo({ operation: 'trash', ids: [], snapshots: [] })).rejects.toThrow('没有可撤销的笔记');
+    await expect(h.manager.undo({ operation: 'tag', ids: ['a'], snapshots: [] })).rejects.toThrow('任务前快照缺失，无法撤销');
+    // 校验失败不占用单任务名额
+    const id = await createNote('校验后笔记');
+    const res = await h.manager.start(trashPayload([id]));
+    expect(res.total).toBe(1);
+    await waitForTerminal();
+  });
+
+  it('bulk:start 仍拒 undo（VALID_OPERATIONS 不变，撤销只经 bulk:undo）', async () => {
+    await expect(h.manager.start({ operation: 'undo', ids: ['x'] })).rejects.toThrow('不支持的批量操作类型');
   });
 });

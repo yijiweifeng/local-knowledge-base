@@ -13,11 +13,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { BulkOperation, BulkProgress, BulkResult, BulkRunContext, BulkTrashCounts } from '../shared/types';
-import type { BulkStartPayload, BulkStartResult } from '../shared/ipc';
+import type { BulkStartPayload, BulkStartResult, BulkUndoPayload } from '../shared/ipc';
 import { CoreError, SafeFs, ValidationError } from '../core/safe-fs';
 import { FrontmatterCodec } from '../core/frontmatter';
 import { BulkService } from '../core/bulk/bulk-service';
 import { ExportService } from '../core/bulk/export-service';
+import type { HistoryService } from '../core/history-service';
 import type { NoteService } from '../core/note-service';
 import type { VaultService } from '../core/vault';
 
@@ -25,6 +26,8 @@ import type { VaultService } from '../core/vault';
 export interface BulkServices {
   vault: VaultService;
   notes: NoteService;
+  /** 版本历史服务（0.10.0 批次 3 C27：打标任务前快照与撤销还原；makeServices 注入 BulkService） */
+  history: HistoryService;
 }
 
 export interface BulkManagerDeps {
@@ -103,10 +106,52 @@ export class BulkManager {
     active.abort.abort();
   }
 
+  /**
+   * 发起批量撤销（0.10.0 批次 3 C27，设计 1.7.2）：校验载荷与单任务约束（与 start 同一
+   * current 占用——撤销与批量任务互斥），登记运行后立即返回 { runId, total }，执行异步。
+   * trash 撤销 = 逐 id 经既有 restore 移回活跃区（回收站语义唯一事实源，OQ8）；
+   * tag 撤销 = 以 snapshots 为准逐 ref 经 HistoryService.restore 还原（安全快照 + mtime 乐观锁）。
+   * 终态口径与既有批量任务完全一致（operation: 'undo' 经 bulk:progress 推送）。
+   */
+  async undo(payload: BulkUndoPayload): Promise<BulkStartResult> {
+    const operation = payload?.operation;
+    if (operation !== 'trash' && operation !== 'tag') {
+      throw new ValidationError('不支持的撤销操作类型');
+    }
+    const ids = Array.isArray(payload.ids)
+      ? payload.ids.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : [];
+    const snapshots = Array.isArray(payload.snapshots)
+      ? payload.snapshots.filter(
+          (s): s is { id: string; file: string } =>
+            typeof s === 'object' && s !== null && typeof s.id === 'string' && typeof s.file === 'string' && s.id.length > 0
+        )
+      : [];
+    if (operation === 'trash' && ids.length === 0) {
+      throw new ValidationError('没有可撤销的笔记');
+    }
+    if (operation === 'tag' && snapshots.length === 0) {
+      throw new ValidationError('任务前快照缺失，无法撤销');
+    }
+    // 单任务约束（与 start 同一 current 占用——撤销与批量任务互斥）
+    if (this.current !== null) {
+      throw new ValidationError('已有批量操作正在进行');
+    }
+    const runId = randomUUID();
+    const abort = new AbortController();
+    this.current = { runId, operation: 'undo', abort };
+    const total = operation === 'tag' ? snapshots.length : ids.length;
+    // 执行不阻塞 invoke 返回（与 start 同构）；runUndo 内部已捕获全部异常并推送终态
+    void this.runUndo(payload, runId, abort, total).catch((err: unknown) => {
+      console.error('[bulk] 撤销任务意外异常:', err);
+    });
+    return { runId, total };
+  }
+
   /** 回收站计数（清空回收站确认弹窗用）：无任务约束的只读查询，经 BulkService 直查 */
   async trashCounts(): Promise<BulkTrashCounts> {
-    const { vault, notes } = this.deps.services;
-    return new BulkService(vault, notes).trashCounts();
+    const { vault, notes, history } = this.deps.services;
+    return new BulkService(vault, notes, history).trashCounts();
   }
 
   /** 应用退出前处置（before-quit，与 syncManager.dispose() 并列）：取消进行中任务 */
@@ -121,9 +166,9 @@ export class BulkManager {
    * 原地替换，故每次运行开始时重建、自动跟随——同 SiyuanSyncManager.makeEngine 的做法）。
    */
   private makeServices(): { bulk: BulkService; exporter: ExportService } {
-    const { vault, notes } = this.deps.services;
+    const { vault, notes, history } = this.deps.services;
     return {
-      bulk: new BulkService(vault, notes),
+      bulk: new BulkService(vault, notes, history),
       exporter: new ExportService(vault, notes, new SafeFs(), new FrontmatterCodec())
     };
   }
@@ -210,7 +255,9 @@ export class BulkManager {
           successCount: outcome.successCount,
           skipCount: outcome.skipCount,
           failCount: outcome.failCount,
-          issues: outcome.issues
+          issues: outcome.issues,
+          // 任务前快照引用透传（0.10.0 批次 3 C27）：渲染层撤销记录的唯一还原依据
+          ...(outcome.undoSnapshots !== undefined ? { undoSnapshots: outcome.undoSnapshots } : {})
         };
         message = state === 'cancelled'
           ? `已取消：已处理 ${outcome.doneCount}/${total} 篇，已完成部分保留`
@@ -250,6 +297,92 @@ export class BulkManager {
     this.deps.pushProgress({
       runId,
       operation,
+      state,
+      current: successCount + skipCount + failCount,
+      total,
+      successCount,
+      skipCount,
+      failCount,
+      message,
+      ...(result !== null ? { result } : {})
+    });
+  }
+
+  /**
+   * 撤销执行编排（0.10.0 批次 3 C27）：复用 BulkService 的 runSerial 骨架（取消信号逐条检查、
+   * 单条失败计 issues 不中断、onItemDone 进度推送、已完成部分保留——终态口径与批量任务一致）。
+   * trash → bulk.restore（同 id 冲突 skip 报告）；tag → bulk.undoTag（HistoryService 还原）。
+   */
+  private async runUndo(payload: BulkUndoPayload, runId: string, abort: AbortController, total: number): Promise<void> {
+    const operation = payload.operation; // 'trash' | 'tag'（undo 入口已校验收窄）
+    const { bulk } = this.makeServices();
+
+    // 运行中计数：onItemDone 逐条累计（与 run 同构）
+    let successCount = 0;
+    let skipCount = 0;
+    let failCount = 0;
+    const ctx: BulkRunContext = {
+      signal: abort.signal,
+      onItemDone: (done, _total, currentItem, status) => {
+        if (status === 'success') successCount += 1;
+        else if (status === 'skip') skipCount += 1;
+        else if (status === 'fail') failCount += 1;
+        this.deps.pushProgress({
+          runId,
+          operation: 'undo',
+          state: 'running',
+          current: done,
+          total,
+          successCount,
+          skipCount,
+          failCount,
+          ...(currentItem !== undefined ? { currentItem } : {})
+        });
+      }
+    };
+
+    let state: 'completed' | 'cancelled' | 'failed' = 'completed';
+    let message = '';
+    let result: BulkResult | null = null;
+    try {
+      const outcome =
+        operation === 'tag' ? await bulk.undoTag(payload.snapshots, ctx) : await bulk.restore(payload.ids, ctx);
+      state = outcome.cancelled ? 'cancelled' : 'completed';
+      result = {
+        operation: 'undo',
+        successCount: outcome.successCount,
+        skipCount: outcome.skipCount,
+        failCount: outcome.failCount,
+        issues: outcome.issues
+      };
+      if (state === 'cancelled') {
+        message = `已取消：已处理 ${outcome.doneCount}/${total} 条，已完成部分保留`;
+      } else if (operation === 'tag') {
+        const parts = [`撤销完成：还原 ${outcome.successCount} 篇`];
+        if (outcome.skipCount > 0) parts.push(`跳过 ${outcome.skipCount}`);
+        if (outcome.failCount > 0) parts.push(`失败 ${outcome.failCount}`);
+        message = parts.join(' · ');
+      } else {
+        const parts = [`已移回 ${outcome.successCount} 条`];
+        if (outcome.skipCount > 0) parts.push(`跳过 ${outcome.skipCount} 条（活跃区已存在同 id 笔记）`);
+        if (outcome.failCount > 0) parts.push(`失败 ${outcome.failCount} 条`);
+        message = parts.join(' · ');
+      }
+    } catch (err) {
+      // 顶层意外异常（core 服务逐条容错之外的错误）→ failed 终态
+      state = 'failed';
+      message = err instanceof CoreError ? err.message : `撤销执行异常：${err instanceof Error ? err.message : String(err)}`;
+      result = { operation: 'undo', successCount, skipCount, failCount, issues: [] };
+    } finally {
+      // 释放单任务占用（仅当仍是本次运行；dispose 已置空时不重复处理）
+      if (this.current !== null && this.current.runId === runId) {
+        this.current = null;
+      }
+    }
+
+    this.deps.pushProgress({
+      runId,
+      operation: 'undo',
       state,
       current: successCount + skipCount + failCount,
       total,

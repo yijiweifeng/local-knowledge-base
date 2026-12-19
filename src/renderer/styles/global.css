@@ -2341,3 +2341,20 @@ audio {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- 批量撤销（0.10.0 批次 3 C27；全部消费 token，禁新增字面量） ---- */
+
+/* 结果汇总头部按钮组：撤销（仅 lastBulkUndo 匹配时显示）+ 关闭 */
+.bulk-result-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+/* P1 可撤销提示文案（「可撤销：批量打标（N 篇）」） */
+.bulk-undo-hint {
+  margin-top: var(--space-2xs);
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}

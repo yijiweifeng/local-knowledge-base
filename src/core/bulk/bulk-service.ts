@@ -9,13 +9,20 @@
  * 每条之间检查取消信号；单条失败计入 issues（简体中文原因）不中断；取消后已完成部分保留。
  * 批量层禁止绕过 NoteService 直接改 notes/ 或 .trash/ 文件；不写 .kbmeta/（同步记录）、
  * 不调用思源同步模块（与单条操作产生的文件事件完全相同，watcher 链路零改动）。
+ *
+ * 批量撤销（0.10.0 批次 3 C27）：打标步骤在「有变化、即将 update」前经注入的 HistoryService
+ * 显式快照受影响篇（来源=bulk，快照引用随 outcome.undoSnapshots 回传）；撤销还原 = undoTag
+ * 逐 ref 走 HistoryService.restore（安全快照 + mtime 乐观锁）/ trash 撤销复用既有 restore
+ * （移回活跃区，回收站语义唯一事实源，OQ8）。.kbmeta/history/ 写权限归 HistoryService 独占
+ * （头注「不写 .kbmeta/」明细指同步记录，快照经注入方法间接写入，不受影响）。
  */
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
 import type { BulkIssue, BulkOutcome, BulkRunContext, BulkTagMode, BulkTrashCounts, Note } from '../../shared/types';
 import { UUID_PATTERN } from '../../shared/constants';
-import { ConflictError, CoreError, ValidationError } from '../safe-fs';
+import { ConflictError, CoreError, NotFoundError, ValidationError } from '../safe-fs';
 import { FrontmatterCodec } from '../frontmatter';
+import type { HistoryService } from '../history-service';
 import { NoteService } from '../note-service';
 import { VaultService } from '../vault';
 
@@ -25,9 +32,10 @@ const TAG_CODEC = new FrontmatterCodec();
 /** .trash/media/ 临时文件后缀（计数跳过，与存储体检口径一致） */
 const TMP_SUFFIX = '.tmp';
 
-/** 单条执行结果（runSerial 内部）：skip/fail 附简体中文原因，title 供进度与问题清单展示 */
+/** 单条执行结果（runSerial 内部）：skip/fail 附简体中文原因，title 供进度与问题清单展示；
+ *  success 可附 snapshot（0.10.0 批次 3 C27 打标任务前快照引用——runSerial 收集入 outcome.undoSnapshots） */
 type StepResult =
-  | { status: 'success'; title?: string }
+  | { status: 'success'; title?: string; snapshot?: { id: string; file: string } }
   | { status: 'skip'; message: string; title?: string }
   | { status: 'fail'; message: string; title?: string };
 
@@ -42,7 +50,16 @@ export function issueMessage(err: unknown, action: string): string {
 export class BulkService {
   constructor(
     private readonly vault: VaultService,
-    private readonly notes: NoteService
+    private readonly notes: NoteService,
+    /**
+     * 版本历史服务（0.10.0 批次 3 C27 可选注入）：打标步骤在「有变化、即将 update」前
+     * 显式快照受影响篇（来源=bulk），快照引用随 outcome.undoSnapshots 回传供撤销。
+     * 严格口径（UNCLEAR-5）：history 未注入或快照失败 → 该篇计 fail「快照失败，无法保证可撤销」
+     * （撤销保证是打标的前置条件，不静默降级）；生产装配恒注入（BulkManager.makeServices），
+     * 缺省 null 仅为签名兼容（trash/restore/trashCounts 路径不受影响）。
+     * 纪律：快照经注入的 HistoryService 方法写入，本服务不直接触碰 .kbmeta/ 目录。
+     */
+    private readonly history: HistoryService | null = null
   ) {}
 
   /**
@@ -99,9 +116,21 @@ export class BulkService {
         }
         next = existing.filter((t) => !cleaned.includes(t));
       }
+      // 任务前快照（0.10.0 批次 3 C27，设计 1.7.2）：有变化、即将 update 之前显式快照
+      // 受影响篇（来源=bulk；跳过篇不快照——防 cap 噪音）。严格口径（UNCLEAR-5）：
+      // history 未注入或快照失败 → 该篇计 fail「快照失败，无法保证可撤销」，不静默降级。
+      if (this.history === null) {
+        return { status: 'fail', message: '快照失败，无法保证可撤销', title: note.meta.title };
+      }
+      let snapshotFile: string;
+      try {
+        snapshotFile = (await this.history.create(id, 'bulk')).file;
+      } catch {
+        return { status: 'fail', message: '快照失败，无法保证可撤销', title: note.meta.title };
+      }
       try {
         await this.notes.update(id, { ...note, meta: { ...note.meta, tags: next } }, mtimeMs);
-        return { status: 'success', title: note.meta.title };
+        return { status: 'success', title: note.meta.title, snapshot: { id, file: snapshotFile } };
       } catch (err) {
         if (err instanceof ConflictError) {
           return { status: 'fail', message: '笔记已被其他程序修改', title: note.meta.title };
@@ -130,6 +159,39 @@ export class BulkService {
         if (err instanceof ValidationError) {
           // 活跃区同 id 冲突：跳过并报告（不覆盖）。此时笔记未还原，标题不可得，省略
           return { status: 'skip', message: err.message };
+        }
+        return { status: 'fail', message: issueMessage(err, '还原笔记') };
+      }
+    });
+  }
+
+  /**
+   * 批量撤销 · 打标还原（0.10.0 批次 3 C27，设计 1.7.2）：逐 ref 经 HistoryService.restore
+   * 从任务前 bulk 快照还原（还原链自带 safety 安全快照 + mtime 乐观锁，走正常保存链）。
+   * ConflictError → 该篇 fail「笔记已被其他程序修改」中文；快照缺失/损坏 → fail；
+   * 取消信号逐条检查、单条失败计 issues 不中断——终态口径与既有批量任务完全一致。
+   * 撤销通道经 NoteService/HistoryService 公共路径，不绕过直接改文件、不调同步模块。
+   */
+  async undoTag(refs: Array<{ id: string; file: string }>, ctx: BulkRunContext): Promise<BulkOutcome> {
+    const fileById = new Map(refs.map((ref) => [ref.id, ref.file]));
+    const ids = refs.map((ref) => ref.id);
+    return this.runSerial(ids, ctx, async (id) => {
+      if (this.history === null) {
+        return { status: 'fail', message: '快照失败，无法保证可撤销' };
+      }
+      const file = fileById.get(id);
+      if (file === undefined) {
+        return { status: 'fail', message: '任务前快照缺失，无法还原' };
+      }
+      try {
+        const restored = await this.history.restore(id, file);
+        return { status: 'success', title: restored.meta.title };
+      } catch (err) {
+        if (err instanceof ConflictError) {
+          return { status: 'fail', message: '笔记已被其他程序修改' };
+        }
+        if (err instanceof NotFoundError) {
+          return { status: 'fail', message: `快照缺失或损坏：${file}` };
         }
         return { status: 'fail', message: issueMessage(err, '还原笔记') };
       }
@@ -198,6 +260,11 @@ export class BulkService {
       outcome.doneCount += 1;
       if (result.status === 'success') {
         outcome.successCount += 1;
+        // 打标任务前快照收集（0.10.0 批次 3 C27）：成功篇的 { id, file } 入 undoSnapshots
+        if (result.snapshot !== undefined) {
+          if (outcome.undoSnapshots === undefined) outcome.undoSnapshots = [];
+          outcome.undoSnapshots.push(result.snapshot);
+        }
       } else {
         if (result.status === 'skip') outcome.skipCount += 1;
         else outcome.failCount += 1;

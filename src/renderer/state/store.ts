@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
   AppConfigPublic,
+  BulkOperation,
   BulkProgress,
   BulkResult,
   BulkTagMode,
@@ -20,6 +21,7 @@ import type { BulkStartPayload } from '../../shared/ipc';
 import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
 import { KbError, kb } from '../api/kb';
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
+import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -77,6 +79,13 @@ export interface AppState {
   bulkProgress: BulkProgress | null;
   /** 终态结果快照（成功/跳过/失败 + 逐条原因；操作栏汇总可关闭） */
   bulkResult: BulkResult | null;
+  // ---- 批量撤销（0.10.0 批次 3 C27）----
+  /** 最近一次已完成 trash/tag 任务的撤销记录（会话态不落盘——exportLastDir 先例注释同款登记；
+   *  新任务开始/应用重启即失效；撤销完成即清——一次性语义 UNCLEAR-12） */
+  lastBulkUndo: BulkUndoRecord | null;
+  /** 任务发起时的 operation+ids（终态据此构建撤销记录——BulkResult 只含 issues 不含成功清单，
+   *  成功 id = 请求 ids − issues id 集，buildUndoRecord 纯函数） */
+  pendingBulkRequest: { operation: BulkOperation; ids: string[] } | null;
   /** 导出面板是否打开 */
   exportDialogOpen: boolean;
   /** 打标对话框模式（null = 关闭） */
@@ -149,6 +158,8 @@ const initialState: AppState = {
   bulkSelectedIds: [],
   bulkProgress: null,
   bulkResult: null,
+  lastBulkUndo: null,
+  pendingBulkRequest: null,
   exportDialogOpen: false,
   tagDialogMode: null,
   exportLastDir: '',
@@ -539,8 +550,13 @@ async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boo
   }
   try {
     await kb.bulkStart({ ...request, ids });
-    // 新任务开始即清除上一次终态汇总（运行中进度经 bulk:progress 推送更新）
-    store.set({ bulkResult: null });
+    // 新任务开始即清除上一次终态汇总（运行中进度经 bulk:progress 推送更新）；
+    // 登记本次发起（终态据此构建撤销记录）并令上一次撤销记录失效（设计 1.7.1：新任务开始旧撤销失效）
+    store.set({
+      bulkResult: null,
+      pendingBulkRequest: { operation: request.operation, ids },
+      lastBulkUndo: null
+    });
     return true;
   } catch (err) {
     store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
@@ -597,22 +613,53 @@ export async function bulkCancelRun(): Promise<void> {
 /**
  * bulk:progress 订阅入口（App.tsx 接线调用）：
  * running 更新进度态；终态清空选择、记录结果快照、状态栏摘要并主动刷新列表一次（现行惯例）。
+ * 撤销记录接线（0.10.0 批次 3 C27，设计 1.7.1）：undo 终态清记录与发起登记（一次性语义）；
+ * trash/tag 终态经 pendingBulkRequest + buildUndoRecord 构建撤销记录（restore/export → null）。
  */
 export function handleBulkProgress(progress: BulkProgress): void {
   if (progress.state === 'running') {
     store.set({ bulkProgress: progress });
     return;
   }
+  const state = store.getSnapshot();
   const patch: Partial<AppState> = {
     bulkProgress: null,
     bulkResult: progress.result ?? null,
     bulkSelectedIds: []
   };
+  if (progress.operation === 'undo') {
+    // 撤销终态：记录已消耗（结果栏显示撤销终态清单，撤销按钮消失——一次性语义）
+    patch.lastBulkUndo = null;
+    patch.pendingBulkRequest = null;
+  } else if (progress.result !== undefined && state.pendingBulkRequest !== null) {
+    patch.lastBulkUndo = buildUndoRecord(state.pendingBulkRequest, progress.result);
+    patch.pendingBulkRequest = null;
+  }
   if (progress.message !== undefined && progress.message.length > 0) {
     patch.statusMessage = { kind: progress.state === 'failed' ? 'error' : 'info', text: progress.message };
   }
   store.set(patch);
   void run(refreshNotes);
+}
+
+/**
+ * 发起批量撤销（0.10.0 批次 3 C27，设计 1.7.1）：结果栏「撤销」按钮经确认框后调用；
+ * fire 即返回（终态经 bulk:progress 推送——与 bulkStart 同构）；失败落状态栏。
+ * 单任务锁：撤销与批量任务互斥（主进程侧同 current 占用，此处前端守卫先行提示）。
+ */
+export async function bulkUndo(record: BulkUndoRecord): Promise<boolean> {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null) {
+    store.set({ statusMessage: { kind: 'error', text: '已有批量操作正在进行，请等待完成' } });
+    return false;
+  }
+  try {
+    await kb.bulkUndo({ operation: record.operation, ids: record.ids, snapshots: record.snapshots });
+    return true;
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
+    return false;
+  }
 }
 
 /** 打开导出面板 */
