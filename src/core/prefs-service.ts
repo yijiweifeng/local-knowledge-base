@@ -26,7 +26,7 @@ import {
   TAG_COLOR_KEYS,
   UUID_PATTERN
 } from '../shared/constants';
-import { pushQuery } from '../shared/query-history';
+import { pushQuery, removeQuery } from '../shared/query-history';
 import type { PrefsData } from '../shared/types';
 import { SafeFs, ValidationError } from './safe-fs';
 
@@ -262,6 +262,26 @@ export class PrefsService {
     }
     return this.enqueue(async () => {
       this.data = { ...this.data, queries: pushQuery(this.data.queries, trimmed) };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 删除单条搜索历史（0.14.0 批次 3 C61，设计 1.4.2）：q trim 后与历史项大小写敏感比对
+   * （removeQuery 纯函数单一来源）；trim 空 → 原样返回不落盘（空写入零 IO）；不存在项 →
+   * 原样返回不落盘（enqueue 内判定——串行化竞态安全）；命中 → 剔除 + save → getData()。
+   */
+  async removeQuery(q: string): Promise<PrefsData> {
+    const trimmed = typeof q === 'string' ? q.trim() : '';
+    if (trimmed.length === 0) {
+      return this.getData(); // trim 空：no-op 原样返回（不入队不落盘）
+    }
+    return this.enqueue(async () => {
+      if (!this.data.queries.includes(trimmed)) {
+        return this.getData(); // 不存在项：原样返回不落盘（零 IO）
+      }
+      this.data = { ...this.data, queries: removeQuery(this.data.queries, trimmed) };
       await this.save();
       return this.getData();
     });

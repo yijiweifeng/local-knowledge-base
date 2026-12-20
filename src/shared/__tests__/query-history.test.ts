@@ -2,9 +2,11 @@
  * pushQuery 纯函数单测（0.13.0 批次 5-2 C47，设计 1.8.1 口径逐项钉死）：
  * trim 空串忽略返原引用 / 去重（大小写敏感、新入置顶原样）/ 上限 QUERY_HISTORY_MAX 截断 /
  * 不可变（新数组）/ 连续推送序。
+ * removeQuery 单测（0.14.0 批次 3 C61，设计 1.4.2）：存在剔除新数组 / 不存在原引用直返 /
+ * trim 口径 / 大小写敏感 / 不可变。
  */
 import { describe, it, expect } from 'vitest';
-import { pushQuery } from '../query-history';
+import { pushQuery, removeQuery } from '../query-history';
 import { QUERY_HISTORY_MAX } from '../constants';
 
 describe('pushQuery（0.13.0 批次 5-2 C47 搜索历史维护）', () => {
@@ -65,5 +67,41 @@ describe('pushQuery（0.13.0 批次 5-2 C47 搜索历史维护）', () => {
     expect(history).toEqual(['c', 'b', 'a']);
     history = pushQuery(history, 'a'); // 重推 a → 置顶
     expect(history).toEqual(['a', 'c', 'b']);
+  });
+});
+
+describe('removeQuery（0.14.0 批次 3 C61 搜索历史单项删除）', () => {
+  it('存在 → 剔除后新数组；其余项相对序保持', () => {
+    const next = removeQuery(['报销', '季度', '报销流程'], '季度');
+    expect(next).toEqual(['报销', '报销流程']);
+  });
+
+  it('不存在 → 原数组引用直返（no-op，零 IO 语义）', () => {
+    const history = ['报销', '季度'];
+    expect(removeQuery(history, '不存在')).toBe(history); // 原引用（非新数组）
+  });
+
+  it('trim 口径：前后空白剥离后比对（与 pushQuery 同款）', () => {
+    expect(removeQuery(['报销', '季度'], ' 报销 ')).toEqual(['季度']);
+  });
+
+  it('大小写敏感：不同大小写视为不同词（pushQuery 去重口径同款）', () => {
+    const history = ['ABC', 'abc'];
+    expect(removeQuery(history, 'abc')).toEqual(['ABC']); // 仅剔 abc
+    expect(removeQuery(history, 'ABC')).toEqual(['abc']); // 仅剔 ABC
+  });
+
+  it('trim 空串/纯空白 → no-op 原引用直返', () => {
+    const history = ['报销'];
+    expect(removeQuery(history, '')).toBe(history);
+    expect(removeQuery(history, '   ')).toBe(history);
+  });
+
+  it('不可变：输入数组零改动（命中时返回新数组；原地修改红线）', () => {
+    const history = ['季度', '报销'];
+    const snapshot = [...history];
+    const next = removeQuery(history, '季度');
+    expect(history).toEqual(snapshot); // 输入原样
+    expect(next).not.toBe(history); // 新数组
   });
 });

@@ -41,6 +41,7 @@ import {
   type NoteUpdatePayload,
   type PrefsIdPayload,
   type PrefsQueryPayload,
+  type PrefsRemoveQueryPayload,
   type PrefsTagColorPayload,
   type RenameRefsPayload,
   type SaveImagePayload,
@@ -662,6 +663,13 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.PrefsRecordQuery,
     handle(async (_e, payload: PrefsQueryPayload) =>
       ctx.services.prefs.recordQuery(payload.query ?? '', payload.clear === true)
+    )
+  );
+  // 搜索历史单项删除（0.14.0 批次 3 C61）：q trim 空/不存在项原样返回不落盘（零 IO）
+  ipcMain.handle(
+    IPC.PrefsRemoveQuery,
+    handle(async (_e, payload: PrefsRemoveQueryPayload) =>
+      ctx.services.prefs.removeQuery(payload.query)
     )
   );
 

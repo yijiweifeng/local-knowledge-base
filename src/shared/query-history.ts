@@ -25,3 +25,18 @@ export function pushQuery(history: string[], q: string): string[] {
   const next = [trimmed, ...history.filter((item) => item !== trimmed)];
   return next.slice(0, QUERY_HISTORY_MAX);
 }
+
+/**
+ * 单项删除（0.14.0 批次 3 C61，设计 1.4.2）：q trim 后与历史项大小写敏感比对
+ * （pushQuery 去重口径同款）；命中 → 返回剔除后的新数组（不可变）；不存在 →
+ * 原数组引用直返（pushQuery 空写入先例同款 no-op）；trim 空 → no-op 原引用。
+ * @param history 现有历史（MRU 序，最近在前）
+ * @param q 待删除词（trim 后比对）
+ * @returns 新数组（不可变；不存在或空查询时返回原引用）
+ */
+export function removeQuery(history: string[], q: string): string[] {
+  const trimmed = q.trim();
+  if (trimmed.length === 0) return history; // trim 空：no-op 原引用直返
+  if (!history.includes(trimmed)) return history; // 不存在：原引用直返（零 IO 语义的纯函数表达）
+  return history.filter((item) => item !== trimmed);
+}

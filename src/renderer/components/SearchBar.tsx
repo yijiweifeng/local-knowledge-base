@@ -94,8 +94,29 @@ export function SearchBar(): JSX.Element {
     });
   }, []);
 
-  /** 下拉项点击/Enter 选中：以该词重搜（doSearch 既有路径全语义零改动）+ 关下拉清高亮 */
+  /**
+   * 历史单项删除（0.14.0 批次 3 C61，设计 1.4.2）：✕ 按钮与 Delete 键共用通道——
+   * 无确认框无状态栏提示（视觉消失即反馈，OQ9② 批准口径——与「清除记录」有提示口径区隔）；
+   * recentIndex 收敛：删高亮项后回退（删末项回退到前一项；全删回 -1），删非高亮项高亮索引左移。
+   */
+  const removeRecent = useCallback((q: string, index: number): void => {
+    void run(async () => {
+      const data = await kb.removeQuery(q);
+      store.set({ recentQueries: data.queries });
+      setRecentIndex((prev) => {
+        if (prev < 0) return -1;
+        if (prev === index) {
+          return data.queries.length === 0 ? -1 : Math.min(index, data.queries.length - 1);
+        }
+        return prev > index ? prev - 1 : prev; // 高亮项在删除项之后 → 左移
+      });
+    });
+  }, []);
+
+  /** 下拉项点击/Enter 选中：先回填输入框（0.14.0 批次 3 C61 观察项修复——受控值一步增量，
+   *  回填词 = 历史项原文）再走 doSearch 既有路径（搜索模式/高亮/历史去重置顶全语义零改动）+ 关下拉清高亮 */
   const research = useCallback((q: string): void => {
+    setInput(q);
     setRecentOpen(false);
     setRecentIndex(-1);
     doSearch(q);
@@ -162,6 +183,13 @@ export function SearchBar(): JSX.Element {
               research(recentQueries[recentIndex]);
               return;
             }
+            // Delete 键删聚焦项（0.14.0 批次 3 C61，P1 键盘流闭环）：与 ✕ 同通道（removeRecent）；
+            // 其余键位现状零回归（Esc 先关下拉/↑↓ 导航口径不动）
+            if (recentDropVisible && e.key === 'Delete' && recentIndex >= 0 && recentIndex < recentQueries.length) {
+              e.preventDefault();
+              removeRecent(recentQueries[recentIndex], recentIndex);
+              return;
+            }
             // 输入框内 Esc 组件级（既有注释口径延续，非 window 监听不违共享约定）：
             // 下拉开着先关下拉 consume；否则既有清空行为零回归
             if (e.key === 'Escape') {
@@ -200,7 +228,21 @@ export function SearchBar(): JSX.Element {
                 className={`search-recent-item${index === recentIndex ? ' active' : ''}`}
                 onClick={() => research(q)}
               >
-                {q}
+                <span className="search-recent-item-text">{q}</span>
+                {/* ✕ 单项删除（0.14.0 批次 3 C61）：span 形态避免嵌套 button（无效 HTML）；
+                    stopPropagation 防触发行点击重搜（✕ 与「清除记录」点击目标区分断言）；
+                    仅悬停/键盘高亮项可见（CSS visibility——常态占位零布局抖动） */}
+                <span
+                  className="search-recent-x"
+                  role="button"
+                  aria-label={`删除「${q}」`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeRecent(q, index);
+                  }}
+                >
+                  ✕
+                </span>
               </button>
             ))}
             <button className="search-recent-clear" onClick={clearRecent}>

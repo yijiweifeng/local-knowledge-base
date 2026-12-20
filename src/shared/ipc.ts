@@ -160,6 +160,8 @@ export const IPC = {
   PrefsSetTagColor: 'prefs:setTagColor',
   /** 记录搜索词/清除历史（0.13.0 批次 5-2 C47；载荷 PrefsQueryPayload 一频道两态——clear=true 置空；返回更新后的 PrefsData） */
   PrefsRecordQuery: 'prefs:recordQuery',
+  /** 删除单条搜索历史（0.14.0 批次 3 C61；载荷 PrefsRemoveQueryPayload；trim 空/不存在项原样返回不落盘；返回更新后的 PrefsData） */
+  PrefsRemoveQuery: 'prefs:removeQuery',
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
   HistoryList: 'history:list',
@@ -410,6 +412,12 @@ export interface PrefsQueryPayload {
   clear?: boolean;
 }
 
+/** prefs:removeQuery 载荷（0.14.0 批次 3 C61；query trim 后与历史项大小写敏感比对——
+ *  trim 空或不存在项原样返回不落盘（零 IO）；命中剔除落盘） */
+export interface PrefsRemoveQueryPayload {
+  query: string;
+}
+
 // ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
 
 /** history:list 载荷（noteId 非 UUID 形态 → VALIDATION 错误） */
@@ -630,6 +638,8 @@ export interface KbApi {
   prefsSetTagColor(payload: PrefsTagColorPayload): Promise<IpcResult<PrefsData>>;
   /** 记录搜索词/清除历史（0.13.0 批次 5-2 C47；query trim 空不写入；clear=true 置空；返回更新后的数据） */
   prefsRecordQuery(payload: PrefsQueryPayload): Promise<IpcResult<PrefsData>>;
+  /** 删除单条搜索历史（0.14.0 批次 3 C61；trim 空/不存在项原样返回；返回更新后的数据） */
+  prefsRemoveQuery(payload: PrefsRemoveQueryPayload): Promise<IpcResult<PrefsData>>;
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
   historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;

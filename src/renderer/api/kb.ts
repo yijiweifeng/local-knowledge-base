@@ -350,6 +350,10 @@ export const kb = {
   clearQueries(): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsRecordQuery({ clear: true }));
   },
+  /** 删除单条搜索历史（0.14.0 批次 3 C61；trim 空/不存在项原样返回；返回更新后的数据） */
+  removeQuery(query: string): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsRemoveQuery({ query }));
+  },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法抛 KbError(VALIDATION)） */

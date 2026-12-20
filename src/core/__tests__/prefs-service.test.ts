@@ -475,3 +475,81 @@ describe('PrefsService queries 搜索历史（0.13.0 批次 5-2 C47，设计 1.8
     expect(prefs.getData().queries).toEqual(['报销']);
   });
 });
+
+describe('PrefsService.removeQuery 单项删除（0.14.0 批次 3 C61，设计 1.4.2）', () => {
+  /** 写入指定 JSON 内容的 prefs.json（构造 v2 历史形态样本） */
+  async function writePrefsRaw(json: unknown): Promise<void> {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), JSON.stringify(json), 'utf8');
+  }
+
+  it('存在项删除：内存与落盘一致剔除，其余项相对序保持', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.recordQuery('报销');
+    await prefs.recordQuery('季度');
+    await prefs.recordQuery('报销流程');
+    await prefs.removeQuery('季度');
+    expect(prefs.getData().queries).toEqual(['报销流程', '报销']);
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { queries: string[] };
+    expect(onDisk.queries).toEqual(['报销流程', '报销']);
+  });
+
+  it('不存在项：原样返回不落盘（零 IO——文件内容不变）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销'] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    const before = await fsp.readFile(prefsPath(), 'utf8');
+    const data = await prefs.removeQuery('不存在');
+    expect(data.queries).toEqual(['报销']); // 原样返回
+    expect(await fsp.readFile(prefsPath(), 'utf8')).toBe(before); // 零 IO：文件字节不变
+  });
+
+  it('trim 口径：前后空白剥离后比对（removeQuery 纯函数同款）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.recordQuery('报销');
+    await prefs.removeQuery(' 报销 ');
+    expect(prefs.getData().queries).toEqual([]);
+  });
+
+  it('大小写敏感：不同大小写视为不同词（仅剔全等项）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['ABC', 'abc'] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.removeQuery('abc');
+    expect(prefs.getData().queries).toEqual(['ABC']);
+  });
+
+  it('trim 空串/纯空白：no-op 原样返回不落盘', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销'] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    const before = await fsp.readFile(prefsPath(), 'utf8');
+    expect((await prefs.removeQuery('')).queries).toEqual(['报销']);
+    expect((await prefs.removeQuery('   ')).queries).toEqual(['报销']);
+    expect(await fsp.readFile(prefsPath(), 'utf8')).toBe(before); // 零 IO
+  });
+
+  it('串行化：并发删除与记录收敛（同词后写覆盖先删语义一致，无中间态残留）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销'] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await Promise.all([prefs.removeQuery('报销'), prefs.recordQuery('季度'), prefs.removeQuery('报销')]);
+    // 串行执行：删报销 → 记季度 → 删报销（no-op 不存在）→ 最终 ['季度']
+    expect(prefs.getData().queries).toEqual(['季度']);
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { queries: string[] };
+    expect(onDisk.queries).toEqual(['季度']);
+  });
+
+  it('写路径字段保全：removeQuery 不丢 pins/recent/tagColors', async () => {
+    const note = await env.notes.create(draftNote('保全删'));
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销', '季度'] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.togglePin(note.meta.id);
+    await prefs.removeQuery('报销');
+    expect(prefs.getData().queries).toEqual(['季度']);
+    expect(prefs.getData().pins).toEqual([note.meta.id]); // 字段保全
+  });
+});

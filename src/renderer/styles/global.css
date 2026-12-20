@@ -2701,12 +2701,46 @@ audio {
   font-size: var(--font-size-body);
   text-align: left;
   cursor: pointer;
+  /* ✕ 单删按钮行尾定位（0.14.0 批次 3 C61）：flex 两端分布——文本左、✕ 右 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
 }
 
 .search-recent-item:hover,
 .search-recent-item.active {
   background: var(--bg-hover);
   color: var(--text);
+}
+
+.search-recent-item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ✕ 单项删除（0.14.0 批次 3 C61）：常态 visibility 隐藏占位零布局抖动——仅悬停/键盘高亮项可见 */
+.search-recent-x {
+  visibility: hidden;
+  flex-shrink: 0;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.search-recent-item:hover .search-recent-x,
+.search-recent-item.active .search-recent-x {
+  visibility: visible;
+}
+
+.search-recent-x:hover {
+  color: var(--text);
+  background: var(--bg-hover);
 }
 
 .search-recent-clear {
