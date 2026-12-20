@@ -45,6 +45,7 @@ import {
   type PrefsQueryPayload,
   type PrefsRemoveQueryPayload,
   type PrefsSetLockPayload,
+  type PrefsSetMediaStatePayload,
   type PrefsTagColorPayload,
   type RenameRefsPayload,
   type SaveImagePayload,
@@ -693,6 +694,15 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.PrefsSetLock,
     handle(async (_e, payload: PrefsSetLockPayload) =>
       ctx.services.prefs.setLock(payload.id, payload.locked)
+    )
+  );
+  // 媒体播放状态（iter50-post5 媒体播放增强；受控例外唯一新频道，C75 先例）：部分合并语义在
+  // PrefsService.setMediaState（positions 整体替换 / volume [0,1] 校验宽松忽略 / 皆缺零 IO）；
+  // 无 VALIDATION 面——媒体状态为 best-effort 本地记忆，非法值静默回落不报错
+  ipcMain.handle(
+    IPC.PrefsSetMediaState,
+    handle(async (_e, payload: PrefsSetMediaStatePayload) =>
+      ctx.services.prefs.setMediaState({ positions: payload?.positions, volume: payload?.volume })
     )
   );
 

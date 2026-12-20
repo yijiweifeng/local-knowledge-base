@@ -185,6 +185,16 @@ export interface PrefsData {
    *  tryBeginEditing 单一守卫入口消费；仅存本地 prefs 永不进 front-matter/noteFingerprint/同步记录
    *  （思源零破坏红线）；v2 文件缺字段补默认 []；非字符串项剔除；陈旧 id 无害保留不剪枝） */
   locks: string[];
+  /** 媒体播放位置记忆（媒体相对路径归一化 key → 上次 currentTime 秒；iter50-post5 新增，
+   *  同 v2 版本字段只增不 bump——C46/C47/C55 模式延续；MediaPlayer timeupdate 节流(≈1s)/
+   *  pause/卸载 flush 经 prefs:setMediaState 写入（受控例外唯一新频道，C75 先例登记）；
+   *  ended 置 0 使下次从头；v2 文件缺字段补默认 {}；键非空字符串/值有限非负才收（脏数据剔除）；
+   *  陈旧 key 无害保留不剪枝（媒体删除即自然废弃，克制——locks 同口径）；仅存本地 prefs 零笔记写入 */
+  mediaPositions: Record<string, number>;
+  /** 上次媒体音量（0–1；iter50-post5 新增，同 v2 版本字段只增不 bump；volumechange 节流持久化、
+   *  loadedmetadata 恢复；v2 文件缺字段补默认 1（默认音量=现状零回归）；非 [0,1] 有限数回落 1；
+   *  跨媒体共享单值（视频/音乐同口径——用户裁定「音量记忆」未分媒体粒度） */
+  mediaVolume: number;
 }
 
 /** 应用配置（userData/config.json 持久化结构） */

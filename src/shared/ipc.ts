@@ -176,6 +176,11 @@ export const IPC = {
   PrefsRemoveQuery: 'prefs:removeQuery',
   /** 锁定/解锁笔记（0.14.0 批次 3 C55；载荷 PrefsSetLockPayload { id, locked }；id 非 UUID 形态 ValidationError 中文；幂等；返回更新后的 PrefsData） */
   PrefsSetLock: 'prefs:setLock',
+  /** 设置媒体播放状态（iter50-post5 媒体播放增强；载荷 PrefsSetMediaStatePayload 部分合并——
+   *  positions 提供则整体替换 mediaPositions / volume 提供且 [0,1] 有限则置 mediaVolume；
+   *  两字段皆缺/皆非法原样返回不落盘；返回更新后的 PrefsData。受控例外：本迭代唯一新增频道，
+   *  C75「受控登记」先例——渲染层媒体位置/音量记忆写路径，prefs 写权限仍归 PrefsService 独占） */
+  PrefsSetMediaState: 'prefs:setMediaState',
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
   HistoryList: 'history:list',
@@ -459,6 +464,17 @@ export interface PrefsSetLockPayload {
   locked: boolean;
 }
 
+/** prefs:setMediaState 载荷（iter50-post5 媒体播放增强；部分合并语义——省略字段 = 保持当前值，
+ *  siyuan Token「省略=保持」同款语义族）：positions 提供 → 整体替换 mediaPositions（服务端
+ *  normalize 剔脏：键非空字符串/值有限非负）；volume 提供且 [0,1] 有限数 → 置 mediaVolume
+ *  （越界/非数值静默忽略该字段——宽松写入 setLastBackupAt 同口径）；两字段皆缺/皆非法 →
+ *  原样返回不落盘（零 IO，removeQuery trim 空同款防御）。无 VALIDATION 面——媒体状态为
+ *  best-effort 本地记忆，写失败渲染层静默 catch 不打扰主流程。 */
+export interface PrefsSetMediaStatePayload {
+  positions?: Record<string, number>;
+  volume?: number;
+}
+
 // ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
 
 /** history:list 载荷（noteId 非 UUID 形态 → VALIDATION 错误） */
@@ -716,6 +732,9 @@ export interface KbApi {
   prefsRemoveQuery(payload: PrefsRemoveQueryPayload): Promise<IpcResult<PrefsData>>;
   /** 锁定/解锁笔记（0.14.0 批次 3 C55；id 非 UUID 形态返回 VALIDATION 错误；幂等；返回更新后的数据） */
   prefsSetLock(payload: PrefsSetLockPayload): Promise<IpcResult<PrefsData>>;
+  /** 设置媒体播放状态（iter50-post5；部分合并——positions/volume 省略 = 保持；皆缺原样返回；
+   *  返回更新后的数据；受控例外唯一新频道，C75 先例） */
+  prefsSetMediaState(payload: PrefsSetMediaStatePayload): Promise<IpcResult<PrefsData>>;
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
   historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;

@@ -80,6 +80,8 @@ const kbApi: KbApi = {
   prefsRemoveQuery: (payload) => invoke(IPC.PrefsRemoveQuery, payload),
   // ---- 笔记锁定（0.14.0 批次 3 C55）----
   prefsSetLock: (payload) => invoke(IPC.PrefsSetLock, payload),
+  // ---- 媒体播放状态（iter50-post5 媒体播放增强；受控例外唯一新频道，C75 先例）----
+  prefsSetMediaState: (payload) => invoke(IPC.PrefsSetMediaState, payload),
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   historyList: (payload) => invoke(IPC.HistoryList, payload),
   historyRead: (payload) => invoke(IPC.HistoryRead, payload),

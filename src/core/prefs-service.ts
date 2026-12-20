@@ -32,7 +32,17 @@ import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
 function emptyPrefs(): PrefsData {
-  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] };
+  return {
+    version: PREFS_VERSION,
+    pins: [],
+    recent: [],
+    tagColors: {},
+    queries: [],
+    lastBackupAt: null,
+    locks: [],
+    mediaPositions: {}, // iter50-post5：媒体播放位置记忆（v2 只增不 bump——字段补齐）
+    mediaVolume: 1 // iter50-post5：上次媒体音量（默认 1=现状零回归）
+  };
 }
 
 /** lastBackupAt 字段级 normalize（0.14.0 批次 3 C58，D3）：非字符串值（含意外形态）回落 null
@@ -70,6 +80,27 @@ function normalizeQueries(value: unknown): string[] {
     if (result.length >= QUERY_HISTORY_MAX) break;
   }
   return result;
+}
+
+/** mediaPositions 字段级 normalize（iter50-post5）：键为非空字符串、值为有限非负数才收
+ *  （脏数据剔除——负值/NaN/非数值键值对不收；陈旧 key 无害保留不剪枝，locks 同口径克制）；
+ *  非对象/缺失 → 空 {}（v2 文件缺字段补默认天然达成） */
+function normalizeMediaPositions(value: unknown): Record<string, number> {
+  if (!isPlainObject(value)) return {};
+  const result: Record<string, number> = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (key.length === 0) continue;
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      result[key] = val;
+    }
+  }
+  return result;
+}
+
+/** mediaVolume 字段级 normalize（iter50-post5）：[0,1] 有限数原样收；其余（含缺失/非数值/越界）
+ *  回落默认 1（默认音量=现状零回归；老 prefs 无新键回落现状的字段级达成） */
+function normalizeMediaVolume(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : 1;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -144,7 +175,9 @@ export class PrefsService {
         tagColors: {},
         queries: [], // T05 queries 同版本追加：v1 迁移回落默认 []
         lastBackupAt: null, // 0.14.0 批次 3 C58：v1 迁移回落默认 null（迁移语义零改动——字段补齐）
-        locks: [] // 0.14.0 批次 3 C55：v1 迁移回落默认 []（同上——字段补齐）
+        locks: [], // 0.14.0 批次 3 C55：v1 迁移回落默认 []（同上——字段补齐）
+        mediaPositions: {}, // iter50-post5：v1 迁移回落默认 {}（同上——字段补齐）
+        mediaVolume: 1 // iter50-post5：v1 迁移回落默认 1（同上——字段补齐）
       };
       // 立即回写 v2（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
@@ -173,7 +206,11 @@ export class PrefsService {
       // locks 字段级 normalize（0.14.0 批次 3 C55）：toStringArray 同款（非字符串项剔除 +
       // 空串剔除）；陈旧 id 无害保留不剪枝（剪枝需删除路径挂钩收益低——口径单测钉死）；
       //（v2 文件缺字段补默认 []——toStringArray 非数组返回空天然达成）
-      locks: toStringArray(parsed['locks'])
+      locks: toStringArray(parsed['locks']),
+      // mediaPositions/mediaVolume 字段级 normalize（iter50-post5 媒体播放增强）：
+      // 键值合法性校验剔脏 + 非有限非负回落默认（老 v2 文件缺新键 → {} / 1 = 回落现状零回归）
+      mediaPositions: normalizeMediaPositions(parsed['mediaPositions']),
+      mediaVolume: normalizeMediaVolume(parsed['mediaVolume'])
     };
   }
 
@@ -190,7 +227,7 @@ export class PrefsService {
 
   /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks] };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks], mediaPositions: { ...this.data.mediaPositions }, mediaVolume: this.data.mediaVolume };
   }
 
   /**
@@ -211,7 +248,7 @@ export class PrefsService {
       const pins = this.data.pins.includes(id)
         ? this.data.pins.filter((p) => p !== id)
         : [...this.data.pins, id];
-      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt, locks: this.data.locks };
+      this.data = { ...this.data, pins, recent: await this.pruneRecent(this.data.recent) };
       await this.save();
       return this.getData();
     });
@@ -222,7 +259,7 @@ export class PrefsService {
     assertValidId(id);
     return this.enqueue(async () => {
       const merged = [id, ...this.data.recent.filter((r) => r !== id)].slice(0, RECENT_MAX);
-      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt, locks: this.data.locks };
+      this.data = { ...this.data, recent: await this.pruneRecent(merged) };
       await this.save();
       return this.getData();
     });
@@ -309,6 +346,33 @@ export class PrefsService {
         ? (locked ? this.data.locks : this.data.locks.filter((l) => l !== id))
         : (locked ? [...this.data.locks, id] : this.data.locks);
       this.data = { ...this.data, locks };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 设置媒体播放状态（iter50-post5 媒体播放增强，受控例外唯一新频道 prefs:setMediaState 的服务端入口）：
+   * 部分合并语义——positions 提供 → 整体替换 mediaPositions；volume 提供且为 [0,1] 有限数 →
+   * 置 mediaVolume（越界/非数值静默忽略该字段，宽松写入与 setLastBackupAt 同口径）；两者皆缺 →
+   * 原样返回不落盘（空写入零 IO——removeQuery trim 空同款防御）。enqueue 串行 + 原子写既有纪律 →
+   * 返回 PrefsData 全量（setLock/setTagColor 同构）。媒体状态仅存本地 prefs——笔记 .md/指纹/同步记录零触碰。
+   */
+  async setMediaState(patch: { positions?: Record<string, number>; volume?: number }): Promise<PrefsData> {
+    const positions = patch.positions !== undefined ? normalizeMediaPositions(patch.positions) : null;
+    const volume =
+      typeof patch.volume === 'number' && Number.isFinite(patch.volume) && patch.volume >= 0 && patch.volume <= 1
+        ? patch.volume
+        : null;
+    if (positions === null && volume === null) {
+      return this.getData(); // 两字段皆缺/皆非法：原样返回不落盘（零 IO）
+    }
+    return this.enqueue(async () => {
+      this.data = {
+        ...this.data,
+        ...(positions !== null ? { mediaPositions: positions } : {}),
+        ...(volume !== null ? { mediaVolume: volume } : {})
+      };
       await this.save();
       return this.getData();
     });

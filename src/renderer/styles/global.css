@@ -1296,6 +1296,67 @@ audio {
   box-shadow: var(--shadow-sm);
 }
 
+/* ---- 媒体播放增强（iter50-post5）：附加控制条 + 续播提示（原生 controls 保留——增强为附加不替换） ----
+   纪律：全既有 token 零新 token（颜色/间距/圆角/字号一律 var——token 测试①③④口径）；
+   暗色模式随 [data-theme="dark"] token 覆盖自动适配（零暗色专属规则）；
+   height/z-index/transform 结构字面量按⑥豁免口径（高度先例 26px 同款） */
+
+.kb-media {
+  position: relative; /* 续播浮层提示（视频居中）定位锚 */
+}
+
+.kb-media-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.kb-media-jump,
+.kb-media-resume,
+.kb-media-speed {
+  height: 26px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: var(--font-size-caption);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.kb-media-jump:hover,
+.kb-media-speed:hover {
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+/* 续播提示按钮（主色强调态——与常规控制区分；行动召唤语义「从 {mm:ss} 继续」） */
+.kb-media-resume {
+  border-color: var(--accent-border);
+  background: var(--accent-softer);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.kb-media-resume:hover {
+  border-color: var(--accent-border-strong);
+  color: var(--accent-deep);
+}
+
+/* 视频续播浮层：媒体中央悬浮（阴影抬升可感知；容器 .kb-media 不拦截点击——仅按钮本体可点） */
+.kb-media-resume-overlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  box-shadow: var(--shadow-md);
+}
+
 .markdown-body pre {
   background: var(--code-bg);
   border: 1px solid var(--border);

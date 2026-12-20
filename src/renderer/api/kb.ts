@@ -378,6 +378,11 @@ export const kb = {
   prefsSetLock(id: string, locked: boolean): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsSetLock({ id, locked }));
   },
+  /** 设置媒体播放状态（iter50-post5 媒体播放增强；部分合并——positions/volume 省略 = 保持当前值；
+   *  皆缺/皆非法原样返回不落盘；受控例外唯一新频道 prefs:setMediaState，C75 先例） */
+  prefsSetMediaState(payload: { positions?: Record<string, number>; volume?: number }): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsSetMediaState(payload));
+  },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法抛 KbError(VALIDATION)） */

@@ -60,7 +60,7 @@ describe('PrefsService 加载与空态', () => {
   it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
   });
 
   it('getData 返回副本：调用方改动不影响内部状态', async () => {
@@ -78,7 +78,7 @@ describe('PrefsService 加载与空态', () => {
     await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
     expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
@@ -103,7 +103,7 @@ describe('PrefsService 加载与空态', () => {
     );
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe('PrefsService 加载与空态', () => {
 
     const reader = new PrefsService(env.root);
     await reader.load();
-    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
   });
 });
 
@@ -304,10 +304,10 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
     await writePrefsRaw({ version: 1, pins: [id], recent: [id] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
     // 立即回写 v2（原地升级）
     const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as Record<string, unknown>;
-    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
     // quarantine 红线：v1 读路径零 *.corrupt-* 产生
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(0);
@@ -347,7 +347,7 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
       await writePrefsRaw(version === undefined ? { pins: [], recent: [] } : { version, pins: [], recent: [] });
       const prefs = new PrefsService(env.root);
       await prefs.load();
-      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
+      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
       const files = await fsp.readdir(join(env.root, '.kbmeta'));
       expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`)).length).toBeGreaterThanOrEqual(1);
     }
@@ -722,6 +722,139 @@ describe('PrefsService locks 笔记锁定字段（0.14.0 批次 3 C55，设计 1
     await prefs.load();
     await prefs.setLock(note.meta.id, true);
     await prefs.setLock(note.meta.id, false);
+    expect(await notesDigest()).toBe(before);
+  });
+});
+
+describe('PrefsService 媒体播放状态（iter50-post5：setMediaState + 字段级 normalize）', () => {
+  it('setMediaState positions：整体替换 mediaPositions 且落盘一致（重新 load 读出）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({ positions: { 'media/videos/a.mp4': 42.5, 'media/music/b.mp3': 7 } });
+    expect(prefs.getData().mediaPositions).toEqual({ 'media/videos/a.mp4': 42.5, 'media/music/b.mp3': 7 });
+    const reader = new PrefsService(env.root);
+    await reader.load();
+    expect(reader.getData().mediaPositions).toEqual({ 'media/videos/a.mp4': 42.5, 'media/music/b.mp3': 7 });
+    expect(reader.getData().mediaVolume).toBe(1); // volume 未提供 → 默认保持
+  });
+
+  it('setMediaState volume：置 mediaVolume 且 positions 不受扰（部分合并语义）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({ positions: { 'media/x.mp4': 30 } });
+    await prefs.setMediaState({ volume: 0.35 });
+    expect(prefs.getData().mediaVolume).toBe(0.35);
+    expect(prefs.getData().mediaPositions).toEqual({ 'media/x.mp4': 30 }); // 字段保全
+    expect(prefs.getData().pins).toEqual([]); // 其余字段保全（...this.data 展开纪律）
+  });
+
+  it('setMediaState volume=0 合法（静音是有效音量——[0,1] 闭区间）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({ volume: 0 });
+    expect(prefs.getData().mediaVolume).toBe(0);
+  });
+
+  it('setMediaState 空写入零 IO：两字段皆缺 → 原样返回不落盘（removeQuery trim 空同款防御）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), JSON.stringify({ version: PREFS_VERSION, pins: [], recent: [] }), 'utf8');
+    const before = await fsp.readFile(prefsPath(), 'utf8');
+    const data = await prefs.setMediaState({});
+    expect(data.mediaPositions).toEqual({});
+    expect(data.mediaVolume).toBe(1);
+    expect(await fsp.readFile(prefsPath(), 'utf8')).toBe(before); // 文件字节不变 = 未落盘
+  });
+
+  it('setMediaState 非法 volume 静默忽略该字段（宽松写入——setLastBackupAt 同口径）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({ volume: 1.5 }); // 越界
+    expect(prefs.getData().mediaVolume).toBe(1); // 回落默认不落盘非法值
+    await prefs.setMediaState({ volume: -0.2 });
+    expect(prefs.getData().mediaVolume).toBe(1);
+    await prefs.setMediaState({ volume: Number.NaN });
+    expect(prefs.getData().mediaVolume).toBe(1);
+  });
+
+  it('setMediaState positions 脏数据剔除：非有限/负值/空键不收（normalize 同 load 口径）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({
+      positions: {
+        'media/ok.mp4': 12,
+        'media/neg.mp4': -3,
+        'media/nan.mp4': Number.NaN,
+        '': 99,
+        'media/str.mp4': '12' as unknown as number
+      }
+    });
+    expect(prefs.getData().mediaPositions).toEqual({ 'media/ok.mp4': 12 });
+  });
+
+  it('老 v2 文件缺新键 → 回落默认（{} / 1——回落现状零回归，用户裁定口径）', async () => {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(
+      prefsPath(),
+      JSON.stringify({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      'utf8'
+    );
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().mediaPositions).toEqual({});
+    expect(prefs.getData().mediaVolume).toBe(1);
+  });
+
+  it('v2 文件脏 mediaPositions/mediaVolume → 字段级回落（非法键值剔除/越界回落 1）', async () => {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(
+      prefsPath(),
+      JSON.stringify({
+        version: 2,
+        pins: [],
+        recent: [],
+        mediaPositions: { 'media/ok.mp4': 8, 'media/neg.mp4': -1, '': 5, 'media/inf.mp4': null },
+        mediaVolume: 3.7
+      }),
+      'utf8'
+    );
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().mediaPositions).toEqual({ 'media/ok.mp4': 8 });
+    expect(prefs.getData().mediaVolume).toBe(1); // 越界回落默认
+  });
+
+  it('v1 迁移补齐新字段默认（{} / 1——迁移语义字段补齐，C55/C58 同款）', async () => {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), JSON.stringify({ version: 1, pins: [], recent: [] }), 'utf8');
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().mediaPositions).toEqual({});
+    expect(prefs.getData().mediaVolume).toBe(1);
+  });
+
+  it('写路径字段保全：既有写方法（togglePin/recordRecent/setTagColor/setLock）均不丢媒体状态两字段', async () => {
+    const note = await env.notes.create(draftNote('媒体保全'));
+    const id = note.meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({ positions: { 'media/x.mp4': 20 }, volume: 0.6 });
+    await prefs.togglePin(randomUUID());
+    await prefs.recordRecent(randomUUID());
+    await prefs.setTagColor('工作', 'red');
+    await prefs.setLock(id, true);
+    expect(prefs.getData().mediaPositions).toEqual({ 'media/x.mp4': 20 }); // ...this.data 展开保全
+    expect(prefs.getData().mediaVolume).toBe(0.6);
+  });
+
+  it('零侵入沿用：setMediaState 前后笔记 .md 字节 hash 不变（媒体状态仅存本地 prefs）', async () => {
+    await env.notes.create(draftNote('媒体零侵入'));
+    const before = await notesDigest();
+    expect(before.length).toBeGreaterThan(0); // 摘要非空集（防恒等空转）
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setMediaState({ positions: { 'media/x.mp4': 20 }, volume: 0.6 });
     expect(await notesDigest()).toBe(before);
   });
 });

@@ -28,6 +28,7 @@ import { countWords } from '../lib/word-count';
 import { planTextMatches } from '../lib/viewer-find';
 import { reduceLocateIntent, type LocateIntent } from '../lib/locate-intent';
 import { MarkdownEditor } from './MarkdownEditor';
+import { MediaPlayer } from './MediaPlayer';
 import { OutlinePanel } from './OutlinePanel';
 import { ViewerFindBar } from './ViewerFindBar';
 import { LinkPanel } from './LinkPanel';
@@ -582,10 +583,12 @@ export function ViewerEditor(): JSX.Element {
                   return <MediaImage src={raw} alt={alt ?? ''} />;
                 }
                 if (isVideoRelPath(raw)) {
-                  return <video src={toMediaUrl(raw)} controls preload="metadata" />;
+                  // iter50-post5 媒体播放增强：MediaPlayer 包装（提示续播/倍速/音量记忆/±10s；
+                  // 原生 controls 保留——增强为附加控制条/提示，不替换）
+                  return <MediaPlayer src={toMediaUrl(raw)} relPath={raw} kind="video" />;
                 }
                 if (isAudioRelPath(raw)) {
-                  return <audio src={toMediaUrl(raw)} controls preload="metadata" />;
+                  return <MediaPlayer src={toMediaUrl(raw)} relPath={raw} kind="audio" />;
                 }
                 return <MediaImage src={toMediaUrl(raw)} alt={alt ?? ''} loading="lazy" />;
               },
@@ -632,10 +635,11 @@ export function ViewerEditor(): JSX.Element {
                   if (resolved !== null) return renderWikiLink(children, resolved);
                 }
                 if (href && isMediaSrc(href) && isVideoRelPath(href)) {
-                  return <video src={toMediaUrl(href)} controls preload="metadata" />;
+                  // iter50-post5 媒体播放增强：媒体链接分支同口径接 MediaPlayer（与扩展名分支一致）
+                  return <MediaPlayer src={toMediaUrl(href)} relPath={href} kind="video" />;
                 }
                 if (href && isMediaSrc(href) && isAudioRelPath(href)) {
-                  return <audio src={toMediaUrl(href)} controls preload="metadata" />;
+                  return <MediaPlayer src={toMediaUrl(href)} relPath={href} kind="audio" />;
                 }
                 return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
               }

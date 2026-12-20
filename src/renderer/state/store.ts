@@ -342,6 +342,16 @@ export interface AppState {
   /** 锁定笔记 id 清单（prefs.json locks 切片——refreshNotes prefsGet 联动搭车零新增拉取路径；
    *  tryBeginEditing 单一守卫入口与阅读区锁定按钮/徽标消费；仅存本地 prefs——笔记 .md/指纹/同步记录零触碰） */
   locks: string[];
+  // ---- 媒体播放增强（iter50-post5：提示续播/音量记忆）----
+  /** 媒体播放位置记忆（prefs.json mediaPositions 切片——媒体相对路径归一化 key → 上次 currentTime 秒；
+   *  refreshNotes prefsGet 联动搭车装载；MediaPlayer loadedmetadata 续播资格判定消费、
+   *  timeupdate 节流(≈1s)/pause/卸载 flush 经 recordMediaPosition 回写；ended 置 0；
+   *  老 prefs 缺字段回落 {} = 无提示现状零回归） */
+  mediaPositions: Record<string, number>;
+  /** 上次媒体音量（0–1；prefs.json mediaVolume 切片——refreshNotes prefsGet 联动搭车装载；
+   *  MediaPlayer loadedmetadata 恢复、volumechange 节流回写经 recordMediaVolume；
+   *  老 prefs 缺字段回落 1 = 默认音量现状零回归） */
+  mediaVolume: number;
 }
 
 const initialState: AppState = {
@@ -437,7 +447,9 @@ const initialState: AppState = {
   tagColorPickerTag: null,
   recentQueries: [],
   lastBackupAt: null,
-  locks: []
+  locks: [],
+  mediaPositions: {},
+  mediaVolume: 1
 };
 
 type Listener = () => void;
@@ -542,8 +554,10 @@ export async function refreshNotes(): Promise<void> {
   //（零新增拉取路径——颜色随 prefs 实时一致，点色即显免重启）。
   // 0.14.0 批次 3 C58：lastBackupAt 切片同一切片搭车（备份终态 BackupDialog refreshNotes 调用
   // 即刷「最近备份」行——P1 同会话即时达成，零新机制）
+  // iter50-post5：mediaPositions/mediaVolume 切片同一切片搭车（媒体播放状态随 prefs 装载——
+  // C46/C47/C58 同款零新增拉取路径；老 prefs 无新键由服务端 normalize 补默认 {} / 1 回落现状）
   void kb.prefsGet()
-    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries, lastBackupAt: data.lastBackupAt, locks: data.locks }))
+    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries, lastBackupAt: data.lastBackupAt, locks: data.locks, mediaPositions: data.mediaPositions, mediaVolume: data.mediaVolume }))
     .catch(() => undefined);
 }
 
@@ -1293,6 +1307,38 @@ export async function togglePin(id: string): Promise<void> {
 export async function setLock(id: string, locked: boolean): Promise<void> {
   const data = await kb.prefsSetLock(id, locked);
   store.set({ locks: data.locks, statusMessage: { kind: 'info', text: locked ? '已锁定' : '已解锁' } });
+}
+
+// ---- 媒体播放增强（iter50-post5：提示续播/音量记忆）----
+
+/**
+ * 记录媒体播放位置（iter50-post5）：乐观更新 mediaPositions 切片（同会话 MediaPlayer
+ * loadedmetadata 续播资格判定读最新值——笔记切走切回免等 IPC 往返）+ kb.prefsSetMediaState
+ * fire-and-forget 回写（positions 服务端整体替换；失败静默——媒体记忆 best-effort 不打扰
+ * 主流程，prefsGet 搭车静默同款）。节流职责在调用方（timeupdate ≈1s / pause / 卸载 flush），
+ * 本函数即时写；同值 no-op（省一次 IPC 往返）。key 须为 mediaPositionKey 归一化产物（非空）。
+ */
+export function recordMediaPosition(key: string, seconds: number): void {
+  if (key.length === 0 || !Number.isFinite(seconds) || seconds < 0) return; // 防御：空 key/非法值不收
+  const current = store.getSnapshot().mediaPositions;
+  if (current[key] === seconds) return; // 同值 no-op
+  const positions = { ...current, [key]: seconds };
+  store.set({ mediaPositions: positions });
+  void kb.prefsSetMediaState({ positions }).catch(() => undefined);
+}
+
+/**
+ * 记录媒体音量（iter50-post5）：乐观更新 mediaVolume 切片 + kb.prefsSetMediaState
+ * fire-and-forget 回写（volume 跨媒体共享单值——用户裁定未分媒体粒度）；失败静默同
+ * recordMediaPosition。同值 no-op；恢复回显（loadedmetadata 置 volume 触发的 volumechange）
+ * 经同值判定天然去重，不回写不落盘。
+ */
+export function recordMediaVolume(volume: number): void {
+  if (!Number.isFinite(volume) || volume < 0 || volume > 1) return; // 防御：越界/非法不收
+  const current = store.getSnapshot().mediaVolume;
+  if (current === volume) return; // 同值 no-op（含恢复回显去重）
+  store.set({ mediaVolume: volume });
+  void kb.prefsSetMediaState({ volume }).catch(() => undefined);
 }
 
 /**
