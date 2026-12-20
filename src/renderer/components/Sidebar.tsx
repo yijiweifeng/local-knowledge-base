@@ -63,7 +63,7 @@ export function Sidebar(): JSX.Element {
             <button
               key={item.label}
               className={`type-item${filterType === item.key ? ' active' : ''}`}
-              onClick={() => store.set({ filterType: item.key, viewTrash: false, viewTodos: false })}
+              onClick={() => store.set({ filterType: item.key, viewTrash: false, viewTodos: false, showCompletedTodos: false })}
             >
               {item.label}
               <span className="type-count">{counts[item.key ?? 'all'] ?? 0}</span>
@@ -85,7 +85,7 @@ export function Sidebar(): JSX.Element {
             <button
               key={tag}
               className={`tag-item${filterTag === tag ? ' active' : ''}`}
-              onClick={() => store.set({ filterTag: filterTag === tag ? null : tag, viewTrash: false, viewTodos: false })}
+              onClick={() => store.set({ filterTag: filterTag === tag ? null : tag, viewTrash: false, viewTodos: false, showCompletedTodos: false })}
             >
               {tag}
             </button>
@@ -133,7 +133,7 @@ export function Sidebar(): JSX.Element {
         <div className="type-list">
           <button
             className={`type-item${viewTrash ? ' active' : ''}`}
-            onClick={() => store.set({ viewTrash: !viewTrash, viewTodos: false })}
+            onClick={() => store.set({ viewTrash: !viewTrash, viewTodos: false, showCompletedTodos: false })}
           >
             {viewTrash ? '返回笔记列表' : '查看回收站'}
           </button>

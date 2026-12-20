@@ -97,7 +97,9 @@ const COLOR_TOKENS = [
   // 代码/引用/输入底 + 滚动条 + 遮罩
   '--code-bg', '--code-fg', '--code-fg-strong', '--quote-bg', '--input-bg',
   '--scrollbar-thumb', '--scrollbar-thumb-hover',
-  '--mask-bg'
+  '--mask-bg',
+  // 0.13.0 批次 5-2：C51 待办完成项弱化色（暗色覆盖分区对应调校——防漏调校名单钉死惯例）
+  '--todo-done'
 ] as const;
 
 /** 暗色覆盖分区选择器（带花括号形态：文件头注释亦提及该选择器，须以块形态定位） */

@@ -85,6 +85,11 @@
   /* 遮罩 */
   --mask-bg: rgba(15, 23, 32, 0.42);
 
+  /* 待办完成项弱化色（0.13.0 批次 5-2 C51，设计 1.5）：弱化灰蓝（配合删除线传达「已完成」，
+     色点仅辅助非唯一信息通道——图标 ☑ + 删除线双通道可访问性）；具体色值为设计建议值，
+     S4 明暗双底对比度走查微调 */
+  --todo-done: #8a94a2;
+
   /* —— 圆角：2xs/xs/sm/md/lg/xl/pill/circle 全档位 —— */
   --radius-2xs: 3px;
   --radius-xs: 6px;
@@ -233,6 +238,9 @@
 
   /* 遮罩加深 */
   --mask-bg: rgba(0, 0, 0, 0.6);
+
+  /* 待办完成项弱化色（0.13.0 批次 5-2 C51）：暗底提亮档（弱化灰蓝同族，保暗底可读性） */
+  --todo-done: #8f99a6;
 
   /* 豁免登记（结构类/组合型，不覆盖）：圆角/字号/间距/布局/动效全家族、--shadow-*
      （暗底上阴影感知弱，沿用）、--ring 与 --brand-gradient（var 组装自动随）、--font-mono、
@@ -2891,4 +2899,22 @@ audio {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+}
+
+/* 已完成行（0.13.0 批次 5-2 C51，设计 1.5）：删除线 + 弱化色 --todo-done（分区 token 引用零字面量；
+   「☑」图标字符零资源——现状未完成「☐」零改动）；色点仅辅助非唯一信息通道（可访问性口径） */
+.list-item.todo-done .todo-row-title {
+  color: var(--todo-done);
+  text-decoration: line-through;
+}
+
+/* 待办头部「显示已完成」轻量开关（C51）：checkbox-label 家族复用，与头部文字基线对齐 */
+.todo-done-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
 }

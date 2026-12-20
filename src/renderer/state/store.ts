@@ -87,6 +87,10 @@ export interface AppState {
   /** 是否处于待办视图（0.12.0 批次 5-1 T10；会话态不落盘——viewTrash 先例同款；
    *  与回收站/搜索/过滤互斥经 toggleTodoView 单点 + 既有退出点机械扩展收敛） */
   viewTodos: boolean;
+  /** 待办视图「显示已完成」开关（0.13.0 批次 5-2 C51；会话态不落盘——viewTrash/viewTodos 同款；
+   *  退出点重置：toggleTodoView 取反 + Sidebar 三处 + commands 四处 + SearchBar doSearch 一处的
+   *  既有 viewTodos:false 退出点机械增量 showCompletedTodos:false——「重启/切换视图重置」口径） */
+  showCompletedTodos: boolean;
   /** 回收站笔记列表（viewTrash=true 时同步刷新） */
   trashNotes: Note[];
   /** 当前选中笔记 */
@@ -235,6 +239,7 @@ const initialState: AppState = {
   searchQuery: '',
   viewTrash: false,
   viewTodos: false,
+  showCompletedTodos: false,
   trashNotes: [],
   selectedId: null,
   selected: null,
@@ -763,10 +768,18 @@ export function closeSyncPanel(): void {
 
 /** 切换待办视图（0.12.0 批次 5-1 T10，设计 1.13.2）：互斥收敛单点——viewTodos 取反、
  *  viewTrash 必关（进入其一时退出另一）；退出待办视图的对称扩展在既有 viewTrash:false 退出点
- *  机械增量（Sidebar 三处/commands 四处/SearchBar doSearch） */
+ *  机械增量（Sidebar 三处/commands 四处/SearchBar doSearch）。
+ *  0.13.0 批次 5-2 C51：showCompletedTodos 随视图切换/退出重置 false（进入即关——会话态口径，
+ *  退出点机械扩展同款八处），「重启/切换视图重置」语义单点达成 */
 export function toggleTodoView(): void {
   const s = store.getSnapshot();
-  store.set({ viewTodos: !s.viewTodos, viewTrash: false });
+  store.set({ viewTodos: !s.viewTodos, viewTrash: false, showCompletedTodos: false });
+}
+
+/** 切换待办视图「显示已完成」开关（0.13.0 批次 5-2 C51，设计 1.5）：会话态翻转；
+ *  node 可直测（shortcuts.test 传递 import store 先例——状态机可测面） */
+export function toggleShowCompletedTodos(): void {
+  store.set({ showCompletedTodos: !store.getSnapshot().showCompletedTodos });
 }
 
 /**

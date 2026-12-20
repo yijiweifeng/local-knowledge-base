@@ -34,11 +34,12 @@ import {
   store,
   toggleBulkMode,
   toggleBulkSelected,
+  toggleShowCompletedTodos,
   useApp
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { sortNotes } from '../lib/note-sort';
-import { collectTodos } from '../lib/todo-extract';
+import { collectTodos, groupTodosByCompletion } from '../lib/todo-extract';
 import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
 import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
@@ -220,10 +221,18 @@ export function ItemList(): JSX.Element {
   );
   const selectedSet = useMemo(() => new Set(bulkSelectedIds), [bulkSelectedIds]);
 
-  /** 待办清单（批次 5-1 T10，设计 1.13.2）：P0 仅未完成项（checked=false——OQ7 代理裁定）；
+  /** 待办清单（批次 5-1 T10，设计 1.13.2）：全量提取（含已完成——0.13.0 批次 5-2 C51 起经
+   *  groupTodosByCompletion 稳定分组消费，头部计数维持未完成口径零回归）；
    *  数据源 = 内存 notes 全量 body（零 IPC，C01 先例）；useMemo([notes]) 随 watcher 刷新自动重算
-   *  （collectTodos 单条目缓存 O(1) 命中）；「显示已完成」开关顺延（UNCLEAR-10） */
-  const uncheckedTodos = useMemo(() => collectTodos(notes).filter((t) => !t.checked), [notes]);
+   *  （collectTodos 单条目缓存 O(1) 命中；勾选变化 = body 变化 → notes 新引用实时重算） */
+  const allTodos = useMemo(() => collectTodos(notes), [notes]);
+  /** 「显示已完成」会话态开关（0.13.0 批次 5-2 C51，设计 1.5；store.toggleShowCompletedTodos） */
+  const showCompletedTodos = useApp((s) => s.showCompletedTodos);
+  /** 稳定分组（OQ8 采纳）：未完成组前 + 已完成组后；组内保序（collectTodos 输出序——笔记序 + orderIndex） */
+  const { pending: pendingTodos, done: doneTodos } = useMemo(() => groupTodosByCompletion(allTodos), [allTodos]);
+  /** 空态口径（PRD 定稿）：未完成 = 0 且开启显示已完成且有完成项 → 展示完成项列表（不展示空态）；
+   *  两者皆空 → 现状空态 */
+  const todoListEmpty = pendingTodos.length === 0 && !(showCompletedTodos && doneTodos.length > 0);
 
   // ---- 悬浮预览接线（0.9.0 批次 2 C31，设计 1.7.3）----
   /** 触发白名单守卫：普通列表（含置顶组）与搜索模式触发；回收站/批量模式不触发（PRD 口径的代码表达） */
@@ -377,28 +386,40 @@ export function ItemList(): JSX.Element {
   // ---- 待办视图（0.12.0 批次 5-1 T10，设计 1.13.2）----（优先级 viewTrash → viewTodos → 搜索 → 普通；
   // 与搜索互斥——doSearch 已退出待办视图，顺序防御性排列；待办行非笔记实体：不渲染 BulkHeaderControls）
   if (viewTodos) {
+    /** 渲染序列（C51）：未完成组前 + 已完成组后（开启「显示已完成」时）；组内保序；
+     *  行点击同走 openNoteAndLocate（完成项同口径）；已完成行 = ☑ + 删除线弱化色（.todo-done） */
+    const renderedTodos = showCompletedTodos ? [...pendingTodos, ...doneTodos] : pendingTodos;
     return (
       <section className={sectionClass} data-density={density}>
         <div className="list-header list-header-bulk">
-          <span>待办 · {uncheckedTodos.length} 项</span>
+          <span>待办 · {pendingTodos.length} 项</span>
+          <label className="todo-done-toggle">
+            <input
+              type="checkbox"
+              checked={showCompletedTodos}
+              onChange={() => toggleShowCompletedTodos()}
+            />
+            显示已完成
+          </label>
         </div>
-        {uncheckedTodos.length === 0 && (
+        {todoListEmpty && (
           <EmptyState className="list-empty" icon="📋" title="暂无待办" description="笔记中未完成的清单事项会汇总在这里" />
         )}
-        {uncheckedTodos.map((todo) => {
+        {renderedTodos.map((todo) => {
           const note = noteById.get(todo.noteId);
           return (
             <div
               key={`${todo.noteId}-${todo.orderIndex}`}
-              className="list-item"
-              /* 行点击 → 打开来源笔记并定位到该项文本（复用 T05/T06 定位机制；歧义定位首个匹配口径） */
+              className={`list-item${todo.checked ? ' todo-done' : ''}`}
+              /* 行点击 → 打开来源笔记并定位到该项文本（复用 T05/T06 定位机制；歧义定位首个匹配口径；
+                 已完成项同走定位——C51 同口径） */
               onClick={() => {
                 hidePreview();
                 void run(() => openNoteAndLocate(todo.noteId, todo.text));
               }}
             >
               <div className="list-item-title todo-row-title">
-                <span className="todo-check" aria-hidden="true">☐</span>
+                <span className="todo-check" aria-hidden="true">{todo.checked ? '☑' : '☐'}</span>
                 {todo.text}
               </div>
               <div className="list-item-meta">

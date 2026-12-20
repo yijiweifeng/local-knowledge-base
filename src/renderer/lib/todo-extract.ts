@@ -104,3 +104,21 @@ export function collectTodos(notes: Note[]): TodoItem[] {
   lastTodos = result;
   return result;
 }
+
+/** 按完成态稳定分组结果（0.13.0 批次 5-2 C51，设计 1.5）：未完成组在前、已完成组在后（OQ8 采纳） */
+export interface TodoGroups {
+  pending: TodoItem[];
+  done: TodoItem[];
+}
+
+/**
+ * 按完成态稳定分组（0.13.0 批次 5-2 C51，设计 1.5）：未完成组在前、已完成组在后（OQ8 采纳）；
+ * 组内保持输入序（collectTodos 输出序——笔记序 + orderIndex，零新排序语义）；
+ * 永不做原地修改（返回新数组；filter 天然保序稳定）。
+ */
+export function groupTodosByCompletion(todos: TodoItem[]): TodoGroups {
+  return {
+    pending: todos.filter((t) => !t.checked),
+    done: todos.filter((t) => t.checked)
+  };
+}

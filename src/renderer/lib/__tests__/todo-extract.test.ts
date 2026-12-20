@@ -5,7 +5,7 @@
  * orderIndex 文档序；text 原样保留反引号（UNCLEAR-9）；collectTodos 多篇收集与单条目缓存。
  */
 import { describe, it, expect } from 'vitest';
-import { collectTodos, extractTodos } from '../todo-extract';
+import { collectTodos, extractTodos, groupTodosByCompletion } from '../todo-extract';
 import type { Note } from '../../../shared/types';
 
 /** 构造测试用最小笔记 */
@@ -113,5 +113,64 @@ describe('collectTodos（多篇收集 + 单条目引用缓存）', () => {
 
   it('空 notes → 空数组', () => {
     expect(collectTodos([])).toEqual([]);
+  });
+});
+describe('groupTodosByCompletion（0.13.0 批次 5-2 C51 分组纯函数，设计 1.5 / OQ8）', () => {
+  it('未完成组在前、已完成组在后；组内保持输入序（collectTodos 输出序——笔记序 + orderIndex）', () => {
+    const items = [
+      { noteId: 'a', text: '甲未完成', checked: false, indentLevel: 0, orderIndex: 0 },
+      { noteId: 'b', text: '乙已完成', checked: true, indentLevel: 0, orderIndex: 0 },
+      { noteId: 'a', text: '甲未完成二', checked: false, indentLevel: 0, orderIndex: 1 },
+      { noteId: 'c', text: '丙已完成二', checked: true, indentLevel: 0, orderIndex: 0 }
+    ];
+    const groups = groupTodosByCompletion(items);
+    expect(groups.pending.map((t) => t.text)).toEqual(['甲未完成', '甲未完成二']);
+    expect(groups.done.map((t) => t.text)).toEqual(['乙已完成', '丙已完成二']);
+  });
+
+  it('空数组 → 两组皆空', () => {
+    const groups = groupTodosByCompletion([]);
+    expect(groups.pending).toEqual([]);
+    expect(groups.done).toEqual([]);
+  });
+
+  it('全完成 → pending 空、done 全量保序', () => {
+    const items = [
+      { noteId: 'a', text: '一', checked: true, indentLevel: 0, orderIndex: 0 },
+      { noteId: 'a', text: '二', checked: true, indentLevel: 0, orderIndex: 1 }
+    ];
+    const groups = groupTodosByCompletion(items);
+    expect(groups.pending).toEqual([]);
+    expect(groups.done.map((t) => t.text)).toEqual(['一', '二']);
+  });
+
+  it('全未完成 → done 空、pending 全量保序', () => {
+    const items = [
+      { noteId: 'a', text: '一', checked: false, indentLevel: 0, orderIndex: 0 },
+      { noteId: 'a', text: '二', checked: false, indentLevel: 0, orderIndex: 1 }
+    ];
+    const groups = groupTodosByCompletion(items);
+    expect(groups.done).toEqual([]);
+    expect(groups.pending.map((t) => t.text)).toEqual(['一', '二']);
+  });
+
+  it('不可变：输入数组与元素引用零改动（返回新数组）', () => {
+    const items = [
+      { noteId: 'a', text: '未完成', checked: false, indentLevel: 0, orderIndex: 0 },
+      { noteId: 'a', text: '已完成', checked: true, indentLevel: 0, orderIndex: 1 }
+    ];
+    const snapshot = [...items];
+    const groups = groupTodosByCompletion(items);
+    expect(items).toEqual(snapshot); // 输入原样
+    expect(groups.pending).not.toBe(items);
+    expect(groups.done).not.toBe(items);
+    expect(groups.pending[0]).toBe(items[0]); // 元素引用原样（零拷贝语义）
+  });
+
+  it('collectTodos 联动：混合勾选笔记收集后经分组，未完成口径 = 现状徽标口径', () => {
+    const notes = [note('a', '- [ ] 待办一\n- [x] 完成一\n- [ ] 待办二')];
+    const groups = groupTodosByCompletion(collectTodos(notes));
+    expect(groups.pending.map((t) => t.text)).toEqual(['待办一', '待办二']);
+    expect(groups.done.map((t) => t.text)).toEqual(['完成一']);
   });
 });

@@ -16,7 +16,8 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { startEditing, store } from '../../state/store';
+import { startEditing, store, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { buildCommandActions } from '../commands';
 import type { Note } from '../../../shared/types';
 
 /** 测试用最小笔记对象（focus.toggle when 守卫的「有选中」断言用） */
@@ -872,5 +873,44 @@ describe('命令表（shortcut-table.ts）', () => {
     expect(msg).not.toBeNull();
     expect(msg!.kind).toBe('error');
     store.set({ notes: [], statusMessage: null });
+  });
+});
+describe('showCompletedTodos 会话态开关（0.13.0 批次 5-2 C51，设计 1.5；node 直测 store 动作——先例成立）', () => {
+  it('toggleShowCompletedTodos 翻转：false → true → false（会话态不落盘）', () => {
+    store.set({ showCompletedTodos: false, viewTodos: false });
+    toggleShowCompletedTodos();
+    expect(store.getSnapshot().showCompletedTodos).toBe(true);
+    toggleShowCompletedTodos();
+    expect(store.getSnapshot().showCompletedTodos).toBe(false);
+  });
+
+  it('toggleTodoView 退出即重置：viewTodos 取反关视图时 showCompletedTodos 同置 false', () => {
+    store.set({ viewTodos: true, showCompletedTodos: true });
+    toggleTodoView();
+    const s = store.getSnapshot();
+    expect(s.viewTodos).toBe(false);
+    expect(s.showCompletedTodos).toBe(false);
+    // 再进入待办视图：初值口径同款（进入即关）
+    toggleTodoView();
+    expect(store.getSnapshot().viewTodos).toBe(true);
+    expect(store.getSnapshot().showCompletedTodos).toBe(false);
+    // 复位现场，避免污染后续用例
+    store.set({ viewTodos: false, showCompletedTodos: false });
+  });
+
+  it('退出点机械扩展：commands view.all / view.trash 路径 showCompletedTodos 同置 false（源码级契约同款语义）', () => {
+    const actions = buildCommandActions();
+    // view.trash：进入回收站退出待办视图 + C51 重置
+    store.set({ viewTodos: true, showCompletedTodos: true, viewTrash: false });
+    const trash = actions.find((a) => a.id === 'view.trash')!;
+    trash.run();
+    expect(store.getSnapshot().viewTrash).toBe(true);
+    expect(store.getSnapshot().showCompletedTodos).toBe(false);
+    // view.all：清过滤 + 退出回收站/待办视图 + C51 重置
+    store.set({ viewTrash: false, showCompletedTodos: true, filterType: 'note' });
+    const all = actions.find((a) => a.id === 'view.all')!;
+    all.run();
+    expect(store.getSnapshot().showCompletedTodos).toBe(false);
+    store.set({ viewTrash: false, viewTodos: false, showCompletedTodos: false, filterType: null, filterTag: null, searchHits: null, searchQuery: '' });
   });
 });
