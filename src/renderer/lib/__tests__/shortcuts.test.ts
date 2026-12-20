@@ -999,3 +999,59 @@ describe('hitsPreview 层序与登记（0.13.0 批次 5-2 T07）', () => {
     expect(src).not.toContain('s.hitsOpen');
   });
 });
+
+// ---- 批次 5-2 T08 增量：C44 快速收集（capture.open mod+j + captureOverlay 层序；
+// 设计 D6/§8 序表：浮层（… hitsPreview → captureOverlay）→ unsavedChanges → …；非模态不入 overlayOpen）----
+
+describe('capture.open 与 captureOverlay 层序（0.13.0 批次 5-2 T08）', () => {
+  it('capture.open 注册在位：mod+j 全表无冲突（注册即冲突检测）+ label 定稿 + 派发触达', () => {
+    const table = buildShortcutTable();
+    const capture = table.find((d) => d.id === 'capture.open');
+    expect(capture).toBeDefined();
+    expect(capture!.keys).toBe('mod+j');
+    expect(capture!.label).toBe('快速收集');
+    // 全表注册无冲突（mod+j 未占用——注册构造即抛错口径）
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of table) reg.register(d);
+    }).not.toThrow();
+    expect(reg.list()).toHaveLength(table.length);
+    // mod+j 事件命中 capture.open
+    expect(reg.match(ev('j', { ctrlKey: true }), ctx())?.id).toBe('capture.open');
+    // 派发：openCaptureOverlay → captureOverlayOpen true（已开 no-op 语义在动作内）
+    store.set({ captureOverlayOpen: false });
+    capture!.run();
+    expect(store.getSnapshot().captureOverlayOpen).toBe(true);
+    store.set({ captureOverlayOpen: false });
+  });
+
+  it('captureOverlay 入 Esc 层序——hitsPreview 之后（先关命中预览）、unsavedChanges 之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // hitsPreview 在 captureOverlay 之上：两者同开先关命中预览（关闭即止）
+    store.set({ hitsOpen: true, captureOverlayOpen: true, unsavedChangesOpen: false });
+    close.run();
+    expect(store.getSnapshot().hitsOpen).toBe(false);
+    expect(store.getSnapshot().captureOverlayOpen).toBe(true); // 关闭即止
+    // 无上层浮层：captureOverlay 先于 unsavedChanges 关闭
+    store.set({ hitsOpen: false, captureOverlayOpen: true, unsavedChangesOpen: true });
+    close.run();
+    expect(store.getSnapshot().captureOverlayOpen).toBe(false);
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(true);
+    store.set({ unsavedChangesOpen: false });
+  });
+
+  it('overlay.close label 含快速收集文案；命令面板 note.capture/note.openInbox 动作在位', async () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('快速收集');
+    const actions = buildCommandActions();
+    expect(actions.find((a) => a.id === 'note.capture')?.label).toBe('快速收集');
+    expect(actions.find((a) => a.id === 'note.openInbox')?.label).toBe('打开收件箱');
+    // 非模态不入 App.tsx overlayOpen 布尔名单（源码级静态断言）
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).not.toContain('s.captureOverlayOpen ||');
+  });
+});

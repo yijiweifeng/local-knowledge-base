@@ -50,6 +50,8 @@ import { nextCurrent, prevCurrent } from '../lib/viewer-find';
 import { createLocateIntent, type LocateIntent } from '../lib/locate-intent';
 import { isDraftDirty, parseDraftTags, type EditorDraft } from '../lib/draft-guard';
 import { dailyNoteTitle, pickDailyNote } from '../lib/daily-note';
+import { appendCaptureLine, captureLine, INBOX_TITLE } from '../lib/quick-capture';
+import { formatCombo } from '../lib/shortcuts';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -197,6 +199,11 @@ export interface AppState {
   commandPaletteOpen: boolean;
   /** 快速切换器是否打开（Ctrl/Cmd+O；与命令面板互斥由打开动作显式保证） */
   quickSwitcherOpen: boolean;
+  // ---- 快速收集（0.13.0 批次 5-2 C44）----
+  /** 收集输入浮层是否打开（会话态不落盘；非模态不入 overlayOpen——inNoteFind 先例；
+   *  入 closeTopLayer 层序 captureOverlay 层——hitsPreview 之后插入，设计 D6/§8 序表；
+   *  输入框聚焦态 Esc 经注册表放行命中层序，「输入态 Esc 放行」既有断言天然覆盖） */
+  captureOverlayOpen: boolean;
   // ---- 大纲与折叠（0.9.0 批次 2 C03）----
   /** 大纲面板是否打开（会话态不落盘，OQ2 裁定；exportLastDir 先例注释同款登记；默认 false） */
   outlineOpen: boolean;
@@ -306,6 +313,7 @@ const initialState: AppState = {
   shortcutHelpOpen: false,
   commandPaletteOpen: false,
   quickSwitcherOpen: false,
+  captureOverlayOpen: false,
   hitsOpen: false,
   hitPreviewShownIds: [],
   outlineOpen: false,
@@ -720,6 +728,83 @@ export async function openDailyNote(): Promise<void> {
   if (!selected) return; // 脏草稿守卫拦截：确认框接管，进入编辑态语义让位（见头注）
   store.set({ editing: true });
   store.set({ statusMessage: { kind: 'info', text: '已创建今日笔记' } });
+}
+
+// ---- 快速收集（0.13.0 批次 5-2 C44，D4 定夺）----
+
+/** 平台修饰键判定（formatCombo 平台化文案消费；node 环境防御式——无 navigator 按非 Mac） */
+function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.userAgent);
+}
+
+/** 打开收集输入浮层（mod+j / 命令面板 note.capture 入口；已开 no-op） */
+export function openCaptureOverlay(): void {
+  if (store.getSnapshot().captureOverlayOpen) return;
+  store.set({ captureOverlayOpen: true });
+}
+
+/** 关闭收集输入浮层（Esc 层序 captureOverlay 层与 ✕/失焦共用；重开净态由组件「打开即清残留」达成） */
+export function closeCaptureOverlay(): void {
+  store.set({ captureOverlayOpen: false });
+}
+
+/**
+ * 捕获碎片到收件箱（D4 编排，返回浮层分支语义）：
+ * captureLine null（trim 空）→ return false 且零副作用（no-op：不落错误不提示不清空——
+ * 空内容 Enter 无意义，浮层保持焦点）；
+ * 定位 pickDailyNote(store.notes, INBOX_TITLE)（C41 精确匹配口径复用——精确/trim/大小写敏感/
+ * 多篇取 updatedAt 最新；用户既有同名笔记天然兼容直接追加）；
+ * 命中 → readNote fresh body + appendCaptureLine → updateNote（mtime 乐观锁）；
+ * 未命中 → note:create（body = line 直接携带——D4 单写口径 UNCLEAR-4：结果字节等价 +
+ * 避免先建空再 update 的空态自动快照噪音）；
+ * 成功 → refreshNotes + 状态栏「已收集」（statusMessage 先例 5s 自清）+ return true（浮层清空输入）；
+ * 异常（Conflict/NotFound 等——MCP/watcher 并发写收件箱）→ 状态栏错误（简体中文——
+ * ConflictError 中文消息既有）+ return false（输入保留——失败不丢输入红线）；
+ * mtime 乐观锁 = 冲突检测唯一机制（不重试不静默覆盖——与编辑器保存通道同纪律）；
+ * 不触 selectNote/编辑态（后台追加，不打断当前阅读/编辑——浮层与主界面并存）。
+ */
+export async function captureFragment(text: string): Promise<boolean> {
+  const line = captureLine(new Date(), text);
+  if (line === null) return false; // 空内容 no-op（零副作用）
+  const existing = pickDailyNote(store.getSnapshot().notes, INBOX_TITLE);
+  try {
+    if (existing !== null) {
+      const { note: fresh, mtimeMs } = await kb.readNote(existing.meta.id);
+      const body = appendCaptureLine(fresh.body, line);
+      await kb.updateNote(existing.meta.id, { ...fresh, body }, mtimeMs);
+    } else {
+      await kb.createNote({
+        meta: { id: '', type: 'note', title: INBOX_TITLE, tags: [], createdAt: '', updatedAt: '' },
+        body: line,
+        relativePath: '',
+        absolutePath: undefined
+      });
+    }
+    await refreshNotes();
+    store.set({ statusMessage: { kind: 'info', text: '已收集' } });
+    return true;
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
+    return false; // 输入保留（失败不丢输入红线——浮层不清空）
+  }
+}
+
+/**
+ * 打开收件箱笔记（0.13.0 批次 5-2 C44 P1 做——命令面板 note.openInbox 动作）：
+ * pickDailyNote 命中 → selectNote + editing: true（PRD「直达 selectNote + 编辑态」字面；
+ * 脏草稿守卫拦截让位确认框——openDailyNote 同款边界）；
+ * 未命中 → 状态栏 info 提示（不代建——创建职责归捕获动作，避免空收件箱噪音，克制；
+ * 组合键文案经 formatCombo 平台化）。
+ */
+export async function openInboxNote(): Promise<void> {
+  const existing = pickDailyNote(store.getSnapshot().notes, INBOX_TITLE);
+  if (existing !== null) {
+    const selected = await selectNote(existing.meta.id);
+    if (!selected) return; // 脏草稿守卫拦截：确认框接管
+    store.set({ editing: true });
+    return;
+  }
+  store.set({ statusMessage: { kind: 'info', text: `还没有收件箱笔记，按 ${formatCombo('mod+j', isMacPlatform())} 随手记一条即可` } });
 }
 
 /**

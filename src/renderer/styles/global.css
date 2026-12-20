@@ -3245,3 +3245,38 @@ audio {
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- 快速收集输入浮层（0.13.0 批次 5-2 C44，设计 1.11/D4）：fixed 居中偏上、z-index 45 族
+   （非模态浮层——HoverPreviewCard/大纲面板同阶梯）；modal 家族视觉语言（--shadow-lg/--radius-lg）；
+   全 token 引用零字面量 ---- */
+.quick-capture-overlay {
+  position: fixed;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  z-index: 45;
+  width: 100%;
+  max-width: var(--layout-modal-width);
+  padding: 0 var(--space-3xl);
+}
+
+.quick-capture-input {
+  width: 100%;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-size: var(--font-size-body-lg);
+  outline: none;
+}
+
+.quick-capture-input::placeholder {
+  color: var(--text-faint);
+}
+
+.quick-capture-input:focus {
+  box-shadow: var(--shadow-lg), var(--ring);
+  border-color: var(--accent-border);
+}

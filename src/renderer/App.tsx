@@ -41,6 +41,7 @@ import { ImportDialog } from './components/ImportDialog';
 import { ImageLightbox } from './components/ImageLightbox';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { TagManageDialog } from './components/TagManageDialog';
+import { QuickCaptureOverlay } from './components/QuickCaptureOverlay';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -137,6 +138,7 @@ export default function App(): JSX.Element {
   const lightboxSrc = useApp((s) => s.lightboxSrc);
   const unsavedChangesOpen = useApp((s) => s.unsavedChangesOpen);
   const tagManageOpen = useApp((s) => s.tagManageOpen);
+  const captureOverlayOpen = useApp((s) => s.captureOverlayOpen); // 快速收集浮层（0.13.0 批次 5-2 C44；非模态不入 overlayOpen）
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -324,6 +326,9 @@ export default function App(): JSX.Element {
       {unsavedChangesOpen && <UnsavedChangesDialog />}
       {/* 标签管理对话框（0.12.0 批次 5-1 C40）：入 overlayOpen 名单与 Esc 层序（unsavedChanges 之后插入；任务锁） */}
       {tagManageOpen && <TagManageDialog />}
+      {/* 快速收集输入浮层（0.13.0 批次 5-2 C44）：非模态不入 overlayOpen（inNoteFind 先例）；
+          Esc 层序 captureOverlay 层（hitsPreview 之后插入——D6/§8 序表） */}
+      {captureOverlayOpen && <QuickCaptureOverlay />}
     </div>
   );
 }

@@ -16,11 +16,12 @@
  * 批次 5-1 T04 增量：view.randomReview（随机回顾——均匀随机抽取旧笔记打开，空池状态栏轻提示）。
  * 批次 5-1 T08 增量：tags.manage（标签管理——打开 TagManageDialog 模态，本批唯一批量写库特性入口）。
  * 批次 5-2 T03 增量：note.reveal / note.copyPath（C52——与 ViewerEditor 操作行两按钮同动作，OQ9 双入口）。
+ * 批次 5-2 T08 增量：note.capture / note.openInbox（C44 快速收集——浮层唤起与收件箱直达；29→31 动作）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openDailyNote, openImportDialog, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -391,6 +392,26 @@ export function buildCommandActions(): CommandAction[] {
       },
       run: () => {
         void run(copyNotePath);
+      }
+    },
+    {
+      id: 'note.capture',
+      label: '快速收集',
+      keywords: ['收集', '碎片', '收件箱', '随手记', 'capture', 'inbox'],
+      group: '动作',
+      // 0.13.0 批次 5-2 T08（C44，D4）：唤起收集输入浮层（已开 no-op——openCaptureOverlay 内守卫）
+      run: () => {
+        openCaptureOverlay();
+      }
+    },
+    {
+      id: 'note.openInbox',
+      label: '打开收件箱',
+      keywords: ['收件箱', 'inbox', '打开', '碎片'],
+      group: '动作',
+      // 0.13.0 批次 5-2 T08（C44 P1 做）：直达 selectNote + 编辑态；未命中状态栏提示不代建
+      run: () => {
+        void run(openInboxNote);
       }
     },
     {
