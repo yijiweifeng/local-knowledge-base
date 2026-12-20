@@ -1,0 +1,62 @@
+classDiagram
+    class VideoTaskStatus { <<type>> running | success | failed | cancelled }
+    class VideoTaskKind { <<type>> video | music | mv }
+    class VideoDownloadTask {
+        +VideoTaskStatus status
+        +VideoTaskKind kind
+        +VideoProgress|null progress
+        +string|null createdNoteId 取消清理引用（新建条目；挂载=null）
+        +boolean cancelPending 防重复取消
+    }
+    class LinkDownloadRequest {
+        +string url 解析后最终链接
+        +VideoTaskKind kind
+        +string target new|existing
+        +string noteTitle
+        +string[] tags
+        +string targetNoteId existing 时用
+        +string description 简介（clipText 200 摘要入 meta）
+        +string|undefined webpageUrl
+    }
+    class VideoTaskDeps {
+        <<interface 依赖注入>>
+        +kbApi KbApi
+        +setStore(patch) void
+        +getSnapshot() AppState
+        +refreshNotes() Promise
+    }
+    class videoTaskModule {
+        <<module lib/video-task.ts>>
+        +PHASE_TEXT Record~phase,string~
+        +DOWNLOAD_BUSY_MESSAGE string 常量§6-5
+        +BACKGROUND_DOWNLOAD_MESSAGE string 常量§6-6
+        +buildProgressMessage(p:VideoProgress|null) string
+        +buildDownloadStatusText(task) string §6-1
+        +buildTerminalSuccessText(kind) string §6-4
+        +runLinkDownload(req,deps) Promise~void~ 编排+终态收敛
+        +appendToNote(noteId,text) Promise~void~ 自VideoSaver迁入
+    }
+    class StoreActions {
+        <<store.ts 薄动作>>
+        +startVideoDownload(req) Promise~void~ 并发锁守卫+建任务+收起+§6-6提示
+        +cancelVideoDownload() Promise~void~ cancelPending+videoCancel
+        +handleVideoProgress(p:VideoProgress) void 仅running写任务态
+    }
+    class VideoSaver {
+        +doSave() 本地分支原样/链接分支委托startVideoDownload
+        +任务态视图 task.status==running 时渲染
+    }
+    class StatusBar {
+        +指示位 task.status==running 渲染
+    }
+    class App {
+        +useEffect kb.onVideoProgress(handleVideoProgress) 常驻订阅
+    }
+    videoTaskModule --> VideoDownloadTask : 产出/消费
+    videoTaskModule --> LinkDownloadRequest : 入参
+    videoTaskModule --> VideoTaskDeps : 注入
+    StoreActions --> videoTaskModule : 委托编排
+    VideoSaver --> StoreActions : 发起/取消
+    StatusBar --> StoreActions : 取消/重开
+    App --> StoreActions : 进度落任务态
+    StoreActions --> VideoDownloadTask : 读写 store 字段

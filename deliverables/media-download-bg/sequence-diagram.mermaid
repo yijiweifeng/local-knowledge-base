@@ -1,0 +1,40 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant VS as VideoSaver
+    participant ST as store(动作)
+    participant OR as runLinkDownload(lib)
+    participant KB as kb(preload→main)
+    participant APP as App(订阅)
+    participant SB as StatusBar
+
+    Note over VS: 链接模式：解析完成(info就绪)后点「保存」
+    U->>VS: doSave（链接分支）
+    VS->>ST: startVideoDownload(req)
+    alt 并发锁：task.status==running
+        ST-->>U: statusMessage error「已有下载任务进行中，请等待完成或先取消。」（不 spawn）
+    else 空闲
+        ST->>ST: videoDownloadTask={running,kind,createdNoteId:null,...}
+        ST->>ST: videoSaverOpen:false（自动收起 OQ5）+ statusMessage info §6-6
+        ST->>OR: runLinkDownload(req, deps)
+        OR->>KB: note:create（target=new）→ createdNoteId 写入 task
+        OR->>KB: video:downloadCopy / video:audioDownloadCopy（await）
+        loop 下载全程（主进程 VideoFetcher 驱动）
+            KB--)APP: video:progress 广播（全窗口）
+            APP->>ST: handleVideoProgress(p)（守卫 running）
+            ST->>SB: task.progress 更新 → 指示「下载中 · {msg}（n%） · speed」实时刷新
+        end
+        alt 成功
+            OR->>KB: note:update（正文=信息块+简介+媒体引用）
+            OR->>ST: refreshNotes + statusMessage「视频已保存/音乐已保存/MV 已保存」+ task=success
+        else 失败（CoreError）
+            OR->>ST: statusMessage error（中文原因透传）+ task=failed（空条目保留）
+        else 取消（CANCELLED）
+            U->>SB: 点「取消」（或对话框内「取消任务」）
+            SB->>ST: cancelVideoDownload() → cancelPending + kb.videoCancel()
+            KB--)OR: 下载 Promise reject(CANCELLED)
+            OR->>KB: video:discardNote(createdNoteId)（仅新建；失败静默）
+            OR->>ST: refreshNotes + statusMessage「已取消」+ task=cancelled
+        end
+    end
+    Note over SB: task.status≠running → 指示自动消失；终态经 statusMessage 5s 披露
