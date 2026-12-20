@@ -315,3 +315,29 @@ describe('单篇 HTML 导出频道显式断言（0.11.0 批次 4 C11；上方循
     expect(naming).toMatch(/uniqueFileName\(stem: string, taken: Set<string>, ext: string = '\.md'\)/);
   });
 });
+
+describe('标签治理频道显式断言（0.12.0 批次 5-1 C40；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('2 个频道线名固定（tag:rename / tag:merge；<域>:<动作> 惯例，tag 域 tag:list 同族）', () => {
+    expect(IPC.TagRename).toBe('tag:rename');
+    expect(IPC.TagMerge).toBe('tag:merge');
+  });
+
+  it('2 个 tag 治理频道在 handlers 注册并委托 ctx.services.tagGovernance.*', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.TagRename');
+    expect(handlers).toContain('IPC.TagMerge');
+    expect(handlers).toContain('ctx.services.tagGovernance.rename(payload)');
+    expect(handlers).toContain('ctx.services.tagGovernance.merge(payload)');
+  });
+
+  it('core/tag-governance-service.ts 不依赖 electron（共享知识硬约定，prefs/history 先例同款）', async () => {
+    const src = await readSrc('core/tag-governance-service.ts');
+    expect(src, 'core/tag-governance-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+
+  it('KbApi 两方法契约（tagRename/tagMerge 载荷 TagGovernPayload → TagGovernResult）', async () => {
+    const ipcSrc = await readSrc('shared/ipc.ts');
+    expect(ipcSrc).toMatch(/tagRename\(payload: TagGovernPayload\): Promise<IpcResult<TagGovernResult>>/);
+    expect(ipcSrc).toMatch(/tagMerge\(payload: TagGovernPayload\): Promise<IpcResult<TagGovernResult>>/);
+  });
+});

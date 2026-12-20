@@ -773,6 +773,18 @@ export interface ImportRunContext {
   onProgress?: (e: Omit<ImportProgressEvent, 'phase' | 'result' | 'message'>) => void;
 }
 
+// ---- 标签治理（0.12.0 批次 5-1 C40）----
+
+/** 标签治理终态结果（tag:rename / tag:merge 响应；镜像 BulkIssue 形态——types.ts L484-491 同款） */
+export interface TagGovernResult {
+  /** 成功更新篇数 */
+  successCount: number;
+  /** 失败篇数（单条失败不中断——已完成部分保留） */
+  failCount: number;
+  /** 逐条失败清单（简体中文原因；title 读取不到时可省略） */
+  issues: Array<{ id: string; title?: string; message: string }>;
+}
+
 /** 存储体检报告（设置页展示 + 孤儿清理依据） */
 export interface StorageReport {
   /** 三大目录字节数（notes / media / trash） */

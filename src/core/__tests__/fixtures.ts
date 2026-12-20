@@ -20,6 +20,7 @@ import { PrefsService } from '../prefs-service';
 import { TemplateService } from '../template-service';
 import { BackupService } from '../backup-service';
 import { ImportService } from '../import-service';
+import { TagGovernanceService } from '../tag-governance-service';
 import { FrontmatterCodec } from '../frontmatter';
 
 export interface TestEnv {
@@ -50,6 +51,8 @@ export interface TestEnv {
   backup: BackupService;
   /** 导入生态（0.11.0 批次 4 C10 增量装配；notes/media/codec 注入，导入源目录由测试另建 os.tmpdir() 临时目录） */
   importer: ImportService;
+  /** 标签治理（0.12.0 批次 5-1 C40 增量装配；notes/codec 注入——与 main/ipc-handlers 装配同源） */
+  tagGovernance: TagGovernanceService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -86,6 +89,8 @@ export async function createTestEnv(): Promise<TestEnv> {
   const backup = new BackupService(root, { notes, history, appVersion: 'test', safeFs });
   // 导入生态装配（0.11.0 C10；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/media/codec 注入）
   const importer = new ImportService(root, { notes, media, codec: new FrontmatterCodec() });
+  // 标签治理装配（0.12.0 批次 5-1 C40；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/codec 注入）
+  const tagGovernance = new TagGovernanceService(notes, new FrontmatterCodec());
   return {
     root,
     indexDir,
@@ -104,6 +109,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     templates,
     backup,
     importer,
+    tagGovernance,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

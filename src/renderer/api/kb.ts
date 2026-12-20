@@ -23,6 +23,7 @@ import type {
   SiyuanConfirmPayload,
   SiyuanGetAssociationsPayload,
   SiyuanStartPayload,
+  TagGovernPayload,
   TemplateCreatePayload,
   TemplateEntry,
   VideoDownloadCopyPayload
@@ -50,6 +51,7 @@ import type {
   SyncOverview,
   SyncProgress,
   SyncRunSnapshot,
+  TagGovernResult,
   VideoInfo,
   VideoProgress
 } from '../../shared/types';
@@ -128,6 +130,16 @@ export const kb = {
   // ---- 标签 ----
   listTags(): Promise<string[]> {
     return unwrap<string[]>(api().tagList());
+  },
+
+  // ---- 标签治理（0.12.0 批次 5-1 C40）----
+  /** 标签重命名（target 已存在于全量标签集 → core 自动转合并语义 OQ5；占用中/空/同名抛 KbError(VALIDATION) 中文） */
+  tagRename(payload: TagGovernPayload): Promise<TagGovernResult> {
+    return unwrap<TagGovernResult>(api().tagRename(payload));
+  },
+  /** 标签合并（source 在每篇中被 target 替换；已含 target 者仅移除 source——去重；同校验） */
+  tagMerge(payload: TagGovernPayload): Promise<TagGovernResult> {
+    return unwrap<TagGovernResult>(api().tagMerge(payload));
   },
 
   // ---- 检索 ----

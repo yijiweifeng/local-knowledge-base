@@ -793,4 +793,50 @@ describe('命令表（shortcut-table.ts）', () => {
       for (const d of buildShortcutTable()) reg.register(d);
     }).not.toThrow();
   });
+
+  // ---- 批次 5-1 T08 增量：C40 标签管理对话框（设计 §8 最终序表：
+  // 浮层（… inNoteFind → unsavedChanges → tagsManage（锁定））→ 焦点模式 → 编辑态 → 搜索态）----
+
+  it('T08 增量（批次 5-1）：tagsManage 入 Esc 层序——unsavedChanges 之后、焦点模式之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // unsavedChanges 在 tagsManage 之上：两者同开先关确认框
+    store.set({ unsavedChangesOpen: true, tagManageOpen: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(false);
+    expect(store.getSnapshot().tagManageOpen).toBe(true); // 关闭即止：不动下一层
+    // 无上层浮层：tagsManage 先于焦点模式关闭
+    store.set({ unsavedChangesOpen: false, tagManageOpen: true, tagGovernRunning: false, focusMode: true });
+    close.run();
+    expect(store.getSnapshot().tagManageOpen).toBe(false);
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('T08 增量（批次 5-1）：tagsManage 任务锁——执行中（tagGovernRunning）Esc 不关，终态后可关', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    store.set({ tagManageOpen: true, tagGovernRunning: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().tagManageOpen).toBe(true); // 运行中：Esc 不关（取消只能经对话框按钮）
+    store.set({ tagGovernRunning: false });
+    close.run();
+    expect(store.getSnapshot().tagManageOpen).toBe(false); // 终态后恢复可关
+  });
+
+  it('T08 增量（批次 5-1）：App.tsx overlayOpen 布尔名单含 tagManageOpen（源码级静态断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).toContain('s.tagManageOpen');
+  });
+
+  it('T08 增量（批次 5-1）：overlay.close label 含标签管理文案；命令表全量注册无冲突', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('标签管理');
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of buildShortcutTable()) reg.register(d);
+    }).not.toThrow();
+  });
 });

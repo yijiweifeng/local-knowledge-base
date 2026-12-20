@@ -170,6 +170,13 @@ export interface AppState {
   unsavedChangesOpen: boolean;
   /** 确认框待执行意图（select=切换到他篇 / cancelEditing=退出编辑 / delete=删除——三意图编排 D3） */
   unsavedPendingIntent: UnsavedPendingIntent | null;
+  // ---- 标签治理（0.12.0 批次 5-1 C40）----
+  /** 标签管理对话框是否打开（命令面板 tags.manage 动作入口；入 overlayOpen 口径与 Esc 层序——
+   *  unsavedChanges 之后插入，设计 §8 最终序表） */
+  tagManageOpen: boolean;
+  /** 标签治理任务是否运行中（任务锁语义：执行中 Esc 与遮罩点击不关——exportDialog/backupDialog
+   *  先例同款；进度数据为组件本地态不入 store） */
+  tagGovernRunning: boolean;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -261,6 +268,8 @@ const initialState: AppState = {
   editorBaseline: null,
   unsavedChangesOpen: false,
   unsavedPendingIntent: null,
+  tagManageOpen: false,
+  tagGovernRunning: false,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -528,6 +537,19 @@ export function openUnsavedChanges(intent: UnsavedPendingIntent): void {
 /** 关闭未保存更改确认框（Esc = 「取消」语义：仅关框留编辑态什么都不做；意图随框清除） */
 export function closeUnsavedChanges(): void {
   store.set({ unsavedChangesOpen: false, unsavedPendingIntent: null });
+}
+
+// ---- 标签治理（0.12.0 批次 5-1 C40，设计 1.11.3）----
+
+/** 打开标签管理对话框（命令面板 tags.manage 动作入口） */
+export function openTagManageDialog(): void {
+  store.set({ tagManageOpen: true });
+}
+
+/** 关闭标签管理对话框（任务锁语义：运行中禁用关闭——同 closeBackupDialog） */
+export function closeTagManageDialog(): void {
+  if (store.getSnapshot().tagGovernRunning) return;
+  store.set({ tagManageOpen: false });
 }
 
 /**

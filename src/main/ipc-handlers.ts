@@ -47,6 +47,7 @@ import {
   type SiyuanGetAssociationsPayload,
   type SiyuanStartPayload,
   type SaveVideoCopyPayload,
+  type TagGovernPayload,
   type TemplateCreatePayload,
   type VideoDownloadCopyPayload
 } from '../shared/ipc';
@@ -65,6 +66,7 @@ import { StorageService } from '../core/storage-service';
 import { PrefsService } from '../core/prefs-service';
 import { BackupService } from '../core/backup-service';
 import { ImportService } from '../core/import-service';
+import { TagGovernanceService } from '../core/tag-governance-service';
 import { FrontmatterCodec } from '../core/frontmatter';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
@@ -93,6 +95,8 @@ export interface CoreServiceBundle {
   backup: BackupService;
   /** 导入生态（0.11.0 批次 4 C10；notes/media/codec 注入，随 kbRoot 切换自动跟随） */
   import: ImportService;
+  /** 标签治理（0.12.0 批次 5-1 C40；notes/codec 注入，随 kbRoot 切换自动跟随——本批唯一批量写库服务） */
+  tagGovernance: TagGovernanceService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -152,7 +156,9 @@ export async function createCoreServices(
   const backup = new BackupService(kbRoot, { notes, history, appVersion: app.getVersion() });
   // 导入生态（0.11.0 批次 4 C10）：notes/media/codec 注入（导入落盘仅经既有公共路径，纯新增零合并）
   const importService = new ImportService(kbRoot, { notes, media, codec: new FrontmatterCodec() });
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService };
+  // 标签治理（0.12.0 批次 5-1 C40）：notes/codec 注入（写库仅经 NoteService 既有 update 公共路径，零新写路径）
+  const tagGovernance = new TagGovernanceService(notes, new FrontmatterCodec());
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService, tagGovernance };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -323,6 +329,18 @@ export function registerIpcHandlers(ctx: AppContext): void {
   ipcMain.handle(
     IPC.TagList,
     handle(async () => ctx.services.tags.listAll())
+  );
+
+  // ---- 标签治理（0.12.0 批次 5-1 C40）----
+  // 串行 + mtime 乐观锁 + issues 不中断 + 零快照噪音（body 传 fresh → historyHook 去重规则②）；
+  // 占用中/空/同名 → ValidationError 中文信封（渲染层对话框校验前置 + core 防御双层）
+  ipcMain.handle(
+    IPC.TagRename,
+    handle(async (_e, payload: TagGovernPayload) => ctx.services.tagGovernance.rename(payload))
+  );
+  ipcMain.handle(
+    IPC.TagMerge,
+    handle(async (_e, payload: TagGovernPayload) => ctx.services.tagGovernance.merge(payload))
   );
 
   // ---- 检索 ----

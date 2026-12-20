@@ -2822,3 +2822,30 @@ audio {
   font-size: var(--font-size-body);
   color: var(--text-dim);
 }
+
+/* ---- 标签管理对话框（0.12.0 批次 5-1 C40，设计 1.11.3；复用 modal 家族增量，全 token 禁新增字面量） ----
+   modal-mask/modal 家族零新类承载主体；标签选择 chips 复用 .btn/.btn-sm 家族 + 换行容器；
+   结果面板失败清单为语义列表（form-hint 同族字号色）。 */
+
+.tag-manage-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.tag-manage-result {
+  margin-top: var(--space-xl);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--border);
+}
+
+.tag-manage-issues {
+  margin: var(--space-md) 0 0;
+  padding-left: var(--space-4xl);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  max-height: 20vh;
+  overflow-y: auto;
+}

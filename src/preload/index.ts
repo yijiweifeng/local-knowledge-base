@@ -23,6 +23,9 @@ const kbApi: KbApi = {
   linkSave: (payload) => invoke(IPC.LinkSave, payload),
   linkSaveManual: (meta) => invoke(IPC.LinkSaveManual, meta),
   tagList: () => invoke(IPC.TagList),
+  // ---- 标签治理（0.12.0 批次 5-1 C40）----
+  tagRename: (payload) => invoke(IPC.TagRename, payload),
+  tagMerge: (payload) => invoke(IPC.TagMerge, payload),
   searchQuery: (q) => invoke(IPC.SearchQuery, q),
   mediaSaveImage: (payload) => invoke(IPC.MediaSaveImage, payload),
   mediaSaveVideoCopy: (payload) => invoke(IPC.MediaSaveVideoCopy, payload),

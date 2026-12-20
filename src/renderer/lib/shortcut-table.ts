@@ -10,9 +10,10 @@
  * → 批次 4 T02 Esc 分层插入导入对话框层（backupDialog 之后，最终序表同步）
  * → 批次 5-1 T02 Esc 分层插入图片放大浮层（importDialog 之后、焦点层之前，设计 §8 序表同步）
  * → 批次 5-1 T05 Esc 分层插入文内搜索栏（lightbox 之后，非模态不入 overlayOpen——D1 定夺）
- * → 批次 5-1 T07 Esc 分层插入未保存更改确认框（inNoteFind 之后；编辑态分支增加脏检查——OQ2 已批准）。
+ * → 批次 5-1 T07 Esc 分层插入未保存更改确认框（inNoteFind 之后；编辑态分支增加脏检查——OQ2 已批准）
+ * → 批次 5-1 T08 Esc 分层插入标签管理对话框（unsavedChanges 之后，任务锁语义——本批四层至此齐备）。
  */
-import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagDialog, closeUnsavedChanges, openInNoteFind, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openInNoteFind, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 import { isDraftDirty } from './draft-guard';
 
@@ -23,8 +24,11 @@ import { isDraftDirty } from './draft-guard';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
- * 批次 5-1 T07 后序表：浮层（… importDialog → lightbox → inNoteFind → unsavedChanges）→
- * 焦点模式 → 编辑态（脏 → 确认框，OQ2 已批准）→ 搜索态（后续 T08 再插入 tagsManage 层，终态见设计 §8）。
+ * 批次 5-1 本批插入后完整终态序表（T02/T05/T07/T08 四任务四层，设计 §8）：
+ * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
+ * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
+ * backupDialog（锁定）→ importDialog（锁定）→ lightbox → inNoteFind（非模态，不入 overlayOpen）→
+ * unsavedChanges → tagsManage（锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -111,6 +115,13 @@ function closeTopLayer(): void {
     closeUnsavedChanges();
     return;
   }
+  // ---- 标签管理对话框（0.12.0 批次 5-1 T08 插入层：设计 §8 最终序表同步——
+  // 浮层（… unsavedChanges → tagsManage）→ 焦点模式 → 编辑态 → 搜索态；
+  // 经动作关闭：保留任务锁语义（运行中不关，取消只能经对话框自身按钮）----
+  if (s.tagManageOpen) {
+    closeTagManageDialog();
+    return;
+  }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
   if (s.focusMode) {
     store.set({ focusMode: false });
@@ -170,7 +181,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大）/文内搜索栏/未保存更改确认框 / 过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理）/文内搜索栏/未保存更改确认框 / 过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },

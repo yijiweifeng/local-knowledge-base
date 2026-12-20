@@ -29,6 +29,7 @@ import type {
   SyncOverview,
   SyncProgress,
   SyncRunSnapshot,
+  TagGovernResult,
   ThemeConfig,
   VideoInfo,
   VideoProgress,
@@ -77,6 +78,10 @@ export const IPC = {
   LinkSave: 'link:save',
   LinkSaveManual: 'link:saveManual',
   TagList: 'tag:list',
+  /** 标签重命名（0.12.0 批次 5-1 C40；载荷 TagGovernPayload；target 已存在于全量标签集 → core 自动转合并语义） */
+  TagRename: 'tag:rename',
+  /** 标签合并（source 在每篇中被 target 替换；已含 target 者仅移除 source——去重） */
+  TagMerge: 'tag:merge',
   SearchQuery: 'search:query',
   MediaSaveImage: 'media:saveImage',
   MediaSaveVideoCopy: 'media:saveVideoCopy',
@@ -466,6 +471,15 @@ export interface ExportHtmlResult {
   fileName: string;
 }
 
+// ---- 标签治理频道载荷（0.12.0 批次 5-1 C40）----
+
+/** tag:rename / tag:merge 共用载荷（source/target trim 后空或相同 → ValidationError 中文；
+ *  渲染层对话框校验前置 + core 防御双层） */
+export interface TagGovernPayload {
+  source: string;
+  target: string;
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
@@ -482,6 +496,10 @@ export interface KbApi {
   linkSave(payload: SaveLinkPayload): Promise<IpcResult<Note>>;
   linkSaveManual(meta: FrontMatter): Promise<IpcResult<Note>>;
   tagList(): Promise<IpcResult<string[]>>;
+  /** 标签重命名（0.12.0 批次 5-1 C40；target 已存在 → 自动转合并语义；占用中/空/同名 ValidationError 中文） */
+  tagRename(payload: TagGovernPayload): Promise<IpcResult<TagGovernResult>>;
+  /** 标签合并（source 在每篇中被 target 替换；已含 target 者仅移除 source——去重；同校验） */
+  tagMerge(payload: TagGovernPayload): Promise<IpcResult<TagGovernResult>>;
   searchQuery(q: string): Promise<IpcResult<SearchHit[]>>;
   mediaSaveImage(payload: SaveImagePayload): Promise<IpcResult<string>>;
   mediaSaveVideoCopy(payload: SaveVideoCopyPayload): Promise<IpcResult<string>>;

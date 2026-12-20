@@ -14,11 +14,12 @@
  * 批次 4 T02 增量：data.import（导入 Markdown——打开 ImportDialog 模态；T04 空态按钮接线复用）。
  * 批次 4 T03 增量：note.exportHtml（导出当前笔记为 HTML，P1；与 ViewerEditor「⇗ 导出」同动作）。
  * 批次 5-1 T04 增量：view.randomReview（随机回顾——均匀随机抽取旧笔记打开，空池状态栏轻提示）。
+ * 批次 5-1 T08 增量：tags.manage（标签管理——打开 TagManageDialog 模态，本批唯一批量写库特性入口）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openImportDialog, openSyncPanel, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openImportDialog, openSyncPanel, openTagManageDialog, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -349,6 +350,17 @@ export function buildCommandActions(): CommandAction[] {
       },
       run: () => {
         void run(exportCurrentHtml);
+      }
+    },
+    {
+      id: 'tags.manage',
+      label: '标签管理',
+      keywords: ['标签', '重命名', '合并', '治理', 'tag'],
+      group: '动作',
+      // 0.12.0 批次 5-1 T08（设计 1.11.3）：打开标签管理对话框（模态，入 overlayOpen 口径与 Esc 层序；
+      // 任务锁语义——执行中不关）
+      run: () => {
+        openTagManageDialog();
       }
     },
     {
