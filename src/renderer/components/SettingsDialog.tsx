@@ -20,6 +20,7 @@ import { kb } from '../api/kb';
 import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/store';
 import { formatLocalDateTime } from '../lib/backup-status';
 import { formatBytes, formatMediaDetailLine } from '../lib/storage-detail';
+import { BUILTIN_TEMPLATES } from '../lib/templates';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -46,6 +47,9 @@ export function SettingsDialog(): JSX.Element {
   const [batchDeleteCountText, setBatchDeleteCountText] = useState('');
   const [batchDeleteRatioText, setBatchDeleteRatioText] = useState('');
   const [thresholdError, setThresholdError] = useState<string | null>(null);
+  // ---- 默认模板段（0.16.0 批次 5 T06 C80，设计 D6⑤）：自定义模板名列表（对话框打开拉取
+  // template:list——TemplateDialog 先例；watcher 实时联动列 P1 观察不承诺）----
+  const [customTemplateNames, setCustomTemplateNames] = useState<string[]>([]);
 
   /** 读取存储体检报告并刷新面板 */
   const loadStorageReport = useCallback(async (): Promise<void> => {
@@ -71,6 +75,15 @@ export function SettingsDialog(): JSX.Element {
       const status = await kb.mcpStatus();
       store.set({ mcpStatus: status });
       await loadStorageReport();
+    });
+    // 默认模板选项列表：对话框打开拉取自定义模板名（TemplateDialog 先例；失败静默——内置项不受影响）
+    void run(async () => {
+      try {
+        const entries = await kb.templateList();
+        setCustomTemplateNames(entries.map((e) => e.name));
+      } catch {
+        setCustomTemplateNames([]);
+      }
     });
     // 笔记/回收站增删（含 MCP 等外部进程写入）后体检数据实时跟随，无需重开设置
     let timer: number | null = null;
@@ -399,6 +412,33 @@ export function SettingsDialog(): JSX.Element {
             </label>
           </div>
           <div className="form-hint">切换立即生效，重启后仍然有效。</div>
+        </div>
+
+        {/* 默认模板行（0.16.0 批次 5 T06 C80，设计 D6⑤——OQ8① 名字引用口径）：选项 = 「无」+
+            内置 3 套 + 自定义模板名（template:list 对话框打开拉取，TemplateDialog 分组序同源）；
+            title 提示定稿逐字；变更即存即效免重启（config:set templates 段链路） */}
+        <div className="form-row">
+          <label className="form-label">默认模板</label>
+          <select
+            className="editor-input"
+            title="新建笔记将自动以此模板的内容起始（每日笔记与快速收集不受影响）"
+            value={config.templates?.defaultTemplate ?? ''}
+            disabled={busy}
+            onChange={(e) => void applyPatch({ templates: { defaultTemplate: e.target.value } })}
+          >
+            <option value="">无</option>
+            {BUILTIN_TEMPLATES.map((t) => (
+              <option key={`builtin-${t.name}`} value={t.name}>
+                {t.name}
+              </option>
+            ))}
+            {customTemplateNames.map((name) => (
+              <option key={`custom-${name}`} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <div className="form-hint">新建笔记自动以此模板起始；模板删除后回落空白。</div>
         </div>
 
         <div className="settings-divider" />

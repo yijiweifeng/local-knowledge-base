@@ -89,6 +89,7 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
   const themeRaw = isPlainObject(raw['theme']) ? raw['theme'] : {};
   const listRaw = isPlainObject(raw['list']) ? raw['list'] : {};
   const windowRaw = isPlainObject(raw['window']) ? raw['window'] : null;
+  const templatesRaw = isPlainObject(raw['templates']) ? raw['templates'] : null;
   const defaultThresholds = defaults.siyuan.thresholds;
   const posInt = (value: unknown): number | null =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
@@ -176,6 +177,11 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
             height: posInt(windowRaw['height']) as number
           }
         }
+      : {}),
+    // 模板配置段（0.16.0 批次 5 T06 C80，设计 D6①——名字引用口径；可选段同款纪律）：
+    // 段缺失或 defaultTemplate 非「非空 trim 字符串」→ 键整体省略（undefined/空串 = 无默认零回归）
+    ...(templatesRaw !== null && typeof templatesRaw['defaultTemplate'] === 'string' && templatesRaw['defaultTemplate'].trim().length > 0
+      ? { templates: { defaultTemplate: (templatesRaw['defaultTemplate'] as string).trim() } }
       : {})
   };
 }
@@ -207,7 +213,12 @@ export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppCon
     list: { ...current.list, ...(patch.list ?? {}) },
     // 窗口段保留（0.16.0 批次 5 T04 C79，设计 D4①③：主进程专属段不入 ConfigPatch——渲染层零改动；
     // mergeConfigPatch 为设置保存路径，window 由主进程 writeWindowSegment 专管，此处仅防陈旧覆盖）
-    ...(current.window !== undefined ? { window: current.window } : {})
+    ...(current.window !== undefined ? { window: current.window } : {}),
+    // 模板配置段按字段合并（0.16.0 批次 5 T06 C80，设计 D6①：未提供的字段沿用当前值——SettingsDialog 保存链路；
+    // 两侧均无 → 键省略保持「无默认」干净形态，不落空对象）
+    ...((current.templates !== undefined || patch.templates !== undefined)
+      ? { templates: { ...current.templates, ...(patch.templates ?? {}) } }
+      : {})
   };
 }
 

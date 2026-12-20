@@ -815,3 +815,43 @@ describe('window 段规范化与专用写缝（0.16.0 批次 5 T04 C79，设计 
     expect(keptBack['window']).toEqual({ width: 1400, height: 900 }); // raw 保留带回
   });
 });
+
+describe('templates 段规范化与合并（0.16.0 批次 5 T06 C80，设计 D6①——名字引用口径）', () => {
+  it('normalizeConfig：段缺失/空串/纯空白 → 键整体省略（无默认零回归——不补默认键）', () => {
+    expect(normalizeConfig({ kbRoot: USER_ROOT }, DEFAULTS).templates).toBeUndefined();
+    expect(normalizeConfig({ templates: { defaultTemplate: '' } }, DEFAULTS).templates).toBeUndefined();
+    expect(normalizeConfig({ templates: { defaultTemplate: '   ' } }, DEFAULTS).templates).toBeUndefined();
+    expect(normalizeConfig({ templates: { defaultTemplate: 42 } }, DEFAULTS).templates).toBeUndefined(); // 非字符串
+    expect(normalizeConfig({ templates: 'nope' }, DEFAULTS).templates).toBeUndefined(); // 段非对象
+  });
+
+  it('normalizeConfig：非空 trim 字符串保留（trim 后值）', () => {
+    expect(normalizeConfig({ templates: { defaultTemplate: ' 会议纪要 ' } }, DEFAULTS).templates).toEqual({
+      defaultTemplate: '会议纪要'
+    });
+  });
+
+  it('mergeConfigPatch：templates 字段合并（省略=保持/空串=清除/未提供沿用）；两侧均无 → 键省略', () => {
+    const withTpl = { ...DEFAULTS, templates: { defaultTemplate: '周报' } };
+    expect(mergeConfigPatch(withTpl, {}).templates).toEqual({ defaultTemplate: '周报' });
+    expect(mergeConfigPatch(withTpl, { templates: {} }).templates).toEqual({ defaultTemplate: '周报' }); // 省略保持
+    expect(mergeConfigPatch(withTpl, { templates: { defaultTemplate: '' } }).templates).toEqual({ defaultTemplate: '' }); // 空串清除语义
+    expect(mergeConfigPatch(DEFAULTS, { templates: { defaultTemplate: '读书笔记' } }).templates).toEqual({ defaultTemplate: '读书笔记' });
+    const none = mergeConfigPatch(DEFAULTS, { shortcuts: { enabled: false } });
+    expect('templates' in none).toBe(false); // 两侧均无 → 键省略干净形态
+  });
+
+  it('defaultConfig 零键增量核验：DEFAULTS 夹具与主进程 defaultConfig 同纪律（无 templates/window 键）', () => {
+    expect('templates' in DEFAULTS).toBe(false);
+    expect('window' in DEFAULTS).toBe(false);
+  });
+
+  it('端到端：设置保存 templates 段 → 磁盘落段 + 重读还原（即存即效链路）', () => {
+    writeMain({ kbRoot: USER_ROOT });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { templates: { defaultTemplate: '我的模板' } }));
+    expect(readMain()['templates']).toEqual({ defaultTemplate: '我的模板' });
+    const reread = new ConfigStore(dir, DEFAULTS);
+    expect(reread.get().templates).toEqual({ defaultTemplate: '我的模板' });
+  });
+});

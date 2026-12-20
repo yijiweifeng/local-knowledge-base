@@ -113,6 +113,29 @@ export function applyPlaceholders(body: string, ctx: PlaceholderContext): Templa
   return { body: text, cursorOffset };
 }
 
+/**
+ * 默认模板查找（0.16.0 批次 5 T06 C80，设计 D6②——查找序 = 内置优先、自定义次之）：
+ * BUILTIN_TEMPLATES 常量先查（name 精确匹配）→ 未命中查自定义 TemplateService 列表
+ * （name 精确匹配——TemplateDialog 分组序同源：内置组先 + 自定义组后）→ 两级均未命中
+ * （模板已删/名字非法）返回 null（回落空白笔记 + 静默——OQ8③ 零错误噪音，编排层语义）。
+ * @param name 配置的默认模板名（trim 后非空——空名调用侧已过滤）
+ * @param builtin 内置模板常量（BUILTIN_TEMPLATES 注入——node 可单测）
+ * @param custom 自定义模板列表（kb.templateList() 产物；TemplateEntry 结构子集）
+ */
+export function findDefaultTemplate(
+  name: string,
+  builtin: readonly TemplateDef[],
+  custom: ReadonlyArray<{ name: string; body: string }>
+): TemplateDef | null {
+  const key = name.trim();
+  if (key.length === 0) return null; // 空名防御（调用侧 config 读取已过滤——双保险）
+  const hitBuiltin = builtin.find((t) => t.name === key);
+  if (hitBuiltin !== undefined) return hitBuiltin;
+  const hitCustom = custom.find((t) => t.name === key);
+  if (hitCustom !== undefined) return { name: hitCustom.name, body: hitCustom.body };
+  return null; // 未命中回落（模板已删——空白笔记静默）
+}
+
 /** 本地时区日期 YYYY-MM-DD（{{date}} 替换值） */
 export function localDateStamp(now: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0');

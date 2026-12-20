@@ -209,6 +209,15 @@ export interface AppConfig {
    *  可选段口径：normalizeConfig 缺省/非法省略键（不补默认键——「无记录」= 首启 1280×840 现状默认零回归，
    *  与 C33「必选补默认」族语义差异如实登记设计 D4①）；x/y 可缺省回落 Electron 默认居中 */
   window?: WindowBounds;
+  /** 新建笔记默认模板（0.16.0 批次 5 T06 C80 新增；第十段——渲染层驱动段经 ConfigPatch.templates 补丁；
+   *  名字引用口径 OQ8① 定稿：模板删除回落空白而非冻结旧内容；undefined/空串 = 无默认零回归 */
+  templates?: TemplatesConfig;
+}
+
+/** 模板配置（0.16.0 批次 5 T06 C80——templates 段字段形态） */
+export interface TemplatesConfig {
+  /** 默认模板名（内置名或自定义模板名精确引用；空/缺省 = 无默认——createBlankNote 现状空白恒等） */
+  defaultTemplate?: string;
 }
 
 /** 窗口边界记录（0.16.0 批次 5 T04 C79——window 段字段形态；clampWindowBounds 消费 + 主进程写缝写入） */

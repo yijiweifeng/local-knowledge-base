@@ -93,6 +93,8 @@ function defaultConfig(): AppConfig {
     list: { sort: 'updated', density: 'standard' },
     // 窗口尺寸记忆（0.16.0 批次 5 T04 C79，设计 D4①）：可选段零键增量——「无记录」以键不存在表达
     // （首启 1280×840 现状默认零回归；normalizeConfig 缺省省略键不补默认——注释登记）
+    // 模板配置（0.16.0 批次 5 T06 C80，设计 D6①）：可选段零键增量——undefined/空串 = 无默认
+    // （新建笔记现状空白恒等零回归；normalizeConfig 缺省省略键同款纪律——注释登记）
   };
 }
 

@@ -16,7 +16,7 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, dismissPdfBatchResult, duplicateCurrentNote, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, createBlankNote, dismissPdfBatchResult, duplicateCurrentNote, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
 import { buildCommandActions } from '../commands';
 import type { BulkProgress, BulkResult, Note } from '../../../shared/types';
 import type { PdfBatchResult } from '../bulk-pdf-plan';
@@ -1556,5 +1556,103 @@ describe('C82 note.duplicate 命令面板动作与副本编排（0.16.0 批次 5
       expect(createCalls).toHaveLength(0);
       expect(store.getSnapshot().statusMessage?.text).toBe('请先选中要创建副本的笔记');
     });
+  });
+});
+
+// ============================================================================
+// C80 新建笔记默认模板（0.16.0 批次 5 T06，设计 D6④——createBlankNote 接线编排直测）
+// 分支来源口径：默认应用/无默认恒等/未命中回落/自定义查找失败回落以 createNote body 字节 +
+// pendingEditorCursor 置位特征区分（batch2 P3-2 纪律——禁止仅凭「有笔记」跨分支通过）。
+// ============================================================================
+
+describe('createBlankNote 默认模板接线（C80 编排直测）', () => {
+  const savedWindowC80 = (globalThis as unknown as { window?: unknown }).window;
+  let createCalls: Array<Record<string, unknown>>;
+  let templateListAnswer: (() => Promise<unknown>) | null;
+
+  beforeEach(() => {
+    createCalls = [];
+    templateListAnswer = null;
+    const ok = <T>(data: T) => Promise.resolve({ ok: true as const, data });
+    const kb = {
+      noteList: () => ok([] as Note[]),
+      tagList: () => ok([] as string[]),
+      noteListTrash: () => ok([] as Note[]),
+      prefsGet: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      prefsRecordRecent: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      noteCreate: (note: Note) => {
+        createCalls.push(note as unknown as Record<string, unknown>);
+        return ok({ ...note, meta: { ...note.meta, id: 'new-1' }, relativePath: 'notes/new-1.md' });
+      },
+      noteRead: (id: string) => ok({ note: { meta: { id, type: 'note', title: '未命名笔记', tags: [], createdAt: '', updatedAt: '' }, body: '', relativePath: `notes/${id}.md` }, mtimeMs: 1 }),
+      templateList: () => (templateListAnswer !== null ? templateListAnswer() : Promise.resolve({ ok: true as const, data: [] }))
+    };
+    (globalThis as unknown as { window: unknown }).window = { kb };
+    store.set({
+      notes: [], tags: [], selected: null, selectedId: null, editing: false, locks: [],
+      editorDraft: null, editorBaseline: null, statusMessage: null, viewTrash: false,
+      pendingEditorCursor: null, config: null
+    });
+  });
+
+  afterEach(() => {
+    (globalThis as unknown as { window?: unknown }).window = savedWindowC80;
+  });
+
+  it('无默认（config null / 段缺省 / 空串三形态）→ 现状空白恒等（body 字节级零回归 + 零光标置位）', async () => {
+    await createBlankNote(); // config null
+    expect((createCalls[0] as unknown as Note).body).toBe('');
+    expect(store.getSnapshot().pendingEditorCursor).toBeNull();
+    store.set({ config: { templates: undefined } as never }); // 段缺省
+    await createBlankNote();
+    expect((createCalls[1] as unknown as Note).body).toBe('');
+    store.set({ config: { templates: { defaultTemplate: '  ' } } as never }); // 纯空白
+    await createBlankNote();
+    expect((createCalls[2] as unknown as Note).body).toBe('');
+    expect(createCalls).toHaveLength(3);
+  });
+
+  it('内置命中：body 以模板骨架起始（{{date}}/{{time}}/{{title}} 渲染 + {{cursor}} 移除）+ pendingEditorCursor 置位', async () => {
+    store.set({ config: { kbRoot: '', mediaLayout: 'fixed', mcp: { transport: 'stdio', port: 1, autoStart: false }, siyuan: {} as never, shortcuts: { enabled: true }, reading: { fontSize: 'medium' }, theme: { mode: 'light' }, list: { sort: 'updated', density: 'standard' }, templates: { defaultTemplate: '会议纪要' } } as never });
+    await createBlankNote();
+    const body = (createCalls[0] as unknown as Note).body;
+    expect(body.startsWith('# 会议纪要')).toBe(true); // 骨架起始
+    expect(body).not.toContain('{{'); // 占位符全消费（date/time/cursor）
+    expect(body).toContain('参会人');
+    const cursor = store.getSnapshot().pendingEditorCursor;
+    expect(cursor).toBeGreaterThanOrEqual(0); // {{cursor}} 偏移置位（编辑态光标落位）
+    expect(store.getSnapshot().editing).toBe(true);
+  });
+
+  it('自定义命中：templateList 提供名 → 骨架渲染（内置优先自定义次之链路）', async () => {
+    templateListAnswer = () => Promise.resolve({ ok: true as const, data: [{ name: '我的模板', bytes: 5, body: '# 我的\n{{cursor}}' }] });
+    store.set({ config: { templates: { defaultTemplate: '我的模板' } } as never });
+    await createBlankNote();
+    const body = (createCalls[0] as unknown as Note).body;
+    expect(body.startsWith('# 我的')).toBe(true);
+    expect(body).not.toContain('{{cursor}}');
+  });
+
+  it('未命中回落：模板已删 → 空白恒等 + 零错误噪音（状态栏无错误消息）', async () => {
+    store.set({ config: { templates: { defaultTemplate: '已删除' } } as never });
+    await createBlankNote();
+    expect((createCalls[0] as unknown as Note).body).toBe('');
+    expect(store.getSnapshot().statusMessage).toBeNull();
+  });
+
+  it('自定义查找 IPC 失败 → 回落空白静默（UNCLEAR-9——零错误噪音）', async () => {
+    templateListAnswer = () => Promise.resolve({ ok: false, error: { code: 'INTERNAL', message: '炸了' } });
+    store.set({ config: { templates: { defaultTemplate: '我的模板' } } as never });
+    await createBlankNote();
+    expect((createCalls[0] as unknown as Note).body).toBe('');
+    expect(store.getSnapshot().statusMessage).toBeNull();
+  });
+
+  it('标题恒为「未命名笔记」（{{title}} 渲染口径 OQ8②——默认模板不改标题）', async () => {
+    store.set({ config: { templates: { defaultTemplate: '读书笔记' } } as never });
+    await createBlankNote();
+    const note = createCalls[0] as unknown as Note;
+    expect(note.meta.title).toBe('未命名笔记');
+    expect(note.body).toContain('# 读书笔记：未命名笔记'); // {{title}} = 初始标题
   });
 });

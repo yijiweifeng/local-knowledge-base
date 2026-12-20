@@ -38,7 +38,8 @@ import type {
   RestorePreview,
   ImportScanResult,
   ImportProgressEvent,
-  ListConfig
+  ListConfig,
+  TemplatesConfig
 } from './types';
 
 /** 转出进度事件类型：preload/main 统一只从本模块导入契约类型（见 ipc-contract 测试） */
@@ -307,6 +308,9 @@ export interface ConfigPatch {
   theme?: Partial<ThemeConfig>;
   /** 列表排序补丁（0.12.0 批次 5-1 C33；按字段合并，未提供沿用当前值） */
   list?: Partial<ListConfig>;
+  /** 模板配置补丁（0.16.0 批次 5 T06 C80；按字段合并，未提供沿用当前值；
+   *  window 段不入补丁——主进程专属段 D4①） */
+  templates?: Partial<TemplatesConfig>;
 }
 
 // ---- 思源同步频道载荷 ----

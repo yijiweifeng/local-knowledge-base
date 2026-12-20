@@ -28,7 +28,7 @@ import type { BulkStartPayload } from '../../shared/ipc';
 import type { RenameRefsResult } from '../../shared/types';
 import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
 import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
-import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
+import { applyPlaceholders, BUILTIN_TEMPLATES, findDefaultTemplate, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
@@ -850,8 +850,41 @@ export async function commitDraft(draft: EditorDraft): Promise<DraftCommitOutcom
   }
 }
 
-/** 新建空白笔记并进入编辑模式 */
+/**
+ * 新建空白笔记并进入编辑模式。
+ * C80 默认模板接线（0.16.0 批次 5 T06，设计 D6④——createNoteFromTemplate 先例链同款）：
+ * config.templates.defaultTemplate 非空 → findDefaultTemplate（内置优先自定义次之）→
+ * 命中：body = applyPlaceholders 渲染（{{date}}/{{time}} 本地时区、{{title}} = 新笔记初始
+ * 标题「未命名笔记」OQ8② 口径、{{cursor}} → pendingEditorCursor 编辑态光标落位 C04 先例）；
+ * 未命中（模板已删）/ 无默认 / 自定义查找 IPC 异常 → 回落空白笔记 + 静默（零错误噪音 OQ8③；
+ * 现状 body '' 字节级恒等零回归）。标题维持「未命名笔记」。
+ * openDailyNote（C41）/快速收集（C44）/TemplateDialog 显式建模板路径零触碰（Obsidian 1.16
+ * 边界口径同款——「每日笔记与快速收集不受影响」title 提示定稿承诺）。
+ */
 export async function createBlankNote(): Promise<Note> {
+  const state = store.getSnapshot();
+  const defaultName = (state.config?.templates?.defaultTemplate ?? '').trim();
+  let body = '';
+  let cursorOffset: number | undefined;
+  if (defaultName.length > 0) {
+    let custom: Array<{ name: string; body: string }> = [];
+    try {
+      custom = await kb.templateList(); // TemplateDialog 先例（list 携带 body——UNCLEAR-4）
+    } catch {
+      custom = []; // IPC 异常回落空白静默（UNCLEAR-9——内置查找不依赖此列表）
+    }
+    const template = findDefaultTemplate(defaultName, BUILTIN_TEMPLATES, custom);
+    if (template !== null) {
+      const now = new Date();
+      const draft = applyPlaceholders(template.body, {
+        date: localDateStamp(now),
+        time: localTimeLabel(now),
+        title: '未命名笔记' // OQ8② 定稿：新笔记实际初始标题（用户重命名不回填——body 已渲染）
+      });
+      body = draft.body;
+      cursorOffset = draft.cursorOffset;
+    }
+  }
   const note = await kb.createNote({
     meta: {
       id: '',
@@ -861,13 +894,15 @@ export async function createBlankNote(): Promise<Note> {
       createdAt: '',
       updatedAt: ''
     },
-    body: '',
+    body,
     relativePath: '',
     absolutePath: undefined
   });
   await refreshNotes();
   await selectNote(note.meta.id);
-  tryBeginEditing(note.meta.id); // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）
+  // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）；
+  // 默认模板命中时携带 pendingEditorCursor（C04 光标落位——MarkdownEditor 一次性消费）
+  tryBeginEditing(note.meta.id, cursorOffset !== undefined ? { pendingEditorCursor: cursorOffset } : undefined);
   return note;
 }
 

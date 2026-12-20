@@ -4,7 +4,7 @@
  * 多占位符共存、中文内容不切断（码点偏移）；内置集 3 套常量含必备占位符断言。
  */
 import { describe, it, expect } from 'vitest';
-import { applyPlaceholders, BUILTIN_TEMPLATES, localDateStamp, localTimeLabel } from '../templates';
+import { applyPlaceholders, BUILTIN_TEMPLATES, findDefaultTemplate, localDateStamp, localTimeLabel } from '../templates';
 
 const CTX = { date: '2026-12-19', time: '09:05', title: '晨会纪要' };
 
@@ -84,5 +84,44 @@ describe('本地时区 date/time 格式化', () => {
   it('localTimeLabel → HH:mm（补零）', () => {
     expect(localTimeLabel(new Date(2026, 11, 19, 9, 5))).toBe('09:05');
     expect(localTimeLabel(new Date(2026, 11, 19, 23, 59))).toBe('23:59');
+  });
+});
+// ---- C80 默认模板查找序（0.16.0 批次 5 T06，设计 D6②——内置优先自定义次之）----
+
+describe('findDefaultTemplate 查找序（C80）', () => {
+  const builtin = [
+    { name: '会议纪要', body: '内置骨架 A' },
+    { name: '周报', body: '内置骨架 B' }
+  ];
+  const custom = [
+    { name: '我的模板', body: '自定义骨架' },
+    { name: '周报-定制', body: '定制骨架' }
+  ];
+
+  it('内置命中：精确名 → TemplateDef 原样', () => {
+    expect(findDefaultTemplate('会议纪要', builtin, custom)).toEqual({ name: '会议纪要', body: '内置骨架 A' });
+  });
+
+  it('自定义命中：内置未含名 → 自定义组同序查找', () => {
+    expect(findDefaultTemplate('我的模板', builtin, custom)).toEqual({ name: '我的模板', body: '自定义骨架' });
+  });
+
+  it('内置优先：同名双存在 → 内置常量先查（TemplateDialog 分组序同源）', () => {
+    const dup = [{ name: '会议纪要', body: '自定义同名' }];
+    expect(findDefaultTemplate('会议纪要', builtin, dup)).toEqual({ name: '会议纪要', body: '内置骨架 A' });
+  });
+
+  it('未命中回落 null：模板已删/名字非法（编排层空白静默语义）', () => {
+    expect(findDefaultTemplate('已删除模板', builtin, custom)).toBeNull();
+  });
+
+  it('空名/纯空白名 → null（防御——调用侧 config 已过滤双保险）', () => {
+    expect(findDefaultTemplate('', builtin, custom)).toBeNull();
+    expect(findDefaultTemplate('   ', builtin, custom)).toBeNull();
+  });
+
+  it('大小写敏感精确匹配（C01 口径——近似名不命中）；name 首尾空白 trim 后匹配', () => {
+    expect(findDefaultTemplate('meeting-notes', builtin, custom)).toBeNull();
+    expect(findDefaultTemplate(' 周报 ', builtin, custom)).toEqual({ name: '周报', body: '内置骨架 B' }); // trim 口径命中
   });
 });
