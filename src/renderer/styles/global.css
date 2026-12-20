@@ -3150,3 +3150,98 @@ audio {
   cursor: pointer;
   user-select: none;
 }
+
+/* ---- 命中预览面板（0.13.0 批次 5-2 C48，设计 1.10.2）：大纲/链接/历史同族形态
+   （.app-body 内右侧绝对定位、z-index 45、modal 家族视觉语言；互斥组第四成员防叠） ---- */
+.hit-preview-panel {
+  position: absolute;
+  right: var(--space-xl);
+  top: var(--space-lg);
+  width: var(--layout-outline-width);
+  max-height: calc(100% - 2 * var(--space-lg));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+}
+
+.hit-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 0 var(--space-xl) var(--space-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.hit-preview-title {
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.hit-preview-close {
+  border: none;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: var(--font-size-body);
+  padding: 0 var(--space-xs);
+}
+
+.hit-preview-close:hover {
+  color: var(--text);
+}
+
+.hit-preview-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding: var(--space-sm) var(--space-md) 0;
+}
+
+.hit-preview-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hit-preview-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.hit-preview-arrow {
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.hit-preview-excerpt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.hit-preview-count {
+  flex-shrink: 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}

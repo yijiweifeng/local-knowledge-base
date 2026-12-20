@@ -208,6 +208,15 @@ export interface AppState {
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 历史面板是否打开（会话态不落盘；三面板互斥经 setViewerPanel 收敛；T02 扩展） */
   historyOpen: boolean;
+  // ---- 命中预览（0.13.0 批次 5-2 C48）----
+  /** 命中预览面板是否打开（会话态不落盘；setViewerPanel 互斥组第四成员 'hits' 杜绝与大纲重叠；
+   *  selectNote/clearSelection 重置——搜索会话驱动例外口径 D6 登记；watcher 命中消失经
+   *  ViewerEditor 条件渲染收起——PRD「命中消失收起」；入 closeTopLayer 层序 hitsPreview 层
+   *  （inNoteFind 之后插入——设计 D6/§8 序表；非模态不入 overlayOpen） */
+  hitsOpen: boolean;
+  /** 已自动展开过命中预览的笔记 id 名单（会话态不落盘——「同笔记再进入不自动展开」跨切换生效；
+   *  不随切换清除，一次性语义 OQ5 采纳） */
+  hitPreviewShownIds: string[];
   // ---- 笔记模板（0.10.0 批次 3 C04）----
   /** 模板选择对话框是否打开（入 overlayOpen 口径与 Esc 层序——tagDialog 之后插入，设计 1.6.3） */
   templateDialogOpen: boolean;
@@ -297,6 +306,8 @@ const initialState: AppState = {
   shortcutHelpOpen: false,
   commandPaletteOpen: false,
   quickSwitcherOpen: false,
+  hitsOpen: false,
+  hitPreviewShownIds: [],
   outlineOpen: false,
   outlineCollapsed: [],
   linkPanelOpen: false,
@@ -446,7 +457,8 @@ export async function selectNote(id: string): Promise<boolean> {
     inNoteFindOpen: false,
     inNoteFindQuery: '',
     inNoteFindCurrent: 0,
-    locateIntent: null
+    locateIntent: null,
+    hitsOpen: false // C48：切换笔记收起命中预览（搜索会话驱动例外——D6 登记；三面板「不重置」口径区分）
   });
   // 记录最近（OQ5 裁定口径：被打开即记录）：所有打开路径（列表/搜索/面板/切换器/最近分区/新建后选中）
   // 都经本函数，单一记录点天然全覆盖；fire-and-forget 不阻塞选笔记、失败静默
@@ -468,7 +480,8 @@ export function clearSelection(): void {
     inNoteFindOpen: false,
     inNoteFindQuery: '',
     inNoteFindCurrent: 0,
-    locateIntent: null
+    locateIntent: null,
+    hitsOpen: false // C48：取消选中收起命中预览（selectNote 同款例外口径）
   });
 }
 
@@ -492,20 +505,39 @@ export function startEditing(): void {
 
 // ---- 阅读区面板（0.10.0 批次 3 C01/C05）----
 
-/** 阅读区悬浮面板类型（三面板互斥；T01 大纲/链接，T02 扩展历史） */
-export type ViewerPanel = 'outline' | 'links' | 'history';
+/** 阅读区悬浮面板类型（互斥；T01 大纲/链接，T02 扩展历史，0.13.0 批次 5-2 C48 扩展命中预览） */
+export type ViewerPanel = 'outline' | 'links' | 'history' | 'hits';
 
 /**
- * 设置阅读区面板（设计 1.4.3 三面板互斥）：打开一个必关其余；传 null 全关。
- * 大纲按钮/链接按钮/历史按钮共用本助手；selectNote/clearSelection 不重置面板开关
- * （面板是用户显式开关，与折叠态重置口径区分）。
+ * 设置阅读区面板（设计 1.4.3 互斥；批次 5-2 C48 扩为第四成员 'hits'——与大纲/链接/历史同族悬浮形态）：
+ * 打开一个必关其余；传 null 全关。大纲/链接/历史/命中按钮共用本助手；selectNote/clearSelection
+ * 不重置面板开关（面板是用户显式开关，与折叠态重置口径区分）——例外：hitsOpen 随 selectNote/
+ * clearSelection 重置（搜索会话驱动，PRD 明示「切换笔记收起」，D6 登记）。
  */
 export function setViewerPanel(panel: ViewerPanel | null): void {
   store.set({
     outlineOpen: panel === 'outline',
     linkPanelOpen: panel === 'links',
-    historyOpen: panel === 'history'
+    historyOpen: panel === 'history',
+    hitsOpen: panel === 'hits'
   });
+}
+
+/** 关闭命中预览面板（Esc 层序 closeTopLayer hitsPreview 层与面板 ✕ 按钮共用） */
+export function closeHitsPreview(): void {
+  store.set({ hitsOpen: false });
+}
+
+/**
+ * 命中预览面板点击项定位（0.13.0 批次 5-2 C48，设计 1.10.1）：createLocateIntent(searchQuery)
+ * → 非 null 时以 paragraph.cumulativeBefore 为 targetHitIndex 重设定位意图（ViewerEditor
+ * 消费 effect 既有重放+滚动链不变，滚动目标 = 高亮 span 序列第 targetHitIndex 个 clamp）；
+ * 空查询（意图 null）no-op——命中预览仅在 searchQuery 非空时有段落产出，防御式守卫。
+ */
+export function locateHitPreview(paragraph: { cumulativeBefore: number }): void {
+  const intent = createLocateIntent(store.getSnapshot().searchQuery);
+  if (intent === null) return;
+  store.set({ locateIntent: { ...intent, targetHitIndex: paragraph.cumulativeBefore } });
 }
 
 /**

@@ -967,3 +967,35 @@ describe('tagColorPicker 层序与登记（0.13.0 批次 5-2 T04）', () => {
     expect(src).not.toContain('tagColorPickerTag');
   });
 });
+
+// ---- 批次 5-2 T07 增量：C48 命中预览面板（设计 D6/§8 序表：
+// 浮层（… inNoteFind → hitsPreview）→ unsavedChanges → …；非模态不入 overlayOpen）----
+
+describe('hitsPreview 层序与登记（0.13.0 批次 5-2 T07）', () => {
+  it('hitsPreview 入 Esc 层序——inNoteFind 之后（先关文内搜索）、unsavedChanges 之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // inNoteFind 在 hitsPreview 之上：两者同开先关文内搜索栏（关闭即止）
+    store.set({ inNoteFindOpen: true, hitsOpen: true, unsavedChangesOpen: false });
+    close.run();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(false);
+    expect(store.getSnapshot().hitsOpen).toBe(true); // 关闭即止：不动下一层
+    // 无上层浮层：hitsPreview 先于 unsavedChanges 关闭
+    store.set({ inNoteFindOpen: false, hitsOpen: true, unsavedChangesOpen: true });
+    close.run();
+    expect(store.getSnapshot().hitsOpen).toBe(false);
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(true); // 关闭即止
+    store.set({ unsavedChangesOpen: false });
+  });
+
+  it('overlay.close label 含命中预览文案；hitsPreview 非模态不入 App.tsx overlayOpen 名单（源码级静态断言）', async () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('命中预览');
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    // 非模态浮层不入 overlayOpen 布尔名单（inNoteFind 先例）
+    expect(src).not.toContain('s.hitsOpen');
+  });
+});

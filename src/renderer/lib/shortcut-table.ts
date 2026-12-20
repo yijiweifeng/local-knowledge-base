@@ -15,8 +15,10 @@
  * → 批次 5-1 T09 增命令 daily.open（mod+d 每日笔记；注册表无冲突，OQ4 代理裁定 P1 做）。
  * → 批次 5-2 T04 Esc 分层插入标签色板浮卡（advancedFilter 之后、backupDialog 之前——
  *   非模态不入 overlayOpen；本批四层插入之一，设计 D6/§8 序表同步）。
+ * → 批次 5-2 T07 Esc 分层插入命中预览面板（inNoteFind 之后、unsavedChanges 之前——
+ *   阅读区会话浮层族，设计 D6/§8 序表同步）。
  */
-import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 import { isDraftDirty } from './draft-guard';
 
@@ -27,12 +29,12 @@ import { isDraftDirty } from './draft-guard';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
- * 批次 5-1 本批插入后完整终态序表（T02/T05/T07/T08 四任务四层，设计 §8）：
+ * 批次 5-2 插入后完整序表（T04/T07 已插，T08/T10 待插；设计 D6/§8 终态序表）：
  * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
  * tagColorPicker（非模态，C46 批次 5-2 插入）→ backupDialog（锁定）→ importDialog（锁定）→
- * lightbox → inNoteFind（非模态，不入 overlayOpen）→ unsavedChanges →
- * tagsManage（锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
+ * lightbox → inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48 批次 5-2 插入）→
+ * unsavedChanges → tagsManage（锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -119,6 +121,13 @@ function closeTopLayer(): void {
     closeInNoteFind();
     return;
   }
+  // ---- 命中预览面板（0.13.0 批次 5-2 C48 插入层：设计 D6/§8 序表同步——
+  // 浮层（… inNoteFind → hitsPreview）→ unsavedChanges → …；阅读区会话浮层族；
+  // 非模态不入 overlayOpen；无执行态、Esc 即关；与面板 ✕ 按钮双入口）----
+  if (s.hitsOpen) {
+    closeHitsPreview();
+    return;
+  }
   // ---- 未保存更改确认框（0.12.0 批次 5-1 T07 插入层：设计 §8 序表同步——
   // 浮层（… lightbox → inNoteFind → unsavedChanges）→ 焦点模式 → 编辑态 → 搜索态；
   // 框自身 Esc = 「取消」语义（关框留编辑态；经动作关闭——意图随框清除）----
@@ -192,7 +201,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理）/文内搜索栏/未保存更改确认框 / 过滤面板 / 标签色板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理）/文内搜索栏/命中预览/未保存更改确认框 / 过滤面板 / 标签色板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },

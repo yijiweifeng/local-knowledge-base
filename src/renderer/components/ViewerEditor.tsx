@@ -21,6 +21,7 @@ import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
 import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type HeadingInfo } from '../lib/headings';
 import { buildLinkGraph, KBNOTE_SCHEME, KBUNRESOLVED_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
+import { splitHitParagraphs } from '../lib/hit-preview';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { countWords } from '../lib/word-count';
 import { planTextMatches } from '../lib/viewer-find';
@@ -30,6 +31,7 @@ import { OutlinePanel } from './OutlinePanel';
 import { ViewerFindBar } from './ViewerFindBar';
 import { LinkPanel } from './LinkPanel';
 import { HistoryPanel } from './HistoryPanel';
+import { HitPreviewPanel } from './HitPreviewPanel';
 import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 import type { SyncAssociation } from '../../shared/types';
@@ -121,6 +123,14 @@ export function ViewerEditor(): JSX.Element {
   const linkPanelOpen = useApp((s) => s.linkPanelOpen);
   /** 历史面板开关（0.10.0 批次 3 C05，设计 1.5.4；三面板互斥经 setViewerPanel） */
   const historyOpen = useApp((s) => s.historyOpen);
+  // ---- 命中预览（0.13.0 批次 5-2 C48，设计 1.10.2）----
+  /** 命中预览面板开关（setViewerPanel 互斥组第四成员 'hits'——与大纲/链接/历史同族悬浮） */
+  const hitsOpen = useApp((s) => s.hitsOpen);
+  /** 全局搜索查询词（命中段落提取的查询来源——C38 定位口径同源；空查询无段落产出） */
+  const searchQuery = useApp((s) => s.searchQuery);
+  /** 命中段落列表（splitHitParagraphs 纯函数：标题块边界/空行回落/围栏排除；
+   *  watcher 改 body / 新搜索实时重算——useMemo 依赖 body/searchQuery） */
+  const hitParagraphs = useMemo(() => splitHitParagraphs(body, searchQuery), [body, searchQuery]);
   /** 引用图（单条目缓存：notes 引用变化才重算——useMemo 与模块级缓存双保险，设计 1.3-D1） */
   const graph = useMemo(() => buildLinkGraph(notes), [notes]);
   /** 正文预处理：已解析 wiki 链接替换为 kbnote:// 合成链接（未解析/代码内/![[ 保留字面，视觉零回归） */
@@ -237,8 +247,11 @@ export function ViewerEditor(): JSX.Element {
       return;
     }
     // 强调位：搜索模式 = current 夹取进 [0, total-1]（body 变化后防越界；计数区同口径夹取）；
-    // 定位模式 = 首个命中（0）
-    const current = searchMode ? Math.min(Math.max(inNoteFindCurrent, 0), total - 1) : 0;
+    // 定位模式 = targetHitIndex ?? 0 夹取（0.13.0 批次 5-2 C48：命中预览面板点击项定位该段首命中；
+    // 缺省 0 = 既有行为零回归；UNCLEAR-9 口径漂移——DOM 序列含围栏可见文本命中、body 分段排除
+    // 围栏，clamp 就近兜底）
+    const locateTarget = Math.min(Math.max(locate?.targetHitIndex ?? 0, 0), total - 1);
+    const current = searchMode ? Math.min(Math.max(inNoteFindCurrent, 0), total - 1) : locateTarget;
     // 施加：逐节点区间切分包裹 span（UTF-16 偏移；全部命中弱化底色，强调位主色）
     let hitIndex = 0;
     for (let i = 0; i < textNodes.length; i++) {
@@ -274,12 +287,22 @@ export function ViewerEditor(): JSX.Element {
         el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
       });
     }
+    // 命中预览自动展开一次（0.13.0 批次 5-2 C48，OQ5 采纳）：定位意图新设（引用变化）且搜索
+    // 查询非空且正文有命中段落且当前笔记未自动展开过 → 打开面板并记入去重名单
+    //（同笔记再进入不自动展开——hitPreviewShownIds 跨切换生效；搜索定位未发生 = 永不自动展开）
+    if (locateChanged && searchQuery.trim().length > 0 && hitParagraphs.length > 0 && selected !== null) {
+      const shown = store.getSnapshot().hitPreviewShownIds;
+      if (!shown.includes(selected.meta.id)) {
+        setViewerPanel('hits');
+        store.set({ hitPreviewShownIds: [...shown, selected.meta.id] });
+      }
+    }
     // P1 多命中轻提示（T06，设计 1.9）：定位意图消费时 total > 1 → 状态栏「正文命中 N 处」
     //（一次性——意图引用变化触发，重放不重复提示）
     if (locateChanged && total > 1) {
       store.set({ statusMessage: { kind: 'info', text: `正文命中 ${total} 处` } });
     }
-  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, locateIntent, outlineCollapsed, editing]);
+  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, locateIntent, outlineCollapsed, editing, searchQuery, hitParagraphs, selected]);
 
   if (!ready) {
     return (
@@ -414,6 +437,17 @@ export function ViewerEditor(): JSX.Element {
             >
               ⟲ 历史
             </button>
+            {/* 命中预览（0.13.0 批次 5-2 C48）：◎ 字符图标零资源；仅当前笔记有正文命中时渲染
+                （PRD 降级口径——仅标题/标签命中不展示）；面板开关（互斥组第四成员） */}
+            {hitParagraphs.length > 0 && (
+              <button
+                className={`btn${hitsOpen ? ' btn-panel-active' : ''}`}
+                title={hitsOpen ? '隐藏命中预览面板' : '显示命中预览面板'}
+                onClick={() => setViewerPanel(hitsOpen ? null : 'hits')}
+              >
+                ◎ 命中
+              </button>
+            )}
             {/* 快照（批次 3 C05）：💾 字符图标零资源；手动快照恒写（失败经 run 落状态栏） */}
             <button className="btn" title="手动保存当前版本快照" onClick={() => void run(saveSnapshot)}>
               💾 快照
@@ -564,6 +598,9 @@ export function ViewerEditor(): JSX.Element {
       {linkPanelOpen && <LinkPanel inLinks={inLinks} outLinks={outLinks} />}
       {/* 历史悬浮面板（批次 3 C05）：同形态同 z-index 45 族；三面板互斥经 setViewerPanel */}
       {historyOpen && <HistoryPanel noteId={meta.id} />}
+      {/* 命中预览悬浮面板（0.13.0 批次 5-2 C48）：同形态同 z-index 45 族；互斥组第四成员；
+          watcher 命中消失 → hitParagraphs 空 → 条件渲染收起（PRD「命中消失收起」达成） */}
+      {hitsOpen && hitParagraphs.length > 0 && <HitPreviewPanel paragraphs={hitParagraphs} />}
       {/* 内链 hover 预览卡（P1）：复用 ItemList 同款组件零改动；纯文本零媒体 */}
       {linkPreview !== null && <HoverPreviewCard data={linkPreview} />}
     </>
