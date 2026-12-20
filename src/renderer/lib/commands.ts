@@ -19,7 +19,7 @@
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openImportDialog, openSyncPanel, openTagManageDialog, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openDailyNote, openImportDialog, openSyncPanel, openTagManageDialog, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -69,6 +69,17 @@ export function buildCommandActions(): CommandAction[] {
         void run(async () => {
           await createBlankNote();
         });
+      }
+    },
+    {
+      id: 'note.daily',
+      label: '每日笔记',
+      keywords: ['每日', '日记', 'daily', '今天', 'today'],
+      group: '动作',
+      // 0.12.0 批次 5-1 T09（设计 1.12）：今日笔记存在则打开（最近更新篇）；不存在则新建
+      // （标题 = 本地日期、空正文）并进编辑态；幂等（P1 快捷键 daily.open mod+d 同动作）
+      run: () => {
+        void run(openDailyNote);
       }
     },
     {

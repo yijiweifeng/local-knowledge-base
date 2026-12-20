@@ -11,9 +11,10 @@
  * → 批次 5-1 T02 Esc 分层插入图片放大浮层（importDialog 之后、焦点层之前，设计 §8 序表同步）
  * → 批次 5-1 T05 Esc 分层插入文内搜索栏（lightbox 之后，非模态不入 overlayOpen——D1 定夺）
  * → 批次 5-1 T07 Esc 分层插入未保存更改确认框（inNoteFind 之后；编辑态分支增加脏检查——OQ2 已批准）
- * → 批次 5-1 T08 Esc 分层插入标签管理对话框（unsavedChanges 之后，任务锁语义——本批四层至此齐备）。
+ * → 批次 5-1 T08 Esc 分层插入标签管理对话框（unsavedChanges 之后，任务锁语义——本批四层至此齐备）
+ * → 批次 5-1 T09 增命令 daily.open（mod+d 每日笔记；注册表无冲突，OQ4 代理裁定 P1 做）。
  */
-import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openInNoteFind, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 import { isDraftDirty } from './draft-guard';
 
@@ -225,6 +226,16 @@ export function buildShortcutTable(): ShortcutDef[] {
       },
       run: () => {
         toggleFocusMode();
+      }
+    },
+    {
+      id: 'daily.open',
+      keys: 'mod+d', // 批次 5-1 T09：与既有 k/o/f/s/e/?/Esc 均不撞（OQ4 代理裁定 P1 做；注册冲突检测开发期钉死）
+      label: '每日笔记',
+      category: '导航',
+      // 与命令面板 note.daily 动作同语义：今日笔记存在则打开、不存在则新建并进编辑态（幂等）
+      run: () => {
+        void run(openDailyNote);
       }
     }
   ];

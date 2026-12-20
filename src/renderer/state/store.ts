@@ -48,6 +48,7 @@ import {
 import { nextCurrent, prevCurrent } from '../lib/viewer-find';
 import { createLocateIntent, type LocateIntent } from '../lib/locate-intent';
 import { isDraftDirty, parseDraftTags, type EditorDraft } from '../lib/draft-guard';
+import { dailyNoteTitle, pickDailyNote } from '../lib/daily-note';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -622,6 +623,36 @@ export async function createBlankNote(): Promise<Note> {
   await selectNote(note.meta.id);
   store.set({ editing: true });
   return note;
+}
+
+/**
+ * 打开今日笔记（0.12.0 批次 5-1 T09，设计 1.12）：今日笔记已存在 → 打开（多篇同名取最近
+ * 更新篇——幂等：同日重复执行不产生重复笔记）；不存在 → 经既有 note:create 新建（标题 =
+ * 本地日期 YYYY-MM-DD、空正文——OQ4 代理裁定 P0 空正文克制口径；零新写路径，C04/C10 纪律）
+ * → refreshNotes → selectNote → 直接进入编辑态（模板新建先例同款）→ 状态栏「已创建今日笔记」
+ * （文案定稿）。跨日自然翻转（明日 new Date() → 新标题 → 新建）。
+ * 守卫交互边界（UNCLEAR-4 关联）：编辑脏草稿时执行本动作 → 新建分支的 selectNote 被守卫
+ * 拦截（确认框接管切换；「保存并继续/放弃」后落于新笔记阅读态——进入编辑态语义让位草稿
+ * 保护优先）；打开已有篇分支同理由守卫自然覆盖，无特判。
+ */
+export async function openDailyNote(): Promise<void> {
+  const title = dailyNoteTitle(new Date());
+  const existing = pickDailyNote(store.getSnapshot().notes, title);
+  if (existing !== null) {
+    await selectNote(existing.meta.id);
+    return;
+  }
+  const note = await kb.createNote({
+    meta: { id: '', type: 'note', title, tags: [], createdAt: '', updatedAt: '' },
+    body: '',
+    relativePath: '',
+    absolutePath: undefined
+  });
+  await refreshNotes();
+  const selected = await selectNote(note.meta.id);
+  if (!selected) return; // 脏草稿守卫拦截：确认框接管，进入编辑态语义让位（见头注）
+  store.set({ editing: true });
+  store.set({ statusMessage: { kind: 'info', text: '已创建今日笔记' } });
 }
 
 /**

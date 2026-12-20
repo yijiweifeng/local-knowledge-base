@@ -839,4 +839,38 @@ describe('命令表（shortcut-table.ts）', () => {
       for (const d of buildShortcutTable()) reg.register(d);
     }).not.toThrow();
   });
+
+  // ---- 批次 5-1 T09 增量：C41 每日笔记快捷键 daily.open（mod+d，OQ4 代理裁定 P1 做）----
+
+  it('T09 增量（批次 5-1）：daily.open 占 mod+d（导航类），全表注册无冲突且 Ctrl/Cmd+D 均命中', () => {
+    const table = buildShortcutTable();
+    const daily = table.find((d) => d.id === 'daily.open');
+    expect(daily).toBeDefined();
+    expect(daily!.keys).toBe('mod+d');
+    expect(daily!.label).toBe('每日笔记');
+    expect(daily!.category).toBe('导航');
+    const reg = new ShortcutRegistry();
+    for (const d of table) reg.register(d); // 全表注册不抛错：mod+d 与既有 k/o/f/s/e/?/Esc 无冲突
+    expect(reg.match(ev('d', { ctrlKey: true }), ctx())?.id).toBe('daily.open');
+    expect(reg.match(ev('d', { metaKey: true }), ctx())?.id).toBe('daily.open');
+  });
+
+  it('T09 增量（批次 5-1）：daily.open 派发触达 openDailyNote（既有篇分支——node 环境 kb 缺失落状态栏即触达证明）', async () => {
+    const { localDateStamp } = await import('../templates');
+    const today = localDateStamp(new Date());
+    // 预置今日标题笔记 → openDailyNote 走「打开既有篇」分支 → selectNote → node 环境
+    // window.kb 缺失抛 KbError 经 run 落状态栏——状态栏消息即派发触达的确定性证明
+    store.set({
+      notes: [{ meta: { id: 'daily-test', type: 'note', title: today, tags: [], createdAt: '', updatedAt: '' }, body: '', relativePath: 'notes/daily-test.md' }],
+      statusMessage: null
+    });
+    const daily = buildShortcutTable().find((d) => d.id === 'daily.open')!;
+    daily.run();
+    // run() 异步包裹：等宏任务节拍让 KbError 链路（selectNote → openDailyNote → run catch）落定
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const msg = store.getSnapshot().statusMessage;
+    expect(msg).not.toBeNull();
+    expect(msg!.kind).toBe('error');
+    store.set({ notes: [], statusMessage: null });
+  });
 });
