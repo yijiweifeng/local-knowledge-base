@@ -840,4 +840,8 @@ export interface StorageReport {
   }>;
   /** 版本历史快照统计（0.10.0 批次 3 C05 P1；未注入 HistoryService 时缺省不渲染该摘要行——只增可选字段） */
   history?: HistoryStats;
+  /** 媒体目录细分字节数（0.15.0 批次 4 C71，设计 §1.5：fixed 布局三子目录分解——dirSizes.media
+   *  的细分分解，和 = media 恒等；flat 布局三值 0 诚实口径；缺失子目录 = 0；只增可选字段——
+   *  history? 先例同款形态；运行时契约字段非持久化，零 prefs 零 config） */
+  mediaDetail?: { images: number; videos: number; audio: number };
 }

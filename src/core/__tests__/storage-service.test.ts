@@ -5,7 +5,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fsp } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { StorageService } from '../storage-service';
+import { VaultService } from '../vault';
 import type { Note } from '../../shared/types';
 import { createTestEnv, type TestEnv } from './fixtures';
 
@@ -144,6 +147,67 @@ describe('StorageService.inspect（存储体检）', () => {
     await env.notes.delete(note.meta.id);
 
     expect(await orphanPaths()).toEqual([]);
+  });
+
+  it('媒体细分 mediaDetail：三 fixed 子目录各自字节（C71）', async () => {
+    await fsp.writeFile(`${env.vault.imageDir()}/i.png`, 'iiii');
+    await fsp.writeFile(`${env.vault.videoDir()}/v.mp4`, 'vvvvv');
+    await fsp.writeFile(`${env.vault.audioDir()}/a.mp3`, 'aaaa');
+
+    const report = await storage.inspect();
+    expect(report.mediaDetail).toEqual({ images: 4, videos: 5, audio: 4 });
+  });
+
+  it('媒体细分 mediaDetail：fixed 布局恒等——三子目录之和 = dirSizes.media（C71 分解自洽）', async () => {
+    await fsp.writeFile(`${env.vault.imageDir()}/i.png`, 'iiii');
+    await fsp.writeFile(`${env.vault.videoDir()}/v.mp4`, 'vvvvv');
+    await fsp.writeFile(`${env.vault.audioDir()}/a.mp3`, 'aaaa');
+
+    const report = await storage.inspect();
+    const detail = report.mediaDetail;
+    expect(detail).toBeDefined();
+    expect(detail!.images + detail!.videos + detail!.audio).toBe(report.dirSizes.media);
+  });
+
+  it('媒体细分 mediaDetail：缺失子目录 = 0（dirBytes 缺失 = 0 口径同款）', async () => {
+    await fsp.rm(env.vault.imageDir(), { recursive: true, force: true });
+    await fsp.writeFile(`${env.vault.videoDir()}/v.mp4`, 'vvvvv');
+
+    const report = await storage.inspect();
+    expect(report.mediaDetail).toEqual({ images: 0, videos: 5, audio: 0 });
+  });
+
+  it('媒体细分 mediaDetail：空媒体目录三值 0（全零诚实形态）', async () => {
+    const report = await storage.inspect();
+    expect(report.mediaDetail).toEqual({ images: 0, videos: 0, audio: 0 });
+  });
+
+  it('媒体细分 mediaDetail：flat 布局三值 0（无子目录——诚实口径，C71/UNCLEAR-5）', async () => {
+    const flatRoot = await fsp.mkdtemp(join(tmpdir(), 'kb-flat-'));
+    try {
+      const flatVault = new VaultService(flatRoot, { mediaLayout: 'flat' });
+      const flatStorage = new StorageService(flatVault);
+      await fsp.mkdir(join(flatRoot, 'media'), { recursive: true });
+      await fsp.writeFile(join(flatRoot, 'media', 'x.png'), 'xxxxx');
+
+      const report = await flatStorage.inspect();
+      // flat 布局下媒体直落 media/ 根——三 fixed 子目录不存在 → 三值 0；media 合计仍如实
+      expect(report.mediaDetail).toEqual({ images: 0, videos: 0, audio: 0 });
+      expect(report.dirSizes.media).toBe(5);
+    } finally {
+      await fsp.rm(flatRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('媒体细分为只读统计：inspect 前后目录字节零变化零写入（C71 只读断言）', async () => {
+    await fsp.writeFile(`${env.vault.imageDir()}/i.png`, 'iiii');
+    const before = (await storage.inspect()).dirSizes.media;
+    await storage.inspect();
+    const after = (await storage.inspect()).dirSizes.media;
+    expect(after).toBe(before);
+    // 只读：媒体目录文件清单不变（无新增临时/产物文件）
+    const entries = await fsp.readdir(env.vault.imageDir());
+    expect(entries).toEqual(['i.png']);
   });
 });
 

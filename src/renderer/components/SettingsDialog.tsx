@@ -19,6 +19,7 @@ import type {
 import { kb } from '../api/kb';
 import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/store';
 import { formatLocalDateTime } from '../lib/backup-status';
+import { formatBytes, formatMediaDetailLine } from '../lib/storage-detail';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -281,13 +282,6 @@ export function SettingsDialog(): JSX.Element {
 
   const transport: McpTransport = config.mcp.transport;
   const running = mcpStatus?.running === true;
-
-  /** 字节数 → 可读单位（B/KB/MB） */
-  const formatBytes = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-  };
 
   return (
     <div className="modal-mask" onClick={close}>
@@ -673,6 +667,22 @@ export function SettingsDialog(): JSX.Element {
             <span>总计 {formatBytes(storageReport?.totalBytes ?? 0)}</span>
           </div>
           <div className="form-hint">笔记 {storageReport?.noteCount ?? 0} 条 · 回收站 {storageReport?.trashCount ?? 0} 条</div>
+        </div>
+
+        {/* 媒体细分行（0.15.0 批次 4 C71，设计 §1.5）：fixed 布局三子目录分解（图片/视频/音频）；
+            全零恒渲染 0 B 三值（OQ8④ 诚实展示）；flat 布局三值 0（无子目录——诚实口径）；
+            report null（面板未开/未加载）→ 缺省 0 三值同族形态；watcher 防抖联动沿用（C58 先例零新联动） */}
+        <div className="form-row">
+          <label className="form-label">媒体细分</label>
+          <div className="form-inline">
+            <span>
+              {formatMediaDetailLine(
+                storageReport?.mediaDetail?.images ?? 0,
+                storageReport?.mediaDetail?.videos ?? 0,
+                storageReport?.mediaDetail?.audio ?? 0
+              )}
+            </span>
+          </div>
         </div>
 
         {/* 版本历史快照摘要行（0.10.0 批次 3 C05 P1，设计 1.5.4）：篇数/份数/字节数；

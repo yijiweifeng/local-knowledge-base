@@ -6,7 +6,7 @@
  */
 import { promises as fsp } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { MEDIA_DIR } from '../shared/constants';
+import { MEDIA_DIR, IMAGES_SUBDIR, VIDEOS_SUBDIR, AUDIO_SUBDIR } from '../shared/constants';
 import type { StorageReport } from '../shared/types';
 import { VaultService } from './vault';
 import type { HistoryService } from './history-service';
@@ -92,6 +92,15 @@ export class StorageService {
     const referenced = await this.referencedMedia();
     const orphans: Array<{ relPath: string; size: number }> = [];
     const mediaAbs = this.vault.resolveSafe(MEDIA_DIR);
+
+    // 媒体目录细分（0.15.0 批次 4 C71，设计 §1.5）：三 fixed 子目录常量路径直构只读统计
+    // （不经 vault.imageDir() 等方法——flat 布局下方法返回 media 根会重复计入，§1.1-⑨ 约束）；
+    // 缺失子目录 = 0（dirBytes 缺失 = 0 口径同款）；dirSizes.media 既有合计口径零变更
+    const mediaDetail = {
+      images: await this.dirBytes(join(mediaAbs, IMAGES_SUBDIR)),
+      videos: await this.dirBytes(join(mediaAbs, VIDEOS_SUBDIR)),
+      audio: await this.dirBytes(join(mediaAbs, AUDIO_SUBDIR))
+    };
     const scanDir = async (dir: string): Promise<void> => {
       let entries: string[];
       try {
@@ -127,6 +136,7 @@ export class StorageService {
       noteCount,
       trashCount,
       orphans,
+      mediaDetail,
       ...(historyStats !== undefined ? { history: historyStats } : {})
     };
   }
