@@ -14,6 +14,7 @@ import type {
   BulkProgress,
   BulkResult,
   BulkTagMode,
+  ListSortMode,
   McpStatus,
   Note,
   NoteType,
@@ -279,6 +280,16 @@ export async function run(action: () => Promise<void>): Promise<void> {
 }
 
 // ---- 常用动作 ----
+
+/**
+ * 设置列表排序方式（0.12.0 批次 5-1 C33，设计 1.4.3）：经既有 config:set 通道变更即存
+ * （SettingsDialog applyPatch 先例——落盘成功后更新 store.config，ItemList 排序即时生效免重启）；
+ * 调用方经 run() 包裹，失败落状态栏。
+ */
+export async function setListSort(mode: ListSortMode): Promise<void> {
+  const next = await kb.setConfig({ list: { sort: mode } });
+  store.set({ config: next });
+}
 
 /** 刷新笔记列表与标签（回收站视图开启时同步刷新回收站列表） */
 export async function refreshNotes(): Promise<void> {

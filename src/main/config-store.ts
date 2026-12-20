@@ -87,6 +87,7 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
   const shortcutsRaw = isPlainObject(raw['shortcuts']) ? raw['shortcuts'] : {};
   const readingRaw = isPlainObject(raw['reading']) ? raw['reading'] : {};
   const themeRaw = isPlainObject(raw['theme']) ? raw['theme'] : {};
+  const listRaw = isPlainObject(raw['list']) ? raw['list'] : {};
   const defaultThresholds = defaults.siyuan.thresholds;
   const posInt = (value: unknown): number | null =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
@@ -146,6 +147,14 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
         themeRaw['mode'] === 'light' || themeRaw['mode'] === 'dark' || themeRaw['mode'] === 'system'
           ? themeRaw['mode']
           : defaults.theme.mode
+    },
+    list: {
+      // 旧版本配置文件缺失 list 段（或 sort 非法）时补默认 updated（0.12.0 批次 5-1 C33：
+      // 只新增不改旧，reading/theme 段先例；默认档 = 现状 updatedAt 倒序零回归）
+      sort:
+        listRaw['sort'] === 'updated' || listRaw['sort'] === 'created' || listRaw['sort'] === 'title'
+          ? listRaw['sort']
+          : defaults.list.sort
     }
   };
 }
@@ -172,7 +181,9 @@ export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppCon
     // 阅读排版段按字段合并（0.9.0 批次 2 C19：未提供的字段沿用当前值）
     reading: { ...current.reading, ...(patch.reading ?? {}) },
     // 主题段按字段合并（0.9.0 批次 2 C14：未提供的字段沿用当前值）
-    theme: { ...current.theme, ...(patch.theme ?? {}) }
+    theme: { ...current.theme, ...(patch.theme ?? {}) },
+    // 列表排序段按字段合并（0.12.0 批次 5-1 C33：未提供的字段沿用当前值）
+    list: { ...current.list, ...(patch.list ?? {}) }
   };
 }
 

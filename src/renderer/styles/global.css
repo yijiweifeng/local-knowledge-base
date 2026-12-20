@@ -2659,3 +2659,35 @@ audio {
   color: var(--text-faint);
   flex-shrink: 0;
 }
+
+/* ---- 列表排序控件（0.12.0 批次 5-1 C33，设计 1.4.3；全部消费 token，禁新增字面量） ----
+   头部三态控件（OQ3 裁定：列表头部直达）；原生 select 轻量 token 化（filter-date-input 先例形态）；
+   深色模式经颜色 token 覆盖分区自动适配；仅普通列表模式渲染（组件条件，本块零分支）。 */
+
+.list-header-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto; /* 与批量控件一起靠右（list-header-bulk space-between 下保持「共 N 条」居左） */
+}
+
+.list-sort-label {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+.list-sort-select {
+  padding: var(--space-3xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: var(--font-size-caption);
+  cursor: pointer;
+}
+
+.list-sort-select:focus-visible {
+  outline: none;
+  border-color: var(--accent-border);
+  box-shadow: var(--ring);
+}

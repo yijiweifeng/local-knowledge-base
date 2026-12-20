@@ -46,7 +46,9 @@ const DEFAULTS: AppConfig = {
   // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及源文件，shortcuts 段先例同款）
   reading: { fontSize: 'medium' },
   // 0.9.0 批次 2 C14：AppConfig 新增必选 theme 段，测试夹具补默认值（不触及源文件，同款先例）
-  theme: { mode: 'light' }
+  theme: { mode: 'light' },
+  // 0.12.0 批次 5-1 C33：AppConfig 新增必选 list 段，测试夹具补默认值（同款先例；默认 updated = 现状零回归）
+  list: { sort: 'updated' }
 };
 
 /** 用户上次设置的知识库目录（非默认位置） */
@@ -105,7 +107,8 @@ describe('loadConfig（读取与容错）', () => {
       siyuan: DEFAULTS.siyuan,
       shortcuts: DEFAULTS.shortcuts,
       reading: DEFAULTS.reading,
-      theme: DEFAULTS.theme
+      theme: DEFAULTS.theme,
+      list: DEFAULTS.list
     });
   });
 
@@ -119,7 +122,8 @@ describe('loadConfig（读取与容错）', () => {
       siyuan: DEFAULTS.siyuan,
       shortcuts: DEFAULTS.shortcuts,
       reading: DEFAULTS.reading,
-      theme: DEFAULTS.theme
+      theme: DEFAULTS.theme,
+      list: DEFAULTS.list
     });
   });
 
@@ -267,7 +271,7 @@ describe('ConfigStore（内存态与磁盘态一致）', () => {
     expect(() => failing.replace(mergeConfigPatch(failing.get(), { mcp: { autoStart: true } }))).toThrow(/ENOSPC/);
     expect(failing.get().mcp.autoStart).toBe(false);
     expect(failing.get().kbRoot).toBe(USER_ROOT);
-    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan, shortcuts: DEFAULTS.shortcuts, reading: DEFAULTS.reading, theme: DEFAULTS.theme });
+    expect(readMain()).toEqual({ kbRoot: USER_ROOT, mediaLayout: 'fixed', mcp: DEFAULTS.mcp, siyuan: DEFAULTS.siyuan, shortcuts: DEFAULTS.shortcuts, reading: DEFAULTS.reading, theme: DEFAULTS.theme, list: DEFAULTS.list });
     expect(existsSync(`${file}.tmp`)).toBe(false);
   });
 
@@ -309,7 +313,8 @@ describe('ConfigStore（内存态与磁盘态一致）', () => {
       siyuan: DEFAULTS.siyuan,
       shortcuts: DEFAULTS.shortcuts,
       reading: DEFAULTS.reading,
-      theme: DEFAULTS.theme
+      theme: DEFAULTS.theme,
+      list: DEFAULTS.list
     });
   });
 });
@@ -612,5 +617,60 @@ describe('theme 段合并与规范化（0.9.0 批次 2 C14：主题三态，只�
   it('toPublicConfig 直通 theme 段（无敏感字段，顶层 spread 透出）', () => {
     const config = mergeConfigPatch(DEFAULTS, { theme: { mode: 'dark' } });
     expect(toPublicConfig(config).theme).toEqual({ mode: 'dark' });
+  });
+});
+
+describe('list 段合并与规范化（0.12.0 批次 5-1 C33：列表排序三档，只新增不改旧）', () => {
+  it('旧配置缺失 list 段：规范化补 { sort: updated } 且既有字段原样（零回归）', () => {
+    writeMain({ kbRoot: USER_ROOT, mcp: { port: 40000, autoStart: true }, theme: { mode: 'dark' } });
+    const loaded = loadConfig(dir, DEFAULTS);
+    expect(loaded.config.list).toEqual({ sort: 'updated' });
+    expect(loaded.config.kbRoot).toBe(USER_ROOT);
+    expect(loaded.config.mcp).toEqual({ transport: 'stdio', port: 40000, autoStart: true });
+    expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
+    expect(loaded.config.shortcuts).toEqual(DEFAULTS.shortcuts);
+    expect(loaded.config.reading).toEqual(DEFAULTS.reading);
+    expect(loaded.config.theme).toEqual({ mode: 'dark' });
+  });
+
+  it('三档合法值保留；非法值（如 random）/非字符串/段非对象回落默认 updated', () => {
+    writeMain({ list: { sort: 'title' } });
+    expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('title');
+    writeMain({ list: { sort: 'created' } });
+    expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('created');
+    writeMain({ list: { sort: 'random' } });
+    expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('updated');
+    writeMain({ list: { sort: 42 } });
+    expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('updated');
+    writeMain({ list: 'oops' });
+    expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('updated');
+  });
+
+  it('patch 只动 list.sort，不碰 theme/reading/shortcuts/siyuan/kbRoot；未提供时沿用当前值', () => {
+    const current = mergeConfigPatch(DEFAULTS, { kbRoot: USER_ROOT, theme: { mode: 'dark' } });
+    const next = mergeConfigPatch(current, { list: { sort: 'title' } });
+    expect(next.list.sort).toBe('title');
+    expect(next.kbRoot).toBe(USER_ROOT);
+    expect(next.theme).toEqual({ mode: 'dark' });
+    expect(next.siyuan).toEqual(current.siyuan);
+    expect(next.mcp).toEqual(current.mcp);
+    // 未提供 list 补丁时沿用当前值
+    expect(mergeConfigPatch(next, {}).list).toEqual({ sort: 'title' });
+  });
+
+  it('writeConfig 往返：list 段落盘生效，顶层未知键原样保留（reading/theme 段先例同款）', () => {
+    writeMain({ futureFlag: 1, list: { sort: 'title' } });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { list: { sort: 'created' } }));
+    const onDisk = readMain();
+    expect(onDisk['futureFlag']).toBe(1);
+    expect(onDisk['list']).toEqual({ sort: 'created' });
+    // 重新加载：落盘值生效
+    expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('created');
+  });
+
+  it('toPublicConfig 直通 list 段（无敏感字段，顶层 spread 透出）', () => {
+    const config = mergeConfigPatch(DEFAULTS, { list: { sort: 'title' } });
+    expect(toPublicConfig(config).list).toEqual({ sort: 'title' });
   });
 });

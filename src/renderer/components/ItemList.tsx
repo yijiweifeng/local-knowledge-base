@@ -16,7 +16,7 @@
  * 加载态「加载中…」保持轻文本不入空态（loading ≠ empty 语义区分，设计 1.7.3）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Note, SearchHit } from '../../shared/types';
+import type { ListSortMode, Note, SearchHit } from '../../shared/types';
 import {
   bulkSelectedInVisible,
   clearAdvFilter,
@@ -29,12 +29,14 @@ import {
   run,
   selectAllBulk,
   selectNote,
+  setListSort,
   store,
   toggleBulkMode,
   toggleBulkSelected,
   useApp
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
+import { sortNotes } from '../lib/note-sort';
 import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
 import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
@@ -172,6 +174,15 @@ export function ItemList(): JSX.Element {
     () => filterNotesByAdvanced(notes, advFilter, { filterType, filterTag }),
     [notes, advFilter, filterType, filterTag]
   );
+
+  /**
+   * 列表排序（0.12.0 批次 5-1 C33，设计 1.4.3）：仅普通列表模式消费（搜索模式 = 得分序、
+   * 回收站视图保持现状——两处分支不读本值零影响）；防御式缺省 'updated' 与默认档一致；
+   * watcher 刷新 filtered 新引用自动重排（实时保持）。computeVisibleIds 零改动——
+   * 排序不改变可见集合，批量「选中 ∩ 可见」口径不变。
+   */
+  const sortMode = useApp((s) => s.config?.list?.sort ?? 'updated');
+  const sorted = useMemo(() => sortNotes(filtered, sortMode), [filtered, sortMode]);
 
   /** 过滤激活态（空结果引导文案判定：「无符合过滤条件的结果」vs 既有空态文案） */
   const hasActiveFilters = !isFilterEmpty(advFilter) || filterType !== null || filterTag !== null;
@@ -412,14 +423,31 @@ export function ItemList(): JSX.Element {
   const showPins =
     !viewTrash && searchHits === null && filterType === null && filterTag === null && pinnedIds.length > 0;
   const pinnedSet = new Set(pinnedIds);
-  // notes 本身 updatedAt 倒序：置顶命中者按原序成组置顶，其余保持原序在其下
-  const pinnedNotes = showPins ? filtered.filter((n) => pinnedSet.has(n.meta.id)) : [];
-  const restNotes = pinnedNotes.length > 0 ? filtered.filter((n) => !pinnedSet.has(n.meta.id)) : filtered;
+  // 置顶分组（OQ7 规则）在所选排序结果上 filter：置顶组恒显顶部、组内按所选字段排序（C33 设计 1.4.3）
+  const pinnedNotes = showPins ? sorted.filter((n) => pinnedSet.has(n.meta.id)) : [];
+  const restNotes = pinnedNotes.length > 0 ? sorted.filter((n) => !pinnedSet.has(n.meta.id)) : sorted;
 
   return (
     <section className={sectionClass} onScroll={previewEnabled ? hidePreview : undefined}>
       <div className="list-header list-header-bulk">
         <span>共 {filtered.length} 条</span>
+        {/* 排序控件（C33，OQ3 裁定：头部直达）：仅普通列表模式渲染；变更即存即效免重启 */}
+        <span className="list-header-sort">
+          <label className="list-sort-label" htmlFor="list-sort-select">排序:</label>
+          <select
+            id="list-sort-select"
+            className="list-sort-select"
+            value={sortMode}
+            onChange={(e) => {
+              const mode = e.target.value as ListSortMode;
+              void run(async () => { await setListSort(mode); });
+            }}
+          >
+            <option value="updated">更新时间</option>
+            <option value="created">创建时间</option>
+            <option value="title">标题</option>
+          </select>
+        </span>
         <BulkHeaderControls visibleIds={visibleIds} />
       </div>
       {filtered.length === 0 && (

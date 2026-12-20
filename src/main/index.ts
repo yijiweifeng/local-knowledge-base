@@ -83,7 +83,9 @@ function defaultConfig(): AppConfig {
     // 阅读排版默认值（0.9.0 批次 2 C19 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置
     reading: { fontSize: 'medium' },
     // 主题默认值（0.9.0 批次 2 C14 新增）：默认浅色 = 与现状一致；旧 config 无 theme 字段行为不变
-    theme: { mode: 'light' }
+    theme: { mode: 'light' },
+    // 列表排序默认值（0.12.0 批次 5-1 C33 新增）：默认 updated = 现状 updatedAt 倒序零回归；旧 config 无 list 段行为不变
+    list: { sort: 'updated' }
   };
 }
 

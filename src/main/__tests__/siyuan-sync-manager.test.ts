@@ -49,6 +49,8 @@ function baseConfig(root: string, overrides: Partial<SiyuanConfig> = {}): AppCon
     reading: { fontSize: 'medium' },
     // 0.9.0 批次 2 C14：AppConfig 新增必选 theme 段，测试夹具补默认值（不触及同步源文件，同款先例）
     theme: { mode: 'light' },
+    // 0.12.0 批次 5-1 C33：AppConfig 新增必选 list 段，测试夹具补默认值（不触及同步源文件，同款先例）
+    list: { sort: 'updated' },
     siyuan: {
       baseUrl: '',
       token: '',
