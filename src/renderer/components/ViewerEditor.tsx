@@ -22,6 +22,7 @@ import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
 import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type HeadingInfo } from '../lib/headings';
 import { buildLinkGraph, KBNOTE_SCHEME, KBUNRESOLVED_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
 import { splitHitParagraphs } from '../lib/hit-preview';
+import { kbSafeUrlTransform } from '../lib/url-sanitize';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { countWords } from '../lib/word-count';
 import { planTextMatches } from '../lib/viewer-find';
@@ -521,6 +522,10 @@ export function ViewerEditor(): JSX.Element {
             // 再将 CSDN 的「单单元格伪代码巨表」归一化为代码块，规避其光栅化空白问题；
             // 最后为 h1–h6 注入 data-kb-key 等锚点属性（0.9.0 C03，大纲跳转与折叠的 DOM 依据）
             rehypePlugins={[rehypeRaw, rehypeCodeTables, rehypeHeadingAnchors]}
+            // 0.13.0 BugFix：默认消毒剥离 kbnote://、kbunresolved://（白名单仅
+            // http/https/irc/ircs/mailto/xmpp）→ a 组件两分支永不命中、渲染 <a href="">；
+            // 白名单扩展后合成 href 完整到达（相对路径/外链/危险协议口径不变）
+            urlTransform={kbSafeUrlTransform}
             components={{
               // 站内媒体：media/ 相对路径 → kbmedia:// 协议；视频/音频扩展名 → <video>/<audio>
               img: ({ src, alt }) => {
