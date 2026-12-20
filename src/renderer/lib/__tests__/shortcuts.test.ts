@@ -1661,8 +1661,9 @@ describe('createBlankNote 默认模板接线（C80 编排直测）', () => {
 // ============================================================================
 // C75 退出路径草稿保护（0.16.0 批次 5 T08，设计 D5③——渲染层裁决编排直测）
 // window.kb 信封桩捕获 windowCloseRespond 调用序（分支来源口径——batch2 P3-2 纪律）：
-// 净态即时放行/脏态对话框 + false/重复请求忽略/saved·放弃 true/failed·取消 false/
-// 既有三意图路径零触碰（零应答调用）——禁止仅凭「有弹窗」跨分支通过。
+// 净态即时放行/脏态对话框 + false/重复请求应答 false 保持（BugFix #2 语义升级——旧「忽略」口径
+// 与 main 侧首段复位配对后产生超时强关边缘，受控例外登记见提交说明）/saved·放弃 true/
+// failed·取消 false/既有三意图路径零触碰（零应答调用）——禁止仅凭「有弹窗」跨分支通过。
 // 主进程 close 拦截为 Electron 生命周期面不可单测——隔离手工验证项如实登记。
 // ============================================================================
 
@@ -1718,13 +1719,39 @@ describe('C75 退出握手裁决编排（store 直测）', () => {
     expect(s.quitHandshakePending).toBe(true);
   });
 
-  it('对话框已开重复请求 → 忽略不重复应答（窗口保持——用户驱动无超时）', () => {
+  // 受控例外（BugFix #2，D5③ 语义升级「忽略不重复应答 → 应答 allow=false 保持」）：
+  // main 侧首段标志经 false 应答复位后，对话框在开时再按 X → main 重发请求 + 重装 3s 定时器；
+  // 旧「纯忽略」口径下无人应答 → 超时强关开着对话框，违背 D5④「对话框阶段用户驱动无超时」——
+  // 新口径直接应答 false 即时清 main 定时器，窗口与对话框双保持。断言钉死：应答序 + 不重开
+  // 对话框（intent/开态不变）+ 自身 pending 不复位（终态编排仍由对话框按钮驱动）。
+  it('对话框已开重复请求 → 应答 allow=false 保持窗口（BugFix #2——不重开对话框/不复位自身 pending/超时强关消除）', () => {
     store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest(); // 首段：false + 打开对话框 + pending 置位
+    handleWindowCloseRequest(); // 重复 close 事件（对话框在开时再按 X）
     handleWindowCloseRequest();
-    handleWindowCloseRequest(); // 重复 close 事件
+    expect(respondCalls).toEqual([false, false, false]); // 首段 false + 每次重复应答 false 保持（main 侧定时器即时清——无超时强关）
+    const s = store.getSnapshot();
+    expect(s.unsavedChangesOpen).toBe(true); // 对话框保持打开（不重开不关闭）
+    expect(s.unsavedPendingIntent).toEqual({ kind: 'quit' }); // 意图不变
+    expect(s.quitHandshakePending).toBe(true); // 自身 pending 不复位（终态仍由对话框按钮驱动）
+  });
+
+  // BugFix #2 主复现路径回归钉死（rig s8 实锤场景渲染层半边）：脏草稿 → X → 框 → 取消 →
+  // 再编辑 → 再 X → 框必须再现（main 侧 closeHandshakePending 复位配对——index.ts Response
+  // allow=false 分支；Electron 生命周期面不可单测，此处钉死渲染层取消后重新拦截链路完整）。
+  it('BugFix #2 回归：脏态 → 取消 → 再编辑 → 再请求 → 对话框再现（取消后应用可再关闭链路）', () => {
+    store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest(); // 首段：false + 打开对话框
+    closeUnsavedChanges(); // 取消：应答 false + 关框 + pending 复位（main 侧同步复位首段标志）
+    expect(respondCalls).toEqual([false, false]);
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(false);
+    // 再次编辑（仍脏）→ 再按 X → 请求再次到达
     handleWindowCloseRequest();
-    expect(respondCalls).toHaveLength(1); // 仅首段一次
-    expect(store.getSnapshot().unsavedPendingIntent).toEqual({ kind: 'quit' });
+    expect(respondCalls).toEqual([false, false, false]);
+    const s = store.getSnapshot();
+    expect(s.unsavedChangesOpen).toBe(true); // 对话框再现（首段守卫不再吞掉——main 侧 pending 已复位）
+    expect(s.unsavedPendingIntent).toEqual({ kind: 'quit' });
+    expect(s.quitHandshakePending).toBe(true);
   });
 
   it('保存并退出 saved → 应答 true + pending 复位；放弃并退出 → 清镜像后应答 true', () => {

@@ -155,8 +155,8 @@ export const IPC = {
   BulkUndo: 'bulk:undo',
   // ---- 退出路径草稿保护（0.16.0 批次 5 T08 C75——本批唯一新增 IPC 频道对，契约受控登记）----
   /** main → renderer 推送：窗口关闭裁决请求（无载荷；渲染层 isDraftDirty 同步分流后经
-   *  WindowCloseResponse 应答——首段握手 3s 超时默认放行 OQ3④；重复 close 事件由
-   *  渲染层 quitHandshakePending 防重不重复应答） */
+   *  WindowCloseResponse 应答——首段握手 3s 超时默认放行 OQ3④；对话框在开时的重复请求由
+   *  渲染层 quitHandshakePending 分支应答 allow=false 保持——BugFix #2 语义升级，D5④ 无超时） */
   WindowCloseRequest: 'window:closeRequest',
   /** renderer → main 应答：是否放行退出（WindowCloseResponsePayload {allow}——true 放行退出 /
    *  false 保持窗口；对话框阶段用户驱动无超时——取消后重试保存仍可应答 true 直达放行） */

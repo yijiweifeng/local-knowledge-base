@@ -788,14 +788,23 @@ export function respondQuitHandshake(allow: boolean): void {
 
 /**
  * C75 渲染层脏裁决编排（0.16.0 批次 5 T08，设计 D5③——App.tsx onWindowCloseRequest 订阅接线）：
- * 对话框已开（quitHandshakePending）→ 忽略不重复应答（重复 close 事件——窗口保持用户驱动）；
+ * 对话框已开（quitHandshakePending）→ 应答 allow=false 保持窗口（BugFix #2 语义升级——D5③
+ * 「忽略不重复应答」旧口径与 main 侧首段守卫复位配对后产生「对话框在开时再按 X → main 重装
+ * 3s 定时器 → 纯忽略无人应答 → 超时强关开着对话框」边缘，违背 D5④「对话框阶段用户驱动无
+ * 超时」；改为直接应答 false 即时清 main 定时器——不重开对话框、不复位自身 pending，窗口与
+ * 对话框双保持，偏差登记见提交说明）；
  * isDraftDirty 复用（draft-guard 零改动）→ 净/非编辑态 → 即时应答 allow=true（现状零回归——
  * 零脏关窗直退）；脏 → 首段应答 allow=false（main 清定时器窗口保持）+ 打开既有确认框
  * （unsavedChanges 层复用——overlayOpen 名单 17 项零增量）+ pending 置位。
  */
 export function handleWindowCloseRequest(): void {
   const s = store.getSnapshot();
-  if (s.quitHandshakePending) return; // 重复请求忽略（对话框已开——D5③）
+  // BugFix #2：对话框在开时重复请求 → 应答 false 保持（不重开对话框、不复位自身 pending——
+  // 终态编排仍由对话框按钮驱动；main 侧收到 false 复位首段标志并清定时器，超时强关边缘消除）
+  if (s.quitHandshakePending) {
+    void kb.windowCloseRespond({ allow: false });
+    return;
+  }
   if (!isDraftDirty(s.editorBaseline, s.editorDraft)) {
     void kb.windowCloseRespond({ allow: true }); // 净态即时放行（现状零回归）
     return;

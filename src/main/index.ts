@@ -45,7 +45,8 @@ let configStoreRef: ConfigStore | null = null;
 const CLOSE_HANDSHAKE_TIMEOUT_MS = 3000;
 /** isQuitting 重入标志（allow 应答/超时后再次 close 放行——preventDefault 跳过） */
 let isQuitting = false;
-/** 首段握手在途标志（对话框已开时重复 close 事件忽略——不重复请求不重启定时器） */
+/** 首段握手在途标志（请求已发出、应答/超时未达期间——该窗口内重复 close 忽略不重复请求不重启定时器；
+ *  BugFix #2：allow=false 应答即复位——对话框阶段不占用该标志，下次 close 重新拦截） */
 let closeHandshakePending = false;
 let closeHandshakeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -301,12 +302,15 @@ async function createWindow(): Promise<void> {
   win.on('move', scheduleBoundsSave);
   // C75 close 拦截（0.16.0 批次 5 T08，设计 D5①④）：X 按钮/Alt+F4/默认菜单退出/任务栏关闭
   // 四面统一走 'close'（无自定义 Menu——§1.1-③ 实读）→ T04 bounds 末次写先行（迭代时序）→
-  // 首段握手（推送裁决请求 + 3s 超时默认放行）；isQuitting 重入放行；对话框已开重复 close 忽略
+  // 首段握手（推送裁决请求 + 3s 超时默认放行）；isQuitting 重入放行；首段在途重复 close 忽略
   win.on('close', (e) => {
     if (isQuitting) return; // 重入放行（allow 应答/超时路径的二次 close）
     e.preventDefault();
     persistWindowBoundsNow(win); // 末次写（T04 先行——bounds 落定先于拦截裁决）
-    if (closeHandshakePending) return; // 重复 close 事件（对话框已开）：忽略——用户驱动无超时
+    // BugFix #2 配对语义：本守卫仅约束「首段在途」（应答/超时未达）——对话框阶段 pending 已经
+    // false 应答复位（Response 处理器），重复 close 走全新首段握手；渲染层对对话框在开时的重复
+    // 请求应答 allow=false 即时清本侧定时器（store handleWindowCloseRequest——D5③ 语义升级登记）
+    if (closeHandshakePending) return;
     closeHandshakePending = true;
     clearCloseHandshakeTimer();
     closeHandshakeTimer = setTimeout(() => {
@@ -402,15 +406,21 @@ if (!gotTheLock) {
       };
 
       // C75 退出握手应答通道（main 侧协议 D5④：allow=true → isQuitting → close 重入放行；
-      // allow=false → 清定时器保持窗口——首段完成后对话框阶段仍可应答 true 直达放行（重试保存路径）；
+      // allow=false → 复位首段握手标志 + 清定时器保持窗口——首段完成后对话框阶段仍可应答 true 直达放行（重试保存路径）；
       // 注册于 ipc-handlers 之外：握手态为主进程窗口生命周期域（index.ts 单文件单点——§8 约定）
+      // BugFix #2（批次 5，主理人 rig s8 实锤）：allow=false 分支必须复位 closeHandshakePending——
+      // 旧实现只清定时器，取消退出框后 pending 永挂 true → 后续每次 close 被重复守卫静默吞掉
+      // （preventDefault 照发但请求不再发出）→ 「取消后应用关不掉」死锁。复位语义 = 首段握手会话
+      // 结束，对话框阶段用户驱动无超时（D5④）；下次 close 重新拦截（重复 close 防护收窄为
+      // 「首段在途——应答/超时未达」窗口，配对渲染层重复请求应答 false 消除超时强关边缘）。
       ipcMain.handle(IPC.WindowCloseResponse, (_event, payload: WindowCloseResponsePayload): void => {
         const win = mainWindow;
         if (win === null) return; // 防御：窗口不存在忽略
         if (payload?.allow === true) {
-          allowWindowClose(win);
+          allowWindowClose(win); // 终态经 close 重入 → 'closed' 复位全链（isQuitting/pending/定时器）
         } else {
-          clearCloseHandshakeTimer(); // 保持窗口（对话框阶段用户驱动）
+          closeHandshakePending = false; // BugFix #2：首段握手完成复位（对话框阶段不占用该标志）
+          clearCloseHandshakeTimer(); // 保持窗口（对话框阶段用户驱动——下次 close 可重新拦截）
         }
       });
 
