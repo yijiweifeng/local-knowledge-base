@@ -2654,6 +2654,46 @@ audio {
   font-size: var(--font-size-caption);
 }
 
+/* C74 历史快照差异对照（0.16.0 批次 5 T09，设计 §1.4——着色全 token 引用零新增：
+   add 行 --ok/--ok-ring 绿系、del 行 --danger/--danger-soft 红系；暗色分区 --ok/--danger
+   覆盖已存在（tokens.test 名单零增量）；间距/字号一律既有 token 族） */
+.history-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.diff-summary {
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+.diff-legend {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+.diff-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-row {
+  padding: 0 var(--space-md);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-add {
+  color: var(--ok);
+  background: var(--ok-ring);
+}
+
+.diff-del {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
 /* ---- 笔记模板（0.10.0 批次 3 C04；复用 modal 家族与 token，禁新增字面量） ---- */
 
 /* 过滤输入框：复用 search-input 形态，下间距入分区 */

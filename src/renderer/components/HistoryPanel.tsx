@@ -10,13 +10,20 @@
  * - 「保存快照」按钮与 viewer-actions「💾 快照」入口同动作（saveSnapshot）；
  * - 面板打开时拉 history:list（本地 state 不入全局 store——瞬态 UI 态惯例）；
  *   失败静默显示空态 + 重试提示。
+ * - C74 差异对照（0.16.0 批次 5 T09，设计 §1.4）：「与当前对比」/「收起对比」切换
+ *   （预览区替代渲染——面板容器复用）；当前 body = store.notes 订阅（watcher 实时——
+ *   编辑态期间 = 最近保存 body，UNCLEAR-4 登记）；条目切换 diffMode 复位（基线重算）；
+ *   着色 --ok/--ok-ring + --danger/--danger-soft 复用（暗色覆盖已在——零新增 token）；
+ *   零写零快照零新 IPC；「还原到此版本」confirm 流零回归；非模态 z-index 45 族不入
+ *   overlayOpen 零层序改动；history-service 受保护零触碰。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { HistoryEntry } from '../../shared/types';
 import { kb } from '../api/kb';
-import { restoreFromHistory, run, saveSnapshot } from '../state/store';
+import { restoreFromHistory, run, saveSnapshot, useApp } from '../state/store';
+import { buildDiffSummaryLine, DIFF_LEGEND_LINE, lineDiff } from '../lib/text-diff';
 import { EmptyState } from './EmptyState';
 
 /** 来源中文标签（文件名 source 编码 → 展示；设计 1.5.1 映射在渲染层） */
@@ -46,6 +53,21 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [previewBody, setPreviewBody] = useState<string | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  // C74 差异视图开关（本地态——预览区切换语义；条目切换/面板重开复位基线重算）
+  const [diffMode, setDiffMode] = useState(false);
+  // 当前 body = store.notes 订阅（watcher 实时；保存态 body——编辑态期间 = 最近保存 UNCLEAR-4）
+  const currentBody = useApp((s) => s.notes.find((n) => n.meta.id === noteId)?.body ?? '');
+  // LCS 差异计算（useMemo 依赖快照 body/当前 body——条目切换天然重算）
+  const diff = useMemo(() => {
+    const prevLines = previewBody !== null ? previewBody.split('\n') : [];
+    const nextLines = currentBody.split('\n');
+    const rows = lineDiff(prevLines, nextLines);
+    return {
+      rows,
+      added: rows.filter((r) => r.kind === 'add').length,
+      removed: rows.filter((r) => r.kind === 'del').length
+    };
+  }, [previewBody, currentBody]);
 
   /** 拉取历史列表（面板打开与还原后重拉；失败静默空态 + 重试提示） */
   const reload = useCallback(async (): Promise<void> => {
@@ -64,6 +86,7 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
     setSelectedFile(null);
     setPreviewBody(null);
     setPreviewFailed(false);
+    setDiffMode(false); // C74：面板重开/切换笔记复位差异视图
     void reload();
   }, [reload]);
 
@@ -71,6 +94,7 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
   const selectEntry = async (file: string): Promise<void> => {
     setSelectedFile(file);
     setPreviewFailed(false);
+    setDiffMode(false); // C74：切换选中条目 → 差异基线随新快照重算（复位回预览现状）
     try {
       const body = await kb.historyRead(noteId, file);
       setPreviewBody(body);
@@ -128,10 +152,38 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
             <button className="btn btn-sm" onClick={() => restore(selectedEntry)}>
               还原到此版本
             </button>
+            {/* C74「与当前对比」/「收起对比」切换（「还原到此版本」相邻同族 .btn——文案切换定稿） */}
+            <button
+              className="btn btn-sm"
+              disabled={previewBody === null || previewFailed}
+              onClick={() => setDiffMode((prev) => !prev)}
+            >
+              {diffMode ? '收起对比' : '与当前对比'}
+            </button>
           </div>
           <div className="history-preview markdown-body">
             {previewFailed && <div className="history-empty">快照内容加载失败</div>}
-            {!previewFailed && previewBody !== null && (
+            {!previewFailed && previewBody !== null && diffMode && (
+              /* C74 差异视图（替代 ReactMarkdown 预览——面板内滚动区既有容器复用）：
+                 计数行 + 图例行定稿 + diff-add（绿系 --ok/--ok-ring）/diff-del（红系
+                 --danger/--danger-soft）/同文原样——类名机器可区分分支归属 */
+              <div className="history-diff">
+                <div className="diff-summary">{buildDiffSummaryLine(diff.added, diff.removed)}</div>
+                <div className="diff-legend">{DIFF_LEGEND_LINE}</div>
+                <div className="diff-rows">
+                  {diff.rows.map((row, index) =>
+                    row.kind === 'add' ? (
+                      <div key={`diff-${index}`} className="diff-row diff-add">+ {row.text}</div>
+                    ) : row.kind === 'del' ? (
+                      <div key={`diff-${index}`} className="diff-row diff-del">− {row.text}</div>
+                    ) : (
+                      <div key={`diff-${index}`} className="diff-row">{row.text}</div>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+            {!previewFailed && previewBody !== null && !diffMode && (
               // 零媒体加载口径同正文：快照预览不渲染图片（相对路径在面板上下文无意义）
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>
                 {previewBody}
