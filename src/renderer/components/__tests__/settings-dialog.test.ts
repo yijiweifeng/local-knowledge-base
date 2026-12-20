@@ -36,3 +36,53 @@ describe('SettingsDialog 默认模板行（C80 结构断言）', () => {
     expect(src).toContain('void applyPatch({ templates: { defaultTemplate: e.target.value } })');
   });
 });
+describe('SettingsDialog 设置搜索（C81 结构断言，设计 D8）', () => {
+  it('搜索框在位：顶部行（modal-title 后）+ 占位符定稿「搜索设置…」+ editor-input 族', () => {
+    const iTitle = src.indexOf('<div className="modal-title">设置</div>');
+    const iInput = src.indexOf('className="editor-input settings-search-input"');
+    expect(iTitle).toBeGreaterThan(-1);
+    expect(iInput).toBeGreaterThan(iTitle); // 落点 = 标题后顶部行
+    expect(src).toContain('placeholder="搜索设置…"');
+  });
+
+  it('行可见性条件渲染：23 行逐 id show() 接线（SETTINGS_ROWS 元数据一一对应）', () => {
+    const ids = [
+      'kb-root', 'media-layout', 'theme', 'list-density', 'default-template', 'reading-font-size',
+      'shortcuts-enabled', 'siyuan-url', 'siyuan-token', 'siyuan-connection', 'siyuan-autopush',
+      'siyuan-thresholds', 'mcp-transport', 'mcp-port', 'mcp-autostart', 'mcp-status',
+      'storage-usage', 'storage-media', 'storage-history', 'storage-last-backup', 'storage-backup',
+      'storage-orphans', 'client-example'
+    ];
+    for (const id of ids) {
+      expect(src).toContain(`show('${id}')`);
+    }
+  });
+
+  it('空态文案定稿「没有匹配的设置项」（C16 空态族）+ 触发口径 = 查询非空 ∧ 可见集空', () => {
+    expect(src).toContain('没有匹配的设置项');
+    expect(src).toContain('trimmedQuery.length > 0 && visibleIds.size === 0');
+  });
+
+  it('清空全量恢复：filterSettingsRows 空查询全量（组件消费单一来源——零内联过滤逻辑）', () => {
+    expect(src).toContain('filterSettingsRows(SETTINGS_ROWS, trimmedQuery)');
+    const calls = src.match(/filterSettingsRows\(/g) ?? [];
+    expect(calls).toHaveLength(1); // import 外调用恰一次
+  });
+
+  it('Esc 组件级处理器（非 window 级监听——共享约定合规）：文本非空清文本 + 阻止传播', () => {
+    expect(src).toContain("e.key === 'Escape' && query.length > 0");
+    const handler = src.slice(src.indexOf("e.key === 'Escape'"), src.indexOf("e.key === 'Escape'") + 300);
+    expect(handler).toContain('e.preventDefault()');
+    expect(handler).toContain('e.stopPropagation()');
+    expect(handler).toContain("setQuery('')");
+    // 零 window 级监听（共享约定——搜索框 Esc 走组件 onKeyDown）
+    expect(src).not.toContain("window.addEventListener('keydown'");
+  });
+
+  it('分区可见性成对隐藏：divider 与 sidebar-title 包于 sectionVisible（D8③ 规则）', () => {
+    expect(src).toContain("sectionVisible('外观')");
+    expect(src).toContain("sectionVisible('存储体检')");
+    const dividers = src.match(/<div className="settings-divider" \/>/g) ?? [];
+    expect(dividers).toHaveLength(6); // 六处分隔线零增删
+  });
+});

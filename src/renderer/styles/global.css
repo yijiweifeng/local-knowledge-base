@@ -1531,6 +1531,16 @@ audio {
   margin: var(--space-sm) var(--space-3xl) 0;
 }
 
+/* C81 设置搜索框与空态结构类（0.16.0 批次 5 T07，设计 D8⑤——间距一律 --space-* token，
+   零新增 token 纪律延续；搜索框复用 editor-input 既有形态仅补间距） */
+.settings-search-input {
+  margin-bottom: var(--space-xl);
+}
+
+.settings-search-empty {
+  margin: var(--space-lg) 0;
+}
+
 /* ---- 视频保存：链接预览卡片 + 下载进度 ---- */
 
 .video-hint {

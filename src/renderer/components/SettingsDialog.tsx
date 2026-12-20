@@ -3,7 +3,7 @@
  * 变更即持久化；kbRoot 或媒体布局变更会触发主进程重建核心服务。
  * 思源段（0.6.0）：地址、Token（掩码、不回显、可清除）、测试连接、自动推送开关与保护阈值。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SiyuanConfigPatch } from '../../shared/ipc';
 import type {
   ListDensityMode,
@@ -21,6 +21,7 @@ import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/sto
 import { formatLocalDateTime } from '../lib/backup-status';
 import { formatBytes, formatMediaDetailLine } from '../lib/storage-detail';
 import { BUILTIN_TEMPLATES } from '../lib/templates';
+import { SETTINGS_ROWS, filterSettingsRows } from '../lib/settings-search';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -50,6 +51,9 @@ export function SettingsDialog(): JSX.Element {
   // ---- 默认模板段（0.16.0 批次 5 T06 C80，设计 D6⑤）：自定义模板名列表（对话框打开拉取
   // template:list——TemplateDialog 先例；watcher 实时联动列 P1 观察不承诺）----
   const [customTemplateNames, setCustomTemplateNames] = useState<string[]>([]);
+  // ---- 设置搜索（0.16.0 批次 5 T07 C81，设计 D8）：搜索文本会话态 + 行可见集（无防抖——单机规模；
+  // 关闭即重置全量——重开现状恒等）----
+  const [query, setQuery] = useState('');
 
   /** 读取存储体检报告并刷新面板 */
   const loadStorageReport = useCallback(async (): Promise<void> => {
@@ -100,13 +104,25 @@ export function SettingsDialog(): JSX.Element {
     };
   }, [open, config, loadStorageReport]);
 
+  /** C81 行可见集（空查询全量——useMemo 依赖 trim 后查询；filterSettingsRows 纯函数单一来源） */
+  const trimmedQuery = query.trim();
+  const visibleIds = useMemo(() => filterSettingsRows(SETTINGS_ROWS, trimmedQuery), [trimmedQuery]);
+
   const close = useCallback((): void => {
     store.set({ settingsOpen: false });
+    setQuery(''); // C81 关闭重置（重开全量恢复现状恒等）
   }, []);
 
   if (!open || !config) {
     return <></>;
   }
+
+  /** C81 行可见性判定（条件渲染——OQ9② 定稿；隐藏行不占滚动空间） */
+  const show = (id: string): boolean => visibleIds.has(id);
+  /** 分区可见性（divider/标题成对隐藏——分区内全部行隐藏时分隔线随之隐藏，D8③ 规则登记） */
+  const sectionVisible = (section: string): boolean =>
+    SETTINGS_ROWS.some((r) => r.section === section && visibleIds.has(r.id));
+  const searchEmpty = trimmedQuery.length > 0 && visibleIds.size === 0;
 
   /** 提交配置补丁并刷新本地状态（知识库目录/布局变更后同步刷新列表与存储体检） */
   const applyPatch = useCallback(async (patch: Parameters<typeof kb.setConfig>[0], reloadList = false): Promise<void> => {
@@ -301,6 +317,29 @@ export function SettingsDialog(): JSX.Element {
       <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">设置</div>
 
+        {/* C81 设置搜索框（设计 D8⑤——modal-title 之后首个 form-row 之前顶部行；占位符定稿
+            「搜索设置…」；无防抖——单机规模）；Esc 口径 OQ9③/D8④：文本非空 → 清文本 +
+            阻止传播（不触达全局注册表——共享约定合规，零 window 级监听）；文本空 → 不拦截
+            （冒泡走既有 closeTopLayer settings 层现状语义）；搜索态零改变行控件行为 */}
+        <input
+          className="editor-input settings-search-input"
+          type="search"
+          placeholder="搜索设置…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query.length > 0) {
+              e.preventDefault();
+              e.stopPropagation();
+              setQuery('');
+            }
+          }}
+        />
+        {searchEmpty && (
+          <div className="form-hint settings-search-empty">没有匹配的设置项</div>
+        )}
+
+        {show('kb-root') && (
         <div className="form-row">
           <label className="form-label">知识库根目录</label>
           <div className="form-inline">
@@ -309,7 +348,9 @@ export function SettingsDialog(): JSX.Element {
           </div>
           <div className="form-hint">笔记存于 notes/，媒体存于 media/；更换后列表自动刷新。</div>
         </div>
+        )}
 
+        {show('media-layout') && (
         <div className="form-row">
           <label className="form-label">媒体目录布局</label>
           <div className="radio-group">
@@ -335,10 +376,14 @@ export function SettingsDialog(): JSX.Element {
             </label>
           </div>
         </div>
+        )}
 
+        {sectionVisible('外观') && (<>
         <div className="settings-divider" />
         <div className="sidebar-title">外观</div>
+        </>)}
 
+        {show('theme') && (
         <div className="form-row">
           <label className="form-label">主题</label>
           <div className="radio-group">
@@ -375,8 +420,10 @@ export function SettingsDialog(): JSX.Element {
           </div>
           <div className="form-hint">切换立即生效，无需重启；「跟随系统」实时跟随操作系统明暗设置。</div>
         </div>
+        )}
 
         {/* 列表密度三态行（0.13.0 批次 5-2 C50，OQ7 采纳设置分区裁定）：阅读字号三档同族形态；变更即存即效免重启 */}
+        {show('list-density') && (
         <div className="form-row">
           <label className="form-label">列表密度</label>
           <div className="radio-group">
@@ -413,10 +460,12 @@ export function SettingsDialog(): JSX.Element {
           </div>
           <div className="form-hint">切换立即生效，重启后仍然有效。</div>
         </div>
+        )}
 
         {/* 默认模板行（0.16.0 批次 5 T06 C80，设计 D6⑤——OQ8① 名字引用口径）：选项 = 「无」+
             内置 3 套 + 自定义模板名（template:list 对话框打开拉取，TemplateDialog 分组序同源）；
             title 提示定稿逐字；变更即存即效免重启（config:set templates 段链路） */}
+        {show('default-template') && (
         <div className="form-row">
           <label className="form-label">默认模板</label>
           <select
@@ -440,10 +489,14 @@ export function SettingsDialog(): JSX.Element {
           </select>
           <div className="form-hint">新建笔记自动以此模板起始；模板删除后回落空白。</div>
         </div>
+        )}
 
+        {sectionVisible('阅读') && (<>
         <div className="settings-divider" />
         <div className="sidebar-title">阅读</div>
+        </>)}
 
+        {show('reading-font-size') && (
         <div className="form-row">
           <label className="form-label">阅读字号</label>
           <div className="radio-group">
@@ -480,10 +533,14 @@ export function SettingsDialog(): JSX.Element {
           </div>
           <div className="form-hint">切换立即生效，重启后仍然有效。</div>
         </div>
+        )}
 
+        {sectionVisible('通用') && (<>
         <div className="settings-divider" />
         <div className="sidebar-title">通用</div>
+        </>)}
 
+        {show('shortcuts-enabled') && (
         <div className="form-row">
           <label className="checkbox-label">
             <input
@@ -496,10 +553,14 @@ export function SettingsDialog(): JSX.Element {
           </label>
           <div className="form-hint">关闭后所有全局快捷键（Ctrl/Cmd 组合键、? 、Esc 分层）静默失效，鼠标操作不受影响。</div>
         </div>
+        )}
 
+        {sectionVisible('思源笔记同步') && (<>
         <div className="settings-divider" />
         <div className="sidebar-title">思源笔记同步</div>
+        </>)}
 
+        {show('siyuan-url') && (
         <div className="form-row">
           <label className="form-label">思源地址</label>
           <input
@@ -514,7 +575,9 @@ export function SettingsDialog(): JSX.Element {
           {urlError !== null && <div className="form-hint form-hint-error">{urlError}</div>}
           <div className="form-hint">思源内核的访问地址；变更即保存，重启后仍然有效。</div>
         </div>
+        )}
 
+        {show('siyuan-token') && (
         <div className="form-row">
           <label className="form-label">API Token</label>
           <div className="form-inline">
@@ -537,7 +600,9 @@ export function SettingsDialog(): JSX.Element {
           </div>
           <div className="form-hint">在思源「设置 → 鉴权」中查看 API token（旧版本在「设置 → 关于」）；Token 只保存在本机主进程，界面永不回显。</div>
         </div>
+        )}
 
+        {show('siyuan-connection') && (
         <div className="form-row">
           <label className="form-label">连接状态</label>
           <div className="form-inline">
@@ -564,7 +629,9 @@ export function SettingsDialog(): JSX.Element {
             <div className="form-hint">{connResult.timezoneNote}</div>
           )}
         </div>
+        )}
 
+        {show('siyuan-autopush') && (
         <div className="form-row">
           <label className="form-label">自动推送</label>
           <label className="checkbox-label">
@@ -580,7 +647,9 @@ export function SettingsDialog(): JSX.Element {
             <div className="form-hint">需先完成「测试连接」才能开启（只读实例与版本过低的实例同样视为未通过）。</div>
           )}
         </div>
+        )}
 
+        {show('siyuan-thresholds') && (
         <div className="form-row">
           <label className="form-label">保护阈值</label>
           <div className="form-inline">
@@ -628,10 +697,14 @@ export function SettingsDialog(): JSX.Element {
           {thresholdError !== null && <div className="form-hint form-hint-error">{thresholdError}</div>}
           <div className="form-hint">单次变更达到阈值会停下等待手动确认；批量删除达到阈值时默认不删除。</div>
         </div>
+        )}
 
+        {sectionVisible('MCP 服务（供 AI 客户端读写本知识库）') && (<>
         <div className="settings-divider" />
         <div className="sidebar-title">MCP 服务（供 AI 客户端读写本知识库）</div>
+        </>)}
 
+        {show('mcp-transport') && (
         <div className="form-row">
           <label className="form-label">传输方式</label>
           <div className="radio-group">
@@ -657,7 +730,9 @@ export function SettingsDialog(): JSX.Element {
             </label>
           </div>
         </div>
+        )}
 
+        {show('mcp-port') && (
         <div className="form-row">
           <label className="form-label">HTTP 端口</label>
           <input
@@ -669,7 +744,9 @@ export function SettingsDialog(): JSX.Element {
             disabled={busy || running || transport !== 'http'}
           />
         </div>
+        )}
 
+        {show('mcp-autostart') && (
         <div className="form-row">
           <label className="form-label">启动时自动运行</label>
           <label className="checkbox-label">
@@ -682,7 +759,9 @@ export function SettingsDialog(): JSX.Element {
             应用启动时自动拉起 MCP 进程
           </label>
         </div>
+        )}
 
+        {show('mcp-status') && (
         <div className="form-row">
           <label className="form-label">状态</label>
           <div className="form-inline">
@@ -694,10 +773,14 @@ export function SettingsDialog(): JSX.Element {
           </div>
           {mcpStatus?.detail && <div className="form-hint form-hint-error">{mcpStatus.detail}</div>}
         </div>
+        )}
 
+        {sectionVisible('存储体检') && (<>
         <div className="settings-divider" />
         <div className="sidebar-title">存储体检</div>
+        </>)}
 
+        {show('storage-usage') && (
         <div className="form-row">
           <label className="form-label">目录占用</label>
           <div className="form-inline">
@@ -708,10 +791,12 @@ export function SettingsDialog(): JSX.Element {
           </div>
           <div className="form-hint">笔记 {storageReport?.noteCount ?? 0} 条 · 回收站 {storageReport?.trashCount ?? 0} 条</div>
         </div>
+        )}
 
         {/* 媒体细分行（0.15.0 批次 4 C71，设计 §1.5）：fixed 布局三子目录分解（图片/视频/音频）；
             全零恒渲染 0 B 三值（OQ8④ 诚实展示）；flat 布局三值 0（无子目录——诚实口径）；
             report null（面板未开/未加载）→ 缺省 0 三值同族形态；watcher 防抖联动沿用（C58 先例零新联动） */}
+        {show('storage-media') && (
         <div className="form-row">
           <label className="form-label">媒体细分</label>
           <div className="form-inline">
@@ -724,9 +809,11 @@ export function SettingsDialog(): JSX.Element {
             </span>
           </div>
         </div>
+        )}
 
         {/* 版本历史快照摘要行（0.10.0 批次 3 C05 P1，设计 1.5.4）：篇数/份数/字节数；
             孤儿目录仅列清单不自动删除（OQ4 保守裁定） */}
+        {show('storage-history') && (
         <div className="form-row">
           <label className="form-label">版本历史快照</label>
           <div className="form-inline">
@@ -741,11 +828,13 @@ export function SettingsDialog(): JSX.Element {
             </div>
           )}
         </div>
+        )}
 
         {/* 最近备份行（0.14.0 批次 3 C58，设计 1.6.2/D3）：lastBackupAt 切片——有记录展示
             「最近备份：{yyyy-MM-dd HH:mm}」（formatLocalDateTime 本地时区）/无记录「尚未备份」；
             历史快照行复用既有 0.10.0 HistoryStats（篇·份·体积已渲染——D3 定夺零新增字段/统计）；
             非法时间串防御回落「尚未备份」（展示层容错——normalize 宽松口径同款哲学） */}
+        {show('storage-last-backup') && (
         <div className="form-row">
           <label className="form-label">最近备份</label>
           <div className="form-inline">
@@ -759,8 +848,10 @@ export function SettingsDialog(): JSX.Element {
             </span>
           </div>
         </div>
+        )}
 
         {/* 数据备份入口（0.11.0 批次 4 C06 P1，设计 1.4.5）：打开备份与恢复对话框（默认立即备份路径） */}
+        {show('storage-backup') && (
         <div className="form-row">
           <label className="form-label">数据备份</label>
           <div className="form-inline">
@@ -768,7 +859,9 @@ export function SettingsDialog(): JSX.Element {
             <span className="form-hint">一键备份整库到自选目录，支持从备份保守还原（不含历史快照与回收站）</span>
           </div>
         </div>
+        )}
 
+        {show('storage-orphans') && (
         <div className="form-row">
           <label className="form-label">孤儿媒体（未被引用）</label>
           <div className="form-inline">
@@ -792,7 +885,9 @@ export function SettingsDialog(): JSX.Element {
           )}
           <div className="form-hint">清理仅移入回收站 .trash/media/，可移回恢复；清空回收站为永久删除。</div>
         </div>
+        )}
 
+        {show('client-example') && (
         <div className="form-row">
           <label className="form-label">客户端接入示例</label>
           <pre className="code-block">{`// stdio：MCP 客户端配置
@@ -804,6 +899,7 @@ export function SettingsDialog(): JSX.Element {
 // http：浏览器/客户端直连
 http://127.0.0.1:${config.mcp.port}/mcp`}</pre>
         </div>
+        )}
 
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={close}>关闭</button>
