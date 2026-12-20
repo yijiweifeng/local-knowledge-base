@@ -555,6 +555,10 @@ export interface NoteExportPdfPayload {
   html: string;
   /** 导出目录（会话记忆；缺省回退 app.getPath('home')） */
   lastDir?: string;
+  /** 目录写入分支（0.15.0 批次 4 C69 只增——一频道两态：dir 有值 = 主进程 exportPdfToDir
+   *  直接落盘（批量 PDF，无保存对话框）；缺省 = 保存对话框分支（现状零回归）。
+   *  recordQuery {query?, clear?} 两态先例同款——零新增 IPC 频道（preload 白名单零改动） */
+  dir?: string;
 }
 
 /** note:exportPdf 响应：落盘文件名（null = 用户取消保存对话框——静默信封语义在 KbApi 注释） */

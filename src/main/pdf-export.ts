@@ -157,3 +157,72 @@ export async function exportPdfFromHtml(
     busy = false; // 单任务锁必释放
   }
 }
+/** 临时文件序号（同毫秒 Date.now 碰撞防御——批量串行逐篇独立 tmp 路径，D4⑤） */
+let tmpSeq = 0;
+
+/**
+ * 目录写入分支（0.15.0 批次 4 C69 批量 PDF 导出，设计 D4②/§1.9——note:exportPdf 一频道两态之
+ * dir 有值分支）：无 showSaveDialog（目录已由渲染层原生对话框选定）——编排与 exportPdfFromHtml
+ * 同款纪律全复用：模块级 busy 锁（占用 ValidationError 中文）/ 临时文件每篇独立路径（序号防御）/
+ * 隐藏窗口（createRealWindow 复用零新窗口形态）/ printToPDF 参数定稿零变更 /
+ * 命名 = ExportNaming.sanitizeFileStem + deps.scanDir(dir) 同名集合（小写不敏感）+ uniqueFileName
+ * （export:html 主进程命名先例同源）/ Buffer 直接落 dir / finally 清理必达三路径同款红线 /
+ * 失败 CoreError 中文 pdfFailureMessage 复用。
+ * @param opts title 命名基准 / noteId 回退基准 / html 自包含文档 / dir 用户选定目录（绝对路径）
+ * @param deps 依赖注入缝（缺省真实实现；单测 mock 面）
+ * @returns { fileName } 恒成功语义（取消语义不存在——目录已选定，取消在渲染层篇间检查点表达）
+ */
+export async function exportPdfToDir(
+  opts: { title: string; noteId: string; html: string; dir: string },
+  deps?: Partial<PdfExportDeps>
+): Promise<{ fileName: string }> {
+  if (busy) {
+    throw new ValidationError('已有 PDF 导出任务进行中'); // 单任务锁同款（批量串行逐篇 await 天然无碰撞）
+  }
+  busy = true;
+  const d: PdfExportDeps = {
+    createWindow: createRealWindow,
+    showSaveDialog: async (options) => {
+      const result = await dialog.showSaveDialog(options);
+      return { canceled: result.canceled, ...(result.filePath !== undefined ? { filePath: result.filePath } : {}) };
+    },
+    writeFile: (path: string, data: string | Buffer): Promise<void> => fsp.writeFile(path, data),
+    rmTmp: (path: string): Promise<void> => fsp.rm(path, { force: true }),
+    scanDir: async (dir: string): Promise<string[]> => fsp.readdir(dir).catch(() => [] as string[]),
+    homeDir: (): string => app.getPath('home'),
+    ...deps
+  };
+  // 每篇独立临时路径（Date.now 同毫秒碰撞防御——序号追加，D4⑤ 实现细节）
+  tmpSeq += 1;
+  const tmpPath = join(tmpdir(), `kb-export-${process.pid}-${Date.now()}-${tmpSeq}.html`);
+  let win: PdfWindowHandle | null = null;
+  try {
+    await d.writeFile(tmpPath, opts.html);
+    win = d.createWindow();
+    await win.loadFile(tmpPath);
+    const pdf = await win.printToPDF({ printBackground: true, pageSize: 'A4', displayHeaderFooter: false });
+    // 命名职责留主进程：标题清洗 + dir 目录扫描同名集合（小写不敏感）+ 序号
+    const stem = ExportNaming.sanitizeFileStem(opts.title, opts.noteId);
+    const existing = await d.scanDir(opts.dir);
+    const taken = new Set(
+      existing.filter((name) => name.toLowerCase().endsWith('.pdf')).map((name) => name.toLowerCase())
+    );
+    const fileName = ExportNaming.uniqueFileName(stem, taken, '.pdf');
+    // Buffer 直接落用户选定目录（库外产物零新增目录——无对话框分支）
+    await d.writeFile(join(opts.dir, fileName), pdf);
+    return { fileName };
+  } catch (err) {
+    if (err instanceof CoreError) throw err;
+    throw new CoreError(pdfFailureMessage(err), 'INTERNAL');
+  } finally {
+    if (win !== null) {
+      try {
+        win.destroy();
+      } catch {
+        // 静默：清理失败不改变终态（窗口 destroy 防御式）
+      }
+    }
+    await d.rmTmp(tmpPath).catch(() => undefined);
+    busy = false;
+  }
+}

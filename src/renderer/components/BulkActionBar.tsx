@@ -13,17 +13,22 @@ import { useMemo } from 'react';
 import type { BulkOperation, BulkResult } from '../../shared/types';
 import {
   bulkCancelRun,
+  bulkExportPdfSelected,
   bulkRestoreSelected,
   bulkTrashSelected,
   bulkUndo,
+  cancelBulkPdf,
   computeVisibleIds,
   dismissBulkResult,
+  dismissPdfBatchResult,
   emptyTrashWithConfirm,
   openExportDialog,
   openTagDialog,
   run,
   useApp
 } from '../state/store';
+import { kb } from '../api/kb';
+import { buildDoneText, buildFailReasonLines } from '../lib/bulk-pdf-plan';
 import { undoConfirmText, undoHintText } from '../lib/bulk-undo';
 import { buildBulkTrashResultLine } from '../lib/delete-confirm';
 
@@ -116,6 +121,11 @@ export function BulkActionBar(): JSX.Element {
   const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
   const bulkProgress = useApp((s) => s.bulkProgress);
   const bulkResult = useApp((s) => s.bulkResult);
+  /** C69 批量 PDF 会话态（0.15.0 批次 4 T09，设计 D4④——进度区/终态卡渲染数据源；
+   *  非模态汇总条零 mask 零关闭语义——overlayOpen 名单 17 项不变 D4⑥） */
+  const pdfBatchRunning = useApp((s) => s.pdfBatchRunning);
+  const pdfBatchProgressText = useApp((s) => s.pdfBatchProgressText);
+  const pdfBatchResult = useApp((s) => s.pdfBatchResult);
   const viewTrash = useApp((s) => s.viewTrash);
   const viewTodos = useApp((s) => s.viewTodos);
   const notes = useApp((s) => s.notes);
@@ -136,8 +146,8 @@ export function BulkActionBar(): JSX.Element {
   }, [bulkSelectedIds, visibleIds]);
 
   const running = bulkProgress !== null;
-  // 浮出条件：选中 ≥1 或执行中或终态汇总未关闭（设计 1.12）
-  if (!running && selectedCount === 0 && bulkResult === null) return <></>;
+  // 浮出条件：选中 ≥1 或执行中或终态汇总未关闭（设计 1.12）；C69 扩展：批量 PDF 运行中/终态卡未关闭
+  if (!running && !pdfBatchRunning && selectedCount === 0 && bulkResult === null && pdfBatchResult === null) return <></>;
 
   const buttonGroup = (
     <>
@@ -169,6 +179,17 @@ export function BulkActionBar(): JSX.Element {
           <button className="btn btn-sm" disabled={running} onClick={() => openExportDialog()}>
             导出
           </button>
+          {/* C69 批量 PDF 入口（0.15.0 批次 4 T09，设计 D4⑧——「导出」按钮后同族 .btn；
+              title 提示定稿；disabled 口径同款 running || selectedCount === 0（C69 追加
+              pdfBatchRunning 互斥）；命令面板零新增动作——动作表 33 维持 */}
+          <button
+            className="btn btn-sm"
+            title="将所选笔记批量导出为 PDF 文件到选定目录"
+            disabled={running || pdfBatchRunning || selectedCount === 0}
+            onClick={() => void run(bulkExportPdfSelected)}
+          >
+            导出 PDF
+          </button>
         </>
       )}
     </>
@@ -189,8 +210,43 @@ export function BulkActionBar(): JSX.Element {
             </button>
           </div>
         </>
+      ) : pdfBatchRunning ? (
+        /* C69 批量 PDF 进度区（非模态——bulk-progress CSS 族复用；【取消】= 篇间检查点置位
+           pdfCancelRequested，当前篇完成后终态「已取消：已完成部分保留」C25 纪律） */
+        <>
+          <div className="bulk-bar-buttons">{buttonGroup}</div>
+          <div className="bulk-progress">
+            <span className="bulk-progress-text">{pdfBatchProgressText}</span>
+            <button className="btn btn-sm" onClick={cancelBulkPdf}>
+              取消
+            </button>
+          </div>
+        </>
       ) : bulkResult !== null ? (
         <BulkResultSummary result={bulkResult} />
+      ) : pdfBatchResult !== null ? (
+        /* C69 终态卡（非模态 bulk-result 族——BackupDialog 终态卡形态族参照：成功/失败计数 +
+           失败原因逐条 +【打开目录】bulk:reveal 复用 +【完成】清会话字段；D4⑥ 零 mask 零层序） */
+        <div className="bulk-result">
+          <div className="bulk-result-head">
+            <span className="bulk-result-title">{buildDoneText(pdfBatchResult.okCount, pdfBatchResult.failCount)}</span>
+            <span className="bulk-result-actions">
+              <button className="btn btn-sm" onClick={() => void run(async () => { await kb.bulkReveal(pdfBatchResult.dir); })}>
+                打开目录
+              </button>
+              <button className="btn btn-sm" onClick={dismissPdfBatchResult}>
+                完成
+              </button>
+            </span>
+          </div>
+          {pdfBatchResult.failReasons.length > 0 && (
+            <ul className="bulk-result-list">
+              {buildFailReasonLines(pdfBatchResult.failReasons).map((line, index) => (
+                <li key={`pdf-fail-${index}`}>{line}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : (
         <div className="bulk-bar-buttons">{buttonGroup}</div>
       )}

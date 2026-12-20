@@ -33,6 +33,12 @@ import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
 import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
+import {
+  buildCancelledText,
+  buildDoneText,
+  buildProgressText,
+  type PdfBatchResult
+} from '../lib/bulk-pdf-plan';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import {
   buildExportHtml,
@@ -148,6 +154,19 @@ export interface AppState {
   /** 批量移入回收站事前披露标志（>20 门槛确认且 N>0 → true——每路径恰一次口径：>20 = 事前
    *  only 终态不重复；≤20 = 事后 only 事前无确认裁定 5 文化维持；startBulkRun 随任务重置） */
   bulkTrashPreDisclosed: boolean;
+  // ---- 批量 PDF 导出（0.15.0 批次 4 C69，设计 D4——会话态不落盘：exportLastDir/exportPdfRunning
+  //  先例注释同款登记；零 prefs 零 config——PREFS_VERSION=2 不动）----
+  /** 会话内最近一次 PDF 导出目录（pdfLastDir——exportLastDir L144 先例同款；原生目录对话框回写） */
+  pdfLastDir: string;
+  /** 批量 PDF 任务是否运行中（任务锁语义——与 bulkProgress/exportPdfRunning 三向互斥 D4③；
+   *  startBulkRun 入口增守卫行：批量 PDF 运行中拒绝既有批量操作发起） */
+  pdfBatchRunning: boolean;
+  /** 批量 PDF 取消请求标志（篇间检查点——置位后当前篇完成即终态；C25「已完成部分保留」纪律） */
+  pdfCancelRequested: boolean;
+  /** 批量 PDF 进度文案（状态栏与 BulkActionBar 进度区双呈现同源——「正在导出 PDF {i}/{N}…」） */
+  pdfBatchProgressText: string;
+  /** 批量 PDF 终态结果（非 null = 终态卡渲染——成功/失败计数 + 失败原因逐条 + 打开目录/完成） */
+  pdfBatchResult: PdfBatchResult | null;
   /** 导出面板是否打开 */
   exportDialogOpen: boolean;
   /** 打标对话框模式（null = 关闭） */
@@ -334,6 +353,11 @@ const initialState: AppState = {
   bulkRestoreCollisions: 0,
   bulkTrashRefCount: 0,
   bulkTrashPreDisclosed: false,
+  pdfLastDir: '',
+  pdfBatchRunning: false,
+  pdfCancelRequested: false,
+  pdfBatchProgressText: '',
+  pdfBatchResult: null,
   exportDialogOpen: false,
   tagDialogMode: null,
   exportLastDir: '',
@@ -1263,6 +1287,12 @@ async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boo
     store.set({ statusMessage: { kind: 'error', text: '已有批量操作正在进行，请等待完成' } });
     return false;
   }
+  // C69 互斥守卫一行（0.15.0 批次 4 T09，设计 D4③）：批量 PDF 运行中拒绝既有批量操作发起
+  //（批量任务单任务纪律 C25 同款——三向互斥 bulkProgress/pdfBatchRunning/exportPdfRunning）
+  if (state.pdfBatchRunning) {
+    store.set({ statusMessage: { kind: 'error', text: '已有 PDF 导出任务进行中' } });
+    return false;
+  }
   const ids = bulkSelectedInVisible(state);
   if (ids.length === 0) {
     store.set({ statusMessage: { kind: 'error', text: '请先勾选要操作的笔记' } });
@@ -1348,6 +1378,80 @@ export async function bulkCancelRun(): Promise<void> {
   } catch (err) {
     store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
   }
+}
+
+/**
+ * 批量 PDF 导出（0.15.0 批次 4 C69，设计 D4①③④——渲染层串行编排 + 原生目录对话框）：
+ * 守卫族（bulkProgress/pdfBatchRunning/exportPdfRunning 三向互斥 → selectedCount）→
+ * kb.chooseDir 原生目录对话框（取消 → null 即 no-op 零状态变更；pdfLastDir 会话回写）→
+ * pdfBatchRunning = true → 逐篇串行：assembleExportHtml（零行为变更复用）→ kb.exportPdf
+ * （dir 两态载荷——主进程 exportPdfToDir 目录写入分支）→ 进度「正在导出 PDF {i}/{N}…」
+ * 双呈现（状态栏 + pdfBatchProgressText 供进度区）→ 篇间取消检查点（pdfCancelRequested
+ * 置位后当前篇完成即终态——C25「已完成部分保留」纪律）→ 终态：pdfBatchResult 置位 +
+ * 状态栏文案（取消/完成定稿——bulk-pdf-plan 纯函数）。单篇异常捕获计 fail 不中断
+ * （bulk-service runSerial 单条失败不中断口径同款）。零笔记写入零 body 变更（只读 body →
+ * 产物落用户选定目录库外）；零历史快照触发；思源零触碰。调用方经 run() 包裹。
+ */
+export async function bulkExportPdfSelected(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.bulkProgress !== null || state.pdfBatchRunning || state.exportPdfRunning) {
+    store.set({ statusMessage: { kind: 'error', text: '已有 PDF 导出任务进行中' } });
+    return;
+  }
+  const ids = bulkSelectedInVisible(state);
+  if (ids.length === 0) {
+    store.set({ statusMessage: { kind: 'error', text: '请先勾选要操作的笔记' } });
+    return;
+  }
+  const dir = await kb.chooseDir({
+    title: '选择 PDF 导出目录',
+    ...(state.pdfLastDir.length > 0 ? { defaultPath: state.pdfLastDir } : {})
+  });
+  if (dir === null) return; // 用户取消目录对话框 → no-op（零状态变更）
+  const targetDir = dir.trim();
+  if (targetDir.length === 0) return; // 空目录防御（同 no-op）
+  store.set({ pdfLastDir: targetDir, pdfBatchRunning: true, pdfCancelRequested: false, pdfBatchProgressText: '', pdfBatchResult: null });
+  const notes = store.getSnapshot().notes;
+  let okCount = 0;
+  const failReasons: Array<{ title: string; reason: string }> = [];
+  for (let i = 0; i < ids.length; i++) {
+    if (store.getSnapshot().pdfCancelRequested) break; // 篇间检查点（当前篇完成后终态）
+    const note = notes.find((n) => n.meta.id === ids[i]);
+    if (note === undefined) continue; // 选中集外防御（不可达——UI 选中 ∩ 可见）
+    const progressText = buildProgressText(i + 1, ids.length);
+    store.set({ pdfBatchProgressText: progressText, statusMessage: { kind: 'info', text: progressText } });
+    try {
+      const { html } = await assembleExportHtml(note);
+      await kb.exportPdf({ title: note.meta.title, noteId: note.meta.id, html, dir: targetDir });
+      okCount += 1;
+    } catch (err) {
+      failReasons.push({ title: note.meta.title, reason: messageOf(err) }); // 单篇失败不中断
+    }
+  }
+  const cancelled = store.getSnapshot().pdfCancelRequested;
+  store.set({
+    pdfBatchRunning: false,
+    pdfCancelRequested: false,
+    pdfBatchProgressText: '',
+    pdfBatchResult: { okCount, failCount: failReasons.length, failReasons, dir: targetDir }
+  });
+  store.set({
+    statusMessage: {
+      kind: 'info',
+      text: cancelled ? buildCancelledText(okCount) : buildDoneText(okCount, failReasons.length)
+    }
+  });
+}
+
+/** 批量 PDF 取消请求（篇间检查点置位——当前篇完成后终态；BulkActionBar【取消】按钮消费） */
+export function cancelBulkPdf(): void {
+  if (!store.getSnapshot().pdfBatchRunning) return;
+  store.set({ pdfCancelRequested: true });
+}
+
+/** 批量 PDF 终态卡关闭（【完成】按钮——清 pdfBatchResult 会话字段） */
+export function dismissPdfBatchResult(): void {
+  store.set({ pdfBatchResult: null });
 }
 
 /**
@@ -1781,6 +1885,7 @@ export async function exportCurrentPdf(): Promise<void> {
     throw new KbError('VALIDATION', '编辑态下无法导出，请先保存并退出编辑');
   }
   if (state.exportPdfRunning) return; // 任务锁：导出中重复触发拒绝（单任务口径——主进程 busy 双保险）
+  if (state.pdfBatchRunning) return; // C69 双向互斥：批量 PDF 运行中单篇导出拒绝（D4③）
   store.set({ exportPdfRunning: true });
   try {
     const { html } = await assembleExportHtml(current);

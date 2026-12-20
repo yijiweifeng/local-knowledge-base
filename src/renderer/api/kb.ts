@@ -455,7 +455,7 @@ export const kb = {
   },
   /** 导出当前笔记为 PDF（0.14.0 批次 3 C60）：主进程隐藏窗口 printToPDF + 保存对话框；
    *  返回落盘文件名；null = 用户取消保存对话框（静默——dialog cancel 语义不落错误） */
-  async exportPdf(payload: { title: string; noteId: string; html: string; lastDir?: string }): Promise<{ fileName: string } | null> {
+  async exportPdf(payload: { title: string; noteId: string; html: string; lastDir?: string; dir?: string }): Promise<{ fileName: string } | null> {
     return unwrap<{ fileName: string } | null>(api().noteExportPdf(payload));
   }
 };

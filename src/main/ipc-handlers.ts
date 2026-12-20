@@ -65,7 +65,7 @@ import { NoteService } from '../core/note-service';
 import { HistoryService } from '../core/history-service';
 import { TemplateService } from '../core/template-service';
 import { ExportNaming } from '../core/bulk/export-naming';
-import { exportPdfFromHtml } from './pdf-export';
+import { exportPdfFromHtml, exportPdfToDir } from './pdf-export';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
@@ -963,6 +963,17 @@ export function registerIpcHandlers(ctx: AppContext): void {
         throw new CoreError('导出内容为空', 'VALIDATION'); // export:html 同款校验口径
       }
       const lastDir = typeof payload?.lastDir === 'string' ? payload.lastDir.trim() : '';
+      // C69 一频道两态分流（0.15.0 批次 4 T09，设计 D4②）：payload.dir 非空 → 目录写入分支
+      //（批量 PDF——无保存对话框，直接落用户选定目录）；缺省 → 保存对话框分支（现状零回归）
+      const dir = typeof payload?.dir === 'string' ? payload.dir.trim() : '';
+      if (dir.length > 0) {
+        return exportPdfToDir({
+          title: typeof payload?.title === 'string' ? payload.title : '',
+          noteId: typeof payload?.noteId === 'string' ? payload.noteId : '',
+          html,
+          dir
+        });
+      }
       return exportPdfFromHtml({
         title: typeof payload?.title === 'string' ? payload.title : '',
         noteId: typeof payload?.noteId === 'string' ? payload.noteId : '',

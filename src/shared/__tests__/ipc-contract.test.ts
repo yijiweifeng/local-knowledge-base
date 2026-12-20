@@ -455,8 +455,10 @@ describe('单篇 PDF 导出频道显式断言（0.14.0 批次 3 C60；上方循�
   it('handlers 注册：薄委托 exportPdfFromHtml（Electron 能力留主进程纪律强化——模块本身即主进程模块）+ html 空校验 export:html 同款', async () => {
     const handlers = await readSrc('main/ipc-handlers.ts');
     expect(handlers).toContain('IPC.NoteExportPdf');
-    expect(handlers).toContain("import { exportPdfFromHtml } from './pdf-export'");
+    // C69 受控登记（批次 4 T09）：import 行扩展 exportPdfToDir（一频道两态分流——零新频道）
+    expect(handlers).toContain("import { exportPdfFromHtml, exportPdfToDir } from './pdf-export'");
     expect(handlers).toContain('exportPdfFromHtml({');
+    expect(handlers).toContain('exportPdfToDir({');
     expect(handlers).toContain("导出内容为空"); // export:html 同款校验口径
     // lastDir trim 非空才透传（缺省模块内 homeDir 回退）
     expect(handlers).toMatch(/payload\.lastDir\.trim\(\)/);
@@ -474,5 +476,13 @@ describe('单篇 PDF 导出频道显式断言（0.14.0 批次 3 C60；上方循�
     expect(preload).toContain('noteExportPdf: (payload) => invoke(IPC.NoteExportPdf, payload)');
     const ipcSrc = await readSrc('shared/ipc.ts');
     expect(ipcSrc).toMatch(/noteExportPdf\(payload: NoteExportPdfPayload\): Promise<IpcResult<NoteExportPdfResult \| null>>/);
+  });
+
+  it('C69 载荷两态受控登记（批次 4 T09）：NoteExportPdfPayload.dir? 只增——一频道两态零新频道（recordQuery 先例）', async () => {
+    const ipcSrc = await readSrc('shared/ipc.ts');
+    // dir? 可选字段在位（两态语义：有值 = 目录写入分支；缺省 = 保存对话框分支零回归）
+    expect(ipcSrc).toMatch(/dir\?: string;/);
+    // 频道名单零增量：NoteExportPdf 频道名不变 + preload 白名单零改动（上行断言已覆盖）
+    expect(IPC.NoteExportPdf).toBe('note:exportPdf');
   });
 });
