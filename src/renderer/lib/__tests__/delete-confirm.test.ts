@@ -6,7 +6,7 @@
  * window.confirm mock 捕获文案（node 环境 globalThis.window 注入，测后恢复）。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { buildDeleteConfirmText, countTitleRefs } from '../delete-confirm';
+import { buildBulkTrashConfirmText, buildBulkTrashResultLine, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../delete-confirm';
 import { deleteSelected, store } from '../../state/store';
 import type { Note } from '../../../shared/types';
 
@@ -180,5 +180,86 @@ describe('deleteSelected 编排（0.14.0 批次 3 C56，设计 1.8.2）', () => 
     store.set({ selected: null, selectedId: null });
     await deleteSelected();
     expect(captured).toBeNull();
+  });
+});
+describe('countBulkTitleRefs（0.15.0 批次 4 C68 批量引用计数——并集去重 − 选中集自身）', () => {
+  it('并集去重：多个引用者引用不同选中笔记 → 并集 size', () => {
+    const notes = [
+      note('s1', '选中甲', 'x'),
+      note('s2', '选中乙', 'x'),
+      note('r1', '引用者一', '[[选中甲]]'),
+      note('r2', '引用者二', '[[选中乙]]')
+    ];
+    expect(countBulkTitleRefs(notes, ['s1', 's2'])).toBe(2);
+  });
+
+  it('选中集自身排除：批内互引不计（选中 A 引用选中 B 非外部损害）', () => {
+    const notes = [
+      note('s1', '选中甲', '[[选中乙]]'),
+      note('s2', '选中乙', 'x')
+    ];
+    expect(countBulkTitleRefs(notes, ['s1', 's2'])).toBe(0);
+  });
+
+  it('混合场景：批内互引 + 外部引用 → 仅外部计入', () => {
+    const notes = [
+      note('s1', '选中甲', '[[选中乙]]'),
+      note('s2', '选中乙', 'x'),
+      note('r1', '外部引用者', '[[选中甲]] 与 [[选中乙]]')
+    ];
+    expect(countBulkTitleRefs(notes, ['s1', 's2'])).toBe(1); // 仅 r1
+  });
+
+  it('零引用 → 0（零披露基线）', () => {
+    const notes = [note('s1', '选中甲', 'x'), note('o1', '无关', 'x')];
+    expect(countBulkTitleRefs(notes, ['s1'])).toBe(0);
+  });
+
+  it('围栏排除联动 scanWikiTitleRefs（围栏内引用不计）', () => {
+    const notes = [
+      note('s1', '选中甲', 'x'),
+      note('r1', '围栏引用者', '```\n[[选中甲]]\n```')
+    ];
+    expect(countBulkTitleRefs(notes, ['s1'])).toBe(0);
+  });
+
+  it('同名歧义标题计入（C01 宁多勿漏诚实披露——引用同标题者均计入）', () => {
+    const notes = [
+      note('s1', '周报', 'x'),
+      note('r1', '引用者一', '[[周报]]'),
+      note('r2', '引用者二', '[[周报]]')
+    ];
+    expect(countBulkTitleRefs(notes, ['s1'])).toBe(2);
+  });
+
+  it('多选中笔记被同一引用者引用 → 并集去重计 1', () => {
+    const notes = [
+      note('s1', '选中甲', 'x'),
+      note('s2', '选中乙', 'x'),
+      note('r1', '双引者', '[[选中甲]] 和 [[选中乙]]')
+    ];
+    expect(countBulkTitleRefs(notes, ['s1', 's2'])).toBe(1);
+  });
+});
+
+describe('buildBulkTrashConfirmText（0.15.0 批次 4 C68 批量确认文案——bulkTrashSelected L1261 基线）', () => {
+  it('N=0 → 现状文案逐字零回归', () => {
+    expect(buildBulkTrashConfirmText(25, 0)).toBe('将移入回收站 25 条笔记。回收站中的笔记可逐条还原。是否继续？');
+  });
+
+  it('负数防御 → 现状文案（refCount <= 0 归一）', () => {
+    expect(buildBulkTrashConfirmText(3, -1)).toBe('将移入回收站 3 条笔记。回收站中的笔记可逐条还原。是否继续？');
+  });
+
+  it('N>0 → 两行模板（\n 分隔——呈现为隔离手工验证项 C56 T05 先例）', () => {
+    expect(buildBulkTrashConfirmText(25, 4)).toBe(
+      '将移入回收站 25 条笔记。回收站中的笔记可逐条还原。是否继续？\n另有 4 篇笔记引用了本批笔记，删除后这些链接将成为未解析链接。'
+    );
+  });
+});
+
+describe('buildBulkTrashResultLine（0.15.0 批次 4 C68 终态结果面追加行——事后披露）', () => {
+  it('定稿文案逐字（「已成为未解析链接」——成功移入部分已成删除事实）', () => {
+    expect(buildBulkTrashResultLine(3)).toBe('另有 3 篇笔记引用了本批笔记，这些链接已成为未解析链接。');
   });
 });

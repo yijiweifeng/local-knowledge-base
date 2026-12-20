@@ -31,7 +31,7 @@ import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
-import { buildDeleteConfirmText, countTitleRefs } from '../lib/delete-confirm';
+import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
 import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import {
@@ -141,6 +141,13 @@ export interface AppState {
    *  篇数；>0 时 BulkResultSummary restore 特有行渲染；仅渲染层会话态不落盘——bulkResult 先例
    *  注释同款；startBulkRun 发起置 0 + 非 restore completed 终态归零防陈旧残留） */
   bulkRestoreCollisions: number;
+  /** 批量移入回收站外部引用计数（0.15.0 批次 4 C68，设计 D6：发起时一次计算缓存——>20 确认
+   *  事前追加行与 ≤20 终态结果面事后追加行共用；仅渲染层会话态不落盘——bulkRestoreCollisions
+   *  先例注释同款；startBulkRun 发起置 0 + 非 trash 终态归零防陈旧残留） */
+  bulkTrashRefCount: number;
+  /** 批量移入回收站事前披露标志（>20 门槛确认且 N>0 → true——每路径恰一次口径：>20 = 事前
+   *  only 终态不重复；≤20 = 事后 only 事前无确认裁定 5 文化维持；startBulkRun 随任务重置） */
+  bulkTrashPreDisclosed: boolean;
   /** 导出面板是否打开 */
   exportDialogOpen: boolean;
   /** 打标对话框模式（null = 关闭） */
@@ -325,6 +332,8 @@ const initialState: AppState = {
   lastBulkUndo: null,
   pendingBulkRequest: null,
   bulkRestoreCollisions: 0,
+  bulkTrashRefCount: 0,
+  bulkTrashPreDisclosed: false,
   exportDialogOpen: false,
   tagDialogMode: null,
   exportLastDir: '',
@@ -1267,7 +1276,9 @@ async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boo
       bulkResult: null,
       pendingBulkRequest: { operation: request.operation, ids },
       lastBulkUndo: null,
-      bulkRestoreCollisions: 0 // C67 会话字段重置纪律（发起即置 0——防陈旧值残留）
+      bulkRestoreCollisions: 0, // C67 会话字段重置纪律（发起即置 0——防陈旧值残留）
+      bulkTrashRefCount: 0, // C68 会话字段重置纪律同款
+      bulkTrashPreDisclosed: false
     });
     return true;
   } catch (err) {
@@ -1276,17 +1287,34 @@ async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boo
   }
 }
 
-/** 批量移入回收站：超过 BULK_BATCH_THRESHOLD 条先二次确认（文案含确切条数、说明可还原，裁定 5） */
+/**
+ * 批量移入回收站：超过 BULK_BATCH_THRESHOLD 条先二次确认（文案含确切条数、说明可还原，裁定 5）。
+ * C68 引用披露（0.15.0 批次 4 T08，设计 D6——零步增双表面每路径恰一次）：发起时一次计算
+ * countBulkTitleRefs（外部引用者并集 − 选中集自身；异常降级 0 不阻断 C56 防御口径）缓存
+ * bulkTrashRefCount；>20 确认文案经 buildBulkTrashConfirmText（N>0 追加行/N=0 现状逐字——
+ * 确认/取消行为零变更，零新增确认框）；bulkTrashPreDisclosed =（>20 && N>0）事前披露标志；
+ * ≤20 直通 startBulkRun（裁定 5 文化维持——终态结果面事后追加行兜底）。
+ */
 export async function bulkTrashSelected(): Promise<void> {
   const state = store.getSnapshot();
   if (state.bulkProgress !== null) return;
   const ids = bulkSelectedInVisible(state);
   if (ids.length === 0) return;
+  let refCount = 0;
+  try {
+    refCount = countBulkTitleRefs(state.notes, ids);
+  } catch {
+    refCount = 0; // 计数异常降级不阻断（C56 防御口径同款）
+  }
+  const preDisclosed = ids.length > BULK_BATCH_THRESHOLD && refCount > 0;
   if (ids.length > BULK_BATCH_THRESHOLD) {
-    const ok = window.confirm(`将移入回收站 ${ids.length} 条笔记。回收站中的笔记可逐条还原。是否继续？`);
+    const ok = window.confirm(buildBulkTrashConfirmText(ids.length, refCount));
     if (!ok) return;
   }
-  await startBulkRun({ operation: 'trash' });
+  const ok = await startBulkRun({ operation: 'trash' });
+  // 发起成功后登记披露会话字段（startBulkRun 重置纪律在先——本处置后覆盖为本任务值；
+  // 发起失败（占用/IPC 异常）保持 0——无任务不披露）
+  if (ok) store.set({ bulkTrashRefCount: refCount, bulkTrashPreDisclosed: preDisclosed });
 }
 
 /** 批量添加/移除标签（打标对话框收集后调用；不二次确认，裁定 5）；返回是否成功发起 */
@@ -1346,6 +1374,13 @@ export function handleBulkProgress(progress: BulkProgress): void {
   //（未处理项不进 issues——集合差会误计，UNCLEAR-4 诚实口径）；同 id 跳过项经 issues 天然排除；
   // 非 restore 终态归零防陈旧残留
   patch.bulkRestoreCollisions = 0;
+  // C68 会话字段重置纪律（非 trash 终态归零防陈旧残留；trash 终态保留 bulkTrashRefCount/
+  // bulkTrashPreDisclosed 供 BulkResultSummary 事后追加行消费——dismissBulkResult 关闭不清，
+  // startBulkRun 发起重置兜底）
+  if (progress.operation !== 'trash') {
+    patch.bulkTrashRefCount = 0;
+    patch.bulkTrashPreDisclosed = false;
+  }
   if (
     progress.state === 'completed' &&
     progress.operation === 'restore' &&

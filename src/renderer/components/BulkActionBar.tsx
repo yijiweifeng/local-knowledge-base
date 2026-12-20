@@ -25,6 +25,7 @@ import {
   useApp
 } from '../state/store';
 import { undoConfirmText, undoHintText } from '../lib/bulk-undo';
+import { buildBulkTrashResultLine } from '../lib/delete-confirm';
 
 /** 操作类型中文名（进度行与结果汇总共用；0.10.0 C27 增 undo） */
 const OPERATION_LABEL: Record<BulkOperation, string> = {
@@ -41,6 +42,10 @@ function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
   /** 批量还原同名冲突篇数（0.15.0 批次 4 C67，设计 D3③——restore 特有追加行数据源；
    * export exportDir 特有行先例同族落点） */
   const bulkRestoreCollisions = useApp((s) => s.bulkRestoreCollisions);
+  /** 批量移入回收站引用披露（0.15.0 批次 4 C68，设计 D6——trash 特有追加行：事后披露
+   * 仅 ≤20 路径与取消路径渲染（>20 已事前确认行披露——每路径恰一次） */
+  const bulkTrashRefCount = useApp((s) => s.bulkTrashRefCount);
+  const bulkTrashPreDisclosed = useApp((s) => s.bulkTrashPreDisclosed);
   const failText = result.failCount > 0 ? ` · 失败 ${result.failCount}` : '';
   const skipText = result.skipCount > 0 ? ` · 跳过 ${result.skipCount}` : '';
   /** 撤销按钮可见条件：记录存在且 operation 匹配（仅最近一次已完成 trash/tag 任务） */
@@ -80,6 +85,9 @@ function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
         <div className="bulk-result-meta">
           还原的笔记中有 {bulkRestoreCollisions} 篇存在同名笔记，其标题的相关链接将无法自动解析。
         </div>
+      )}
+      {result.operation === 'trash' && bulkTrashRefCount > 0 && !bulkTrashPreDisclosed && (
+        <div className="bulk-result-meta">{buildBulkTrashResultLine(bulkTrashRefCount)}</div>
       )}
       {result.operation === 'export' && result.exportDir !== undefined && (
         <div className="bulk-result-meta">
