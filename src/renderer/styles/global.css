@@ -1992,6 +1992,15 @@ audio {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
+  /* 批次5 BugFix #4：窄窗下头部行内项（共 N 条/排序/已选/全选/清空/退出）被挤成
+     CJK 逐字竖排——允许整行换行：拥挤时计数/排序/控件组折到下一行，文本项保持完整。 */
+  flex-wrap: wrap;
+}
+
+/* 计数与排序标签保持完整不逐字断行（控件组内按钮以整块折行，见下 flex-wrap） */
+.list-header-bulk > span:not([class]),
+.list-sort-label {
+  white-space: nowrap;
 }
 
 .bulk-header-controls,
@@ -1999,6 +2008,7 @@ audio {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  flex-wrap: wrap;
 }
 
 /* 进度行：n/N 与当前项说明 + 取消按钮 */
