@@ -735,8 +735,21 @@ export async function saveSelected(draft: { title: string; tags: string[]; body:
     body: draft.body
   };
   const updated = await kb.updateNote(current.meta.id, patch, state.selectedMtimeMs);
+  // P1 连续保存自冲突修复（批次 5 BugFix）：updateNote 成功后磁盘 mtime 已随本次写入推进，
+  // 但 selectedMtimeMs 仍是 selectNote 时置的旧基准——不刷新则「再点编辑 → 再输入 → Ctrl+S」
+  // 必触发 core/note-service.update 的 mtime 精确比对假 ConflictError（自写 ≠ 外部变更；
+  // commitDraft CONFLICT 分支 window.confirm「覆盖保存/放弃」嵌套循环阻塞渲染层）。
+  // best-effort：重读失败静默回落保留原基准（保存成功语义不阻断——后续真实外部变更仍由
+  // CONFLICT 覆盖流兜底）。基准经下方单次 store.set 并入（commitDraft 覆盖分支 readNote 先例同款）。
+  let mtimePatch: Partial<AppState> = {};
+  try {
+    const { mtimeMs } = await kb.readNote(current.meta.id);
+    mtimePatch = { selectedMtimeMs: mtimeMs };
+  } catch {
+    // 重读失败回落原基准（best-effort 口径——不影响下方保存成功终态）
+  }
   const notes = store.getSnapshot().notes.map((n) => (n.meta.id === updated.meta.id ? updated : n));
-  store.set({ notes, selected: updated, editing: false, statusMessage: { kind: 'info', text: '已保存' } });
+  store.set({ ...mtimePatch, notes, selected: updated, editing: false, statusMessage: { kind: 'info', text: '已保存' } });
   await refreshTags();
   return updated;
 }
