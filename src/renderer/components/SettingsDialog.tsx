@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SiyuanConfigPatch } from '../../shared/ipc';
 import type {
+  ListDensityMode,
   MediaLayout,
   McpConfig,
   McpStatus,
@@ -143,6 +144,11 @@ export function SettingsDialog(): JSX.Element {
   /** 更新主题模式（0.9.0 批次 2 C14；变更即持久化，App 的 data-theme + matchMedia 接线即时生效免重启） */
   const changeTheme = useCallback((mode: ThemeMode): void => {
     void run(async () => { await applyPatch({ theme: { mode } }); });
+  }, [applyPatch]);
+
+  /** 更新列表密度档位（0.13.0 批次 5-2 C50；变更即持久化，ItemList 的 data-density 属性接线即时生效免重启） */
+  const changeListDensity = useCallback((density: ListDensityMode): void => {
+    void run(async () => { await applyPatch({ list: { density } }); });
   }, [applyPatch]);
 
   /** 地址提交（失焦/回车）：非 http/https 即时提示、不落盘 */
@@ -357,6 +363,44 @@ export function SettingsDialog(): JSX.Element {
             </label>
           </div>
           <div className="form-hint">切换立即生效，无需重启；「跟随系统」实时跟随操作系统明暗设置。</div>
+        </div>
+
+        {/* 列表密度三态行（0.13.0 批次 5-2 C50，OQ7 采纳设置分区裁定）：阅读字号三档同族形态；变更即存即效免重启 */}
+        <div className="form-row">
+          <label className="form-label">列表密度</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="list-density"
+                checked={config.list.density === 'compact'}
+                onChange={() => changeListDensity('compact')}
+                disabled={busy}
+              />
+              紧凑
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="list-density"
+                checked={config.list.density === 'standard'}
+                onChange={() => changeListDensity('standard')}
+                disabled={busy}
+              />
+              标准
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="list-density"
+                checked={config.list.density === 'loose'}
+                onChange={() => changeListDensity('loose')}
+                disabled={busy}
+              />
+              宽松
+            </label>
+          </div>
+          <div className="form-hint">切换立即生效，重启后仍然有效。</div>
         </div>
 
         <div className="settings-divider" />

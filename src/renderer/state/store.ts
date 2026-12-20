@@ -14,6 +14,7 @@ import type {
   BulkProgress,
   BulkResult,
   BulkTagMode,
+  ListDensityMode,
   ListSortMode,
   McpStatus,
   Note,
@@ -355,6 +356,16 @@ export async function run(action: () => Promise<unknown>): Promise<void> {
  */
 export async function setListSort(mode: ListSortMode): Promise<void> {
   const next = await kb.setConfig({ list: { sort: mode } });
+  store.set({ config: next });
+}
+
+/**
+ * 设置列表密度档位（0.13.0 批次 5-2 C50，设计 1.4.2）：经既有 config:set 通道变更即存
+ * （setListSort 同构；落盘成功后更新 store.config，ItemList 的 data-density 属性即时生效免重启）；
+ * 调用方经 run() 包裹，失败落状态栏。
+ */
+export async function setListDensity(mode: ListDensityMode): Promise<void> {
+  const next = await kb.setConfig({ list: { density: mode } });
   store.set({ config: next });
 }
 

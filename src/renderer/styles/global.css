@@ -748,6 +748,23 @@ button,
   white-space: nowrap;
 }
 
+/* 列表密度覆盖块（0.13.0 批次 5-2 C50，设计 1.4.2）：section 级 data-density 属性驱动，
+   四形态列表（普通/置顶组/搜索/回收站）与待办视图口径统一；仅结构 token（间距族）——
+   暗色覆盖分区零改动；字号不变（密度 ≠ 字号，阅读字号仅阅读区 0.9.0 边界延续）；
+   margin-bottom 维持 --space-3xs 不动；standard 为默认档零规则零回归（v0.12.0 像素级一致）。 */
+.item-list[data-density='compact'] .list-item {
+  padding: var(--space-sm) var(--space-xl);
+}
+
+/* compact 摘要行隐藏：摘要行 = list-item-snippet（普通/搜索行在位；待办/回收站行无摘要行天然不受影响） */
+.item-list[data-density='compact'] .list-item-snippet {
+  display: none;
+}
+
+.item-list[data-density='loose'] .list-item {
+  padding: var(--space-2xl) var(--space-xl);
+}
+
 .list-empty {
   padding: 48px var(--space-3xl); /* 48px 为空态一次性结构值（豁免） */
   color: var(--text-faint);

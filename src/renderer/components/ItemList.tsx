@@ -187,6 +187,13 @@ export function ItemList(): JSX.Element {
   const sortMode = useApp((s) => s.config?.list?.sort ?? 'updated');
   const sorted = useMemo(() => sortNotes(filtered, sortMode), [filtered, sortMode]);
 
+  /**
+   * 列表密度（0.13.0 批次 5-2 C50，设计 1.4.2）：四形态分支与加载态的 section 统一挂
+   * data-density 属性驱动 CSS（.item-list[data-density=...] 覆盖块，全 var 引用）；
+   * 防御式缺省 'standard' 与默认档一致（sortMode 同款写法）；watcher 刷新类驱动天然保持。
+   */
+  const density = useApp((s) => s.config?.list?.density ?? 'standard');
+
   /** 过滤激活态（空结果引导文案判定：「无符合过滤条件的结果」vs 既有空态文案） */
   const hasActiveFilters = !isFilterEmpty(advFilter) || filterType !== null || filterTag !== null;
 
@@ -319,7 +326,7 @@ export function ItemList(): JSX.Element {
 
   if (!ready) {
     return (
-      <section className="item-list">
+      <section className="item-list" data-density={density}>
         <div className="list-empty">加载中…</div>
       </section>
     );
@@ -328,7 +335,7 @@ export function ItemList(): JSX.Element {
   // ---- 回收站视图 ----（优先于搜索/普通列表）
   if (viewTrash) {
     return (
-      <section className={sectionClass}>
+      <section className={sectionClass} data-density={density}>
         <div className="list-header list-header-bulk">
           <span>回收站 · {trashNotes.length} 条</span>
           <span className="bulk-header-extra">
@@ -371,7 +378,7 @@ export function ItemList(): JSX.Element {
   // 与搜索互斥——doSearch 已退出待办视图，顺序防御性排列；待办行非笔记实体：不渲染 BulkHeaderControls）
   if (viewTodos) {
     return (
-      <section className={sectionClass}>
+      <section className={sectionClass} data-density={density}>
         <div className="list-header list-header-bulk">
           <span>待办 · {uncheckedTodos.length} 项</span>
         </div>
@@ -416,7 +423,7 @@ export function ItemList(): JSX.Element {
      */
     const visibleHits = filterHitsByAdvanced(searchHits, noteById, advFilter, { filterType, filterTag });
     return (
-      <section className={sectionClass} onScroll={previewEnabled ? hidePreview : undefined}>
+      <section className={sectionClass} data-density={density} onScroll={previewEnabled ? hidePreview : undefined}>
         <div className="list-header list-header-bulk">
           <span>搜索「{searchQuery}」 · {visibleHits.length} 条命中</span>
           <BulkHeaderControls visibleIds={visibleIds} />
@@ -484,7 +491,7 @@ export function ItemList(): JSX.Element {
   const restNotes = pinnedNotes.length > 0 ? sorted.filter((n) => !pinnedSet.has(n.meta.id)) : sorted;
 
   return (
-    <section className={sectionClass} onScroll={previewEnabled ? hidePreview : undefined}>
+    <section className={sectionClass} data-density={density} onScroll={previewEnabled ? hidePreview : undefined}>
       <div className="list-header list-header-bulk">
         <span>共 {filtered.length} 条</span>
         {/* 排序控件（C33，OQ3 裁定：头部直达）：仅普通列表模式渲染；变更即存即效免重启 */}

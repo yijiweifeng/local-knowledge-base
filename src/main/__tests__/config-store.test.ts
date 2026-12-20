@@ -47,8 +47,9 @@ const DEFAULTS: AppConfig = {
   reading: { fontSize: 'medium' },
   // 0.9.0 批次 2 C14：AppConfig 新增必选 theme 段，测试夹具补默认值（不触及源文件，同款先例）
   theme: { mode: 'light' },
-  // 0.12.0 批次 5-1 C33：AppConfig 新增必选 list 段，测试夹具补默认值（同款先例；默认 updated = 现状零回归）
-  list: { sort: 'updated' }
+  // 0.12.0 批次 5-1 C33：AppConfig 新增必选 list 段，测试夹具补默认值（同款先例；默认 updated = 现状零回归）；
+  // 0.13.0 批次 5-2 C50：list 段新增必选 density 字段，夹具同步补默认（standard = 现状零回归）
+  list: { sort: 'updated', density: 'standard' }
 };
 
 /** 用户上次设置的知识库目录（非默认位置） */
@@ -624,7 +625,7 @@ describe('list 段合并与规范化（0.12.0 批次 5-1 C33：列表排序三�
   it('旧配置缺失 list 段：规范化补 { sort: updated } 且既有字段原样（零回归）', () => {
     writeMain({ kbRoot: USER_ROOT, mcp: { port: 40000, autoStart: true }, theme: { mode: 'dark' } });
     const loaded = loadConfig(dir, DEFAULTS);
-    expect(loaded.config.list).toEqual({ sort: 'updated' });
+    expect(loaded.config.list).toEqual({ sort: 'updated', density: 'standard' });
     expect(loaded.config.kbRoot).toBe(USER_ROOT);
     expect(loaded.config.mcp).toEqual({ transport: 'stdio', port: 40000, autoStart: true });
     expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
@@ -655,7 +656,7 @@ describe('list 段合并与规范化（0.12.0 批次 5-1 C33：列表排序三�
     expect(next.siyuan).toEqual(current.siyuan);
     expect(next.mcp).toEqual(current.mcp);
     // 未提供 list 补丁时沿用当前值
-    expect(mergeConfigPatch(next, {}).list).toEqual({ sort: 'title' });
+    expect(mergeConfigPatch(next, {}).list).toEqual({ sort: 'title', density: 'standard' });
   });
 
   it('writeConfig 往返：list 段落盘生效，顶层未知键原样保留（reading/theme 段先例同款）', () => {
@@ -664,13 +665,55 @@ describe('list 段合并与规范化（0.12.0 批次 5-1 C33：列表排序三�
     store.replace(mergeConfigPatch(store.get(), { list: { sort: 'created' } }));
     const onDisk = readMain();
     expect(onDisk['futureFlag']).toBe(1);
-    expect(onDisk['list']).toEqual({ sort: 'created' });
+    // 0.13.0 C50 受控联动：density 为 ListConfig 必选字段，落盘形状随 v2 演进（sort 行为断言不变）
+    expect(onDisk['list']).toEqual({ sort: 'created', density: 'standard' });
     // 重新加载：落盘值生效
     expect(loadConfig(dir, DEFAULTS).config.list.sort).toBe('created');
   });
 
   it('toPublicConfig 直通 list 段（无敏感字段，顶层 spread 透出）', () => {
     const config = mergeConfigPatch(DEFAULTS, { list: { sort: 'title' } });
-    expect(toPublicConfig(config).list).toEqual({ sort: 'title' });
+    expect(toPublicConfig(config).list).toEqual({ sort: 'title', density: 'standard' });
+  });
+});
+
+describe('list.density 密度字段规范化（0.13.0 批次 5-2 C50：列表密度三档，只新增不改旧）', () => {
+  it('旧配置有 list.sort 但无 density：规范化补默认 standard 且 sort 原样保留（零回归）', () => {
+    writeMain({ list: { sort: 'title' } });
+    expect(loadConfig(dir, DEFAULTS).config.list).toEqual({ sort: 'title', density: 'standard' });
+  });
+
+  it('三档合法 density 值保留；非法值（如 dense）/非字符串回落默认 standard；sort 字段不受牵连', () => {
+    writeMain({ list: { density: 'compact' } });
+    expect(loadConfig(dir, DEFAULTS).config.list.density).toBe('compact');
+    writeMain({ list: { density: 'loose' } });
+    expect(loadConfig(dir, DEFAULTS).config.list.density).toBe('loose');
+    writeMain({ list: { density: 'dense' } });
+    expect(loadConfig(dir, DEFAULTS).config.list.density).toBe('standard');
+    writeMain({ list: { density: 7 } });
+    expect(loadConfig(dir, DEFAULTS).config.list.density).toBe('standard');
+    writeMain({ list: { sort: 'created', density: 'compact' } });
+    expect(loadConfig(dir, DEFAULTS).config.list).toEqual({ sort: 'created', density: 'compact' });
+  });
+
+  it('patch 按字段合并：density 提供时 sort 沿用当前值、density 缺省时沿用当前 density', () => {
+    const current = mergeConfigPatch(DEFAULTS, { list: { sort: 'title', density: 'loose' } });
+    expect(current.list).toEqual({ sort: 'title', density: 'loose' });
+    // 仅提供 density：sort 不丢
+    const next = mergeConfigPatch(current, { list: { density: 'compact' } });
+    expect(next.list).toEqual({ sort: 'title', density: 'compact' });
+    // 仅提供 sort：density 沿用
+    expect(mergeConfigPatch(next, { list: { sort: 'created' } }).list).toEqual({ sort: 'created', density: 'compact' });
+  });
+
+  it('writeConfig 往返：density 落盘生效、sort 原样保留（顶层未知键保留惯例同款）', () => {
+    writeMain({ futureFlag: 1, list: { sort: 'title', density: 'compact' } });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.replace(mergeConfigPatch(store.get(), { list: { density: 'loose' } }));
+    const onDisk = readMain();
+    expect(onDisk['futureFlag']).toBe(1);
+    expect(onDisk['list']).toEqual({ sort: 'title', density: 'loose' });
+    // 重新加载：落盘值生效
+    expect(loadConfig(dir, DEFAULTS).config.list).toEqual({ sort: 'title', density: 'loose' });
   });
 });

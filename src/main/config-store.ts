@@ -149,12 +149,17 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
           : defaults.theme.mode
     },
     list: {
-      // 旧版本配置文件缺失 list 段（或 sort 非法）时补默认 updated（0.12.0 批次 5-1 C33：
-      // 只新增不改旧，reading/theme 段先例；默认档 = 现状 updatedAt 倒序零回归）
+      // 旧版本配置文件缺失 list 段（或 sort/density 非法）时补默认（0.12.0 批次 5-1 C33：
+      // 只新增不改旧，reading/theme 段先例；默认档 = 现状 updatedAt 倒序零回归；
+      // 0.13.0 批次 5-2 C50 第二字段 density：sort 同款三值枚举写法，默认 standard = 现状零回归）
       sort:
         listRaw['sort'] === 'updated' || listRaw['sort'] === 'created' || listRaw['sort'] === 'title'
           ? listRaw['sort']
-          : defaults.list.sort
+          : defaults.list.sort,
+      density:
+        listRaw['density'] === 'compact' || listRaw['density'] === 'standard' || listRaw['density'] === 'loose'
+          ? listRaw['density']
+          : defaults.list.density
     }
   };
 }

@@ -150,9 +150,14 @@ export interface ThemeConfig {
 /** 列表排序方式（0.12.0 批次 5-1 C33 新增）：updated=更新时间倒序（默认，与现状一致零回归）/ created=创建时间倒序 / title=标题升序 */
 export type ListSortMode = 'updated' | 'created' | 'title';
 
-/** 列表配置（config.json 的 list 段；旧版本配置文件缺失该段时 normalizeConfig 补默认 updated，只新增不改旧） */
+/** 列表密度档位（0.13.0 批次 5-2 C50 新增；normalizeConfig 保证补默认 standard，必选）：
+ *  compact=紧凑（行距收紧 + 摘要行隐藏）/ standard=标准（默认，与 v0.12.0 像素级一致零回归）/ loose=宽松 */
+export type ListDensityMode = 'compact' | 'standard' | 'loose';
+
+/** 列表配置（config.json 的 list 段；旧版本配置文件缺失该段时 normalizeConfig 补默认，只新增不改旧） */
 export interface ListConfig {
   sort: ListSortMode;
+  density: ListDensityMode;
 }
 
 /**
