@@ -162,6 +162,8 @@ export const IPC = {
   PrefsRecordQuery: 'prefs:recordQuery',
   /** 删除单条搜索历史（0.14.0 批次 3 C61；载荷 PrefsRemoveQueryPayload；trim 空/不存在项原样返回不落盘；返回更新后的 PrefsData） */
   PrefsRemoveQuery: 'prefs:removeQuery',
+  /** 锁定/解锁笔记（0.14.0 批次 3 C55；载荷 PrefsSetLockPayload { id, locked }；id 非 UUID 形态 ValidationError 中文；幂等；返回更新后的 PrefsData） */
+  PrefsSetLock: 'prefs:setLock',
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
   HistoryList: 'history:list',
@@ -418,6 +420,13 @@ export interface PrefsRemoveQueryPayload {
   query: string;
 }
 
+/** prefs:setLock 载荷（0.14.0 批次 3 C55；id 须为 UUID 形态否则 VALIDATION 中文——togglePin 先例；
+ *  locked=true 且不在列 → push / false 且在列 → 剔除；幂等（重复锁定/解锁 no-op 仍落盘一致）） */
+export interface PrefsSetLockPayload {
+  id: string;
+  locked: boolean;
+}
+
 // ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
 
 /** history:list 载荷（noteId 非 UUID 形态 → VALIDATION 错误） */
@@ -640,6 +649,8 @@ export interface KbApi {
   prefsRecordQuery(payload: PrefsQueryPayload): Promise<IpcResult<PrefsData>>;
   /** 删除单条搜索历史（0.14.0 批次 3 C61；trim 空/不存在项原样返回；返回更新后的数据） */
   prefsRemoveQuery(payload: PrefsRemoveQueryPayload): Promise<IpcResult<PrefsData>>;
+  /** 锁定/解锁笔记（0.14.0 批次 3 C55；id 非 UUID 形态返回 VALIDATION 错误；幂等；返回更新后的数据） */
+  prefsSetLock(payload: PrefsSetLockPayload): Promise<IpcResult<PrefsData>>;
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
   historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;

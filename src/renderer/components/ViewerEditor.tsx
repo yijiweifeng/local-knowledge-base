@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { copyNotePath, createNoteFromUnresolved, deleteSelected, exportCurrentHtml, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { copyNotePath, createNoteFromUnresolved, deleteSelected, exportCurrentHtml, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -83,6 +83,8 @@ export function ViewerEditor(): JSX.Element {
   const editing = useApp((s) => s.editing);
   const ready = useApp((s) => s.ready);
   const pinnedIds = useApp((s) => s.pinnedIds);
+  /** 锁定 id 清单（0.14.0 批次 3 C55）：prefs locks 切片——锁定按钮态与 meta「已锁定」徽标消费 */
+  const locks = useApp((s) => s.locks);
 
   // 思源关联信息（来源路径与徽标，P1-13/P0-14/P0-19）：选中笔记变化时拉取；
   // 未同步或拉取失败时为空（不显示来源行），同步完成后列表刷新会带新对象重拉
@@ -326,6 +328,8 @@ export function ViewerEditor(): JSX.Element {
   const isLink = meta.type === 'link';
   /** 当前笔记是否已置顶（0.8.0 C25：阅读区置顶按钮状态） */
   const pinned = pinnedIds.includes(meta.id);
+  /** 当前笔记是否已锁定（0.14.0 批次 3 C55：锁定/解锁按钮态与 meta 徽标——isNoteLocked 同源判定内联） */
+  const locked = locks.includes(meta.id);
   /** 当前笔记出链/入链（引用图消费；面板两节与按钮可见性同源，设计 1.4.2/1.4.3） */
   const outLinks = graph.outBySource.get(meta.id) ?? [];
   const inLinks = graph.inByTarget.get(meta.id) ?? [];
@@ -468,6 +472,16 @@ export function ViewerEditor(): JSX.Element {
             <button className="btn" title="在系统文件管理器中定位当前笔记文件" onClick={() => void run(revealNoteFile)}>在文件夹中显示</button>
             <button className="btn" title="复制当前笔记的绝对路径到剪贴板" onClick={() => void run(copyNotePath)}>复制路径</button>
             <button className="btn" onClick={() => startEditing()}>编辑</button>
+            {/* 锁定/解锁（0.14.0 批次 3 C55，D2）：「编辑」同族 .btn 位（PRD 线框 [编辑][锁定] 相邻）；
+                文案/title 定稿「锁定」/「解锁」+「锁定笔记，防止误改」/「解锁笔记」；字符零资源纯文本形态；
+                失败经 run 落状态栏；锁定态仅存本地 prefs（零笔记写入；阅读不受锁定影响——只拦编辑） */}
+            <button
+              className="btn"
+              title={locked ? '解锁笔记' : '锁定笔记，防止误改'}
+              onClick={() => void run(() => setLock(meta.id, !locked))}
+            >
+              {locked ? '解锁' : '锁定'}
+            </button>
             <button className="btn btn-danger" onClick={() => void run(() => deleteSelected())}>删除</button>
             {/* 置顶（0.8.0 C25）：★ 字符图标零资源；已置顶加主色态 */}
             <button
@@ -498,6 +512,10 @@ export function ViewerEditor(): JSX.Element {
               {association.mediaIncomplete && <span className="badge badge-warn">媒体不完整</span>}
             </>
           )}
+          {/* 已锁定徽标（0.14.0 批次 3 C55，D2）：类型徽标/同步徽标之后渲染（badge badge-lock 同族形态——
+              新 token --badge-lock 弱化样式 + 暗色覆盖 + COLOR_TOKENS 名单；分支来源断言：badge-lock
+              类特征与 badge-{type}/badge-sync/badge-warn 区分，P3-2 纪律）；锁定态仅存本地 prefs */}
+          {locked && <span className="badge badge-lock">已锁定</span>}
           <span className="viewer-time">更新于 {meta.updatedAt.slice(0, 19).replace('T', ' ')}（UTC）</span>
           {/* 字数与阅读时长（0.12.0 批次 5-1 C35，设计 1.6）：行尾追加（viewer-time 之后）；
               n=0 整段隐藏；文案定稿「约 {n} 字 · 阅读约 {m} 分钟」；千分位 P1 不做（UNCLEAR-12） */}

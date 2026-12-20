@@ -70,6 +70,9 @@
   --badge-video-fg: #b45309;
   --badge-music-bg: #fde8f0;
   --badge-music-fg: #be185d;
+  /* 锁定徽标弱化底（0.14.0 批次 3 C55，D2）：中性灰蓝弱化态——fg 走既有 --text-dim（弱化口径；
+     暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校） */
+  --badge-lock: #e7ebf0;
 
   /* 代码 / 引用 / 输入底 */
   --code-bg: #f8fafc;
@@ -240,6 +243,8 @@
   --badge-video-fg: #fbbf24;
   --badge-music-bg: #3a1530;
   --badge-music-fg: #f7a8c9;
+  /* 锁定徽标弱化底暗色对应校（0.14.0 批次 3 C55）：暗底中性灰——fg --text-dim 暗值自动随 */
+  --badge-lock: #2c343d;
 
   /* 代码 / 引用 / 输入底 */
   --code-bg: #10161c;
@@ -1902,6 +1907,13 @@ audio {
 .badge-sync {
   background: var(--accent-soft);
   color: var(--accent-strong);
+}
+
+/* 锁定徽标（0.14.0 批次 3 C55，D2）：badge 同族形态 + --badge-lock 弱化底（阅读区 meta 行——
+   与类型徽标/同步徽标并存渲染；分支来源断言 badge-lock 类特征区分，P3-2 纪律） */
+.badge-lock {
+  background: var(--badge-lock);
+  color: var(--text-dim);
 }
 /* ---- 批量操作（0.7.0）---- */
 

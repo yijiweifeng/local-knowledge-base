@@ -32,7 +32,7 @@ import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
 function emptyPrefs(): PrefsData {
-  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null };
+  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] };
 }
 
 /** lastBackupAt 字段级 normalize（0.14.0 批次 3 C58，D3）：非字符串值（含意外形态）回落 null
@@ -143,7 +143,8 @@ export class PrefsService {
         recent: toStringArray(parsed['recent']),
         tagColors: {},
         queries: [], // T05 queries 同版本追加：v1 迁移回落默认 []
-        lastBackupAt: null // 0.14.0 批次 3 C58：v1 迁移回落默认 null（迁移语义零改动——字段补齐）
+        lastBackupAt: null, // 0.14.0 批次 3 C58：v1 迁移回落默认 null（迁移语义零改动——字段补齐）
+        locks: [] // 0.14.0 批次 3 C55：v1 迁移回落默认 []（同上——字段补齐）
       };
       // 立即回写 v2（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
@@ -168,7 +169,11 @@ export class PrefsService {
       queries: normalizeQueries(parsed['queries']),
       // lastBackupAt 字段级 normalize（0.14.0 批次 3 C58）：非字符串回落 null
       //（v2 文件缺字段补默认 null——undefined 非字符串天然达成）
-      lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt'])
+      lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt']),
+      // locks 字段级 normalize（0.14.0 批次 3 C55）：toStringArray 同款（非字符串项剔除 +
+      // 空串剔除）；陈旧 id 无害保留不剪枝（剪枝需删除路径挂钩收益低——口径单测钉死）；
+      //（v2 文件缺字段补默认 []——toStringArray 非数组返回空天然达成）
+      locks: toStringArray(parsed['locks'])
     };
   }
 
@@ -185,7 +190,7 @@ export class PrefsService {
 
   /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks] };
   }
 
   /**
@@ -206,7 +211,7 @@ export class PrefsService {
       const pins = this.data.pins.includes(id)
         ? this.data.pins.filter((p) => p !== id)
         : [...this.data.pins, id];
-      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt };
+      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt, locks: this.data.locks };
       await this.save();
       return this.getData();
     });
@@ -217,7 +222,7 @@ export class PrefsService {
     assertValidId(id);
     return this.enqueue(async () => {
       const merged = [id, ...this.data.recent.filter((r) => r !== id)].slice(0, RECENT_MAX);
-      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt };
+      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt, locks: this.data.locks };
       await this.save();
       return this.getData();
     });
@@ -286,6 +291,24 @@ export class PrefsService {
   async setLastBackupAt(iso: string | null): Promise<PrefsData> {
     return this.enqueue(async () => {
       this.data = { ...this.data, lastBackupAt: iso };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 锁定/解锁笔记（0.14.0 批次 3 C55，设计 1.7.1）：id UUID 形态校验（ValidationError 中文——
+   * togglePin 先例同款）；locked=true 且不在列 → push / false 且在列 → 剔除；幂等（重复锁定/
+   * 解锁 no-op 仍落盘一致）；enqueue 串行 + 原子写既有纪律 → 返回 PrefsData 全量（setTagColor 同构）。
+   * 锁定态仅存本地 prefs——笔记 .md / front-matter / noteFingerprint / 同步记录零触碰（思源零破坏红线）。
+   */
+  async setLock(id: string, locked: boolean): Promise<PrefsData> {
+    assertValidId(id);
+    return this.enqueue(async () => {
+      const locks = this.data.locks.includes(id)
+        ? (locked ? this.data.locks : this.data.locks.filter((l) => l !== id))
+        : (locked ? [...this.data.locks, id] : this.data.locks);
+      this.data = { ...this.data, locks };
       await this.save();
       return this.getData();
     });

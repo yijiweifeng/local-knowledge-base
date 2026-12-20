@@ -60,7 +60,7 @@ describe('PrefsService 加载与空态', () => {
   it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
   });
 
   it('getData 返回副本：调用方改动不影响内部状态', async () => {
@@ -78,7 +78,7 @@ describe('PrefsService 加载与空态', () => {
     await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
     expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
@@ -103,7 +103,7 @@ describe('PrefsService 加载与空态', () => {
     );
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe('PrefsService 加载与空态', () => {
 
     const reader = new PrefsService(env.root);
     await reader.load();
-    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null });
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
   });
 });
 
@@ -304,10 +304,10 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
     await writePrefsRaw({ version: 1, pins: [id], recent: [id] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
     // 立即回写 v2（原地升级）
     const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as Record<string, unknown>;
-    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null });
+    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
     // quarantine 红线：v1 读路径零 *.corrupt-* 产生
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(0);
@@ -347,7 +347,7 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
       await writePrefsRaw(version === undefined ? { pins: [], recent: [] } : { version, pins: [], recent: [] });
       const prefs = new PrefsService(env.root);
       await prefs.load();
-      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null });
+      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] });
       const files = await fsp.readdir(join(env.root, '.kbmeta'));
       expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`)).length).toBeGreaterThanOrEqual(1);
     }
@@ -630,5 +630,98 @@ describe('PrefsService lastBackupAt 备份状态字段（0.14.0 批次 3 C58，D
     expect(prefs.getData().lastBackupAt).toBeNull();
     await prefs.setLastBackupAt('2026-12-20T05:00:00.000Z');
     expect(prefs.getData().lastBackupAt).toBe('2026-12-20T05:00:00.000Z');
+  });
+});
+
+describe('PrefsService locks 笔记锁定字段（0.14.0 批次 3 C55，设计 1.7.1）', () => {
+  /** 写入指定 JSON 内容的 prefs.json（构造 v2 历史形态样本） */
+  async function writePrefsRaw(json: unknown): Promise<void> {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), JSON.stringify(json), 'utf8');
+  }
+
+  it('v2 文件缺 locks 字段：补默认 []（字段级 normalize 惯例——默认未锁定零回归）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().locks).toEqual([]);
+  });
+
+  it('locks 字段级 normalize：非字符串项剔除；陈旧 id 无害保留不剪枝（口径单测钉死）', async () => {
+    const staleId = randomUUID(); // 模拟已删笔记的陈旧锁定 id（不剪枝——剪枝需删除路径挂钩收益低）
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], locks: [staleId, '合法id', 42, null, ''] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    // toStringArray 同款：非字符串与空串剔除；陈旧 id 原样保留
+    expect(prefs.getData().locks).toEqual([staleId, '合法id']);
+  });
+
+  it('setLock 两态：锁定 push / 解锁剔除；幂等（重复锁定/解锁 no-op 仍落盘一致）', async () => {
+    const id = randomUUID();
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setLock(id, true);
+    expect(prefs.getData().locks).toEqual([id]);
+    await prefs.setLock(id, true); // 幂等：重复锁定 no-op（仍落盘一致）
+    expect(prefs.getData().locks).toEqual([id]);
+    await prefs.setLock(id, false);
+    expect(prefs.getData().locks).toEqual([]);
+    await prefs.setLock(id, false); // 幂等：重复解锁 no-op
+    expect(prefs.getData().locks).toEqual([]);
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { locks: string[] };
+    expect(onDisk.locks).toEqual([]); // 落盘与内存一致
+  });
+
+  it('多 id 锁定独立：A 锁定不影响 B（清单语义——守卫按 id 精确判定）', async () => {
+    const a = randomUUID();
+    const b = randomUUID();
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setLock(a, true);
+    await prefs.setLock(b, true);
+    expect(prefs.getData().locks).toEqual([a, b]);
+    await prefs.setLock(a, false);
+    expect(prefs.getData().locks).toEqual([b]); // 仅剔 A
+  });
+
+  it('非法 id（非 UUID 形态）→ ValidationError（IPC 信封 VALIDATION——togglePin 先例同款）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await expect(prefs.setLock('not-a-uuid', true)).rejects.toThrow(ValidationError);
+    await expect(prefs.setLock('', false)).rejects.toThrow(ValidationError);
+  });
+
+  it('串行化：并发 setLock 收敛（enqueue 串行——无中间态残留，磁盘与内存一致）', async () => {
+    const id = randomUUID();
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await Promise.all(Array.from({ length: 6 }, () => prefs.setLock(id, true)));
+    expect(prefs.getData().locks).toEqual([id]); // 6 次锁定串行 → 单元素幂等
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { locks: string[] };
+    expect(onDisk.locks).toEqual([id]);
+  });
+
+  it('写路径字段保全：togglePin/recordRecent/setTagColor/recordQuery/setLastBackupAt 均不丢 locks', async () => {
+    const note = await env.notes.create(draftNote('锁定保全'));
+    const id = note.meta.id;
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setLock(id, true);
+    await prefs.togglePin(randomUUID());
+    await prefs.recordRecent(randomUUID());
+    await prefs.setTagColor('工作', 'red');
+    await prefs.recordQuery('报销');
+    await prefs.setLastBackupAt('2026-12-20T05:00:00.000Z');
+    expect(prefs.getData().locks).toEqual([id]); // 字段保全
+  });
+
+  it('零侵入沿用：setLock 前后笔记 .md 字节 hash 不变（锁定态仅存本地 prefs——思源零破坏红线）', async () => {
+    const note = await env.notes.create(draftNote('锁定零侵入'));
+    const before = await notesDigest();
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setLock(note.meta.id, true);
+    await prefs.setLock(note.meta.id, false);
+    expect(await notesDigest()).toBe(before);
   });
 });

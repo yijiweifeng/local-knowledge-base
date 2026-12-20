@@ -42,6 +42,7 @@ import {
   type PrefsIdPayload,
   type PrefsQueryPayload,
   type PrefsRemoveQueryPayload,
+  type PrefsSetLockPayload,
   type PrefsTagColorPayload,
   type RenameRefsPayload,
   type SaveImagePayload,
@@ -672,6 +673,13 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.PrefsRemoveQuery,
     handle(async (_e, payload: PrefsRemoveQueryPayload) =>
       ctx.services.prefs.removeQuery(payload.query)
+    )
+  );
+  // 笔记锁定（0.14.0 批次 3 C55）：id 非 UUID 形态由 PrefsService 抛 ValidationError → 信封 VALIDATION
+  ipcMain.handle(
+    IPC.PrefsSetLock,
+    handle(async (_e, payload: PrefsSetLockPayload) =>
+      ctx.services.prefs.setLock(payload.id, payload.locked)
     )
   );
 

@@ -181,6 +181,10 @@ export interface PrefsData {
    *  core 直调 PrefsService.setLastBackupAt 场景（零新增 IPC）；v2 文件缺字段补默认 null；
    *  非字符串值 normalize 回落 null（宽松口径——时间串格式不校验，展示层格式化容错） */
   lastBackupAt: string | null;
+  /** 锁定笔记 id 清单（0.14.0 批次 3 C55 新增，同 v2 版本字段只增不 bump；编辑态误改防护——
+   *  tryBeginEditing 单一守卫入口消费；仅存本地 prefs 永不进 front-matter/noteFingerprint/同步记录
+   *  （思源零破坏红线）；v2 文件缺字段补默认 []；非字符串项剔除；陈旧 id 无害保留不剪枝） */
+  locks: string[];
 }
 
 /** 应用配置（userData/config.json 持久化结构） */

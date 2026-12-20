@@ -354,6 +354,10 @@ export const kb = {
   removeQuery(query: string): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsRemoveQuery({ query }));
   },
+  /** 锁定/解锁笔记（0.14.0 批次 3 C55；id 非法抛 KbError(VALIDATION)；幂等；返回更新后的数据） */
+  prefsSetLock(id: string, locked: boolean): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsSetLock({ id, locked }));
+  },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法抛 KbError(VALIDATION)） */

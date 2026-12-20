@@ -21,7 +21,7 @@
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setLock, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -59,6 +59,9 @@ export function buildCommandActions(): CommandAction[] {
   const buildState = store.getSnapshot();
   const selectedPinned =
     buildState.selected !== null && buildState.pinnedIds.includes(buildState.selected.meta.id);
+  // 锁定切换动作的 label 随锁定态切换（0.14.0 批次 3 C55 P1——selectedPinned 同款动态 label 先例）
+  const selectedLocked =
+    buildState.selected !== null && buildState.locks.includes(buildState.selected.meta.id);
   // 折叠全部/展开全部动作的 label 随折叠集状态切换（同构建时刻读取惯例，设计 1.4.5）
   const collapseAllLabel = buildState.outlineCollapsed.length === 0 ? '折叠全部章节' : '展开全部章节';
   return [
@@ -216,6 +219,22 @@ export function buildCommandActions(): CommandAction[] {
       when: () => store.getSnapshot().selected !== null,
       run: () => {
         void run(deleteSelected); // 走既有确认流程（window.confirm）
+      }
+    },
+    {
+      // 锁定切换（0.14.0 批次 3 C55 P1 做）：label 动态「锁定当前笔记」/「解锁当前笔记」
+      //（selectedPinned 同款动态 label 先例）；when = 有选中守卫；失败经 run 落状态栏
+      id: 'note.lockToggle',
+      label: selectedLocked ? '解锁当前笔记' : '锁定当前笔记',
+      keywords: ['锁定', '解锁', '保护', 'lock'],
+      group: '动作',
+      when: () => store.getSnapshot().selected !== null,
+      run: () => {
+        const current = store.getSnapshot();
+        if (current.selected !== null) {
+          const isLocked = current.locks.includes(current.selected.meta.id);
+          void run(() => setLock(current.selected!.meta.id, !isLocked));
+        }
       }
     },
     {

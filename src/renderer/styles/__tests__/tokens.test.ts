@@ -104,7 +104,9 @@ const COLOR_TOKENS = [
   '--wiki-unresolved',
   // 0.13.0 批次 5-2 C46：标签色板八键（暗色覆盖分区对应调校——prefs 存键不存值，色值可安全调校）
   '--tag-color-red', '--tag-color-orange', '--tag-color-amber', '--tag-color-green',
-  '--tag-color-sky', '--tag-color-indigo', '--tag-color-violet', '--tag-color-pink'
+  '--tag-color-sky', '--tag-color-indigo', '--tag-color-violet', '--tag-color-pink',
+  // 0.14.0 批次 3 C55：锁定徽标弱化底（暗色覆盖分区对应调校——防漏调校名单钉死惯例）
+  '--badge-lock'
 ] as const;
 
 /** 暗色覆盖分区选择器（带花括号形态：文件头注释亦提及该选择器，须以块形态定位） */

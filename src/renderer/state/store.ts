@@ -30,6 +30,7 @@ import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
 import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
+import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import {
   buildExportHtml,
@@ -269,6 +270,10 @@ export interface AppState {
    *  refreshNotes prefsGet 联动搭车（零新增拉取路径，C46/C47 同款）；SettingsDialog「最近备份」行
    *  与 App.tsx bootstrap 启动轻提示消费；备份终态 BackupDialog refreshNotes 搭车即刷（P1 同会话即时） */
   lastBackupAt: string | null;
+  // ---- 笔记锁定（0.14.0 批次 3 C55）----
+  /** 锁定笔记 id 清单（prefs.json locks 切片——refreshNotes prefsGet 联动搭车零新增拉取路径；
+   *  tryBeginEditing 单一守卫入口与阅读区锁定按钮/徽标消费；仅存本地 prefs——笔记 .md/指纹/同步记录零触碰） */
+  locks: string[];
 }
 
 const initialState: AppState = {
@@ -349,7 +354,8 @@ const initialState: AppState = {
   tagColors: {},
   tagColorPickerTag: null,
   recentQueries: [],
-  lastBackupAt: null
+  lastBackupAt: null,
+  locks: []
 };
 
 type Listener = () => void;
@@ -455,7 +461,7 @@ export async function refreshNotes(): Promise<void> {
   // 0.14.0 批次 3 C58：lastBackupAt 切片同一切片搭车（备份终态 BackupDialog refreshNotes 调用
   // 即刷「最近备份」行——P1 同会话即时达成，零新机制）
   void kb.prefsGet()
-    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries, lastBackupAt: data.lastBackupAt }))
+    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries, lastBackupAt: data.lastBackupAt, locks: data.locks }))
     .catch(() => undefined);
 }
 
@@ -528,9 +534,38 @@ export async function openNoteAndLocate(id: string, query: string): Promise<void
   store.set({ locateIntent: intent });
 }
 
-/** 进入编辑模式（顺带退出焦点模式——互斥收敛为单向，避免「编辑态下 Esc 先关焦点还是先退编辑」的歧义，0.9.0 C20 设计 1.3-D3） */
+/**
+ * 编辑态置位统一守卫入口（0.14.0 批次 3 C55，D2 定夺）：全部编辑态置位点收编单一入口——
+ * 目标笔记在 prefs locks 内 → 拦截（状态栏 LOCK_BLOCKED_MESSAGE 定稿文案）不进编辑态；
+ * 否则 store.set({ editing: true, focusMode: false, ...extraPatch })（startEditing 互斥收敛语义
+ * 统一保持）。防漂移纪律：未来新入口经评审约定引用本守卫（置位点唯一入口，PRD 风险 2 缓解）。
+ * 六处置位点收编（D2 逐入口定夺表）：startEditing（守卫可达——主误改路径 P0 本体）/
+ * openInboxNote 已有篇（守卫可达）/ openDailyNote 新建 · createBlankNote ·
+ * createNoteFromUnresolved · createNoteFromTemplate（恒放行——新 id 不可能在 locks，收编防漂移非行为变更）。
+ * 豁免面（UNCLEAR-4 裁定）：quick-capture 追加 / C43 引用改写 / 导入 / MCP / 思源拉取 / 删除
+ * 均不经本守卫（锁定 = 编辑态误改防护而非一切写入禁行）。
+ * @param id 目标笔记 id
+ * @param extraPatch 附加置位字段（模板新建 pendingEditorCursor/templateDialogOpen 同款）
+ * @returns true = 进入编辑态；false = 锁定拦截（状态栏已告知）
+ */
+function tryBeginEditing(id: string, extraPatch?: Record<string, unknown>): boolean {
+  if (isNoteLocked(store.getSnapshot().locks, id)) {
+    store.set({ statusMessage: { kind: 'error', text: LOCK_BLOCKED_MESSAGE } });
+    return false;
+  }
+  store.set({ editing: true, focusMode: false, ...extraPatch });
+  return true;
+}
+
+/** 进入编辑模式（顺带退出焦点模式——互斥收敛为单向，避免「编辑态下 Esc 先关焦点还是先退编辑」的歧义，0.9.0 C20 设计 1.3-D3）；
+ *  0.14.0 批次 3 C55：经 tryBeginEditing 单一守卫入口收编（selected 在 locks → 拦截文案不进编辑态；无 selected 维持现状行为防御式） */
 export function startEditing(): void {
-  store.set({ editing: true, focusMode: false });
+  const selected = store.getSnapshot().selected;
+  if (selected === null) {
+    store.set({ editing: true, focusMode: false }); // 现状行为保持（无选中笔记无锁定判定——防御式，时序图 alt 分支）
+    return;
+  }
+  tryBeginEditing(selected.meta.id);
 }
 
 // ---- 阅读区面板（0.10.0 批次 3 C01/C05）----
@@ -774,7 +809,7 @@ export async function createBlankNote(): Promise<Note> {
   });
   await refreshNotes();
   await selectNote(note.meta.id);
-  store.set({ editing: true });
+  tryBeginEditing(note.meta.id); // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）
   return note;
 }
 
@@ -804,8 +839,10 @@ export async function openDailyNote(): Promise<void> {
   await refreshNotes();
   const selected = await selectNote(note.meta.id);
   if (!selected) return; // 脏草稿守卫拦截：确认框接管，进入编辑态语义让位（见头注）
-  store.set({ editing: true });
-  store.set({ statusMessage: { kind: 'info', text: '已创建今日笔记' } });
+  if (tryBeginEditing(note.meta.id)) {
+    // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）
+    store.set({ statusMessage: { kind: 'info', text: '已创建今日笔记' } });
+  }
 }
 
 // ---- 快速收集（0.13.0 批次 5-2 C44，D4 定夺）----
@@ -879,7 +916,7 @@ export async function openInboxNote(): Promise<void> {
   if (existing !== null) {
     const selected = await selectNote(existing.meta.id);
     if (!selected) return; // 脏草稿守卫拦截：确认框接管
-    store.set({ editing: true });
+    tryBeginEditing(existing.meta.id); // 锁定守卫可达（D2 定夺表）：命中锁定收件箱 → 拦截文案不进编辑态
     return;
   }
   store.set({ statusMessage: { kind: 'info', text: `还没有收件箱笔记，按 ${formatCombo('mod+j', isMacPlatform())} 随手记一条即可` } });
@@ -911,8 +948,10 @@ export async function createNoteFromUnresolved(title: string): Promise<void> {
   await refreshNotes();
   const selected = await selectNote(note.meta.id);
   if (!selected) return; // 脏草稿守卫拦截：确认框接管，进入编辑态语义让位（openDailyNote 同款边界）
-  store.set({ editing: true });
-  store.set({ statusMessage: { kind: 'info', text: '已创建笔记' } });
+  if (tryBeginEditing(note.meta.id)) {
+    // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）
+    store.set({ statusMessage: { kind: 'info', text: '已创建笔记' } });
+  }
 }
 
 /**
@@ -944,7 +983,8 @@ export async function createNoteFromTemplate(template: { name: string; body: str
   });
   await refreshNotes();
   await selectNote(note.meta.id);
-  store.set({ editing: true, pendingEditorCursor: draft.cursorOffset, templateDialogOpen: false });
+  // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）；光标落位与关对话框经 extraPatch
+  tryBeginEditing(note.meta.id, { pendingEditorCursor: draft.cursorOffset, templateDialogOpen: false });
 }
 
 /** 删除当前选中笔记（软删除：移入 .trash/ 回收站，可一键还原）。
@@ -1002,6 +1042,16 @@ export async function copyNotePath(): Promise<void> {
 export async function togglePin(id: string): Promise<void> {
   const data = await kb.prefsTogglePin(id);
   store.set({ pinnedIds: data.pins, recentIds: data.recent });
+}
+
+/**
+ * 锁定/解锁笔记（0.14.0 批次 3 C55，设计 1.7.1）：kb.prefsSetLock → locks 切片更新 → 状态栏
+ * 「已锁定」/「已解锁」（文案定稿）；失败经调用方 run 包裹落状态栏（togglePin 同构）。
+ * 零笔记写入——锁定态仅存本地 prefs 落盘（实时刷新免重启；不进 front-matter/指纹/同步记录）。
+ */
+export async function setLock(id: string, locked: boolean): Promise<void> {
+  const data = await kb.prefsSetLock(id, locked);
+  store.set({ locks: data.locks, statusMessage: { kind: 'info', text: locked ? '已锁定' : '已解锁' } });
 }
 
 /**

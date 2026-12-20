@@ -1136,3 +1136,70 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     expect(src).not.toContain('s.captureOverlayOpen ||');
   });
 });
+
+// ---- 0.14.0 批次 3 T04 增量：C55 笔记锁定（设计 1.7.2/D2——tryBeginEditing 单一守卫入口状态机
+// 经 startEditing 直测面 node 可测；四新建路径恒放行系结构性口径（新 id 不可能在 locks，
+// 收编同守卫代码路径）+ 隔离手工核验；note.lockToggle 动作产出 label/when/keywords 定稿）----
+
+describe('C55 笔记锁定守卫与动作（0.14.0 批次 3 T04）', () => {
+  /** 复位现场（锁定测试后清理——避免污染后续用例） */
+  function resetLockState(): void {
+    store.set({ selected: null, selectedId: null, editing: false, focusMode: false, locks: [], statusMessage: null });
+  }
+
+  it('startEditing 锁定拦截：selected 在 locks → 不进编辑态 + 状态栏定稿文案（拦截分支）', () => {
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: false, focusMode: false, locks: [TEST_NOTE.meta.id], statusMessage: null });
+    startEditing();
+    expect(store.getSnapshot().editing).toBe(false); // 拦截：编辑态不置位（P0 本体——主误改路径）
+    expect(store.getSnapshot().statusMessage).toEqual({ kind: 'error', text: '该笔记已锁定，请先解锁再编辑。' }); // 分支来源断言：拦截文案特征
+    resetLockState();
+  });
+
+  it('startEditing 未锁定直通：不在 locks → 进编辑态 + 互斥收敛保持 + 无拦截文案（直通分支）', () => {
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: false, focusMode: true, locks: [], statusMessage: null });
+    startEditing();
+    expect(store.getSnapshot().editing).toBe(true); // 直通（未锁定全路径零回归）
+    expect(store.getSnapshot().focusMode).toBe(false); // 互斥收敛保持（现行为）
+    expect(store.getSnapshot().statusMessage).toBeNull(); // 直通分支无拦截文案（与拦截分支以文案特征区分——P3-2 纪律）
+    resetLockState();
+  });
+
+  it('startEditing 无选中：防御式维持现状行为（editing 置位、无锁定判定——时序图 alt 分支）', () => {
+    store.set({ selected: null, selectedId: null, editing: false, focusMode: false, locks: [TEST_NOTE.meta.id], statusMessage: null });
+    startEditing();
+    expect(store.getSnapshot().editing).toBe(true); // 现状行为保持（无 selected 无锁定判定）
+    expect(store.getSnapshot().statusMessage).toBeNull();
+    resetLockState();
+  });
+
+  it('note.lockToggle 动作注册在位：label 动态（锁定/解锁当前笔记）+ when 有选中守卫 + keywords 含锁定/解锁/保护', () => {
+    // 无选中：when false（置灰口径）+ 默认 label「锁定当前笔记」
+    store.set({ selected: null, selectedId: null, locks: [] });
+    let lock = buildCommandActions().find((a) => a.id === 'note.lockToggle');
+    expect(lock).toBeDefined();
+    expect(lock!.label).toBe('锁定当前笔记');
+    expect(lock!.group).toBe('动作');
+    expect(lock!.keywords).toContain('锁定');
+    expect(lock!.keywords).toContain('解锁');
+    expect(lock!.keywords).toContain('保护');
+    expect(lock!.when!()).toBe(false);
+    // 有选中未锁定：when true + label「锁定当前笔记」
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id });
+    lock = buildCommandActions().find((a) => a.id === 'note.lockToggle')!;
+    expect(lock!.label).toBe('锁定当前笔记');
+    expect(lock!.when!()).toBe(true);
+    // 有选中已锁定：label 动态切「解锁当前笔记」（selectedPinned 同款动态 label 先例）
+    store.set({ locks: [TEST_NOTE.meta.id] });
+    lock = buildCommandActions().find((a) => a.id === 'note.lockToggle')!;
+    expect(lock!.label).toBe('解锁当前笔记');
+    resetLockState();
+  });
+
+  it('动作表增量口径：note.lockToggle 计入静态动作清单（31→32 联动——C60 exportPdf 再 32→33）', () => {
+    store.set({ selected: null, selectedId: null, locks: [], tags: [] });
+    const actions = buildCommandActions();
+    const staticIds = actions.filter((a) => !a.id.startsWith('filter.tag.')).map((a) => a.id);
+    expect(new Set(staticIds).size).toBe(staticIds.length); // id 全局唯一（lockToggle 无重名）
+    expect(staticIds).toContain('note.lockToggle');
+  });
+});

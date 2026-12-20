@@ -76,6 +76,8 @@ const kbApi: KbApi = {
   prefsRecordQuery: (payload) => invoke(IPC.PrefsRecordQuery, payload),
   // ---- 搜索历史单项删除（0.14.0 批次 3 C61）----
   prefsRemoveQuery: (payload) => invoke(IPC.PrefsRemoveQuery, payload),
+  // ---- 笔记锁定（0.14.0 批次 3 C55）----
+  prefsSetLock: (payload) => invoke(IPC.PrefsSetLock, payload),
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   historyList: (payload) => invoke(IPC.HistoryList, payload),
   historyRead: (payload) => invoke(IPC.HistoryRead, payload),
