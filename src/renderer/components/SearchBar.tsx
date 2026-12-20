@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { kb } from '../api/kb';
 import { formatCombo } from '../lib/shortcuts';
 import { activeFilterChips } from '../lib/advanced-filter';
+import { buildOperatorHits, filterHitsBySyntax, parseSearchSyntax } from '../../shared/search-syntax';
 import { clearAdvFilter, removeFilterChip, run, store, toggleAdvancedFilterPanel, useApp } from '../state/store';
 import { FilterPanel } from './FilterPanel';
 
@@ -68,16 +69,44 @@ export function SearchBar(): JSX.Element {
       store.set({ searchHits: null, searchQuery: '' });
       return;
     }
-    void run(async () => {
-      const hits = await kb.search(trimmed);
-      // 检索针对活跃笔记：回收站视图内发起搜索即切回笔记列表；待办视图同规则退出
-      //（批次 5-1 T10 互斥扩展——与 viewTrash 退出规则完全对称）；
-      // locateIntent 清除（批次 5-1 T06，C38 newSearch 时机——OQ9：高亮持续至发起新搜索为止）
-      store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false, viewTodos: false, locateIntent: null, showCompletedTodos: false }); // 末项为 C51 退出点重置
-    });
+    // C53 操作符编排（0.14.0 批次 3 T07，设计 1.10/D1 增量分支）：解析纯函数单一来源
+    // shared/search-syntax → 无操作符且无空标志 → 现状 kb.search(trimmed) 直通（字节级零回归
+    // 主断言——recordQuery/退出重置全语义零改动）；有操作符 → 三路径（token 路径索引+内存后置
+    // 过滤 / 纯操作符路径全量过滤 updatedAt 倒序 / 空值空集短路不发索引请求）
+    const ast = parseSearchSyntax(trimmed);
+    const hasOps =
+      ast.tags.length > 0 || ast.types.length > 0 || ast.phrases.length > 0 || ast.emptyTag || ast.emptyType;
+    if (!hasOps) {
+      void run(async () => {
+        const hits = await kb.search(trimmed);
+        // 检索针对活跃笔记：回收站视图内发起搜索即切回笔记列表；待办视图同规则退出
+        //（批次 5-1 T10 互斥扩展——与 viewTrash 退出规则完全对称）；
+        // locateIntent 清除（批次 5-1 T06，C38 newSearch 时机——OQ9：高亮持续至发起新搜索为止）
+        store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false, viewTodos: false, locateIntent: null, showCompletedTodos: false }); // 末项为 C51 退出点重置
+      });
+    } else {
+      void run(async () => {
+        const emptyResult = ast.emptyTag || ast.emptyType;
+        const hits = emptyResult
+          ? [] // 空值/非法 type → 空候选集诚实（零结果现状空态——不发索引请求）
+          : ast.textTokens.length > 0
+            ? filterHitsBySyntax(await kb.search(ast.textTokens.join(' ')), store.getSnapshot().notes, ast)
+            : buildOperatorHits(store.getSnapshot().notes, ast);
+        // searchQuery 派生口径（D1/UNCLEAR-2）：混合查询 = token 串（snippet <mark> 高亮对齐
+        // 索引词 + openNoteAndLocate 定位可用 + C48 命中预览 body 词一致）；纯操作符 = 原串
+        //（头部「搜索「tag:报销」」展示最诚实；定位零命中自然降级普通打开）；退出重置全语义同款
+        store.set({
+          searchHits: hits,
+          searchQuery: ast.textTokens.length > 0 ? ast.textTokens.join(' ') : trimmed,
+          viewTrash: false, viewTodos: false, locateIntent: null, showCompletedTodos: false
+        });
+      });
+    }
     // 搜索历史（0.13.0 批次 5-2 C47）：写入时机 = doSearch 防抖执行同源（300ms 静默即一次
     // 搜索执行即一次记录；空查询提前 return 不写入）；fire-and-forget——recordRecent 静默
-    // 先例同款，失败不打扰搜索主流程；重搜同词经 pushQuery 去重置顶天然幂等
+    // 先例同款，失败不打扰搜索主流程；重搜同词经 pushQuery 去重置顶天然幂等。
+    // C53 联动：recordQuery 照旧记录**原始查询串**（操作符串入历史——重搜经 C61 回填下拉
+    // 回放全语义；C47 链路零改动）
     void kb.recordQuery(trimmed)
       .then((data) => store.set({ recentQueries: data.queries }))
       .catch(() => undefined);

@@ -1,0 +1,234 @@
+/**
+ * search-syntax 纯函数族单测（0.14.0 批次 3 C53 P0，设计 1.10/D1 口径逐项钉死）：
+ * parseSearchSyntax（操作符提取/值 trim/操作符名大小写不敏感/未闭合引号容错/引号内保留字字面/
+ * 空值标志/非法 type 归并 emptyType/同型多值/普通查询恒等零回归）；matchesSyntax（tag 精确
+ * 大小写敏感/type 枚举/短语不敏感子串含围栏内命中/跨型 AND 同型 OR/空标志空集）；
+ * filterHitsBySyntax（token 路径后置过滤/缺笔记剔除）；buildOperatorHits（全量过滤/
+ * updatedAt 倒序/snippet 空串/score 0）。索引层零触碰——本族全部纯函数 node 可测。
+ */
+import { describe, it, expect } from 'vitest';
+import { parseSearchSyntax, matchesSyntax, filterHitsBySyntax, buildOperatorHits } from '../search-syntax';
+import type { Note, NoteType, SearchHit } from '../types';
+
+/** 构造测试笔记（id/tags/type/body/updatedAt 全参数） */
+function note(id: string, tags: string[], type: NoteType, body: string, updatedAt = '2025-01-01T00:00:00.000Z'): Note {
+  return {
+    meta: { id, type, title: `标题${id}`, tags, createdAt: '2025-01-01T00:00:00.000Z', updatedAt },
+    body,
+    relativePath: `notes/${id}.md`
+  };
+}
+
+describe('parseSearchSyntax（0.14.0 批次 3 C53 词法解析）', () => {
+  it('普通查询恒等零回归：textTokens = 原词保持输入序，其余全空', () => {
+    expect(parseSearchSyntax('报销 流程')).toEqual({
+      textTokens: ['报销', '流程'],
+      tags: [],
+      types: [],
+      phrases: [],
+      emptyTag: false,
+      emptyType: false
+    });
+    expect(parseSearchSyntax('单字').textTokens).toEqual(['单字']);
+    expect(parseSearchSyntax('').textTokens).toEqual([]);
+  });
+
+  it('tag: 提取：操作符名大小写不敏感（TAG:/Tag: 均合法）；值 = 前缀后剩余段', () => {
+    expect(parseSearchSyntax('tag:报销').tags).toEqual(['报销']);
+    expect(parseSearchSyntax('  tag:报销流程  ').tags).toEqual(['报销流程']); // 查询首尾空白切分天然剥离
+    expect(parseSearchSyntax('TAG:报销').tags).toEqual(['报销']);
+    expect(parseSearchSyntax('Tag:报销').tags).toEqual(['报销']);
+  });
+
+  it('tag 值大小写敏感精确（值原样保留——匹配口径由 matchesSyntax 承担）', () => {
+    expect(parseSearchSyntax('tag:ABC').tags).toEqual(['ABC']);
+    expect(parseSearchSyntax('tag:abc').tags).toEqual(['abc']);
+  });
+
+  it('type: 提取：值大小写不敏感归一枚举（Type:NOTE → note）', () => {
+    expect(parseSearchSyntax('type:note').types).toEqual(['note']);
+    expect(parseSearchSyntax('Type:NOTE').types).toEqual(['note']);
+    expect(parseSearchSyntax('type:link type:video').types).toEqual(['link', 'video']);
+  });
+
+  it('type 非法枚举值归并 emptyType（空值/非法值两态口径分列——同空集）', () => {
+    expect(parseSearchSyntax('type:pdf').emptyType).toBe(true);
+    expect(parseSearchSyntax('type:pdf').types).toEqual([]);
+    expect(parseSearchSyntax('type:').emptyType).toBe(true); // 空值
+    expect(parseSearchSyntax('type:   ').emptyType).toBe(true); // 纯空白值
+    expect(parseSearchSyntax('type:Note').emptyType).toBe(false); // 合法（大小写归一）
+  });
+
+  it('tag 空值 → emptyTag 标志（空候选集贡献）', () => {
+    expect(parseSearchSyntax('tag:').emptyTag).toBe(true);
+    expect(parseSearchSyntax('tag:   ').emptyTag).toBe(true);
+    expect(parseSearchSyntax('tag:报销 tag:').emptyTag).toBe(true); // 混合：有值但含空值项 → 仍空集
+  });
+
+  it('「精确短语」提取：引号内字面（含 tag:/type: 前缀字面与保留字——无转义语法）', () => {
+    expect(parseSearchSyntax('"季度总结"').phrases).toEqual(['季度总结']);
+    expect(parseSearchSyntax('"tag:报销"').phrases).toEqual(['tag:报销']); // 前缀字面不作操作符
+    expect(parseSearchSyntax('"type:note"').phrases).toEqual(['type:note']);
+    expect(parseSearchSyntax('tag:报销 "季度总结"').phrases).toEqual(['季度总结']); // 混合查询
+  });
+
+  it('未闭合引号容错：该 token 原样为普通 textToken，不吞后续已切分 token', () => {
+    const ast = parseSearchSyntax('报销 "季度 总结');
+    expect(ast.textTokens).toEqual(['报销', '"季度', '总结']); // 切分先行——"季度 原样、总结 独立
+    expect(ast.phrases).toEqual([]);
+  });
+
+  it('同型多值：tags/types/phrases 各自成列（组合语义 OR 由 matchesSyntax 承担）', () => {
+    const ast = parseSearchSyntax('tag:a tag:b type:note type:link "短语一" "短语二"');
+    expect(ast.tags).toEqual(['a', 'b']);
+    expect(ast.types).toEqual(['note', 'link']);
+    expect(ast.phrases).toEqual(['短语一', '短语二']);
+  });
+
+  it('混合查询全形态：tag:报销 "季度总结" 流程 → tokens/tags/phrases 三列各就位', () => {
+    const ast = parseSearchSyntax('tag:报销 "季度总结" 流程');
+    expect(ast).toEqual({
+      textTokens: ['流程'],
+      tags: ['报销'],
+      types: [],
+      phrases: ['季度总结'],
+      emptyTag: false,
+      emptyType: false
+    });
+  });
+});
+
+describe('matchesSyntax（判定单一来源——filter/build 共用）', () => {
+  it('tag 精确大小写敏感：全等命中、大小写差异与包含形态不命中', () => {
+    const n = note('id-1', ['报销', '工作'], 'note', '正文');
+    expect(matchesSyntax(n, parseSearchSyntax('tag:报销'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('tag:工作'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('tag:报销x'))).toBe(false); // 包含形态不命中（精确）
+    expect(matchesSyntax(note('id-2', ['ABC'], 'note', ''), parseSearchSyntax('tag:abc'))).toBe(false); // 大小写敏感
+    expect(matchesSyntax(note('id-3', ['abc'], 'note', ''), parseSearchSyntax('tag:abc'))).toBe(true);
+  });
+
+  it('type 枚举：命中/不命中；同型多值 OR', () => {
+    const n = note('id-1', [], 'video', '正文');
+    expect(matchesSyntax(n, parseSearchSyntax('type:video'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('type:note'))).toBe(false);
+    expect(matchesSyntax(n, parseSearchSyntax('type:note type:video'))).toBe(true); // OR
+  });
+
+  it('短语大小写不敏感子串 + 围栏内命中（全文语义——C37 口径一致不做围栏排除）', () => {
+    const fenced = note('id-1', [], 'note', '```\n季度总结\n```'); // 围栏内短语
+    expect(matchesSyntax(fenced, parseSearchSyntax('"季度总结"'))).toBe(true);
+    const mixedCase = note('id-2', [], 'note', 'Quarterly Report 正文');
+    expect(matchesSyntax(mixedCase, parseSearchSyntax('"quarterly report"'))).toBe(true); // 不敏感
+    expect(matchesSyntax(mixedCase, parseSearchSyntax('"不存在"'))).toBe(false);
+  });
+
+  it('跨类型 AND：tag ∧ type ∧ 短语须同时满足', () => {
+    const n = note('id-1', ['报销'], 'note', '含季度总结内容');
+    expect(matchesSyntax(n, parseSearchSyntax('tag:报销 type:note "季度总结"'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('tag:报销 type:link'))).toBe(false); // type 不满足
+    expect(matchesSyntax(n, parseSearchSyntax('tag:工作 type:note'))).toBe(false); // tag 不满足
+  });
+
+  it('同型 OR：tag:a tag:b 命中其一即过；短语任一命中即过', () => {
+    const n = note('id-1', ['b标签'], 'note', '正文短语一');
+    expect(matchesSyntax(n, parseSearchSyntax('tag:a tag:b标签'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('"短语一" "短语二"'))).toBe(true);
+  });
+
+  it('emptyTag/emptyType → false（整体空候选集——零结果诚实 AND 短路）', () => {
+    const n = note('id-1', ['报销'], 'note', '正文');
+    expect(matchesSyntax(n, parseSearchSyntax('tag:'))).toBe(false);
+    expect(matchesSyntax(n, parseSearchSyntax('type:pdf'))).toBe(false);
+    expect(matchesSyntax(n, parseSearchSyntax('tag:报销 type:'))).toBe(false); // 混合含空标志仍空集
+  });
+
+  it('纯 textTokens（无操作符无标志）→ 恒 true（判定只辖操作符——token 路径索引承载）', () => {
+    const n = note('id-1', [], 'note', '正文');
+    expect(matchesSyntax(n, parseSearchSyntax('报销 流程'))).toBe(true);
+  });
+});
+
+describe('filterHitsBySyntax（token 路径后置过滤——索引候选 + 内存谓词）', () => {
+  const notes = [
+    note('id-1', ['报销'], 'note', '季度总结正文'),
+    note('id-2', ['工作'], 'note', '其他内容'),
+    note('id-3', ['报销'], 'link', '链接笔记')
+  ];
+  const hits: SearchHit[] = [
+    { id: 'id-1', snippet: 's1', score: 9 },
+    { id: 'id-2', snippet: 's2', score: 8 },
+    { id: 'id-3', snippet: 's3', score: 7 }
+  ];
+
+  it('tag 过滤：候选经谓词缩减（id-2 无标签被剔）；snippet/score 原样保留', () => {
+    const out = filterHitsBySyntax(hits, notes, parseSearchSyntax('tag:报销'));
+    expect(out.map((h) => h.id)).toEqual(['id-1', 'id-3']);
+    expect(out[0]).toEqual({ id: 'id-1', snippet: 's1', score: 9 }); // 原形态保留（<mark> 高亮对齐）
+  });
+
+  it('跨型 AND 组合过滤：tag ∧ type 双条件', () => {
+    const out = filterHitsBySyntax(hits, notes, parseSearchSyntax('tag:报销 type:note'));
+    expect(out.map((h) => h.id)).toEqual(['id-1']);
+  });
+
+  it('命中而内存无对应笔记（极端竞态）→ 剔除（诚实口径）', () => {
+    const out = filterHitsBySyntax(hits, [notes[0]], parseSearchSyntax('tag:报销'));
+    expect(out.map((h) => h.id)).toEqual(['id-1']); // id-3 无笔记剔除、id-2 谓词剔除
+  });
+
+  it('空候选集短路：emptyTag/emptyType AST → []（不发索引请求的纯函数对偶）', () => {
+    expect(filterHitsBySyntax(hits, notes, parseSearchSyntax('tag:'))).toEqual([]);
+    expect(filterHitsBySyntax(hits, notes, parseSearchSyntax('type:pdf'))).toEqual([]);
+  });
+
+  it('空 hits → []（索引零命中直通）', () => {
+    expect(filterHitsBySyntax([], notes, parseSearchSyntax('tag:报销'))).toEqual([]);
+  });
+});
+
+describe('buildOperatorHits（纯操作符路径——全活跃笔记过滤构造）', () => {
+  const notes = [
+    note('id-1', ['报销'], 'note', '正文一', '2025-03-01T00:00:00.000Z'),
+    note('id-2', ['工作'], 'note', '正文二', '2025-01-01T00:00:00.000Z'),
+    note('id-3', ['报销'], 'link', '正文三', '2025-02-01T00:00:00.000Z')
+  ];
+
+  it('全量过滤 + updatedAt 倒序显式排序（乱序输入 → 时间倒序输出）', () => {
+    const out = buildOperatorHits(notes, parseSearchSyntax('tag:报销'));
+    expect(out.map((h) => h.id)).toEqual(['id-1', 'id-3']); // 03-01 前于 02-01
+  });
+
+  it('snippet 恒空串 + score 恒 0（不产生新 snippet 路径——ItemList Highlighted 空摘要行）', () => {
+    const out = buildOperatorHits(notes, parseSearchSyntax('tag:报销'));
+    for (const hit of out) {
+      expect(hit.snippet).toBe('');
+      expect(hit.score).toBe(0);
+    }
+  });
+
+  it('纯 type 操作符：枚举过滤倒序', () => {
+    const out = buildOperatorHits(notes, parseSearchSyntax('type:note'));
+    expect(out.map((h) => h.id)).toEqual(['id-1', 'id-2']); // 03-01 前于 01-01（id-3 是 link 剔除）
+  });
+
+  it('空候选集：emptyTag/emptyType → []；无笔记全过 → 全量倒序', () => {
+    expect(buildOperatorHits(notes, parseSearchSyntax('tag:'))).toEqual([]);
+    const all = buildOperatorHits(notes, parseSearchSyntax('type:note type:link'));
+    expect(all.map((h) => h.id)).toEqual(['id-1', 'id-3', 'id-2']); // 03-01/02-01/01-01 倒序
+  });
+
+  it(' updatedAt 相等 → 稳定保序（原序即 store.notes updatedAt 倒序——防御性排序不扰动）', () => {
+    const same = [
+      note('id-a', ['报销'], 'note', 'x', '2025-01-01T00:00:00.000Z'),
+      note('id-b', ['报销'], 'note', 'y', '2025-01-01T00:00:00.000Z')
+    ];
+    expect(buildOperatorHits(same, parseSearchSyntax('tag:报销')).map((h) => h.id)).toEqual(['id-a', 'id-b']);
+  });
+
+  it('输入不可变：输入数组零改动（filter 副本排序——store.notes 原序红线）', () => {
+    const input = [...notes];
+    buildOperatorHits(input, parseSearchSyntax('tag:报销'));
+    expect(input.map((n) => n.meta.id)).toEqual(['id-1', 'id-2', 'id-3']); // 原序原样
+  });
+});
