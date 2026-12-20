@@ -23,6 +23,7 @@ import {
   dismissPdfBatchResult,
   emptyTrashWithConfirm,
   openExportDialog,
+  openMergeConfirm,
   openTagDialog,
   run,
   useApp
@@ -126,6 +127,8 @@ export function BulkActionBar(): JSX.Element {
   const pdfBatchRunning = useApp((s) => s.pdfBatchRunning);
   const pdfBatchProgressText = useApp((s) => s.pdfBatchProgressText);
   const pdfBatchResult = useApp((s) => s.pdfBatchResult);
+  /** C73 合并任务锁（0.16.0 批次 5 T10，设计 D7①——pdfBatchRunning 族形态；执行期入口禁用） */
+  const mergeRunning = useApp((s) => s.mergeRunning);
   const viewTrash = useApp((s) => s.viewTrash);
   const viewTodos = useApp((s) => s.viewTodos);
   const notes = useApp((s) => s.notes);
@@ -189,6 +192,17 @@ export function BulkActionBar(): JSX.Element {
             onClick={() => void run(bulkExportPdfSelected)}
           >
             导出 PDF
+          </button>
+          {/* C73 合并入口（0.16.0 批次 5 T10，设计 D7①——「导出 PDF」后同族 .btn 追加位；
+              title 定稿；disabled = running || pdfBatchRunning || mergeRunning || selectedCount < 2
+              口径逐字——回收站视图不接入；命令面板零新增动作——动作表 34 维持零合并增量） */}
+          <button
+            className="btn btn-sm"
+            title="将所选笔记合并为首选中的笔记，源笔记移入回收站（可还原）"
+            disabled={running || pdfBatchRunning || mergeRunning || selectedCount < 2}
+            onClick={openMergeConfirm}
+          >
+            合并
           </button>
         </>
       )}

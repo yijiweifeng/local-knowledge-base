@@ -31,7 +31,7 @@
  *   （先关上层），第二次 Esc 关框；组末色板检查保留（侧栏色板与其他 z100 对话框同开
  *   仍先关对话框——正确）。
  */
-import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeMergeConfirm, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 import { isDraftDirty } from './draft-guard';
 
@@ -49,7 +49,8 @@ import { isDraftDirty } from './draft-guard';
  * inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48）→
  * captureOverlay（非模态，C44）→ unsavedChanges → tagsManage（锁定：执行中不关；
  * 与 tagColorPicker 同开态前置专检：先关色板留对话框——C62/D6 修复）→
- * renameConfirm（C43，锁定：执行中不关）→ tagColorPicker（非模态，C46——浮层组末：
+ * renameConfirm（C43，锁定：执行中不关）→ mergeConfirm（0.16.0 批次 5 T10 C73 插入，锁定：
+ * 执行中不关——确认框族相邻）→ tagColorPicker（非模态，C46——浮层组末：
  * 侧栏色板与其他层同开先关上层））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
@@ -173,6 +174,13 @@ function closeTopLayer(): void {
   // 二次 Esc 关框后落编辑态分支（脏检查 → unsavedChanges——链路自然正确，D6）----
   if (s.renameConfirm !== null) {
     closeRenameConfirm();
+    return;
+  }
+  // ---- 合并确认对话框（0.16.0 批次 5 T10 C73 插入层：设计 D7⑥——浮层（… tagsManage →
+  // renameConfirm → mergeConfirm）→ 焦点模式 → 编辑态 → 搜索态（确认框族相邻——PRD 建议位采纳）；
+  // 经动作关闭：保留任务锁语义（执行中不关，取消只能经对话框按钮终态后）----
+  if (s.mergeConfirm !== null) {
+    closeMergeConfirm();
     return;
   }
   // ---- 标签色板浮卡（0.13.0 批次 5-2 C46 插入层；0.14.0 批次 3 C62/D6 移至浮层组末——

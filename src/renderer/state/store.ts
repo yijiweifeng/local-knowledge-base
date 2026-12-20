@@ -34,6 +34,8 @@ import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
 import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
 import { uniqueCopyTitle } from '../lib/note-duplicate';
+import { buildMergeDoneText, buildMergeFailedText, buildSeparatorBlock, DUPLICATE_MERGE_MESSAGE, findDuplicateMergeTitles } from '../lib/merge-plan';
+import { scanWikiTitleRefs } from '../../shared/wiki-refs';
 import {
   buildCancelledText,
   buildDoneText,
@@ -79,6 +81,18 @@ export type UnsavedPendingIntent =
   /** 退出应用（0.16.0 批次 5 T08 C75 只增扩展——D5⑤：三按钮文案 [取消][放弃并退出][保存并退出]；
    *  终态走 window:closeResponse 应答通道——非编辑态/零脏即时放行不达此处） */
   | { kind: 'quit' };
+
+/** C73 合并确认计划（0.16.0 批次 5 T10，设计 §3 接口补充——确认框渲染数据源；mergeConfirm 消费） */
+export interface MergeConfirmPlan {
+  /** 目标篇 id（首选中 = bulkSelectedIds[0]——Set 插入序 = 点击序，取消重选移至表尾语义登记） */
+  targetId: string;
+  targetTitle: string;
+  /** 源篇 id 集（选择序——串行编排逐源处理序） */
+  sourceIds: string[];
+  sourceTitles: string[];
+  /** 合并前披露的外部引用笔记数（scanWikiTitleRefs 并集去重 − 选中集自身；C68 族口径——降级 0 不阻断） */
+  refCount: number;
+}
 
 /** 草稿提交终态（commitDraft）：saved=已保存 / discarded=放弃并重新加载 / failed=失败（错误已落状态栏） */
 export type DraftCommitOutcome = 'saved' | 'discarded' | 'failed';
@@ -245,6 +259,12 @@ export interface AppState {
   /** 引用同步任务是否运行中（任务锁语义：执行中 Esc/遮罩点击不关——closeTagManageDialog 先例同款；
    *  取消只能经对话框按钮终态后） */
   renameRefsRunning: boolean;
+  /** C73 合并确认计划（0.16.0 批次 5 T10，设计 D7——非 null = 确认框开启；overlayOpen 名单
+   *  17→18 成员；会话态不落盘；执行终态清空——bulkSelectedIds 清选纪律同款） */
+  mergeConfirm: MergeConfirmPlan | null;
+  /** C73 合并执行任务锁（pdfBatchRunning 族形态——执行期入口按钮禁用 + finally 必达复位零锁残留；
+   *  会话态不落盘；秒级单人规模无取消无进度——C40 UNCLEAR-7 先例） */
+  mergeRunning: boolean;
   /** 引用同步终态结果（result 态结果面板数据——「引用更新完成：成功 {n} 篇 · 失败 {m} 篇」+ 逐条；
    *  C40 结果面板先例；关闭确认框即清） */
   renameRefsResult: RenameRefsResult | null;
@@ -391,6 +411,8 @@ const initialState: AppState = {
   tagGovernRunning: false,
   renameConfirm: null,
   renameRefsRunning: false,
+  mergeConfirm: null,
+  mergeRunning: false,
   renameRefsResult: null,
   searchFocusTick: 0,
   editorSaveTick: 0,
@@ -1566,6 +1588,124 @@ export function cancelBulkPdf(): void {
 /** 批量 PDF 终态卡关闭（【完成】按钮——清 pdfBatchResult 会话字段） */
 export function dismissPdfBatchResult(): void {
   store.set({ pdfBatchResult: null });
+}
+
+// ---- C73 笔记合并（0.16.0 批次 5 T10，设计 D7——渲染层串行编排；零新增 IPC 频道零 BulkOperation 扩展）----
+
+/**
+ * 打开合并确认框（BulkActionBar「合并」按钮入口）：守卫（selectedCount < 2 / mergeRunning /
+ * bulkProgress / pdfBatchRunning → 拒绝状态栏中文——disabled 口径同款 store 层双保险）→
+ * 同名前置拦截（findDuplicateMergeTitles 命中 → 状态栏定稿零写 return——C01 口径联动）→
+ * k 计数（逐源标题 scanWikiTitleRefs 活跃笔记命中并集去重 − 选中集自身；C68 族口径——
+ * 目标篇引用源篇计入执行不计入披露诚实登记；异常降级 0 不阻断 C56 防御同款）→
+ * mergeConfirm 计划置位打开确认框（零重复直通）。
+ */
+export function openMergeConfirm(): void {
+  const state = store.getSnapshot();
+  if (state.mergeRunning || state.bulkProgress !== null || state.pdfBatchRunning) {
+    store.set({ statusMessage: { kind: 'error', text: '已有任务进行中，请稍候' } });
+    return;
+  }
+  const ids = bulkSelectedInVisible(state);
+  if (ids.length < 2) {
+    store.set({ statusMessage: { kind: 'error', text: '请先勾选至少两篇笔记' } });
+    return;
+  }
+  const byId = new Map(state.notes.map((n) => [n.meta.id, n]));
+  const selected = ids.map((id) => byId.get(id)).filter((n): n is NonNullable<typeof n> => n !== undefined);
+  if (selected.length < 2) {
+    store.set({ statusMessage: { kind: 'error', text: '请先勾选至少两篇笔记' } });
+    return;
+  }
+  const target = selected[0]!; // 首选中 = bulkSelectedIds[0]（Set 插入序）
+  const sources = selected.slice(1);
+  // 同名前置拦截（含目标与源、源与源互重——trim 精确大小写敏感 C01 口径）
+  if (findDuplicateMergeTitles(selected.map((n) => n.meta.title)).length > 0) {
+    store.set({ statusMessage: { kind: 'error', text: DUPLICATE_MERGE_MESSAGE } });
+    return; // 零写拦截不进确认框
+  }
+  // k 计数（C68 族并集口径：逐源命中并集去重 − 选中集自身；目标不计入选中集排除项之外的语义 =
+  // 目标引用源篇的改写计入执行不计入披露——诚实登记 UNCLEAR-5/D7④）
+  let refCount = 0;
+  try {
+    const selectedSet = new Set(ids);
+    const referrers = new Set<string>();
+    for (const source of sources) {
+      for (const id of scanWikiTitleRefs(state.notes, source.meta.title)) {
+        if (!selectedSet.has(id)) referrers.add(id);
+      }
+    }
+    refCount = referrers.size;
+  } catch {
+    refCount = 0; // 计数异常降级不阻断（C56/C68 防御口径同款）
+  }
+  store.set({
+    mergeConfirm: {
+      targetId: target.meta.id,
+      targetTitle: target.meta.title,
+      sourceIds: sources.map((n) => n.meta.id),
+      sourceTitles: sources.map((n) => n.meta.title),
+      refCount
+    }
+  });
+}
+
+/** 关闭合并确认框（mask 点击/取消按钮/Esc 同款入口；任务锁「执行中不关」renameConfirm 同款口径） */
+export function closeMergeConfirm(): void {
+  if (store.getSnapshot().mergeRunning) return; // 锁定：执行中不关
+  store.set({ mergeConfirm: null });
+}
+
+/**
+ * 确认合并（串行编排 D7⑤——C69 先例渲染层循环；零新增 IPC 频道、零 BulkOperation 扩展）：
+ * 关框 → mergeRunning = true → 逐源（选择序）：ⅰ 实时重扫 scanWikiTitleRefs(当前活跃笔记, 源题)
+ * 命中集 rewriteRefs《源题》→《目标题》全库改写（已处理源经 delete 离库天然排除；空命中集
+ * 零 IPC——服务 skip 语义等价；含其余源笔记体内引用——先改写后追加追加入库内容引用已归一）→
+ * ⅱ readNote fresh 源 body（trim 空 → 跳过分隔追加仍移回收站——空源零噪音 n 计数含之 OQ1④）→
+ * ⅲ 目标 body 追加分隔段（readNote fresh 目标 + updateNote mtime 乐观锁既有通道——
+ * historyHook 自动快照合法触发 D1）→ ⅳ deleteNote 源软删除（.trash/<id>.md id 保留标题原样可
+ * 原样还原 D7③）。失败中断：状态栏定稿「合并失败：{reason}（已完成部分保留）」——已完成部分
+ * 保留（C25 纪律）。finally：mergeRunning 复位 + bulkSelectedIds 清空（终态清选——源已离库
+ * 防陈旧选中）+ refreshNotes 实时刷新。调用方经 run() 包裹。
+ */
+export async function confirmMergeNotes(): Promise<void> {
+  const state = store.getSnapshot();
+  const plan = state.mergeConfirm;
+  if (plan === null || state.mergeRunning) return;
+  const { targetId, targetTitle, sourceIds, sourceTitles, refCount } = plan;
+  store.set({ mergeConfirm: null, mergeRunning: true });
+  try {
+    for (let i = 0; i < sourceIds.length; i += 1) {
+      const sourceId = sourceIds[i]!;
+      const sourceTitle = sourceTitles[i]!;
+      // ⅰ 引用改写（实时重扫——服务侧 busy 锁/乐观锁/replaced===0 计 skip 既有语义零改动）
+      let refIds: string[] = [];
+      try {
+        refIds = scanWikiTitleRefs(store.getSnapshot().notes, sourceTitle);
+      } catch {
+        refIds = []; // 扫描异常降级：跳过改写（诚实登记——服务 rewrite 亦会命中同类正文）
+      }
+      if (refIds.length > 0) {
+        await kb.noteRewriteRefs({ ids: refIds, oldTitle: sourceTitle, newTitle: targetTitle });
+      }
+      // ⅱ fresh 读源 body（空源跳过分隔追加仍移回收站）
+      const source = await kb.readNote(sourceId);
+      if (source.note.body.trim().length > 0) {
+        // ⅲ 目标追加（fresh 读目标 + 分隔段 + mtime 乐观锁更新）
+        const target = await kb.readNote(targetId);
+        const nextBody = target.note.body + buildSeparatorBlock(sourceTitle, source.note.body);
+        await kb.updateNote(targetId, { ...target.note, body: nextBody }, target.mtimeMs);
+      }
+      // ⅳ 源软删除（可还原）
+      await kb.deleteNote(sourceId);
+    }
+    store.set({ statusMessage: { kind: 'info', text: buildMergeDoneText(sourceIds.length, targetTitle, refCount) } });
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: buildMergeFailedText(messageOf(err)) } });
+  } finally {
+    store.set({ mergeRunning: false, bulkSelectedIds: [] }); // finally 必达复位 + 终态清选
+    await refreshNotes();
+  }
 }
 
 /**

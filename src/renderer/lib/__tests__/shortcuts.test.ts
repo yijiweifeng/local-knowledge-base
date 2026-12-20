@@ -16,7 +16,7 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, closeUnsavedChanges, createBlankNote, dismissPdfBatchResult, duplicateCurrentNote, handleWindowCloseRequest, respondQuitHandshake, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, closeMergeConfirm, closeUnsavedChanges, confirmMergeNotes, createBlankNote, dismissPdfBatchResult, duplicateCurrentNote, handleWindowCloseRequest, openMergeConfirm, respondQuitHandshake, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
 import { buildCommandActions } from '../commands';
 import type { BulkProgress, BulkResult, Note } from '../../../shared/types';
 import type { PdfBatchResult } from '../bulk-pdf-plan';
@@ -1125,7 +1125,7 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     expect(store.getSnapshot().renameRefsResult).toBeNull(); // 关闭即清
   });
 
-  it('overlayOpen 布尔名单 17 项（源码级静态断言——renameConfirmOpen 计入）+ label 含重命名确认文案', async () => {
+  it('overlayOpen 布尔名单 18 项（源码级静态断言——批次 5 T10 C73 mergeConfirm 受控更新 17→18）+ label 含重命名确认文案', async () => {
     const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
     expect(close.label).toContain('重命名确认');
     const { readFile } = await import('node:fs/promises');
@@ -1139,9 +1139,10 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const block = src.slice(start, end);
-    expect(block).toContain('s.renameConfirm !== null'); // 17 项之新增成员
+    expect(block).toContain('s.renameConfirm !== null'); // 17 项成员
+    expect(block).toContain('s.mergeConfirm !== null'); // 18 项之新增成员（0.16.0 批次 5 T10 C73——受控更新登记）
     const count = (block.match(/\|\|/g) ?? []).length + 1;
-    expect(count).toBe(17); // 既有 16 项 + renameConfirmOpen = 17（设计 D6 终态）
+    expect(count).toBe(18); // 既有 17 项 + mergeConfirm = 18（设计 D7⑥ 终态——本批唯一新增浮层）
     // 三非模态浮层不入名单（inNoteFind 先例——tagColorPicker/hitsPreview/captureOverlay）
     expect(src).not.toContain('s.tagColorPickerTag !== null ||');
     expect(src).not.toContain('s.hitsOpen ||');
@@ -1763,5 +1764,224 @@ describe('C75 退出握手裁决编排（store 直测）', () => {
     store.set({ unsavedChangesOpen: true, unsavedPendingIntent: { kind: 'delete' } });
     closeUnsavedChanges();
     expect(respondCalls).toHaveLength(0); // C39 三意图零回归
+  });
+});
+
+// ============================================================================
+// C73 笔记合并（0.16.0 批次 5 T10，设计 D7——四处同步层序断言 + 串行编排直测）
+// 层序：mergeConfirm 插入位 renameConfirm 之后 tagColorPicker 之前（确认框族相邻）；
+// 任务锁「执行中不关」renameConfirm 同款；编排 = 渲染层串行循环（C69 先例——mock kb 捕获调用序）。
+// 分支来源口径（batch2 P3-2 纪律）：拦截/合并、空源跳过/正常追加、成功/失败中断、
+// 取消/确认以状态栏文案 + 调用序 + body 字节特征区分——禁止仅凭「有提示」跨分支通过。
+// ============================================================================
+
+describe('C73 合并层序与登记（0.16.0 批次 5 T10——四处同步之 shortcuts.test 面）', () => {
+  const PLAN = { targetId: 't', targetTitle: '目标', sourceIds: ['s1'], sourceTitles: ['源一'], refCount: 0 };
+
+  it('mergeConfirm 入 Esc 层序——renameConfirm 之后（先关重命名确认框）、tagColorPicker 之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // renameConfirm 在 mergeConfirm 之上：两者同开先关 renameConfirm（关闭即止）
+    store.set({ renameConfirm: { oldTitle: '旧', newTitle: '新', refIds: [], duplicateTitle: false }, mergeConfirm: PLAN, tagColorPickerTag: null, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().renameConfirm).toBeNull();
+    expect(store.getSnapshot().mergeConfirm).toEqual(PLAN); // 关闭即止：不动下一层
+    // 无上层浮层：mergeConfirm 先于 tagColorPicker 关闭（组末色板在其后）
+    store.set({ renameConfirm: null, tagColorPickerTag: '工作' });
+    close.run();
+    expect(store.getSnapshot().mergeConfirm).toBeNull();
+    expect(store.getSnapshot().tagColorPickerTag).toBe('工作'); // 关闭即止
+    store.set({ tagColorPickerTag: null });
+  });
+
+  it('任务锁：mergeRunning 中 Esc 不关（执行中不关——renameConfirm 同款口径）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    store.set({ mergeConfirm: PLAN, mergeRunning: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().mergeConfirm).toEqual(PLAN); // 执行中不关
+    store.set({ mergeRunning: false });
+    close.run();
+    expect(store.getSnapshot().mergeConfirm).toBeNull(); // 终态后可关
+  });
+});
+
+describe('C73 合并编排（store 直测——mock kb 捕获调用序）', () => {
+  const savedWindowC73 = (globalThis as unknown as { window?: unknown }).window;
+  /** 调用序捕获（rewrite/read/update/delete/list 五通道） */
+  let calls: string[];
+  /** 可变笔记库（updateNote 原地更新——fresh read 语义模拟） */
+  let library: Map<string, { note: Note; mtimeMs: number }>;
+
+  function mkNote(id: string, title: string, body: string): Note {
+    return { meta: { id, type: 'note', title, tags: [], createdAt: '', updatedAt: '' }, body, relativePath: `notes/${id}.md` };
+  }
+
+  let deleteOverride: ((id: string) => Promise<unknown>) | null = null;
+
+  beforeEach(() => {
+    calls = [];
+    library = new Map();
+    deleteOverride = null;
+    const ok = <T>(data: T) => Promise.resolve({ ok: true as const, data });
+    const kb = {
+      noteList: () => { calls.push('list'); return ok([...library.values()].map((e) => e.note)); },
+      tagList: () => ok([] as string[]),
+      noteListTrash: () => ok([] as Note[]),
+      prefsGet: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      noteRewriteRefs: (payload: { ids: string[]; oldTitle: string; newTitle: string }) => {
+        calls.push(`rewrite:${payload.oldTitle}->${payload.newTitle}`);
+        return ok({ successCount: payload.ids.length, failCount: 0, issues: [] });
+      },
+      noteRead: (id: string) => {
+        calls.push(`read:${id}`);
+        return ok(library.get(id) ?? { note: mkNote(id, '缺失', ''), mtimeMs: 1 });
+      },
+      // noteUpdate 载荷形态 = {id, patch, baseMtimeMs} 单对象（kb.ts 包装实证）
+      noteUpdate: (payload: { id: string; patch: Note; baseMtimeMs: number }) => {
+        calls.push(`update:${payload.id}`);
+        const entry = library.get(payload.id)!;
+        const updated = { note: { ...payload.patch }, mtimeMs: entry.mtimeMs + 1 };
+        library.set(payload.id, updated);
+        return ok(updated.note);
+      },
+      noteDelete: (id: string) => {
+        if (deleteOverride !== null) return deleteOverride(id);
+        calls.push(`delete:${id}`);
+        library.delete(id);
+        return ok(undefined);
+      }
+    };
+    (globalThis as unknown as { window: unknown }).window = { kb };
+    store.set({
+      notes: [], tags: [], bulkMode: true, bulkSelectedIds: [], bulkProgress: null, bulkResult: null,
+      pdfBatchRunning: false, mergeRunning: false, mergeConfirm: null, statusMessage: null,
+      viewTrash: false, viewTodos: false, searchHits: null, filterType: null, filterTag: null
+    });
+  });
+
+  afterEach(() => {
+    (globalThis as unknown as { window?: unknown }).window = savedWindowC73;
+  });
+
+  /** 播种库：目标 + 两源 + 外部引用者（引用两源） */
+  function seedMerge(): void {
+    const notes = [
+      mkNote('t', '目标', '目标正文'),
+      mkNote('s1', '源一', '源一正文'),
+      mkNote('s2', '源二', '源二正文'),
+      mkNote('ext', '引用者', '参见 [[源一]] 与 [[源二]]')
+    ];
+    for (const n of notes) library.set(n.meta.id, { note: n, mtimeMs: 1 });
+    store.set({ notes, bulkSelectedIds: ['t', 's1', 's2'] }); // 目标 + 两源（选择序）
+  }
+
+  it('同名前置拦截：源间重复 → 状态栏定稿零写（mergeConfirm 不置位）', () => {
+    seedMerge();
+    const dup = mkNote('s3', '源一', '重名源'); // 与 s1 同名（trim 精确大小写敏感）
+    library.set('s3', { note: dup, mtimeMs: 1 });
+    store.set({ notes: [...store.getSnapshot().notes, dup], bulkSelectedIds: ['t', 's1', 's3'] });
+    openMergeConfirm();
+    expect(store.getSnapshot().mergeConfirm).toBeNull();
+    expect(store.getSnapshot().statusMessage?.text).toBe('无法合并：所选笔记中存在同名笔记。');
+    expect(calls).toHaveLength(0); // 零写零 IPC
+  });
+
+  it('守卫：<2 选中拒绝（状态栏中文——disabled 口径 store 层双保险）', () => {
+    seedMerge();
+    store.set({ bulkSelectedIds: ['t'] });
+    openMergeConfirm();
+    expect(store.getSnapshot().mergeConfirm).toBeNull();
+    expect(store.getSnapshot().statusMessage?.text).toBe('请先勾选至少两篇笔记');
+  });
+
+  it('k 计数：并集去重 − 选中集自身（ext 引用两源 → k=1；首选中 = bulkSelectedIds[0]）', () => {
+    seedMerge();
+    openMergeConfirm();
+    const plan = store.getSnapshot().mergeConfirm;
+    expect(plan).not.toBeNull();
+    expect(plan!.targetId).toBe('t');
+    expect(plan!.targetTitle).toBe('目标');
+    expect(plan!.sourceIds).toEqual(['s1', 's2']); // 选择序
+    expect(plan!.sourceTitles).toEqual(['源一', '源二']);
+    expect(plan!.refCount).toBe(1); // ext 一篇（并集去重 − 选中集）
+  });
+
+  it('k=0 零引用：refCount 0（影响行零引用口径——终态文案 k=0 态）', () => {
+    const notes = [mkNote('t', '目标', ''), mkNote('s1', '源一', '正文一'), mkNote('s2', '源二', '正文二')];
+    for (const n of notes) library.set(n.meta.id, { note: n, mtimeMs: 1 });
+    store.set({ notes, bulkSelectedIds: ['t', 's1', 's2'] });
+    openMergeConfirm();
+    expect(store.getSnapshot().mergeConfirm?.refCount).toBe(0);
+  });
+
+  it('串行编排：逐源 rewrite→read→append→delete（调用序钉死；先改写后追加；空命中集零 rewrite IPC）', async () => {
+    seedMerge();
+    openMergeConfirm();
+    await confirmMergeNotes();
+    expect(calls).toEqual([
+      'rewrite:源一->目标',
+      'read:s1',
+      'read:t',
+      'update:t',
+      'delete:s1',
+      'rewrite:源二->目标', // ext 同时引用两源：第二源命中集非空（真实服务改写后 store 快照经
+      'read:s2', // refreshNotes 方刷新——重扫以标题精确匹配，先改写后追加语义下追加入库内容引用已归一）
+      'read:t',
+      'update:t',
+      'delete:s2',
+      'list' // finally refreshNotes
+    ]);
+    // 目标 body：两段分隔追加逐字（分隔段定稿 OQ1②）
+    const finalTarget = library.get('t')!.note.body;
+    expect(finalTarget).toBe('目标正文\n\n---\n\n## 来源：源一\n\n源一正文\n\n---\n\n## 来源：源二\n\n源二正文');
+    expect(store.getSnapshot().statusMessage?.text).toBe('合并完成：2 篇源笔记已合并入《目标》并移入回收站（可还原）；1 篇笔记的引用已同步改写。');
+    expect(store.getSnapshot().mergeRunning).toBe(false); // finally 复位
+    expect(store.getSnapshot().bulkSelectedIds).toEqual([]); // 终态清选
+    expect(store.getSnapshot().mergeConfirm).toBeNull();
+  });
+
+  it('空源跳过：trim 空 body → 跳过分隔追加仍移回收站（n 计数含之 OQ1④）', async () => {
+    const notes = [mkNote('t', '目标', '目标正文'), mkNote('s1', '源一', '   ')];
+    for (const n of notes) library.set(n.meta.id, { note: n, mtimeMs: 1 });
+    store.set({ notes, bulkSelectedIds: ['t', 's1'] });
+    openMergeConfirm();
+    await confirmMergeNotes();
+    expect(calls).toEqual(['read:s1', 'delete:s1', 'list']); // 零 rewrite 零 update
+    expect(library.get('t')!.note.body).toBe('目标正文'); // 目标零追加
+    expect(store.getSnapshot().statusMessage?.text).toBe('合并完成：1 篇源笔记已合并入《目标》并移入回收站（可还原）。'); // k=0 态
+  });
+
+  it('失败中断：逐源中断保留已完成 + 终态文案定稿 + finally 复位清选', async () => {
+    seedMerge();
+    openMergeConfirm();
+    // 第二源 delete 失败（第一源已完成——C25 纪律）
+    deleteOverride = (id: string) => {
+      calls.push(`delete:${id}`);
+      if (id === 's2') return Promise.reject(new Error('模拟磁盘失败'));
+      library.delete(id);
+      return Promise.resolve({ ok: true as const, data: undefined });
+    };
+    await confirmMergeNotes();
+    expect(calls).toContain('delete:s1'); // 第一源完成在案
+    expect(store.getSnapshot().statusMessage?.kind).toBe('error');
+    expect(store.getSnapshot().statusMessage?.text).toBe('合并失败：模拟磁盘失败（已完成部分保留）');
+    expect(store.getSnapshot().mergeRunning).toBe(false); // finally 复位零锁残留
+    expect(store.getSnapshot().bulkSelectedIds).toEqual([]); // 终态清选
+  });
+
+  it('取消路径：closeMergeConfirm 关框零写（确认前取消——零 IPC）', () => {
+    seedMerge();
+    openMergeConfirm();
+    closeMergeConfirm();
+    expect(store.getSnapshot().mergeConfirm).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('任务锁：mergeRunning 中重复确认拒绝（plan 已清 + 锁判定——零重入编排）', async () => {
+    seedMerge();
+    openMergeConfirm();
+    store.set({ mergeRunning: true, mergeConfirm: null });
+    await confirmMergeNotes();
+    expect(calls).toHaveLength(0);
+    store.set({ mergeRunning: false });
   });
 });

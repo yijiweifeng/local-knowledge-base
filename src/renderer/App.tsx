@@ -45,6 +45,7 @@ import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { TagManageDialog } from './components/TagManageDialog';
 import { QuickCaptureOverlay } from './components/QuickCaptureOverlay';
 import { RenameConfirmDialog } from './components/RenameConfirmDialog';
+import { MergeConfirmDialog } from './components/MergeConfirmDialog';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -155,7 +156,8 @@ export default function App(): JSX.Element {
   const unsavedChangesOpen = useApp((s) => s.unsavedChangesOpen);
   const tagManageOpen = useApp((s) => s.tagManageOpen);
   const captureOverlayOpen = useApp((s) => s.captureOverlayOpen); // 快速收集浮层（0.13.0 批次 5-2 C44；非模态不入 overlayOpen）
-  const renameConfirm = useApp((s) => s.renameConfirm); // 重命名确认框（0.13.0 批次 5-2 C43；模态入 overlayOpen 名单 16→17）
+  const renameConfirm = useApp((s) => s.renameConfirm);
+  const mergeConfirm = useApp((s) => s.mergeConfirm); // C73 合并确认计划（overlayOpen 第 18 项） // 重命名确认框（0.13.0 批次 5-2 C43；模态入 overlayOpen 名单 16→17）
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -214,7 +216,8 @@ export default function App(): JSX.Element {
           s.importDialogOpen ||
           s.lightboxSrc !== null ||
           s.unsavedChangesOpen ||
-          s.tagManageOpen,
+          s.tagManageOpen ||
+          s.mergeConfirm !== null,
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -354,6 +357,9 @@ export default function App(): JSX.Element {
       {/* 重命名确认框（0.13.0 批次 5-2 C43）：入 overlayOpen 名单（16→17）与 Esc 层序
           （tagsManage 之后、焦点模式之前——PRD 明示插入位；任务锁：执行中不关） */}
       {renameConfirm !== null && <RenameConfirmDialog />}
+      {/* 合并确认对话框（0.16.0 批次 5 T10 C73）：入 overlayOpen 名单（17→18）与 Esc 层序
+          （renameConfirm 之后、tagColorPicker 组末之前——确认框族相邻 D7⑥；任务锁：执行中不关） */}
+      {mergeConfirm !== null && <MergeConfirmDialog />}
     </div>
   );
 }

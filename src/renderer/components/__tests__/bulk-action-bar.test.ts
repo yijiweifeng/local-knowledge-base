@@ -40,3 +40,21 @@ describe('BulkActionBar 渲染三元序（C77 渲染序零变更钉死）', () =
     expect(barSrc).toContain('onClick={dismissPdfBatchResult}');
   });
 });
+describe('BulkActionBar 合并入口（C73——0.16.0 批次 5 T10，设计 D7①）', () => {
+  it('「合并」按钮在位：「导出 PDF」后同族追加位 + title 定稿逐字', () => {
+    const iPdf = barSrc.indexOf('导出 PDF\n          </button>');
+    const iMerge = barSrc.indexOf('合并\n          </button>');
+    expect(iPdf).toBeGreaterThan(-1);
+    expect(iMerge).toBeGreaterThan(iPdf); // 追加位（导出 PDF 之后）
+    expect(barSrc).toContain('title="将所选笔记合并为首选中的笔记，源笔记移入回收站（可还原）"');
+  });
+
+  it('disabled 口径逐字：running || pdfBatchRunning || mergeRunning || selectedCount < 2', () => {
+    expect(barSrc).toContain('disabled={running || pdfBatchRunning || mergeRunning || selectedCount < 2}');
+  });
+
+  it('命令面板零新增动作口径：合并 = BulkActionBar 按钮非命令面板（动作表 34 维持——C69 同款登记）', () => {
+    expect(barSrc).toContain('onClick={openMergeConfirm}'); // 入口 = 按钮直连
+    expect(barSrc).not.toContain('note.merge'); // 零命令动作 id
+  });
+});
