@@ -10,7 +10,8 @@ import { SEARCH_DEFAULT_LIMIT } from '../shared/constants';
 import { extractTodos } from '../shared/todo-extract';
 import { buildLinkGraph } from '../shared/wiki-links';
 import { pickRandomNote } from '../shared/random-review';
-import type { Note, NoteType } from '../shared/types';
+import { parseSearchSyntax, filterHitsBySyntax, buildOperatorHits } from '../shared/search-syntax';
+import type { Note, NoteType, SearchHit } from '../shared/types';
 import { CoreError, NotFoundError } from '../core/safe-fs';
 import type { ToolContext, ToolDef, ToolHandler } from './server';
 
@@ -78,16 +79,31 @@ export function registerReadTools(ctx: ToolContext): ToolDef[] {
     {
       name: 'search_knowledge',
       description:
-        '全文检索本地知识库（倒排索引，中文按双字切分，多词 AND 语义）。返回命中条目的 id、得分、片段与文件相对路径。',
+        '全文检索本地知识库（倒排索引，中文按双字切分，多词 AND 语义）。支持 tag:/type:/task: 操作符与 "精确短语" 组合（同型 OR 跨型 AND，- 排除）。',
       inputSchema: {
-        query: z.string().min(1, 'query 不能为空').describe('检索关键词，支持中英文'),
+        query: z.string().min(1, 'query 不能为空').describe('检索关键词，支持中英文与操作符语法'),
         limit: z.number().int().min(1).max(200).optional().describe('最大返回条数，默认 50')
       },
       handler: guard(async (args) => {
         const query = args['query'] as string;
         const limit = (args['limit'] as number | undefined) ?? SEARCH_DEFAULT_LIMIT;
-        const hits = await ctx.search.search(query, limit);
-        // 溯源：为每条命中补相对路径（并发读取失败的条目省略路径而非整体失败）
+        // C66 操作符感知（0.15.0 批次 4 T06，设计 §1.7——桌面三路径同源编排：shared/search-syntax
+        // 迁移后 MCP 进程可达，matchesSyntax 单一来源双端零漂移；schema 零变更——query 串原生承载）
+        const ast = parseSearchSyntax(query);
+        let hits: SearchHit[];
+        if (ast.emptyTag || ast.emptyType || ast.emptyExclude || ast.emptyTask) {
+          hits = []; // 空候选集诚实——不发索引请求（桌面空短路 L89-91 同源）
+        } else if (ast.textTokens.length > 0) {
+          // token 路径：索引候选（limit 50 口径如实缩减同族）+ 内存后置过滤（桌面同源）
+          const raw = await ctx.search.search(ast.textTokens.join(' '), limit);
+          hits = filterHitsBySyntax(raw, await ctx.notes.listAll(), ast);
+        } else {
+          // 纯操作符路径：全活跃笔记过滤（桌面 buildOperatorHits 同源）——MCP limit 参数语义
+          // 忠实「最大返回条数」slice 截断（桌面全量口径差异在案：参数语义使然非漂移，UNCLEAR-11）
+          hits = buildOperatorHits(await ctx.notes.listAll(), ast).slice(0, limit);
+        }
+        // 溯源：为每条命中补相对路径（并发读取失败的条目省略路径而非整体失败；
+        // 两路径统一适用——操作符路径 snippet 恒空串 relativePath 照补）
         const enriched = await Promise.all(
           hits.map(async (hit) => {
             let relativePath: string | undefined;
@@ -247,6 +263,39 @@ export function registerReadTools(ctx: ToolContext): ToolDef[] {
         }
         const backlinks = [...counter.values()];
         return textResult({ id, total: backlinks.length, backlinks });
+      })
+    },
+    {
+      // ---- 0.15.0 批次 4 C66 第三批（T06）：出链查询（全只读，工具 13→14 之 9 读枚）----
+      name: 'get_forwardlinks',
+      description:
+        '查询某篇笔记的出链清单（它以 [[标题]] 或 Markdown 链接引用了哪些笔记）。去重笔记清单 + 每目标引用次数；未解析与歧义链接不建链（与链接面板同口径）。零写入。',
+      inputSchema: {
+        id: z.string().min(1).describe('笔记 id（UUID）')
+      },
+      handler: guard(async (args) => {
+        const id = args['id'] as string;
+        const notes = await ctx.notes.listAll(); // 活跃区直读（get_backlinks L228 先例）
+        const target = notes.find((n) => n.meta.id === id);
+        if (target === undefined) {
+          // NotFound 中文信封（get_backlinks L233 先例逐字同源）——回收站笔记不可为目标
+          throw new NotFoundError(`笔记不存在: ${id}`);
+        }
+        // outBySource 镜像消费（wiki-links L78 资产零改动——围栏/![[/别名排除口径既有；
+        // 未解析/歧义不建链 L272 口径保证 targetId 必为已解析活跃笔记）；自引用忠实含入
+        //（笔记链接自身——出链入链两节均现，UNCLEAR-2 口径 L277-281 同源）
+        const links = buildLinkGraph(notes).outBySource.get(id) ?? [];
+        const titleById = new Map(notes.map((n) => [n.meta.id, n.meta.title]));
+        // 按目标聚合（首现序保序 Map——get_backlinks L240-247 counter 同款手法镜像；
+        // anchorText 别名多样性丢失如实记录，OQ3③ 聚合口径）
+        const counter = new Map<string, { targetId: string; targetTitle: string; refCount: number }>();
+        for (const link of links) {
+          const entry = counter.get(link.targetId);
+          if (entry !== undefined) entry.refCount += 1;
+          else counter.set(link.targetId, { targetId: link.targetId, targetTitle: titleById.get(link.targetId) ?? '', refCount: 1 });
+        }
+        const forwardlinks = [...counter.values()];
+        return textResult({ id, total: forwardlinks.length, links: forwardlinks });
       })
     },
     {

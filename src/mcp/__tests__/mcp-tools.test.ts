@@ -86,11 +86,12 @@ afterEach(async () => {
 
 describe('工具注册完整性（PRD 读/写工具清单）', () => {
   // 受控更新（批次 5-2 C49 特性本体）：9 → 11（list_todos / rename_tag 新增）；
-  // 批次 3 C57 特性本体（登记例外）：11 → 13（get_backlinks / random_note 只读新增——全只读纪律）
-  it('注册全部 13 个工具', () => {
-    expect(tools.size).toBe(13);
+  // 批次 3 C57 特性本体（登记例外）：11 → 13（get_backlinks / random_note 只读新增——全只读纪律）；
+  // 批次 4 C66 特性本体（登记例外）：13 → 14（get_forwardlinks 只读新增——全只读纪律延续）
+  it('注册全部 14 个工具', () => {
+    expect(tools.size).toBe(14);
     expect([...tools.keys()].sort()).toEqual(
-      ['delete_note', 'get_backlinks', 'get_note', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'random_note', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
+      ['delete_note', 'get_backlinks', 'get_forwardlinks', 'get_note', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'random_note', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
     );
   });
 });
@@ -298,7 +299,7 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
   /**
    * 语义说明（假设记录）：MCP 进程只拿 --root，不接触应用配置，Token 只存在于
    * 应用数据目录的 config.json（仅主进程持有）。本测试在临时目录模拟「应用已配置
-   * 思源」的 config.json（含可识别假 Token），再对全部 13 个工具的返回值做全量检索，
+   * 思源」的 config.json（含可识别假 Token），再对全部 14 个工具的返回值做全量检索，
    * 并断言知识库侧持久化产物（同步记录文件、笔记文件）同样不含该 Token——双重断言
    * 覆盖「工具返回值 0 命中」与「Token 不进知识库」两条不变量。
    */
@@ -313,8 +314,8 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
       await seedAssociation(syncedId);
       await call('save_note', { title: '未同步笔记' });
 
-      // 全部 13 个工具各调用一次，收集返回值文本（批次 5-2 C49 受控更新：9 → 11；
-      // 批次 3 C57 受控更新：11 → 13——get_backlinks / random_note 新工具自动覆盖）
+      // 全部 14 个工具各调用一次，收集返回值文本（批次 5-2 C49 受控更新：9 → 11；
+      // 批次 3 C57 受控更新：11 → 13；批次 4 C66 受控更新：13 → 14——get_forwardlinks 自动覆盖）
       const texts: string[] = [];
       const push = (r: ToolResult): void => {
         texts.push(r.content[0].text);
@@ -332,7 +333,8 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
       push(await call('rename_tag', { from: '旧标签', to: '新标签' }));
       push(await call('get_backlinks', { id: syncedId })); // C57：反链查询（无引用——空清单）
       push(await call('random_note', {})); // C57：随机回顾（活跃区非空——完整笔记返回）
-      expect(texts).toHaveLength(13);
+      push(await call('get_forwardlinks', { id: syncedId })); // C66：出链查询（无出链——空清单）
+      expect(texts).toHaveLength(14);
 
       // 断言一：每个工具返回值均不含假 Token
       for (const text of texts) {
@@ -665,5 +667,140 @@ describe('list_todos includeCompleted 增参（0.14.0 批次 3 C57）', () => {
     const result = parseResult(await call('list_todos', { includeCompleted: false }));
     expect(result['total']).toBe(2);
     expect((result['todos'] as Array<Record<string, unknown>>).every((t) => t['checked'] === false)).toBe(true);
+  });
+});
+
+// ---- 0.15.0 批次 4 C66（T06）第三批：search_knowledge 操作符编排 + get_forwardlinks ----
+
+describe('search_knowledge 操作符编排（0.15.0 批次 4 C66——桌面三路径同源）', () => {
+  it('empty 四态空集：tag:/type:非法/-/task: → total 0 hits []（不发索引请求——桌面空短路同源）', async () => {
+    await call('save_note', { title: '任意笔记', content: '正文内容' });
+    for (const q of ['tag:', 'type:不存在类型', '-', 'task:']) {
+      const result = parseResult(await call('search_knowledge', { query: q }));
+      expect(result['total']).toBe(0);
+      expect(result['hits']).toEqual([]);
+    }
+  });
+
+  it('token 路径过滤：tag:报销 -归档 跨族 AND（与桌面 filterHitsBySyntax 同源等价）', async () => {
+    await call('save_note', { title: '含归档', content: '正文提及归档事项', tags: ['报销'] });
+    await call('save_note', { title: '干净笔记', content: '正文干净', tags: ['报销'] });
+    const result = parseResult(await call('search_knowledge', { query: 'tag:报销 -归档' }));
+    const hits = result['hits'] as Array<{ id: string; relativePath?: string }>;
+    expect(hits).toHaveLength(1);
+    expect(hits[0].id).toBe((await env.notes.listAll()).find((n) => n.meta.title === '干净笔记')?.meta.id);
+  });
+
+  it('纯操作符路径：buildOperatorHits 全活跃过滤 + limit 截断（MCP 参数语义忠实——UNCLEAR-11）', async () => {
+    for (const t of ['一', '二', '三']) await call('save_note', { title: `笔记${t}`, content: `正文${t}`, tags: ['集合x'] });
+    const all = parseResult(await call('search_knowledge', { query: 'tag:集合x' }));
+    expect(all['total']).toBe(3);
+    const limited = parseResult(await call('search_knowledge', { query: 'tag:集合x', limit: 2 }));
+    expect(limited['total']).toBe(2); // slice(0, limit)——桌面全量口径差异在案
+    // 操作符路径 snippet 恒空串（C53 L134 同源）+ relativePath 照补（enrichment 统一）
+    const hits = limited['hits'] as Array<{ snippet: string; relativePath?: string }>;
+    expect(hits.every((h) => h.snippet === '')).toBe(true);
+    expect(hits.every((h) => typeof h.relativePath === 'string')).toBe(true);
+  });
+
+  it('任务操作符双端同源：task-todo: 与桌面 matchesSyntax 同一纯函数（shared 天然可达）', async () => {
+    await call('save_note', { title: '待办笔记', content: '- [ ] 报销差旅\n' });
+    await call('save_note', { title: '完成笔记', content: '- [x] 报销完成\n' });
+    const result = parseResult(await call('search_knowledge', { query: 'task-todo:报销' }));
+    const hits = result['hits'] as Array<{ id: string }>;
+    expect(hits).toHaveLength(1);
+    expect(hits[0].id).toBe((await env.notes.listAll()).find((n) => n.meta.title === '待办笔记')?.meta.id);
+  });
+
+  it('普通查询恒等零回归：无操作符查询与既有行为一致（token 直通 + 溯源）', async () => {
+    await call('save_note', { title: '恒等笔记', content: '关键词内容检索' });
+    const result = parseResult(await call('search_knowledge', { query: '关键词内容' }));
+    expect(result['total']).toBe(1);
+    const hits = result['hits'] as Array<{ id: string; score: number; snippet: string; relativePath?: string }>;
+    expect(hits[0].score).toBeGreaterThan(0);
+    expect(typeof hits[0].relativePath).toBe('string');
+  });
+});
+
+describe('get_forwardlinks（0.15.0 批次 4 C66 只读工具——outBySource 镜像）', () => {
+  it('按目标聚合 + refCount：双引同目标合并计数（首现序保序——get_backlinks counter 镜像）', async () => {
+    const b = parseResult(await call('save_note', { title: '出链目标', content: '目标正文' }));
+    const bId = b['id'] as string;
+    const a = parseResult(await call('save_note', {
+      title: '出链来源',
+      content: `引用一 [[出链目标]]\n引用二 [[出链目标]]\n引用三 [链接形态](notes/${bId}.md)`
+    }));
+    const result = parseResult(await call('get_forwardlinks', { id: a['id'] as string }));
+    expect(result['id']).toBe(a['id']);
+    expect(result['total']).toBe(1); // 三处引用 → 去重后 1 个目标
+    expect(result['links']).toEqual([{ targetId: bId, targetTitle: '出链目标', refCount: 3 }]);
+  });
+
+  it('多目标各计其数：不同目标分别聚合（targetId 维度）', async () => {
+    await call('save_note', { title: '目标甲', content: 'x' });
+    await call('save_note', { title: '目标乙', content: 'x' });
+    const a = parseResult(await call('save_note', { title: '多目标来源', content: '[[目标甲]] 与 [[目标乙]] 及 [[目标甲]] 再次' }));
+    const result = parseResult(await call('get_forwardlinks', { id: a['id'] as string }));
+    expect(result['total']).toBe(2);
+    const links = result['links'] as Array<{ targetId: string; targetTitle: string; refCount: number }>;
+    expect(links[0].targetTitle).toBe('目标甲');
+    expect(links[0].refCount).toBe(2);
+    expect(links[1].targetTitle).toBe('目标乙');
+    expect(links[1].refCount).toBe(1);
+  });
+
+  it('自引用忠实口径含入（出链节现——UNCLEAR-2 与入链节对称）', async () => {
+    const a = parseResult(await call('save_note', { title: '自引出链', content: '自引一次 [[自引出链]]' }));
+    const result = parseResult(await call('get_forwardlinks', { id: a['id'] as string }));
+    expect(result['links']).toEqual([{ targetId: a['id'], targetTitle: '自引出链', refCount: 1 }]);
+  });
+
+  it('id 不存在 NotFound 中文信封（get_backlinks L233 先例逐字同源）', async () => {
+    const result = await call('get_forwardlinks', { id: '00000000-0000-4000-8000-000000000000' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('NOT_FOUND');
+    expect(result.content[0].text).toContain('笔记不存在');
+  });
+
+  it('回收站不可为目标/来源：删后来源侧不建链（宁缺勿错——wiki-links L272 口径）', async () => {
+    const b = parseResult(await call('save_note', { title: '将删出链目标', content: 'x' }));
+    const bId = b['id'] as string;
+    const a = parseResult(await call('save_note', { title: '出链引用者', content: '[[将删出链目标]]' }));
+    const aId = a['id'] as string;
+    await call('delete_note', { id: bId });
+    const missing = await call('get_forwardlinks', { id: bId });
+    expect(missing.isError).toBe(true); // 目标入回收站 → NotFound
+    const fromA = parseResult(await call('get_forwardlinks', { id: aId }));
+    expect(fromA['total']).toBe(0);
+    expect(fromA['links']).toEqual([]);
+  });
+
+  it('与 buildLinkGraph(notes).outBySource 同源聚合等价断言（防直算空真——get_backlinks L238 同款）', async () => {
+    await call('save_note', { title: '一致出链目标', content: 'x' });
+    await call('save_note', { title: '一致出链来源', content: '[[一致出链目标]] 与 [[一致出链目标]]' });
+    const notes = await env.notes.listAll();
+    const source = notes.find((n) => n.meta.title === '一致出链来源');
+    expect(source).toBeDefined();
+    const links = buildLinkGraph(notes).outBySource.get(source!.meta.id) ?? [];
+    const expected = new Map<string, { targetId: string; targetTitle: string; refCount: number }>();
+    const titleById = new Map(notes.map((n) => [n.meta.id, n.meta.title]));
+    for (const link of links) {
+      const entry = expected.get(link.targetId);
+      if (entry !== undefined) entry.refCount += 1;
+      else expected.set(link.targetId, { targetId: link.targetId, targetTitle: titleById.get(link.targetId) ?? '', refCount: 1 });
+    }
+    const result = parseResult(await call('get_forwardlinks', { id: source!.meta.id }));
+    expect(result['links']).toEqual([...expected.values()]);
+    expect(result['total']).toBe(1); // 防直算空真：确有一目标两引用
+  });
+
+  it('零写入：调用前后 notes/ 目录清单不变（全只读纪律）', async () => {
+    const a = parseResult(await call('save_note', { title: '只读出链', content: '[[出链自身]]' }));
+    const { readdir } = await import('node:fs/promises');
+    const before = (await readdir(join(env.root, 'notes'))).sort();
+    await call('get_forwardlinks', { id: a['id'] as string });
+    await call('get_forwardlinks', { id: '00000000-0000-4000-8000-000000000000' }); // 失败路径同样零写入
+    const after = (await readdir(join(env.root, 'notes'))).sort();
+    expect(after).toEqual(before);
   });
 });
