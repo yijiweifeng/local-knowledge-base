@@ -1,11 +1,12 @@
 /**
- * MCP 只读工具：search_knowledge / get_note / list_notes / list_tags / list_trash。
+ * MCP 只读工具：search_knowledge / get_note / list_notes / list_tags / list_trash / list_todos。
  * 所有工具返回 { content: [{type:'text', text: JSON}] }；
  * core 业务异常（NotFound/Conflict/InvalidPath/Validation）转为 isError 结果，
  * 其余异常向上抛出交由 SDK 处理。
  */
 import { z } from 'zod';
 import { SEARCH_DEFAULT_LIMIT } from '../shared/constants';
+import { extractTodos } from '../shared/todo-extract';
 import type { Note, NoteType } from '../shared/types';
 import { CoreError } from '../core/safe-fs';
 import type { ToolContext, ToolDef, ToolHandler } from './server';
@@ -155,6 +156,40 @@ export function registerReadTools(ctx: ToolContext): ToolDef[] {
           .map(([tag, count]) => ({ tag, count }))
           .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.tag.localeCompare(b.tag, 'zh')));
         return textResult({ total: items.length, tags: items });
+      })
+    },
+    {
+      name: 'list_todos',
+      description:
+        '汇总全部活跃笔记（不含回收站）的未完成 GFM 清单项，可按类型与标签过滤。零写入。',
+      inputSchema: {
+        type: z.enum(['note', 'link', 'video', 'music']).optional().describe('按类型过滤'),
+        tag: z.string().optional().describe('按标签过滤（精确匹配）')
+      },
+      handler: guard(async (args) => {
+        const type = args['type'] as NoteType | undefined;
+        const tag = args['tag'] as string | undefined;
+        let notes = await ctx.notes.listAll();
+        if (type) notes = notes.filter((n) => n.meta.type === type);
+        if (tag) notes = notes.filter((n) => n.meta.tags.includes(tag));
+        // P0 仅未完成项（!checked——与 C51 桌面待办视图口径联动说明；includeCompleted 参数列 P1）；
+        // 提取口径 = shared/todo-extract 纯函数（迁移后两端同源——围栏排除/缩进折算一致）；
+        // 回收站天然不含（listAll 活跃区）；noteTitle 经 id→title 映射补全
+        const todos: Array<{ noteId: string; noteTitle: string; text: string; checked: boolean; indentLevel: number; orderIndex: number }> = [];
+        for (const note of notes) {
+          for (const item of extractTodos(note.meta.id, note.body)) {
+            if (item.checked) continue;
+            todos.push({
+              noteId: note.meta.id,
+              noteTitle: note.meta.title,
+              text: item.text,
+              checked: item.checked,
+              indentLevel: item.indentLevel,
+              orderIndex: item.orderIndex
+            });
+          }
+        }
+        return textResult({ total: todos.length, todos });
       })
     },
     {

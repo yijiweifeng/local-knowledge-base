@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { collectTodos, extractTodos, groupTodosByCompletion } from '../todo-extract';
-import type { Note } from '../../../shared/types';
+import type { Note } from '../types';
 
 /** 构造测试用最小笔记 */
 function note(id: string, body: string): Note {

@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import { openTagColorPicker, run, selectNote, store, toggleTodoView, useApp } from '../state/store';
 import { SIDEBAR_RECENT_SECTION_ID } from '../lib/commands';
-import { collectTodos } from '../lib/todo-extract';
+import { collectTodos } from '../../shared/todo-extract';
 import { EmptyState } from './EmptyState';
 import { TagColorPicker } from './TagColorPicker';
 import type { Note, NoteType } from '../../shared/types';

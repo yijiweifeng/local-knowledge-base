@@ -39,7 +39,7 @@ import {
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { sortNotes } from '../lib/note-sort';
-import { collectTodos, groupTodosByCompletion } from '../lib/todo-extract';
+import { collectTodos, groupTodosByCompletion } from '../../shared/todo-extract';
 import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
 import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';

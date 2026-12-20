@@ -15,7 +15,7 @@
  * - collectTodos 模块级单条目引用缓存（buildLinkGraph 先例）；仅活跃区（调用方传 store.notes，
  *   trashNotes 不扫描——待办视图数据源 = 内存 notes 全量 body，C01 反链全量扫描先例）。
  */
-import type { Note } from '../../shared/types';
+import type { Note } from './types';
 
 /** 单条待办项（TodoItem 契约见设计 1.13.1） */
 export interface TodoItem {

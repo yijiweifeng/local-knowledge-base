@@ -12,6 +12,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { NoteService } from '../core/note-service';
 import type { SearchService } from '../core/search/search-service';
+import type { TagGovernanceService } from '../core/tag-governance-service';
 import type { TagService } from '../core/tag-service';
 import type { VaultService } from '../core/vault';
 import type { SyncAssociation } from '../shared/types';
@@ -32,6 +33,12 @@ export interface ToolContext {
   notes: NoteService;
   search: SearchService;
   tags: TagService;
+  /**
+   * 标签治理服务（0.13.0 批次 5-2 C49，D5）：rename_tag 工具复用 C40 交付资产（零改动复用）；
+   * 必选装配——bin.ts 与测试夹具同供（busy 锁进程内独立——跨进程并发由 mtime 乐观锁兜底，
+   * UNCLEAR-12 登记）。
+   */
+  tagGovernance: TagGovernanceService;
   /** 思源同步记录只读读取器（缺省时 get_note 的 siyuan 关联信息恒为 null） */
   syncReader?: SyncRecordReader;
 }

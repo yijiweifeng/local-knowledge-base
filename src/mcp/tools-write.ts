@@ -1,8 +1,11 @@
 /**
- * MCP 写入工具：save_note / update_note / delete_note / restore_note。
+ * MCP 写入工具：save_note / update_note / delete_note / restore_note / rename_tag。
  * 写入路径全部经 core 服务（VaultService 路径校验 + SafeFs 原子写），
  * 与桌面应用行为一致；update_note 内部先读 mtime 再更新（读-改窗口极小）。
  * delete_note 为软删除（移入 .trash/），restore_note 为其逆操作。
+ * rename_tag（0.13.0 批次 5-2 C49）复用 TagGovernanceService（C40 交付资产零改动）：
+ * to 为既有标签自动转合并语义；串行 + mtime 乐观锁 + issues 简体中文不中断；
+ * 纯标签变更 body 不变 → 历史快照去重规则②天然零噪音（C40 口径）。
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -121,6 +124,22 @@ export function registerWriteTools(ctx: ToolContext): ToolDef[] {
         const note = await ctx.notes.read(id);
         await ctx.notes.delete(id);
         return textResult({ deleted: id, title: note.meta.title, relativePath: note.relativePath });
+      })
+    },
+    {
+      name: 'rename_tag',
+      description:
+        '重命名标签（全部笔记）。to 为既有标签时自动转合并语义。串行 + mtime 乐观锁，单条失败逐条报告不中断。',
+      inputSchema: {
+        from: z.string().min(1, 'from 不能为空').describe('原标签名'),
+        to: z.string().min(1, 'to 不能为空').describe('新标签名（已存在时自动转合并）')
+      },
+      handler: guard(async (args) => {
+        const from = args['from'] as string;
+        const to = args['to'] as string;
+        // 空校验/同名校验由 TagGovernanceService.acquire 既有防御（ValidationError → isError 中文信封）
+        const result = await ctx.tagGovernance.rename({ source: from, target: to });
+        return textResult(result);
       })
     },
     {

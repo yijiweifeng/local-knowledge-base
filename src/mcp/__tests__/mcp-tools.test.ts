@@ -70,6 +70,7 @@ beforeEach(async () => {
     notes: env.notes,
     search: env.search,
     tags: env.tags,
+    tagGovernance: env.tagGovernance, // 0.13.0 批次 5-2 C49：必选装配（bin.ts 同款）
     syncReader: env.syncStore
   };
   const defs = [...registerReadTools(ctx), ...registerWriteTools(ctx)];
@@ -81,10 +82,11 @@ afterEach(async () => {
 });
 
 describe('工具注册完整性（PRD 读/写工具清单）', () => {
-  it('注册全部 9 个工具', () => {
-    expect(tools.size).toBe(9);
+  // 受控更新（批次 5-2 C49 特性本体）：9 → 11（list_todos / rename_tag 新增）
+  it('注册全部 11 个工具', () => {
+    expect(tools.size).toBe(11);
     expect([...tools.keys()].sort()).toEqual(
-      ['delete_note', 'get_note', 'list_notes', 'list_tags', 'list_trash', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
+      ['delete_note', 'get_note', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
     );
   });
 });
@@ -292,11 +294,11 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
   /**
    * 语义说明（假设记录）：MCP 进程只拿 --root，不接触应用配置，Token 只存在于
    * 应用数据目录的 config.json（仅主进程持有）。本测试在临时目录模拟「应用已配置
-   * 思源」的 config.json（含可识别假 Token），再对全部 9 个工具的返回值做全量检索，
+   * 思源」的 config.json（含可识别假 Token），再对全部 11 个工具的返回值做全量检索，
    * 并断言知识库侧持久化产物（同步记录文件、笔记文件）同样不含该 Token——双重断言
    * 覆盖「工具返回值 0 命中」与「Token 不进知识库」两条不变量。
    */
-  it('模拟已配置思源：全部 9 个工具返回值检索 Token 命中 0 处', async () => {
+  it('模拟已配置思源：全部 11 个工具返回值检索 Token 命中 0 处', async () => {
     const configDir = await mkdtemp(join(tmpdir(), 'kb-qa-token-'));
     try {
       await writeFile(join(configDir, 'config.json'), JSON.stringify({ siyuan: { token: FAKE_TOKEN } }));
@@ -307,7 +309,7 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
       await seedAssociation(syncedId);
       await call('save_note', { title: '未同步笔记' });
 
-      // 全部 9 个工具各调用一次，收集返回值文本
+      // 全部 11 个工具各调用一次，收集返回值文本（批次 5-2 C49 受控更新：9 → 11——新工具自动覆盖）
       const texts: string[] = [];
       const push = (r: ToolResult): void => {
         texts.push(r.content[0].text);
@@ -321,7 +323,9 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
       push(await call('list_trash', {}));
       push(await call('restore_note', { id: syncedId }));
       push(await call('save_note', { title: '临时笔记' }));
-      expect(texts).toHaveLength(9);
+      push(await call('list_todos', {}));
+      push(await call('rename_tag', { from: '旧标签', to: '新标签' }));
+      expect(texts).toHaveLength(11);
 
       // 断言一：每个工具返回值均不含假 Token
       for (const text of texts) {
@@ -378,5 +382,115 @@ describe('MCP 与 UI 行为一致性（共用 NoteService）', () => {
     const notes2 = new NoteService(vault2, new SafeFs());
     const read2 = await notes2.read(saved['id'] as string);
     expect(read2.meta.title).toBe('双入口');
+  });
+});
+describe('list_todos（0.13.0 批次 5-2 C49 只读工具）', () => {
+  it('汇总未完成清单项（与桌面待办视图口径一致：checked 项排除）+ 字段契约', async () => {
+    const saved = parseResult(await call('save_note', {
+      title: '清单笔记',
+      content: '- [ ] 待办一\n- [x] 已完成项\n- [ ] 待办二'
+    }));
+    const id = saved['id'] as string;
+    const result = parseResult(await call('list_todos', {}));
+    expect(result['total']).toBe(2); // 仅未完成（P0 口径——checked 排除）
+    const todos = result['todos'] as Array<Record<string, unknown>>;
+    expect(todos.map((t) => t['text'])).toEqual(['待办一', '待办二']);
+    expect(todos.every((t) => t['checked'] === false)).toBe(true);
+    expect(todos[0]['noteId']).toBe(id);
+    expect(todos[0]['noteTitle']).toBe('清单笔记');
+    expect(typeof todos[0]['indentLevel']).toBe('number');
+    expect(typeof todos[0]['orderIndex']).toBe('number');
+  });
+
+  it('回收站天然不含（listAll 活跃区口径）', async () => {
+    const saved = parseResult(await call('save_note', { title: '待删清单', content: '- [ ] 将被删的待办' }));
+    const id = saved['id'] as string;
+    await call('delete_note', { id });
+    const result = parseResult(await call('list_todos', {}));
+    const todos = result['todos'] as Array<Record<string, unknown>>;
+    expect(todos.some((t) => t['noteId'] === id)).toBe(false);
+  });
+
+  it('type/tag 过滤（list_notes 先例口径）；空库 total=0', async () => {
+    await call('save_note', { title: '图文清单', tags: ['工作'], content: '- [ ] 甲项' });
+    await call('save_note', { title: '链接清单', type: 'link', url: 'https://example.com', content: '- [ ] 乙项' });
+    const byType = parseResult(await call('list_todos', { type: 'note' }));
+    expect((byType['todos'] as unknown[]).map((t) => (t as Record<string, unknown>)['text'])).toEqual(['甲项']);
+    const byTag = parseResult(await call('list_todos', { tag: '工作' }));
+    expect((byTag['todos'] as unknown[])).toHaveLength(1);
+    const none = parseResult(await call('list_todos', { tag: '不存在' }));
+    expect(none['total']).toBe(0);
+    expect((none['todos'] as unknown[])).toEqual([]);
+  });
+
+  it('零写入：调用前后 notes/ 目录清单不变', async () => {
+    await call('save_note', { title: '只读检查', content: '- [ ] 项' });
+    const { readdir } = await import('node:fs/promises');
+    const notesDirBefore = (await readdir(join(env.root, 'notes'))).sort();
+    await call('list_todos', {});
+    const notesDirAfter = (await readdir(join(env.root, 'notes'))).sort();
+    expect(notesDirAfter).toEqual(notesDirBefore);
+  });
+});
+
+describe('rename_tag（0.13.0 批次 5-2 C49 写入工具——TagGovernanceService 复用）', () => {
+  it('改名成功：受影响笔记标签原位替换，返回成功计数', async () => {
+    const a = parseResult(await call('save_note', { title: '甲', tags: ['旧标签', '保留'], content: 'x' }));
+    const b = parseResult(await call('save_note', { title: '乙', tags: ['旧标签'], content: 'y' }));
+    const result = parseResult(await call('rename_tag', { from: '旧标签', to: '新标签' }));
+    expect(result['successCount']).toBe(2);
+    expect(result['failCount']).toBe(0);
+    const notes = parseResult(await call('list_notes', {}));
+    const list = notes['notes'] as Array<Record<string, unknown>>;
+    const byId = new Map(list.map((n) => [n['id'] as string, n['tags'] as string[]]));
+    expect(byId.get(a['id'] as string)).toEqual(['新标签', '保留']); // 原位替换保序
+    expect(byId.get(b['id'] as string)).toEqual(['新标签']);
+  });
+
+  it('to 为既有标签自动转合并语义（C40 OQ5 口径——替换+去重）', async () => {
+    await call('save_note', { title: '合并甲', tags: ['旧', '新'], content: 'x' });
+    await call('save_note', { title: '合并乙', tags: ['旧'], content: 'y' });
+    const result = parseResult(await call('rename_tag', { from: '旧', to: '新' }));
+    expect(result['successCount']).toBe(2);
+    const notes = parseResult(await call('list_notes', {}));
+    const list = notes['notes'] as Array<Record<string, unknown>>;
+    const tagsOf = (title: string): string[] => {
+      const found = list.find((n) => n['title'] === title);
+      expect(found).toBeDefined();
+      return found!['tags'] as string[];
+    };
+    expect(tagsOf('合并甲')).toEqual(['新']); // 已含 target → 仅去重
+    expect(tagsOf('合并乙')).toEqual(['新']); // 替换
+  });
+
+  it('空/同名校验 isError 中文（acquire 既有防御信封）', async () => {
+    const empty = await call('rename_tag', { from: '', to: '新' });
+    expect(empty.isError).toBe(true);
+    expect(empty.content[0].text).toContain('源标签不能为空');
+    const same = await call('rename_tag', { from: '同', to: '同' });
+    expect(same.isError).toBe(true);
+    expect(same.content[0].text).toContain('不能相同');
+  });
+
+  it('纯标签变更零快照噪音：rename 后 .kbmeta/history/ 零新增条目（C40 口径）', async () => {
+    const saved = parseResult(await call('save_note', { title: '快照检查', tags: ['旧'], content: '正文不变' }));
+    const id = saved['id'] as string;
+    const historyDir = join(env.root, '.kbmeta', 'history', id);
+    const beforeCount = await (async () => {
+      try {
+        return (await (await import('node:fs/promises')).readdir(historyDir)).length;
+      } catch {
+        return 0;
+      }
+    })();
+    await call('rename_tag', { from: '旧', to: '新' });
+    const afterCount = await (async () => {
+      try {
+        return (await (await import('node:fs/promises')).readdir(historyDir)).length;
+      } catch {
+        return 0;
+      }
+    })();
+    expect(afterCount).toBe(beforeCount); // body 未变 → 去重规则②跳过（零快照噪音）
   });
 });

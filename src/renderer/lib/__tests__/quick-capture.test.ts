@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { appendCaptureLine, captureLine, INBOX_TITLE } from '../quick-capture';
-import { collectTodos } from '../todo-extract';
+import { collectTodos } from '../../../shared/todo-extract';
 import type { Note } from '../../../shared/types';
 
 /** 构造测试用最小笔记 */

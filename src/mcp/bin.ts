@@ -14,6 +14,8 @@ import { NoteService } from '../core/note-service';
 import { HistoryService } from '../core/history-service';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
+import { TagGovernanceService } from '../core/tag-governance-service';
+import { FrontmatterCodec } from '../core/frontmatter';
 import { SiyuanSyncStore } from '../core/siyuan/siyuan-sync-store';
 import { McpServer } from './server';
 
@@ -108,6 +110,9 @@ async function main(): Promise<void> {
   const history = new HistoryService(opts.root, notes);
   notes.setHistoryHook(history);
   const tags = new TagService(notes);
+  // 标签治理（0.13.0 批次 5-2 C49）：rename_tag 工具复用 C40 服务（notes 先建后注入惯例；
+  // FrontmatterCodec 纯 Node 可达——规范化经 sanitizeTags 单一来源）
+  const tagGovernance = new TagGovernanceService(notes, new FrontmatterCodec());
 
   // 思源同步记录只读装配（P1-11）：MCP 进程只拿 --root，不接触应用配置与 Token（设计 1.5/1.6 S7）。
   // 记录加载失败（权限/占用等）时降级为空记录——所有笔记按未同步返回，不影响其余工具。
@@ -120,7 +125,7 @@ async function main(): Promise<void> {
     );
   }
 
-  const server = new McpServer({ vault, notes, search, tags, syncReader: syncStore });
+  const server = new McpServer({ vault, notes, search, tags, tagGovernance, syncReader: syncStore });
   server.registerReadTools();
   server.registerWriteTools();
 
