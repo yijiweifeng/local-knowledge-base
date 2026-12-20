@@ -23,7 +23,7 @@ import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
 import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, exportCurrentPdf, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setLock, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
-import { pickRandomNote } from './random-review';
+import { pickRandomNote } from '../../shared/random-review';
 import { gateSiyuan } from './siyuan-gate';
 
 /** 侧栏「最近」分区 DOM id（Sidebar 渲染锚点；view.recent 动作 scrollIntoView 定位用） */

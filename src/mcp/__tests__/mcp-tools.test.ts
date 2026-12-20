@@ -1,9 +1,11 @@
 /**
  * MCP 读写工具测试（真实临时知识库 + 真实 core 服务，直接调用 handler）：
- * save_note / get_note / update_note / delete_note / restore_note / search_knowledge / list_notes / list_tags / list_trash。
+ * save_note / get_note / update_note / delete_note / restore_note / search_knowledge / list_notes / list_tags /
+ * list_trash / list_todos / rename_tag（历批）+ get_backlinks / random_note / list_todos includeCompleted
+ * （0.14.0 批次 3 C57 第二批——工具 11→13 全只读）。
  * 依据：PRD P0 MCP 读/写工具验收标准（4.4/4.5 流程、写入即刻可检索、业务异常转 isError）。
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -13,6 +15,7 @@ import { VaultService } from '../../core/vault';
 import { SafeFs } from '../../core/safe-fs';
 import { registerReadTools, type ToolResult } from '../tools-read';
 import { registerWriteTools } from '../tools-write';
+import { buildLinkGraph } from '../../shared/wiki-links'; // C57 get_backlinks 口径一致性断言（同源复用）
 import type { ToolContext, ToolDef } from '../server';
 import { createTestEnv, type TestEnv } from '../../core/__tests__/fixtures';
 
@@ -82,11 +85,12 @@ afterEach(async () => {
 });
 
 describe('工具注册完整性（PRD 读/写工具清单）', () => {
-  // 受控更新（批次 5-2 C49 特性本体）：9 → 11（list_todos / rename_tag 新增）
-  it('注册全部 11 个工具', () => {
-    expect(tools.size).toBe(11);
+  // 受控更新（批次 5-2 C49 特性本体）：9 → 11（list_todos / rename_tag 新增）；
+  // 批次 3 C57 特性本体（登记例外）：11 → 13（get_backlinks / random_note 只读新增——全只读纪律）
+  it('注册全部 13 个工具', () => {
+    expect(tools.size).toBe(13);
     expect([...tools.keys()].sort()).toEqual(
-      ['delete_note', 'get_note', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
+      ['delete_note', 'get_backlinks', 'get_note', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'random_note', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
     );
   });
 });
@@ -294,11 +298,11 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
   /**
    * 语义说明（假设记录）：MCP 进程只拿 --root，不接触应用配置，Token 只存在于
    * 应用数据目录的 config.json（仅主进程持有）。本测试在临时目录模拟「应用已配置
-   * 思源」的 config.json（含可识别假 Token），再对全部 11 个工具的返回值做全量检索，
+   * 思源」的 config.json（含可识别假 Token），再对全部 13 个工具的返回值做全量检索，
    * 并断言知识库侧持久化产物（同步记录文件、笔记文件）同样不含该 Token——双重断言
    * 覆盖「工具返回值 0 命中」与「Token 不进知识库」两条不变量。
    */
-  it('模拟已配置思源：全部 11 个工具返回值检索 Token 命中 0 处', async () => {
+  it('模拟已配置思源：全部 13 个工具返回值检索 Token 命中 0 处', async () => {
     const configDir = await mkdtemp(join(tmpdir(), 'kb-qa-token-'));
     try {
       await writeFile(join(configDir, 'config.json'), JSON.stringify({ siyuan: { token: FAKE_TOKEN } }));
@@ -309,7 +313,8 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
       await seedAssociation(syncedId);
       await call('save_note', { title: '未同步笔记' });
 
-      // 全部 11 个工具各调用一次，收集返回值文本（批次 5-2 C49 受控更新：9 → 11——新工具自动覆盖）
+      // 全部 13 个工具各调用一次，收集返回值文本（批次 5-2 C49 受控更新：9 → 11；
+      // 批次 3 C57 受控更新：11 → 13——get_backlinks / random_note 新工具自动覆盖）
       const texts: string[] = [];
       const push = (r: ToolResult): void => {
         texts.push(r.content[0].text);
@@ -325,7 +330,9 @@ describe('S7 Token 保密（设计 1.6 / F2 验收）', () => {
       push(await call('save_note', { title: '临时笔记' }));
       push(await call('list_todos', {}));
       push(await call('rename_tag', { from: '旧标签', to: '新标签' }));
-      expect(texts).toHaveLength(11);
+      push(await call('get_backlinks', { id: syncedId })); // C57：反链查询（无引用——空清单）
+      push(await call('random_note', {})); // C57：随机回顾（活跃区非空——完整笔记返回）
+      expect(texts).toHaveLength(13);
 
       // 断言一：每个工具返回值均不含假 Token
       for (const text of texts) {
@@ -492,5 +499,171 @@ describe('rename_tag（0.13.0 批次 5-2 C49 写入工具——TagGovernanceServ
       }
     })();
     expect(afterCount).toBe(beforeCount); // body 未变 → 去重规则②跳过（零快照噪音）
+  });
+});
+
+// ---- 0.14.0 批次 3 C57（T10）第二批只读工具：get_backlinks / random_note + list_todos
+// includeCompleted 增参（设计 1.13——全只读；真实临时知识库 + 真实 core 服务直调 handler）----
+
+describe('get_backlinks（0.14.0 批次 3 C57 只读工具）', () => {
+  it('去重聚合 + refCount：wiki 双引 + Markdown 链接形态同目标合并计数（首现序保序）', async () => {
+    const b = parseResult(await call('save_note', { title: '反链目标', content: '目标正文' }));
+    const bId = b['id'] as string;
+    const a = parseResult(await call('save_note', {
+      title: '来源笔记',
+      content: `引用一 [[反链目标]]\n引用二 [[反链目标]]\n引用三 [链接形态](notes/${bId}.md)`
+    }));
+    const result = parseResult(await call('get_backlinks', { id: bId }));
+    expect(result['id']).toBe(bId);
+    expect(result['total']).toBe(1); // 三处引用 → 去重后 1 篇来源
+    expect(result['backlinks']).toEqual([{ noteId: a['id'], noteTitle: '来源笔记', refCount: 3 }]);
+  });
+
+  it('自引用忠实口径含入（LinkPanel inByTarget 同源——自引 [[自身标题]] 计入）', async () => {
+    const a = parseResult(await call('save_note', { title: '自引笔记', content: '自引一次 [[自引笔记]]' }));
+    const aId = a['id'] as string;
+    const result = parseResult(await call('get_backlinks', { id: aId }));
+    expect(result['backlinks']).toEqual([{ noteId: aId, noteTitle: '自引笔记', refCount: 1 }]);
+  });
+
+  it('id 不存在 NotFound 中文信封（note-service 先例文案；guard 转 isError）', async () => {
+    const result = await call('get_backlinks', { id: '00000000-0000-4000-8000-000000000000' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('NOT_FOUND');
+    expect(result.content[0].text).toContain('笔记不存在');
+  });
+
+  it('回收站不可为目标：删后目标 NotFound + 引用者侧宁缺勿错不建链（total=0）', async () => {
+    const b = parseResult(await call('save_note', { title: '将被删目标', content: 'x' }));
+    const bId = b['id'] as string;
+    const a = parseResult(await call('save_note', { title: '引用者', content: '[[将被删目标]] 与 [[将被删目标]]' }));
+    const aId = a['id'] as string;
+    await call('delete_note', { id: bId });
+    // 目标入回收站 → NotFound（listAll 活跃区天然）
+    const missing = await call('get_backlinks', { id: bId });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0].text).toContain('笔记不存在');
+    // 引用者侧：目标不在活跃集 → 不建链（宁缺勿错——wiki-links 既有口径）
+    const fromA = parseResult(await call('get_backlinks', { id: aId }));
+    expect(fromA['total']).toBe(0);
+    expect(fromA['backlinks']).toEqual([]);
+  });
+
+  it('与 LinkPanel 口径一致：buildLinkGraph(notes).inByTarget 同源聚合等价断言', async () => {
+    const b = parseResult(await call('save_note', { title: '一致性目标', content: 'x' }));
+    const bId = b['id'] as string;
+    await call('save_note', { title: '一致引用甲', content: `[[一致性目标]]` });
+    await call('save_note', { title: '一致引用乙', content: `[[一致性目标]] 二次` });
+    // 期望值 = 设计口径直算（shared/wiki-links 迁移后 MCP 侧同源可达——C49 先例）
+    const notes = await env.notes.listAll();
+    const refs = buildLinkGraph(notes).inByTarget.get(bId) ?? [];
+    const expected = new Map<string, { noteId: string; noteTitle: string; refCount: number }>();
+    for (const ref of refs) {
+      const entry = expected.get(ref.sourceId);
+      if (entry !== undefined) entry.refCount += 1;
+      else expected.set(ref.sourceId, { noteId: ref.sourceId, noteTitle: ref.sourceTitle, refCount: 1 });
+    }
+    const result = parseResult(await call('get_backlinks', { id: bId }));
+    expect(result['backlinks']).toEqual([...expected.values()]);
+    expect(result['total']).toBe(2); // 甲乙各引一次（防直算空真）
+  });
+
+  it('零写入：调用前后 notes/ 目录清单不变（list_todos 先例同款）', async () => {
+    const b = parseResult(await call('save_note', { title: '只读反链', content: 'x' }));
+    await call('save_note', { title: '反链引用者', content: `[[只读反链]]` });
+    const { readdir } = await import('node:fs/promises');
+    const before = (await readdir(join(env.root, 'notes'))).sort();
+    await call('get_backlinks', { id: b['id'] as string });
+    await call('get_backlinks', { id: '00000000-0000-4000-8000-000000000000' }); // 失败路径同样零写入
+    const after = (await readdir(join(env.root, 'notes'))).sort();
+    expect(after).toEqual(before);
+  });
+});
+
+describe('random_note（0.14.0 批次 3 C57 只读工具）', () => {
+  it('空库 isError 中文「暂无可回顾的笔记」（C36 桌面状态栏文案同源）', async () => {
+    const result = await call('random_note', {});
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('暂无可回顾的笔记');
+  });
+
+  it('均匀性固定种子：可注入随机源三值索引互异 → 全量笔记各中一次（excludeId null 全量口径）', async () => {
+    const ids: string[] = [];
+    for (const t of ['均匀甲', '均匀乙', '均匀丙']) {
+      ids.push(parseResult(await call('save_note', { title: t }))['id'] as string);
+    }
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const pickedIds: string[] = [];
+      spy.mockReturnValueOnce(0); // floor(0×3)=0 → 首候选
+      spy.mockReturnValueOnce(0.5); // floor(0.5×3)=1 → 次候选
+      spy.mockReturnValueOnce(0.99); // floor(0.99×3)=2 → 末候选
+      for (let i = 0; i < 3; i++) {
+        const result = parseResult(await call('random_note', {}));
+        const meta = result['meta'] as Record<string, unknown>;
+        pickedIds.push(meta['id'] as string);
+      }
+      expect(new Set(pickedIds).size).toBe(3); // 三索引互异 → 三篇各中一次
+      expect([...pickedIds].sort()).toEqual([...ids].sort());
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('回收站天然排除 + 完整笔记 {meta, body} 返回形态（get_note 同族）', async () => {
+    const active = parseResult(await call('save_note', { title: '活跃笔记', content: '活跃正文' }));
+    const doomed = parseResult(await call('save_note', { title: '将被删笔记', content: '删前正文' }));
+    await call('delete_note', { id: doomed['id'] as string });
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0); // 恒首候选（活跃区唯一 → 必中）
+    try {
+      const result = parseResult(await call('random_note', {}));
+      const meta = result['meta'] as Record<string, unknown>;
+      expect(meta['id']).toBe(active['id']); // 回收站笔记不可被抽中（listAll 活跃区）
+      expect(meta['title']).toBe('活跃笔记');
+      expect(result['body']).toBe('活跃正文'); // 完整笔记返回（含正文——回顾语义）
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('list_todos includeCompleted 增参（0.14.0 批次 3 C57）', () => {
+  /** 现场种子：两未完成 + 一已完成 */
+  async function seedTodoNote(): Promise<string> {
+    const saved = parseResult(await call('save_note', {
+      title: '开关清单',
+      content: '- [ ] 待办一\n- [x] 已完成项\n- [ ] 待办二'
+    }));
+    return saved['id'] as string;
+  }
+
+  it('includeCompleted=true：全量含已完成项 + 字段契约不变（checked=true 条目在列）', async () => {
+    const id = await seedTodoNote();
+    const result = parseResult(await call('list_todos', { includeCompleted: true }));
+    expect(result['total']).toBe(3);
+    const todos = result['todos'] as Array<Record<string, unknown>>;
+    expect(todos.map((t) => t['text'])).toEqual(['待办一', '已完成项', '待办二']); // 文档序
+    const done = todos.find((t) => t['text'] === '已完成项')!;
+    expect(done['checked']).toBe(true); // 已完成项在列（增参本体）
+    expect(done['noteId']).toBe(id);
+    expect(done['noteTitle']).toBe('开关清单');
+    expect(typeof done['indentLevel']).toBe('number'); // 字段契约不变（与缺省口径同构）
+    expect(typeof done['orderIndex']).toBe('number');
+  });
+
+  it('includeCompleted 缺省：仅未完成零回归（现状口径——既有断言同款）', async () => {
+    await seedTodoNote();
+    const result = parseResult(await call('list_todos', {}));
+    expect(result['total']).toBe(2);
+    const todos = result['todos'] as Array<Record<string, unknown>>;
+    expect(todos.map((t) => t['text'])).toEqual(['待办一', '待办二']);
+    expect(todos.every((t) => t['checked'] === false)).toBe(true);
+  });
+
+  it('includeCompleted=false 显式：与缺省同口径（仅未完成）', async () => {
+    await seedTodoNote();
+    const result = parseResult(await call('list_todos', { includeCompleted: false }));
+    expect(result['total']).toBe(2);
+    expect((result['todos'] as Array<Record<string, unknown>>).every((t) => t['checked'] === false)).toBe(true);
   });
 });

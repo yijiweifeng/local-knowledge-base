@@ -7,7 +7,7 @@
  * ——random 可注入（默认 Math.random），固定种子 LCG 注入单测频率断言（容差口径）。
  * P1 加权口径（越旧越易抽中）不做——P0 均匀随机先跑通（登记观察）。
  */
-import type { Note } from '../../shared/types';
+import type { Note } from './types';
 
 /**
  * 均匀随机抽取 1 篇笔记的 id（排除 excludeId；候选池为空返回 null——调用方走状态栏轻提示）。

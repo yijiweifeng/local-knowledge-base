@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { pickRandomNote } from '../random-review';
-import type { Note } from '../../../shared/types';
+import type { Note } from '../types';
 
 /** 构造测试用最小笔记 */
 function note(id: string): Note {

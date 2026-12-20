@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { defaultUrlTransform } from 'react-markdown';
 import type { Note, NoteType } from '../../../shared/types';
-import { buildLinkGraph, KBNOTE_SCHEME, KBUNRESOLVED_SCHEME, transformWikiLinks } from '../wiki-links';
+import { buildLinkGraph, KBNOTE_SCHEME, KBUNRESOLVED_SCHEME, transformWikiLinks } from '../../../shared/wiki-links';
 import { kbSafeUrlTransform } from '../url-sanitize';
 
 /** 测试用固定 UUID（UUID_PATTERN 合法形态） */

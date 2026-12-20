@@ -11,7 +11,7 @@
  * 陈旧搜索命中（noteById 查不到）→ 剔除（无法验证 meta 的命中不进入组合结果，UNCLEAR-11）。
  */
 import type { Note, NoteType, SearchHit } from '../../shared/types';
-import { detectMediaReferences } from './preview-text';
+import { detectMediaReferences } from '../../shared/preview-text';
 
 /** 媒体三态：全部 / 含媒体 / 不含媒体 */
 export type MediaMode = 'all' | 'with' | 'without';

@@ -15,8 +15,8 @@
  * 思源口径（OQ3 基线）：本模块纯渲染层内存计算，推送/拉取链零改动，
  * 绝不生成 `((块引用))` 语义；链接属正文内容，用户增删触发正常同步属既有语义。
  */
-import { UUID_PATTERN } from '../../shared/constants';
-import type { Note, NoteType } from '../../shared/types';
+import { UUID_PATTERN } from './constants';
+import type { Note, NoteType } from './types';
 import { extractPreviewText } from './preview-text';
 
 /** 内链合成 href 协议前缀（transformWikiLinks 产出；a 组件拦截判定①） */

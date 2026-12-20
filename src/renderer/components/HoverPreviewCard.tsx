@@ -6,7 +6,7 @@
  * 零交互：卡片不响应点击（P2「点击打开」本期不做，降低误触）。
  */
 import type { NoteType } from '../../shared/types';
-import { PREVIEW_EMPTY_TEXT } from '../lib/preview-text';
+import { PREVIEW_EMPTY_TEXT } from '../../shared/preview-text';
 
 /** 类型徽标文案（与 ItemList 的 TYPE_LABEL 同源同文案；跨组件 import 会成环，本地登记） */
 const TYPE_LABEL: Record<NoteType, string> = {

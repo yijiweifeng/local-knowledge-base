@@ -9,7 +9,7 @@
 import { useMemo } from 'react';
 import type { Note } from '../../shared/types';
 import { run, selectNote, useApp } from '../state/store';
-import type { InLinkRef, ParsedLink } from '../lib/wiki-links';
+import type { InLinkRef, ParsedLink } from '../../shared/wiki-links';
 
 /** 类型徽标文案（与 ItemList / HoverPreviewCard 同语义同文案） */
 const TYPE_LABEL: Record<Note['meta']['type'], string> = {

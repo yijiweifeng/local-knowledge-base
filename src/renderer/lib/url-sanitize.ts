@@ -17,7 +17,7 @@
  * transformWikiLinks 合成、不接线，行为不变。
  */
 import { defaultUrlTransform } from 'react-markdown';
-import { KBNOTE_SCHEME, KBUNRESOLVED_SCHEME } from './wiki-links';
+import { KBNOTE_SCHEME, KBUNRESOLVED_SCHEME } from '../../shared/wiki-links';
 
 /**
  * kb 安全 URL 消毒（react-markdown `urlTransform` prop 接线专用）。
