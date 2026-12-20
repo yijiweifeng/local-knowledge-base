@@ -38,6 +38,7 @@ import {
   useApp
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../../shared/preview-text';
+import { buildTruncationNotice } from '../lib/search-truncation';
 import { sortNotes } from '../lib/note-sort';
 import { isNoteLocked } from '../lib/note-lock';
 import { collectTodos, groupTodosByCompletion } from '../../shared/todo-extract';
@@ -452,12 +453,18 @@ export function ItemList(): JSX.Element {
      * snippet 保留（命中行渲染复用既有形态）。computeVisibleIds 零改动（UNCLEAR-6）。
      */
     const visibleHits = filterHitsByAdvanced(searchHits, noteById, advFilter, { filterType, filterTag });
+    /* C76 截断披露（0.16.0 批次 5 T02，设计 D2）：原始命中数口径（索引层截断面——非高级过滤后
+       计数，UNCLEAR-2 登记）；纯操作符路径/空态/<50/非搜索模式零提示（纯函数单一来源判定） */
+    const truncationNotice = buildTruncationNotice(searchHits.length, searchQuery);
     return (
       <section className={sectionClass} data-density={density} onScroll={previewEnabled ? hidePreview : undefined}>
         <div className="list-header list-header-bulk">
           <span>搜索「{searchQuery}」 · {visibleHits.length} 条命中</span>
           <BulkHeaderControls visibleIds={visibleIds} />
         </div>
+        {truncationNotice !== null && (
+          <div className="form-hint search-trunc-hint">{truncationNotice}</div>
+        )}
         {visibleHits.length === 0 && (
           hasActiveFilters ? filterNoResults() : (
             <EmptyState

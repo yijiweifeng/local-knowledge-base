@@ -1525,6 +1525,12 @@ audio {
   color: var(--danger);
 }
 
+/* C76 搜索截断披露提示行（0.16.0 批次 5 T02，设计 D2——form-hint 族弱化小字 + 结构间距；
+   零新增 token：间距一律 --space-* token，分区外零字面量纪律延续） */
+.search-trunc-hint {
+  margin: var(--space-sm) var(--space-3xl) 0;
+}
+
 /* ---- 视频保存：链接预览卡片 + 下载进度 ---- */
 
 .video-hint {
