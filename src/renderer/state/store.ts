@@ -1304,6 +1304,7 @@ async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boo
     // 登记本次发起（终态据此构建撤销记录）并令上一次撤销记录失效（设计 1.7.1：新任务开始旧撤销失效）
     store.set({
       bulkResult: null,
+      pdfBatchResult: null, // C77 对称卫生（0.16.0 批次 5 T01，设计 D1②）：批量任务发起即清旧 PDF 终态卡
       pendingBulkRequest: { operation: request.operation, ids },
       lastBulkUndo: null,
       bulkRestoreCollisions: 0, // C67 会话字段重置纪律（发起即置 0——防陈旧值残留）
@@ -1410,7 +1411,8 @@ export async function bulkExportPdfSelected(): Promise<void> {
   if (dir === null) return; // 用户取消目录对话框 → no-op（零状态变更）
   const targetDir = dir.trim();
   if (targetDir.length === 0) return; // 空目录防御（同 no-op）
-  store.set({ pdfLastDir: targetDir, pdfBatchRunning: true, pdfCancelRequested: false, pdfBatchProgressText: '', pdfBatchResult: null });
+  // C77 终态卡单面纪律（0.16.0 批次 5 T01，设计 D1①——QA P3-2 转化）：PDF 任务发起即清旧批量汇总卡
+  store.set({ pdfLastDir: targetDir, pdfBatchRunning: true, pdfCancelRequested: false, pdfBatchProgressText: '', pdfBatchResult: null, bulkResult: null });
   const notes = store.getSnapshot().notes;
   let okCount = 0;
   const failReasons: Array<{ title: string; reason: string }> = [];

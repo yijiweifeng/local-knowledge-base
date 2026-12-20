@@ -3,7 +3,7 @@
  * 组合键解析/规范化（Escape→esc、符号键忽略修饰位、mod 宽容 Ctrl/Cmd）、注册冲突抛错、
  * 三档互斥判定序（总开关/浮层/输入态）、when 谓词、formatCombo 平台文案、命令表无冲突与必备 id。
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   ShortcutRegistry,
   formatCombo,
@@ -16,9 +16,10 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { clearSelection, closeInNoteFind, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, dismissPdfBatchResult, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
 import { buildCommandActions } from '../commands';
-import type { Note } from '../../../shared/types';
+import type { BulkProgress, BulkResult, Note } from '../../../shared/types';
+import type { PdfBatchResult } from '../bulk-pdf-plan';
 
 /** 测试用最小笔记对象（focus.toggle when 守卫的「有选中」断言用） */
 const TEST_NOTE: Note = {
@@ -1296,5 +1297,154 @@ describe('C54 文内搜索切换会话态（0.14.0 批次 3 T06）', () => {
     expect(store.getSnapshot().inNoteFindCaseSensitive).toBe(false); // 切笔记/取消选中重置全关
     expect(store.getSnapshot().inNoteFindRegex).toBe(false);
     resetFindState();
+  });
+});
+
+// ============================================================================
+// C77 批量终态卡单面纪律（0.16.0 批次 5 T01，设计 D1——QA P3-2 转化）
+// store 编排直测（window.kb 信封桩——bulk-trash-disclosure.test 先例同款注入）：
+// PDF 发起清 bulkResult（D1①）/ 批量发起清 pdfBatchResult（D1② 对称卫生）/
+// 互不污染矩阵 / 取消与守卫拒绝不清场现状（UNCLEAR-11）/ 既有终态流零回归。
+// ============================================================================
+
+const savedWindowC77 = (globalThis as unknown as { window?: unknown }).window;
+/** 目录对话框应答（null = 用户取消） */
+let pdfDirAnswer: string | null = 'D:\pdf-out';
+
+/** C77 用两篇普通笔记（选中集 = 全部） */
+function seedC77(): void {
+  const notes: Note[] = [
+    { meta: { id: 'c77-a', type: 'note', title: '甲', tags: [], createdAt: '', updatedAt: '' }, body: 'A', relativePath: 'notes/c77-a.md' },
+    { meta: { id: 'c77-b', type: 'note', title: '乙', tags: [], createdAt: '', updatedAt: '' }, body: 'B', relativePath: 'notes/c77-b.md' }
+  ];
+  store.set({ notes, bulkSelectedIds: notes.map((n) => n.meta.id) });
+}
+
+const fakeBulkResult: BulkResult = {
+  operation: 'trash',
+  successCount: 1,
+  skipCount: 0,
+  failCount: 0,
+  issues: []
+};
+
+const fakePdfResult: PdfBatchResult = {
+  okCount: 1,
+  failCount: 0,
+  failReasons: [],
+  dir: 'D:\old-out'
+};
+
+describe('C77 批量终态卡单面纪律（store 发起点互清编排）', () => {
+  beforeEach(() => {
+    pdfDirAnswer = 'D:\pdf-out';
+    const ok = <T>(data: T) => Promise.resolve({ ok: true as const, data });
+    const kb = {
+      noteList: () => ok([] as Note[]),
+      tagList: () => ok([] as string[]),
+      noteListTrash: () => ok([] as Note[]),
+      prefsGet: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      bulkStart: () => ok({ runId: 'r1', total: 0 }),
+      dialogChooseDir: () => ok(pdfDirAnswer),
+      noteExportPdf: () => ok({ fileName: 'note.pdf' })
+    };
+    (globalThis as unknown as { window: unknown }).window = { kb };
+    store.set({
+      notes: [],
+      bulkSelectedIds: [],
+      bulkMode: true,
+      bulkProgress: null,
+      bulkResult: null,
+      pendingBulkRequest: null,
+      lastBulkUndo: null,
+      statusMessage: null,
+      viewTrash: false,
+      viewTodos: false,
+      searchHits: null,
+      filterType: null,
+      filterTag: null,
+      pdfBatchRunning: false,
+      pdfCancelRequested: false,
+      pdfBatchProgressText: '',
+      pdfBatchResult: null,
+      exportPdfRunning: false
+    });
+  });
+
+  afterEach(() => {
+    (globalThis as unknown as { window?: unknown }).window = savedWindowC77;
+  });
+
+  it('PDF 发起 → 旧 bulkResult 清场（D1①）且终态 pdfBatchResult 置位链零变化', async () => {
+    seedC77();
+    store.set({ bulkResult: fakeBulkResult });
+    await bulkExportPdfSelected();
+    const s = store.getSnapshot();
+    expect(s.bulkResult).toBeNull(); // 发起即清旧批量汇总卡（QA P3-2 遮蔽面消解）
+    expect(s.pdfBatchRunning).toBe(false); // 终态复位
+    expect(s.pdfBatchResult).not.toBeNull(); // 终态置位链零变化
+    expect(s.pdfBatchResult?.okCount).toBe(2);
+    expect(s.pdfBatchResult?.dir).toBe('D:\pdf-out');
+  });
+
+  it('批量发起（trash）→ 旧 pdfBatchResult 清场（D1② 对称卫生）且 bulkResult 清场现状保留', async () => {
+    seedC77();
+    store.set({ pdfBatchResult: fakePdfResult, bulkResult: fakeBulkResult });
+    await bulkTrashSelected();
+    const s = store.getSnapshot();
+    expect(s.pdfBatchResult).toBeNull(); // 反向清场（本迭代增量）
+    expect(s.bulkResult).toBeNull(); // 批量方向清场现状（既有行为零回归）
+    expect(s.pendingBulkRequest?.operation).toBe('trash');
+  });
+
+  it('互不污染矩阵：批量发起不触碰 pdf 会话运行字段；PDF 发起不触碰批量会话字段', async () => {
+    seedC77();
+    store.set({ pdfBatchResult: fakePdfResult });
+    await bulkTrashSelected();
+    let s = store.getSnapshot();
+    expect(s.pdfBatchRunning).toBe(false); // 运行字段零触碰
+    expect(s.pdfCancelRequested).toBe(false);
+    expect(s.pdfBatchProgressText).toBe('');
+    store.set({ bulkResult: fakeBulkResult, pdfLastDir: 'D:\keep' });
+    await bulkExportPdfSelected();
+    s = store.getSnapshot();
+    expect(s.pdfLastDir).toBe('D:\pdf-out'); // 目录回写既有行为
+    expect(s.lastBulkUndo).toBeNull(); // 批量会话字段零污染（PDF 方向不重置撤销记录——反向由 startBulkRun 管理）
+    expect(s.pendingBulkRequest?.operation).toBe('trash'); // PDF 方向不触碰批量发起登记（前值原样保留）
+  });
+
+  it('取消目录对话框 → no-op 不清场（UNCLEAR-11：清场与发起成功绑定）', async () => {
+    seedC77();
+    pdfDirAnswer = null;
+    store.set({ bulkResult: fakeBulkResult });
+    await bulkExportPdfSelected();
+    const s = store.getSnapshot();
+    expect(s.bulkResult).toEqual(fakeBulkResult); // 旧卡保留（任务未发起）
+    expect(s.pdfBatchRunning).toBe(false);
+    expect(s.pdfBatchResult).toBeNull();
+  });
+
+  it('守卫拒绝（已有批量任务/ PDF 任务运行中）→ 不清场现状', async () => {
+    seedC77();
+    store.set({ bulkResult: fakeBulkResult });
+    const running: BulkProgress = { runId: 'r1', operation: 'trash', state: 'running', current: 1, total: 2, successCount: 0, skipCount: 0, failCount: 0 };
+    store.set({ bulkProgress: running });
+    await bulkExportPdfSelected(); // 守卫拒绝 → 状态栏错误
+    expect(store.getSnapshot().bulkResult).toEqual(fakeBulkResult); // 零清场
+    expect(store.getSnapshot().statusMessage?.text).toBe('已有 PDF 导出任务进行中');
+    store.set({ bulkProgress: null, pdfBatchRunning: true });
+    await bulkTrashSelected();
+    expect(store.getSnapshot().pdfBatchResult).toBeNull(); // 本字段本就空
+    expect(store.getSnapshot().statusMessage?.text).toBe('已有 PDF 导出任务进行中');
+    store.set({ pdfBatchRunning: false });
+  });
+
+  it('既有终态流零回归：dismissPdfBatchResult 关闭终态卡（批量/ PDF 卡互清后关闭语义不变）', async () => {
+    seedC77();
+    await bulkExportPdfSelected();
+    expect(store.getSnapshot().pdfBatchResult).not.toBeNull();
+    dismissPdfBatchResult();
+    expect(store.getSnapshot().pdfBatchResult).toBeNull();
+    expect(store.getSnapshot().bulkResult).toBeNull(); // 清场后另一方向仍为空（互不复活）
   });
 });
