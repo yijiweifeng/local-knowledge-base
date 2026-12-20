@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, exportCurrentHtml, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { deleteSelected, exportCurrentHtml, openLightbox, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -30,7 +30,10 @@ import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 import type { SyncAssociation } from '../../shared/types';
 
-/** 带兜底的图片：加载失败先带缓存破坏参数重试一次，仍失败显示可见占位（不再无声留白） */
+/** 带兜底的图片：加载失败先带缓存破坏参数重试一次，仍失败显示可见占位（不再无声留白）。
+ *  C34（批次 5-1 T02）：img 点击放大接线——openLightbox(当前渲染 url)（cursor: zoom-in 见
+ *  global.css .kb-zoomable-img）；失败占位分支无 img 元素天然不可点（PRD P1 全覆盖：
+ *  站内媒体与外部 URL 同经本组件）；isMediaSrc/toMediaUrl 字节路径口径零改动。 */
 function MediaImage({ src, alt, loading }: { src: string; alt: string; loading?: 'lazy' | 'eager' }): JSX.Element {
   const [retried, setRetried] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -47,6 +50,8 @@ function MediaImage({ src, alt, loading }: { src: string; alt: string; loading?:
       src={url}
       alt={alt}
       loading={loading}
+      className="kb-zoomable-img"
+      onClick={() => openLightbox(url)}
       onError={() => {
         if (!retried) setRetried(true);
         else setFailed(true);

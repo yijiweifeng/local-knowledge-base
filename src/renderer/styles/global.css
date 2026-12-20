@@ -2691,3 +2691,52 @@ audio {
   border-color: var(--accent-border);
   box-shadow: var(--ring);
 }
+
+/* ---- 图片放大浮层（0.12.0 批次 5-1 C34，设计 1.5；全部消费 token，禁新增字面量） ----
+   遮罩族 modal-mask 100 同层（z-index 阶梯登记 §8）；等比适配 object-fit: contain；
+   入场走既有 C18 淡入 token 档（prefers-reduced-motion 全局归零规则天然覆盖）；
+   正文图片 cursor: zoom-in（MediaImage .kb-zoomable-img 挂点；favicon 等非正文 img 不受影响）。 */
+
+.lightbox-mask {
+  position: fixed;
+  inset: 0;
+  background: var(--mask-bg);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  animation: kb-fade-in var(--duration-fast) var(--ease-out) both;
+}
+
+.lightbox-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 92vw;
+  max-height: 88vh;
+}
+
+.lightbox-img {
+  max-width: 92vw;
+  max-height: 84vh;
+  object-fit: contain;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.lightbox-fallback {
+  font-size: var(--font-size-body);
+  color: var(--text-dim);
+  padding: var(--space-4xl);
+}
+
+.lightbox-close {
+  position: absolute;
+  top: var(--space-3xl);
+  right: var(--space-3xl);
+}
+
+.kb-zoomable-img {
+  cursor: zoom-in;
+}

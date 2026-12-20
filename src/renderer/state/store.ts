@@ -129,6 +129,10 @@ export interface AppState {
   importLastDir: string;
   /** 导入任务是否运行中（任务锁语义同 backupRunning；进度数据为组件本地态不入 store） */
   importRunning: boolean;
+  // ---- 图片放大（0.12.0 批次 5-1 C34）----
+  /** 放大浮层图片源（会话态不落盘——null = 关闭，outlineOpen 先例同款登记；入 overlayOpen 口径与
+   *  Esc 层序——importDialog 之后插入，设计 §8 序表；多图独立开合：关闭即清、再开即新） */
+  lightboxSrc: string | null;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -211,6 +215,7 @@ const initialState: AppState = {
   importDialogOpen: false,
   importLastDir: '',
   importRunning: false,
+  lightboxSrc: null,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -757,6 +762,18 @@ export function openImportDialog(): void {
 export function closeImportDialog(): void {
   if (store.getSnapshot().importRunning) return;
   store.set({ importDialogOpen: false });
+}
+
+// ---- 图片放大（0.12.0 批次 5-1 C34）----
+
+/** 打开图片放大浮层（正文图片点击全屏放大；零写零 IPC——多图独立开合：再开即新） */
+export function openLightbox(src: string): void {
+  store.set({ lightboxSrc: src });
+}
+
+/** 关闭图片放大浮层（清 null = 关闭；Esc 走 closeTopLayer lightbox 层，禁自建 window 监听） */
+export function closeLightbox(): void {
+  store.set({ lightboxSrc: null });
 }
 
 /** 打开打标对话框（add=添加 / remove=移除） */

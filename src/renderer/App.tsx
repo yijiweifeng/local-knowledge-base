@@ -38,6 +38,7 @@ import { QuickSwitcher } from './components/QuickSwitcher';
 import { TemplateDialog } from './components/TemplateDialog';
 import { BackupDialog } from './components/BackupDialog';
 import { ImportDialog } from './components/ImportDialog';
+import { ImageLightbox } from './components/ImageLightbox';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -131,6 +132,7 @@ export default function App(): JSX.Element {
   const templateDialogOpen = useApp((s) => s.templateDialogOpen);
   const backupDialogOpen = useApp((s) => s.backupDialogOpen);
   const importDialogOpen = useApp((s) => s.importDialogOpen);
+  const lightboxSrc = useApp((s) => s.lightboxSrc);
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -185,7 +187,8 @@ export default function App(): JSX.Element {
           s.templateDialogOpen ||
           s.advancedFilterOpen ||
           s.backupDialogOpen ||
-          s.importDialogOpen,
+          s.importDialogOpen ||
+          s.lightboxSrc !== null,
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -309,6 +312,8 @@ export default function App(): JSX.Element {
       {templateDialogOpen && <TemplateDialog />}
       {backupDialogOpen && <BackupDialog />}
       {importDialogOpen && <ImportDialog />}
+      {/* 图片放大浮层（0.12.0 批次 5-1 C34）：入 overlayOpen 名单与 Esc 层序（importDialog 之后插入） */}
+      {lightboxSrc !== null && <ImageLightbox />}
     </div>
   );
 }

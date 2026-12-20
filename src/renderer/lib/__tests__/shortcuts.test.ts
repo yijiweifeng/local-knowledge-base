@@ -597,4 +597,40 @@ describe('命令表（shortcut-table.ts）', () => {
       for (const d of buildShortcutTable()) reg.register(d);
     }).not.toThrow();
   });
+
+  // ---- 批次 5-1 T02 增量：C34 图片放大浮层（设计 §8 序表同步：
+  // 浮层（… backupDialog → importDialog → lightbox）→ 焦点模式 → 编辑态 → 搜索态）----
+
+  it('T02 增量（批次 5-1）：lightbox 入 Esc 层序——importDialog 之后、焦点模式之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // importDialog 在 lightbox 之上：两者同开先关导入对话框
+    store.set({ importDialogOpen: true, lightboxSrc: 'kbmedia://kb/media/a.png', focusMode: false });
+    close.run();
+    expect(store.getSnapshot().importDialogOpen).toBe(false);
+    expect(store.getSnapshot().lightboxSrc).toBe('kbmedia://kb/media/a.png'); // 关闭即止：不动下一层
+    // 无上层浮层：lightbox 先于焦点模式关闭
+    store.set({ importDialogOpen: false, lightboxSrc: 'kbmedia://kb/media/a.png', focusMode: true });
+    close.run();
+    expect(store.getSnapshot().lightboxSrc).toBeNull();
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('T02 增量（批次 5-1）：App.tsx overlayOpen 布尔名单含 lightboxSrc（源码级静态断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).toContain('s.lightboxSrc !== null');
+  });
+
+  it('T02 增量（批次 5-1）：overlay.close label 含放大文案；命令表全量注册无冲突', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('放大');
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of buildShortcutTable()) reg.register(d);
+    }).not.toThrow();
+  });
 });

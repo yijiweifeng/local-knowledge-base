@@ -7,9 +7,10 @@
  * → 批次 3 T03 Esc 分层插入模板对话框层（tagDialog 之后，设计 §8 固定序表同步）
  * → 批次 3 T05 Esc 分层插入高级过滤面板层（templateDialog 之后，最终序表同步）
  * → 批次 4 T01 Esc 分层插入备份对话框层（advancedFilter 之后、焦点层之前，锁定语义：运行中不关）
- * → 批次 4 T02 Esc 分层插入导入对话框层（backupDialog 之后，最终序表同步）。
+ * → 批次 4 T02 Esc 分层插入导入对话框层（backupDialog 之后，最终序表同步）
+ * → 批次 5-1 T02 Esc 分层插入图片放大浮层（importDialog 之后、焦点层之前，设计 §8 序表同步）。
  */
-import { closeBackupDialog, closeExportDialog, closeImportDialog, closeSyncPanel, closeTagDialog, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeExportDialog, closeImportDialog, closeLightbox, closeSyncPanel, closeTagDialog, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 
 /**
@@ -19,6 +20,8 @@ import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
+ * 批次 5-1 T02 后序表：浮层（… importDialog → lightbox）→ 焦点模式 → 编辑态 → 搜索态
+ *（后续 T05/T07/T08 再插入 inNoteFind/unsavedChanges/tagsManage 三层，终态见设计 §8）。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -85,6 +88,12 @@ function closeTopLayer(): void {
     closeImportDialog();
     return;
   }
+  // ---- 图片放大浮层（0.12.0 批次 5-1 T02 插入层：设计 §8 序表同步——
+  // 浮层（… backupDialog → importDialog → lightbox）→ 焦点模式 → 编辑态 → 搜索态）----
+  if (s.lightboxSrc !== null) {
+    closeLightbox();
+    return;
+  }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
   if (s.focusMode) {
     store.set({ focusMode: false });
@@ -129,7 +138,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入）/过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大）/过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },
