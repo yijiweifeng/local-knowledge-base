@@ -10,8 +10,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { kb, KbError } from '../api/kb';
-import { refreshNotes, run, startVideoDownload, store, useApp } from '../state/store';
-import { appendToNote, PHASE_TEXT, type VideoTaskKind } from '../lib/video-task';
+import { cancelVideoDownload, refreshNotes, run, startVideoDownload, store, useApp } from '../state/store';
+import { appendToNote, buildProgressMessage, PHASE_TEXT, type VideoTaskKind } from '../lib/video-task';
 import { clipText, formatDuration } from '../../shared/video-note';
 import { CANCELLED_MESSAGE } from '../../shared/cancel';
 import type { NoteType, VideoInfo, VideoProgress } from '../../shared/types';
@@ -34,6 +34,7 @@ type MusicFormat = 'audio' | 'mv';
 export function VideoSaver(): JSX.Element {
   const open = useApp((s) => s.videoSaverOpen);
   const notes = useApp((s) => s.notes);
+  const videoTask = useApp((s) => s.videoDownloadTask);
   const [source, setSource] = useState<SourceMode>('local');
   const [srcPath, setSrcPath] = useState('');
   const [mode, setMode] = useState<SaveMode>('copy');
@@ -220,6 +221,42 @@ export function VideoSaver(): JSX.Element {
 
   if (!open) {
     return <></>;
+  }
+
+  // 任务态视图（视频下载后台化 D4/T03）：running 时不渲染表单——进度块复用既有 progress-* 类
+  // （indeterminate 与完整 eta——状态栏为简版文本，对话框任务视图展示全文）+ 取消
+  // （cancelVideoDownload 双入口共用，cancelPending 防重复点击）+ 关闭；
+  // 终态后重开复位既有表单（AC-5 复位空闲态口径不变）
+  if (videoTask !== null && videoTask.status === 'running') {
+    return (
+      <div className="modal-mask" onClick={close}>
+        <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-title">保存资源</div>
+
+          <div className="form-row">
+            <div className="progress-track" role="progressbar">
+              <div
+                className={`progress-fill${videoTask.progress && videoTask.progress.percent === null ? ' indeterminate' : ''}`}
+                style={videoTask.progress && videoTask.progress.percent !== null ? { width: `${videoTask.progress.percent}%` } : undefined}
+              />
+            </div>
+            <div className="progress-row">
+              <span className="progress-text">
+                {buildProgressMessage(videoTask.progress)}
+                {videoTask.progress?.speed ? ` · ${videoTask.progress.speed}` : ''}
+                {videoTask.progress?.eta ? ` · 剩余 ${videoTask.progress.eta}` : ''}
+                {videoTask.progress && videoTask.progress.percent !== null && videoTask.progress.percent !== undefined ? `（${Math.round(videoTask.progress.percent)}%）` : ''}
+              </span>
+              <button className="btn btn-sm" disabled={videoTask.cancelPending} onClick={() => void run(() => cancelVideoDownload())}>取消任务</button>
+            </div>
+          </div>
+
+          <div className="modal-actions">
+            <button className="btn" onClick={close}>关闭</button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
