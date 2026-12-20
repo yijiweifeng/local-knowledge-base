@@ -232,3 +232,88 @@ describe('buildOperatorHits（纯操作符路径——全活跃笔记过滤构�
     expect(input.map((n) => n.meta.id)).toEqual(['id-1', 'id-2', 'id-3']); // 原序原样
   });
 });
+describe('引号感知词法收口（0.15.0 批次 4 C63，设计 D1/§1.6——scanTokens 单遍扫描）', () => {
+  it('多词短语含空格：`"季度 总结"` = 一个短语（Obsidian "star wars" 口径）', () => {
+    const ast = parseSearchSyntax('"季度 总结"');
+    expect(ast.phrases).toEqual(['季度 总结']);
+    expect(ast.textTokens).toEqual([]);
+  });
+
+  it('多词短语命中/未命中：body 含带空格短语命中；两词分散不命中（提取→匹配联动）', () => {
+    const hit = note('id-p1', [], 'note', '本季度 总结 汇报正文');
+    const miss = note('id-p2', [], 'note', '季度 汇报 总结 分散');
+    const ast = parseSearchSyntax('"季度 总结"');
+    expect(matchesSyntax(hit, ast)).toBe(true);
+    expect(matchesSyntax(miss, ast)).toBe(false);
+  });
+
+  it('引号空格混合组合：`"a b" tag:x` → 短语 + tag 各就位', () => {
+    const ast = parseSearchSyntax('"a b" tag:x');
+    expect(ast.phrases).toEqual(['a b']);
+    expect(ast.tags).toEqual(['x']);
+    expect(ast.textTokens).toEqual([]);
+  });
+
+  it('引号作 token 边界：`a"b c"d` → 普通段 a + 短语 b c + 普通段 d', () => {
+    const ast = parseSearchSyntax('a"b c"d');
+    expect(ast.textTokens).toEqual(['a', 'd']);
+    expect(ast.phrases).toEqual(['b c']);
+  });
+
+  it('引号邻接多段：`"a"b"c"` → 短语 a + 词 b + 短语 c（收口有意变更——§1.1-① 登记分列钉死）', () => {
+    const ast = parseSearchSyntax('"a"b"c"');
+    expect(ast.phrases).toEqual(['a', 'c']);
+    expect(ast.textTokens).toEqual(['b']);
+  });
+
+  it('未闭合引号容错零回归：`报销 "季度 总结` → 三普通 textToken 逐字（既有形态锚）', () => {
+    const ast = parseSearchSyntax('报销 "季度 总结');
+    expect(ast.textTokens).toEqual(['报销', '"季度', '总结']);
+    expect(ast.phrases).toEqual([]);
+  });
+
+  it('未闭合引号 + 后续引号交互：`"a b"c"` → 短语 a b + 普通段 c"（尾引号按普通字符）', () => {
+    const ast = parseSearchSyntax('"a b"c"');
+    expect(ast.phrases).toEqual(['a b']);
+    expect(ast.textTokens).toEqual(['c"']);
+  });
+
+  it('引号内 `-`/tag:/type: 字面不作操作符（引号段跳过前缀判定——字面口径零变更）', () => {
+    expect(parseSearchSyntax('"-x"').phrases).toEqual(['-x']);
+    expect(parseSearchSyntax('"tag:报销"').phrases).toEqual(['tag:报销']);
+    expect(parseSearchSyntax('"type:note"').phrases).toEqual(['type:note']);
+  });
+
+  it('空短语边界：`""` → 空串短语（body.includes("") 恒 true 等价无约束——不抛错，UNCLEAR-13）', () => {
+    const ast = parseSearchSyntax('""');
+    expect(ast.phrases).toEqual(['']);
+    expect(matchesSyntax(note('id-e', [], 'note', '任意正文'), ast)).toBe(true);
+  });
+
+  it('引号邻接不产生空 token：`a""` → 词 a + 空短语（普通段非空才产出）', () => {
+    const ast = parseSearchSyntax('a""');
+    expect(ast.textTokens).toEqual(['a']);
+    expect(ast.phrases).toEqual(['']);
+  });
+
+  it('普通查询恒等主断言（无引号零回归）：scanTokens 全普通 token → 与 v0.14.0 口径恒等', () => {
+    expect(parseSearchSyntax('报销 流程 meeting')).toEqual({
+      textTokens: ['报销', '流程', 'meeting'],
+      tags: [],
+      types: [],
+      phrases: [],
+      emptyTag: false,
+      emptyType: false
+    });
+  });
+
+  it('buildOperatorHits 纯短语路径：全活跃笔记短语过滤（同型 OR）', () => {
+    const ns = [
+      note('id-1', [], 'note', '季度 总结 汇报', '2025-01-03T00:00:00.000Z'),
+      note('id-2', [], 'note', '季度 汇报 总结', '2025-01-02T00:00:00.000Z')
+    ];
+    const hits = buildOperatorHits(ns, parseSearchSyntax('"季度 总结"'));
+    expect(hits.map((h) => h.id)).toEqual(['id-1']);
+    expect(hits[0].snippet).toBe('');
+  });
+});

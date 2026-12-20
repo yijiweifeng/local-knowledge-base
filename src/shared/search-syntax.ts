@@ -7,12 +7,18 @@
  * 后置过滤全部纯函数下沉本模块；token 路径经既有 kb.search 得候选后内存过滤（Note.body 全量在
  * 内存零 IPC，C01 先例）；索引路径后置过滤后条数可能 < 50——如实缩减非缺陷（OQ1③ 批准口径）。
  *
- * 词法口径（D1 钉死，单测钉死）：
- * - 查询串按空白切分扫描；`"…"` 双引号段 = 精确短语（引号内一律按字面取值——含 tag:/type:
- *   前缀字面、含保留字，无转义语法；未闭合引号 → 该 token 原样容错为普通 textToken，
- *   不吞后续已切分 token——切分先行扫描序天然达成）；
- * - tag:/type: 前缀判定 = token 起始段（toLowerCase() 后 startsWith——操作符名大小写不敏感，
- *   TAG:报销 合法）；值 = 前缀后剩余段 trim；空值 → emptyTag/emptyType 标志；
+ * 词法口径（0.15.0 批次 4 C63 收口，D1 钉死，单测钉死——scanTokens 引号感知单遍扫描）：
+ * - `"` 起至下一 `"` 止（含两端）= 一个短语——**引号内允许空格**（Obsidian `"star wars"` 口径）；
+ *   引号内一律按字面取值（含 tag:/type: 前缀字面、含保留字与 `-` 字面，无转义语法；slice(1,-1)
+ *   等价口径不变）；**引号作 token 边界**：引号字符出现处即当前普通段结束点（`a"b c"d` → 普通段
+ *   `a` + 短语 `b c` + 普通段 `d`；邻接不产生空 token）；
+ * - 未闭合引号 → 该 `"` 按普通字符并入当前累积段继续扫描（现状容错形态逐字保持：
+ *   `报销 "季度 总结` → textTokens ['报销', '"季度', '总结']）；
+ * - 非引号文本仍按空白切分；普通查询恒等：无引号查询产出全普通 token → textTokens = 原词、其余空
+ *   （与 v0.14.0 字节级恒等——收口只改提取不改匹配）；
+ * - tag:/type: 前缀判定仅施于非引号 token（引号内字面口径零变更）；前缀判定 = token 起始段
+ *   （toLowerCase() 后 startsWith——操作符名大小写不敏感，TAG:报销 合法）；值 = 前缀后剩余段
+ *   trim；空值 → emptyTag/emptyType 标志；
  * - type 值大小写不敏感（枚举 NoteType 全集 VALID_NOTE_TYPES 单一来源）；非法值归并 emptyType；
  * - 组合语义：跨类型 = AND、同类型多值 = OR；emptyTag/emptyType 任一 true → 整体空候选集
  *   （零结果诚实口径——matchesSyntax 首检，filter/build 消费方一致）；textTokens 保持输入序。
@@ -42,14 +48,57 @@ export interface SearchSyntaxAst {
   emptyType: boolean;
 }
 
-/** 双引号段判定：token 以 `"` 起且以 `"` 止（长度 ≥2）→ 引号内字面短语 */
-function isQuotedSegment(token: string): boolean {
-  return token.length >= 2 && token.startsWith('"') && token.endsWith('"');
+/** 词法扫描 token（scanTokens 私有产物）：text = 段字面；quoted = true 时引号内短语（可含空格） */
+interface ScanToken {
+  text: string;
+  quoted: boolean;
+}
+
+/**
+ * 引号感知单遍扫描（0.15.0 批次 4 C63 词法收口，D1）：
+ * - 遇 `"` 进入引号态向后寻找下一个 `"`：找到 → 产出引号间字面短语 token（引号内允许空格、
+ *   一律字面）；未找到（未闭合）→ 该 `"` 按普通字符并入当前累积段继续扫描（现状容错形态）；
+ * - 引号作 token 边界：引号字符出现处即当前普通段结束点（邻接不产生空 token）；
+ * - 普通态按空白切分累积——无引号查询产出全 { quoted: false } token（恒等口径）。
+ */
+function scanTokens(raw: string): ScanToken[] {
+  const tokens: ScanToken[] = [];
+  let cursor = 0;
+  let current = '';
+  const flush = (): void => {
+    if (current.length > 0) {
+      tokens.push({ text: current, quoted: false });
+      current = '';
+    }
+  };
+  while (cursor < raw.length) {
+    const ch = raw[cursor];
+    if (ch === '"') {
+      const close = raw.indexOf('"', cursor + 1);
+      if (close === -1) {
+        // 未闭合：引号按普通字符并入当前累积段继续扫描（现状容错形态零回归——D1 交互口径）
+        current += '"';
+        cursor += 1;
+      } else {
+        flush(); // 引号作 token 边界——闭合引号成对时当前普通段在此结束
+        tokens.push({ text: raw.slice(cursor + 1, close), quoted: true });
+        cursor = close + 1;
+      }
+    } else if (/\s/.test(ch)) {
+      flush();
+      cursor += 1;
+    } else {
+      current += ch;
+      cursor += 1;
+    }
+  }
+  flush();
+  return tokens;
 }
 
 /**
  * 解析原始查询串为 AST（纯提取零过滤——普通查询恒等：textTokens = 原词、其余空）。
- * @param raw 原始查询串（调用方已 trim；内部按空白切分扫描）
+ * @param raw 原始查询串（调用方已 trim；内部经 scanTokens 引号感知词法扫描）
  */
 export function parseSearchSyntax(raw: string): SearchSyntaxAst {
   const ast: SearchSyntaxAst = {
@@ -60,18 +109,17 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
     emptyTag: false,
     emptyType: false
   };
-  // 空白切分（split 天然滤空段）→ 逐 token 扫描：引号段 → 短语；tag:/type: 前缀 → 操作符；其余 → textToken
-  for (const token of raw.split(/\s+/)) {
-    if (token.length === 0) continue;
-    if (isQuotedSegment(token)) {
-      // 引号内一律按字面取值（含 tag:/type: 前缀字面与保留字——无转义语法）；
-      // 未闭合引号 token（startsWith '"' 非成对）不入本支——落入 textToken 原样容错
-      ast.phrases.push(token.slice(1, -1));
+  // 引号感知扫描 → 逐 token 消费：引号短语 → phrases（前缀判定跳过——引号内字面零变更）；
+  // 普通 token → tag:/type: 前缀判定链 → textToken 兜底
+  for (const token of scanTokens(raw)) {
+    if (token.quoted) {
+      // 引号内一律按字面取值（含 tag:/type: 前缀字面、保留字与 `-` 字面——无转义语法）
+      ast.phrases.push(token.text);
       continue;
     }
-    const lower = token.toLowerCase();
+    const lower = token.text.toLowerCase();
     if (lower.startsWith('tag:')) {
-      const value = token.slice(4).trim();
+      const value = token.text.slice(4).trim();
       if (value.length === 0) {
         ast.emptyTag = true; // 空值 → 空候选集贡献标志
       } else {
@@ -80,7 +128,7 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
       continue;
     }
     if (lower.startsWith('type:')) {
-      const value = token.slice(5).trim();
+      const value = token.text.slice(5).trim();
       if (value.length === 0) {
         ast.emptyType = true;
         continue;
@@ -93,7 +141,7 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
       }
       continue;
     }
-    ast.textTokens.push(token); // 普通词（含未闭合引号原样容错形态）保持输入序
+    ast.textTokens.push(token.text); // 普通词（含未闭合引号原样容错形态）保持输入序
   }
   return ast;
 }
