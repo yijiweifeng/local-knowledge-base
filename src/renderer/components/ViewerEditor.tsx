@@ -15,12 +15,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { copyNotePath, deleteSelected, exportCurrentHtml, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { copyNotePath, createNoteFromUnresolved, deleteSelected, exportCurrentHtml, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
 import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type HeadingInfo } from '../lib/headings';
-import { buildLinkGraph, KBNOTE_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
+import { buildLinkGraph, KBNOTE_SCHEME, KBUNRESOLVED_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { countWords } from '../lib/word-count';
 import { planTextMatches } from '../lib/viewer-find';
@@ -515,6 +515,28 @@ export function ViewerEditor(): JSX.Element {
                   }
                   if (id !== null && graph.noteIds.has(id)) return renderWikiLink(children, id);
                   return <>{children}</>;
+                }
+                if (href !== undefined && href !== null && href.startsWith(KBUNRESOLVED_SCHEME)) {
+                  // ①b 未解析标记链接（0.13.0 批次 5-2 C45，D2）：解码标题（失败降级字面文本）→
+                  // 未解析 span（弱化色 + 虚线下划线 + cursor pointer + hover 提示定稿）→
+                  // onClick → createNoteFromUnresolved（复检/创建/双文案编排在 store 动作）
+                  let title: string | null = null;
+                  try {
+                    title = decodeURIComponent(href.slice(KBUNRESOLVED_SCHEME.length));
+                  } catch {
+                    title = null;
+                  }
+                  if (title === null || title.length === 0) return <>{children}</>;
+                  const resolvedTitle: string = title; // let → const 固化（闭包收窄安全）
+                  return (
+                    <span
+                      className="wiki-link-unresolved"
+                      title={`创建笔记「${resolvedTitle}」`}
+                      onClick={() => void run(() => createNoteFromUnresolved(resolvedTitle))}
+                    >
+                      {children}
+                    </span>
+                  );
                 }
                 if (href !== undefined && href !== null) {
                   // ② 站内 Markdown 链接（notes/<id>.md 或 UUID basename）命中 → 可点击内链；

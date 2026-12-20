@@ -100,6 +100,8 @@ const COLOR_TOKENS = [
   '--mask-bg',
   // 0.13.0 批次 5-2：C51 待办完成项弱化色（暗色覆盖分区对应调校——防漏调校名单钉死惯例）
   '--todo-done',
+  // 0.13.0 批次 5-2 C45：未解析链接弱化色（暗色覆盖分区对应调校）
+  '--wiki-unresolved',
   // 0.13.0 批次 5-2 C46：标签色板八键（暗色覆盖分区对应调校——prefs 存键不存值，色值可安全调校）
   '--tag-color-red', '--tag-color-orange', '--tag-color-amber', '--tag-color-green',
   '--tag-color-sky', '--tag-color-indigo', '--tag-color-violet', '--tag-color-pink'

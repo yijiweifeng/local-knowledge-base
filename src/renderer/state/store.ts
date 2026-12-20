@@ -691,6 +691,36 @@ export async function openDailyNote(): Promise<void> {
 }
 
 /**
+ * 未解析双链点击创建（0.13.0 批次 5-2 C45，D2 编排——openDailyNote 同构）：
+ * trim 空 → no-op；即时复检（库可能已变——渲染后新建/竞态）：标题 trim 后大小写敏感精确
+ * 命中（含歧义多篇——some 首中即判存在；标题唯一性口径族与 C41 pickDailyNote/C43 重名判定一致）
+ * → 不创建，状态栏「同名笔记已存在」（竞态降级分支）；未命中 → note:create（title = 该标题、
+ * type = note、body = 空——C41 克制先例，零新增 IPC）→ refreshNotes → selectNote（守卫拦截
+ * → 让位确认框，openDailyNote 同款边界）→ editing: true 进编辑态 → 状态栏「已创建笔记」。
+ * 目标笔记自身 .md 零触碰（新建的是另一文件）；新笔记无同步记录 → 按「新增」推送（先例）。
+ */
+export async function createNoteFromUnresolved(title: string): Promise<void> {
+  const key = title.trim();
+  if (key.length === 0) return; // 空标题 no-op（防御式——合成链接内文本恒非空）
+  const exists = store.getSnapshot().notes.some((n) => n.meta.title.trim() === key);
+  if (exists) {
+    store.set({ statusMessage: { kind: 'info', text: '同名笔记已存在' } });
+    return;
+  }
+  const note = await kb.createNote({
+    meta: { id: '', type: 'note', title: key, tags: [], createdAt: '', updatedAt: '' },
+    body: '',
+    relativePath: '',
+    absolutePath: undefined
+  });
+  await refreshNotes();
+  const selected = await selectNote(note.meta.id);
+  if (!selected) return; // 脏草稿守卫拦截：确认框接管，进入编辑态语义让位（openDailyNote 同款边界）
+  store.set({ editing: true });
+  store.set({ statusMessage: { kind: 'info', text: '已创建笔记' } });
+}
+
+/**
  * 从模板新建笔记（0.10.0 批次 3 C04，设计 1.6.3）：标题 = 模板名 →
  * 占位符替换（{{date}}/{{time}}/{{title}}/{{cursor}}，本地时区 date/time）→
  * 复用既有 note:create（零新写路径）→ refreshNotes → selectNote →

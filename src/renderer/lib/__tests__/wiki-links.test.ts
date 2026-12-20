@@ -14,6 +14,7 @@ import {
   buildLinkGraph,
   extractBodyLinks,
   KBNOTE_SCHEME,
+  KBUNRESOLVED_SCHEME,
   resolveNoteHref,
   transformWikiLinks
 } from '../wiki-links';
@@ -273,10 +274,18 @@ describe('transformWikiLinks · fence 感知预处理', () => {
     expect(out).toBe(`[My Note](${KBNOTE_SCHEME}${ID_B}) 与 [My Note](${KBNOTE_SCHEME}${ID_B})`);
   });
 
-  it('未解析保留字面（宁缺勿错，不造假链）', () => {
+  // 受控更新（批次 5-2 C45，D2/UNCLEAR-16 登记例外）：「保留字面」契约升级为
+  // 「保留字面 + 未解析样式」——未解析且无重名合成 kbunresolved:// 标记链接（点击创建入口）
+  it('未解析合成 kbunresolved:// 标记链接（C45 契约升级；不造 kbnote 假链）', () => {
     const notes = [makeNote(ID_A, '笔记A', '')];
     const graph = buildLinkGraph(notes);
-    expect(transformWikiLinks('[[不存在]]', graph)).toBe('[[不存在]]');
+    expect(transformWikiLinks('[[不存在]]', graph)).toBe(
+      `[不存在](${KBUNRESOLVED_SCHEME}${encodeURIComponent('不存在')})`
+    );
+    // 内文本 trim 归一（与解析口径一致）
+    expect(transformWikiLinks('[[  不存在  ]]', graph)).toBe(
+      `[不存在](${KBUNRESOLVED_SCHEME}${encodeURIComponent('不存在')})`
+    );
   });
 
   it('重名歧义保留字面', () => {
@@ -382,5 +391,54 @@ describe('零侵入验收（设计 1.4.4 / T01 完成判定 2）', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('C45 未解析判定六态（0.13.0 批次 5-2 T06，D2——transformWikiLinks 输出断言钉死）', () => {
+  const UNRESOLVED = (title: string): string => `[${title}](${KBUNRESOLVED_SCHEME}${encodeURIComponent(title)})`;
+
+  it('① 不存在（库内完全无此标题）→ kbunresolved 合成标记链接', () => {
+    const notes = [makeNote(ID_A, '笔记A', '')];
+    const graph = buildLinkGraph(notes);
+    expect(transformWikiLinks('[[某概念]]', graph)).toBe(UNRESOLVED('某概念'));
+  });
+
+  it('② 唯一已解析 → kbnote 合成链接（既有行为零回归）', () => {
+    const notes = [makeNote(ID_A, '笔记A', ''), makeNote(ID_B, '笔记B', '')];
+    const graph = buildLinkGraph(notes);
+    expect(transformWikiLinks('[[笔记B]]', graph)).toBe(`[笔记B](${KBNOTE_SCHEME}${ID_B})`);
+  });
+
+  it('③ 重名歧义 → 字面保留不可点击（宁缺勿错——点击创建仅对「库内完全无此标题」生效）', () => {
+    const notes = [makeNote(ID_A, '重复', ''), makeNote(ID_B, '重复', '')];
+    const graph = buildLinkGraph(notes);
+    expect(transformWikiLinks('[[重复]]', graph)).toBe('[[重复]]');
+  });
+
+  it('④ 别名 [[x|y]] → 字面保留（提取侧别名不提取口径延续，点击创建范围外）', () => {
+    const notes = [makeNote(ID_A, '笔记A', '')];
+    const graph = buildLinkGraph(notes);
+    expect(transformWikiLinks('[[不存在|别名]]', graph)).toBe('[[不存在|别名]]');
+  });
+
+  it('⑤ 代码围栏内 → 字面保留（围栏排除口径零改动）', () => {
+    const notes = [makeNote(ID_A, '笔记A', '')];
+    const graph = buildLinkGraph(notes);
+    const fenced = ['```', '[[某概念]]', '```'].join('\n');
+    expect(transformWikiLinks(fenced, graph)).toBe(fenced);
+    expect(transformWikiLinks('`[[某概念]]`', graph)).toBe('`[[某概念]]`');
+  });
+
+  it('⑥ ![[ 嵌入块 → 字面保留（嵌入块范围外口径零改动）', () => {
+    const notes = [makeNote(ID_A, '笔记A', '')];
+    const graph = buildLinkGraph(notes);
+    expect(transformWikiLinks('![[某概念]]', graph)).toBe('![[某概念]]');
+  });
+
+  it('混合形态：可解析/未解析/歧义同篇并存各自口径', () => {
+    const notes = [makeNote(ID_A, '笔记A', ''), makeNote(ID_B, '笔记B', ''), makeNote(ID_C, '重复', ''), makeNote('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', '重复', '')];
+    const graph = buildLinkGraph(notes);
+    const out = transformWikiLinks('[[笔记B]] [[某概念]] [[重复]]', graph);
+    expect(out).toBe(`[笔记B](${KBNOTE_SCHEME}${ID_B}) ${UNRESOLVED('某概念')} [[重复]]`);
   });
 });

@@ -22,6 +22,15 @@ import { extractPreviewText } from './preview-text';
 /** 内链合成 href 协议前缀（transformWikiLinks 产出；a 组件拦截判定①） */
 export const KBNOTE_SCHEME = 'kbnote://';
 
+/**
+ * 未解析链接合成 href 协议前缀（0.13.0 批次 5-2 C45，D2 定夺）：未解析且无重名歧义的
+ * `[[标题]]` 合成 `[标题](kbunresolved://<encodeURIComponent(标题)>)` 标记链接；
+ * a 组件拦截分支同构渲染未解析样式（弱化色 + 虚线下划线 + cursor pointer + hover 提示），
+ * 点击 → store.createNoteFromUnresolved(title)。渲染契约「保留字面」有意升级为
+ * 「保留字面 + 未解析样式」（PRD 明示视觉增量）；重名歧义仍保留字面不可点击（宁缺勿错延续）。
+ */
+export const KBUNRESOLVED_SCHEME = 'kbunresolved://';
+
 /** 摘录截断长度（码点；超长加「…」，UNCLEAR-8 命中行单行摘录口径） */
 export const EXCERPT_MAX_CHARS = 80;
 
@@ -293,9 +302,11 @@ export function buildLinkGraph(notes: Note[]): LinkGraph {
 
 /**
  * 单行 wiki 链接替换（fence 感知预处理的最小单元）：
- * 仅已解析（trim 标题在 titleToId 唯一命中且非歧义）的 `[[标题]]` 替换为
- * `[标题](kbnote://<encodeURIComponent(id)>)` 合成链接；未解析/代码内/`![[`/`[[x|y]]`
- * 一律原样保留（remark 对 `[[x]]` 本就渲染为字面文本，视觉零回归）。
+ * 已解析（trim 标题在 titleToId 唯一命中且非歧义）的 `[[标题]]` 替换为
+ * `[标题](kbnote://<encodeURIComponent(id)>)` 合成链接；
+ * 未解析且非歧义（0.13.0 批次 5-2 C45 增量）替换为 `[标题](kbunresolved://<encodeURIComponent(标题)>)`
+ * 标记链接（a 组件拦截渲染未解析样式，点击创建）；代码内/`![[`/`[[x|y]]`/重名歧义
+ * 一律原样保留（remark 对 `[[x]]` 本就渲染为字面文本）。
  */
 function transformLine(line: string, graph: LinkGraph): string {
   const masked = maskInlineCode(line); // 行内代码跨度内容已掩码为空格：正则天然不命中
@@ -308,9 +319,15 @@ function transformLine(line: string, graph: LinkGraph): string {
     if (inner.includes('|')) continue; // 别名语法保留字面（UNCLEAR-1）
     const key = inner.trim();
     if (key.length === 0) continue;
-    if (graph.ambiguousTitles.has(key)) continue; // 重名歧义：不建链，保留字面（宁缺勿错）
+    if (graph.ambiguousTitles.has(key)) continue; // 重名歧义：不建链，保留字面不可点击（宁缺勿错——点击创建仅对「库内完全无此标题」生效）
     const id = graph.titleToId.get(key);
-    if (id === undefined) continue; // 未解析：保留字面
+    if (id === undefined) {
+      // 未解析（库内无此标题且无重名）：合成 kbunresolved:// 标记链接（C45 点击创建入口）
+      result += line.slice(cursor, at);
+      result += `[${key}](${KBUNRESOLVED_SCHEME}${encodeURIComponent(key)})`;
+      cursor = at + m[0].length;
+      continue;
+    }
     result += line.slice(cursor, at);
     result += `[${key}](${KBNOTE_SCHEME}${encodeURIComponent(id)})`;
     cursor = at + m[0].length;

@@ -90,6 +90,10 @@
      S4 明暗双底对比度走查微调 */
   --todo-done: #8a94a2;
 
+  /* 未解析链接弱化色（0.13.0 批次 5-2 C45，D2）：弱化灰蓝——与可解析链接 accent-strong
+     形成「主色下划线 vs 虚线弱化」区分；设计建议值，S4 走查微调 */
+  --wiki-unresolved: #8a94a6;
+
   /* 标签色板八键（0.13.0 批次 5-2 C46，D3 定夺）：色相环克制取八，避开主色青绿 #0d9488 近邻
      （green 取草绿向、sky 取湖蓝向拉开）；「清新高级」基调；设计建议值——S4 明暗双底对比度
      ≥3:1 走查微调（UNCLEAR-11）；prefs 存键不存值——键名为稳定标识，色值可安全调校 */
@@ -253,6 +257,9 @@
 
   /* 待办完成项弱化色（0.13.0 批次 5-2 C51）：暗底提亮档（弱化灰蓝同族，保暗底可读性） */
   --todo-done: #8f99a6;
+
+  /* 未解析链接弱化色（0.13.0 批次 5-2 C45）：暗底提亮档（弱化灰蓝同族） */
+  --wiki-unresolved: #929cab;
 
   /* 标签色板八键（0.13.0 批次 5-2 C46）：暗底同族提亮（保对比度 ≥3:1 走查口径，UNCLEAR-11） */
   --tag-color-red: #e07d78;
@@ -2447,6 +2454,19 @@ audio {
 
 .wiki-link:hover {
   text-decoration: underline;
+}
+
+/* 未解析链接（0.13.0 批次 5-2 C45，D2）：弱化灰蓝 + 虚线下划线族（与可解析链接「主色下划线」
+   形成区分）+ cursor pointer；hover 态加深主色系（S4 走查微调）；点击创建笔记 */
+.wiki-link-unresolved {
+  color: var(--wiki-unresolved);
+  border-bottom: 1px dashed var(--wiki-unresolved);
+  cursor: pointer;
+}
+
+.wiki-link-unresolved:hover {
+  color: var(--accent-strong);
+  border-bottom-color: var(--accent-strong);
 }
 
 /* ---- 本地版本历史（0.10.0 批次 3 C05；全部消费 token，禁新增字面量） ---- */
