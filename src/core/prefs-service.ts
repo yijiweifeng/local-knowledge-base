@@ -1,6 +1,8 @@
 /**
  * PrefsService（0.8.0 C25 置顶与最近）：<kbRoot>/.kbmeta/prefs.json。
- * - 结构 {version, pins[], recent[]}（PREFS_VERSION 版本化；写权限归本服务独占）；
+ * - 结构 {version, pins[], recent[], tagColors{}}（PREFS_VERSION=2 版本化；写权限归本服务独占；
+ *   0.13.0 批次 5-2 C46：v1→v2 读齐迁移 + 立即回写——quarantine 仅真损坏/真未知版本，
+ *   v1 读路径必须兼容，误伤 = 用户置顶/最近丢失红线，OQ3/D3）；
  * - 原子写：SafeFs.atomicWrite（tmp + rename，目录自动创建）——与 SiyuanSyncStore.save() 同惯例；
  * - 损坏容错（复刻 sync-store 隔离惯例，用户无感）：JSON 解析失败 / 顶层非对象 / 版本不符 →
  *   现场隔离为 *.corrupt-<时间戳>（失败也不阻断）+ 静默降级空态；缺失 → 空态；
@@ -20,6 +22,7 @@ import {
   PREFS_FILE_NAME,
   PREFS_VERSION,
   RECENT_MAX,
+  TAG_COLOR_KEYS,
   UUID_PATTERN
 } from '../shared/constants';
 import type { PrefsData } from '../shared/types';
@@ -27,7 +30,22 @@ import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
 function emptyPrefs(): PrefsData {
-  return { version: PREFS_VERSION, pins: [], recent: [] };
+  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {} };
+}
+
+/** 字段级 normalize（config normalizeConfig 惯例同款）：tagColors 逐键校验——
+ *  键为非空字符串原样保留（陈旧标签色项不剪枝——标签回归即恢复颜色，克制）；
+ *  值 ∉ TAG_COLOR_KEYS → 剔除该键（回落无色）；非对象/缺失 → 空 {} */
+function normalizeTagColors(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (key.length === 0) continue;
+    if (typeof val === 'string' && (TAG_COLOR_KEYS as readonly string[]).includes(val)) {
+      result[key] = val;
+    }
+  }
+  return result;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -62,8 +80,13 @@ export class PrefsService {
   }
 
   /**
-   * 加载：缺失 → 空态；损坏/版本不符 → 隔离 *.corrupt-<时间戳> + 空态（全程静默）；
+   * 加载判定链（0.13.0 批次 5-2 C46，D3 定夺）：缺失 → 空态；JSON 解析失败/顶层非对象 →
+   * 隔离 *.corrupt-<时间戳> + 空态（不变）；version===1 → 迁移分支：pins/recent 经既有
+   * toStringArray 原样读入、tagColors 回落 {}、内存置 v2 → 立即 save() 回写（best-effort：
+   * 回写失败不阻断——内存已 v2，下次写操作自然落盘）；version===2 → 字段级 normalize；
+   * 其余版本（0/3/99/缺失）→ 隔离 + 空态（不变）。
    * 其余 IO 错误（占用/权限）向上抛（不猜测内容，sync-store 同款分层）。
+   * quarantine 红线：迁移分支必须先于版本等值判定——v1 文件零 *.corrupt-* 产生。
    */
   async load(): Promise<void> {
     let text: string | null = null;
@@ -83,7 +106,28 @@ export class PrefsService {
     } catch {
       parsed = null;
     }
-    if (!isPlainObject(parsed) || parsed['version'] !== PREFS_VERSION) {
+    if (!isPlainObject(parsed)) {
+      await this.quarantine();
+      this.data = emptyPrefs();
+      return;
+    }
+    if (parsed['version'] === 1) {
+      // v1 → v2 迁移分支（先于版本等值判定——quarantine 不得误伤 v1 读路径，OQ3 红线）
+      this.data = {
+        version: PREFS_VERSION,
+        pins: toStringArray(parsed['pins']),
+        recent: toStringArray(parsed['recent']),
+        tagColors: {}
+      };
+      // 立即回写 v2（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
+      try {
+        await this.save();
+      } catch {
+        // 静默：内存已 v2，功能不受影响
+      }
+      return;
+    }
+    if (parsed['version'] !== PREFS_VERSION) {
       await this.quarantine();
       this.data = emptyPrefs();
       return;
@@ -91,7 +135,8 @@ export class PrefsService {
     this.data = {
       version: PREFS_VERSION,
       pins: toStringArray(parsed['pins']),
-      recent: toStringArray(parsed['recent'])
+      recent: toStringArray(parsed['recent']),
+      tagColors: normalizeTagColors(parsed['tagColors'])
     };
   }
 
@@ -108,7 +153,7 @@ export class PrefsService {
 
   /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent] };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors } };
   }
 
   /**
@@ -129,7 +174,7 @@ export class PrefsService {
       const pins = this.data.pins.includes(id)
         ? this.data.pins.filter((p) => p !== id)
         : [...this.data.pins, id];
-      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent) };
+      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors };
       await this.save();
       return this.getData();
     });
@@ -140,7 +185,36 @@ export class PrefsService {
     assertValidId(id);
     return this.enqueue(async () => {
       const merged = [id, ...this.data.recent.filter((r) => r !== id)].slice(0, RECENT_MAX);
-      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged) };
+      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 设置标签颜色（0.13.0 批次 5-2 C46）：tag trim 后空 → ValidationError「标签不能为空」；
+   * colorKey null/空串 → 删除该键（清除无色）；非空且 ∉ TAG_COLOR_KEYS → ValidationError
+   * 「无效的颜色键」；enqueue 串行化 + 原子写既有纪律 → 返回 PrefsData 全量（togglePin 同构）。
+   * 笔记 .md / 思源指纹 / 同步记录零触碰（颜色仅存本地 prefs）。
+   */
+  async setTagColor(tag: string, colorKey: string | null): Promise<PrefsData> {
+    const name = typeof tag === 'string' ? tag.trim() : '';
+    if (name.length === 0) {
+      throw new ValidationError('标签不能为空');
+    }
+    if (colorKey !== null && colorKey !== '') {
+      if (!(TAG_COLOR_KEYS as readonly string[]).includes(colorKey)) {
+        throw new ValidationError('无效的颜色键');
+      }
+    }
+    return this.enqueue(async () => {
+      const next: Record<string, string> = { ...this.data.tagColors };
+      if (colorKey === null || colorKey === '') {
+        delete next[name];
+      } else {
+        next[name] = colorKey;
+      }
+      this.data = { ...this.data, tagColors: next };
       await this.save();
       return this.getData();
     });

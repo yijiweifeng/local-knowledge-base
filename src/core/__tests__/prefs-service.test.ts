@@ -60,7 +60,7 @@ describe('PrefsService 加载与空态', () => {
   it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
   });
 
   it('getData 返回副本：调用方改动不影响内部状态', async () => {
@@ -78,7 +78,7 @@ describe('PrefsService 加载与空态', () => {
     await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
     expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
@@ -103,7 +103,7 @@ describe('PrefsService 加载与空态', () => {
     );
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [] });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe('PrefsService 加载与空态', () => {
 
     const reader = new PrefsService(env.root);
     await reader.load();
-    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id] });
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {} });
   });
 });
 
@@ -288,5 +288,117 @@ describe('PrefsService 零侵入（笔记 .md / 同步记录 / 指纹不变）',
     // 落盘物只有 prefs.json 与既有同步记录（无额外文件、无隔离现场）
     const metaFiles = (await fsp.readdir(join(env.root, '.kbmeta'))).sort();
     expect(metaFiles).toEqual([PREFS_FILE_NAME, 'siyuan-sync.json']);
+  });
+});
+
+describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢失 + quarantine 不误伤）', () => {
+  /** 写入指定 JSON 内容的 prefs.json（构造 v1/v2 历史形态样本） */
+  async function writePrefsRaw(json: unknown): Promise<void> {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), JSON.stringify(json), 'utf8');
+  }
+
+  it('v1 文件读齐零丢失：pins/recent 原样 + tagColors 回落 {} + 立即回写 v2 + 零 corrupt 产生（红线）', async () => {
+    const id = randomUUID();
+    // version: 1 为迁移源版本字面量（PREFS_VERSION 已 bump 至 2）
+    await writePrefsRaw({ version: 1, pins: [id], recent: [id] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {} });
+    // 立即回写 v2（原地升级）
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as Record<string, unknown>;
+    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {} });
+    // quarantine 红线：v1 读路径零 *.corrupt-* 产生
+    const files = await fsp.readdir(join(env.root, '.kbmeta'));
+    expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(0);
+    expect(files).toContain(PREFS_FILE_NAME);
+  });
+
+  it('v1 迁移后写操作沿用：togglePin 落盘保 tagColors 且置顶语义零改动', async () => {
+    await writePrefsRaw({ version: 1, pins: [], recent: [] });
+    const note = await env.notes.create(draftNote('迁移后'));
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setTagColor('工作', 'red');
+    await prefs.togglePin(note.meta.id);
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { version: number; pins: string[]; tagColors: Record<string, string> };
+    expect(onDisk.version).toBe(PREFS_VERSION);
+    expect(onDisk.pins).toEqual([note.meta.id]);
+    expect(onDisk.tagColors).toEqual({ 工作: 'red' }); // 重建对象保 tagColors（迁移后写路径）
+  });
+
+  it('v2 文件缺 tagColors 字段：补默认 {}（字段级 normalize 惯例）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().tagColors).toEqual({});
+  });
+
+  it('非法色键剔除回落无色；空键剔除；合法键原样（陈旧标签保留——回归即恢复颜色）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: { 工作: 'red', 坏键: 'neon', 数字: 42, 空值键: '' } });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().tagColors).toEqual({ 工作: 'red' });
+  });
+
+  it('未知版本（PREFS_VERSION+999）仍隔离；version 缺失/0/3 同隔离（quarantine 行为不变）', async () => {
+    for (const version of [PREFS_VERSION + 999, 0, 3, undefined]) {
+      await fsp.rm(prefsPath(), { force: true });
+      await writePrefsRaw(version === undefined ? { pins: [], recent: [] } : { version, pins: [], recent: [] });
+      const prefs = new PrefsService(env.root);
+      await prefs.load();
+      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
+      const files = await fsp.readdir(join(env.root, '.kbmeta'));
+      expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`)).length).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe('PrefsService.setTagColor（0.13.0 批次 5-2 C46）', () => {
+  it('设色/改色/清除（null 与空串两态）：tagColors 增删改与落盘一致', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setTagColor('工作', 'red');
+    expect(prefs.getData().tagColors).toEqual({ 工作: 'red' });
+    await prefs.setTagColor('工作', 'sky');
+    expect(prefs.getData().tagColors).toEqual({ 工作: 'sky' });
+    await prefs.setTagColor('工作', null);
+    expect(prefs.getData().tagColors).toEqual({});
+    await prefs.setTagColor('工作', 'pink');
+    await prefs.setTagColor('工作', ''); // 空串 = 清除（一态同义）
+    expect(prefs.getData().tagColors).toEqual({});
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { tagColors: Record<string, string> };
+    expect(onDisk.tagColors).toEqual({});
+  });
+
+  it('tag trim 后空 → ValidationError「标签不能为空」；色键 ∉ TAG_COLOR_KEYS → ValidationError「无效的颜色键」', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await expect(prefs.setTagColor('', 'red')).rejects.toThrow(ValidationError);
+    await expect(prefs.setTagColor('   ', 'red')).rejects.toThrow(ValidationError);
+    await expect(prefs.setTagColor('工作', 'neon')).rejects.toThrow(ValidationError);
+    await expect(prefs.setTagColor('工作', 'RED')).rejects.toThrow(ValidationError); // 大小写敏感（键为稳定标识）
+  });
+
+  it('串行化：并发设色收敛（同 tag 后写覆盖先写，无中间态残留）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await Promise.all([
+      prefs.setTagColor('工作', 'red'),
+      prefs.setTagColor('工作', 'green'),
+      prefs.setTagColor('报销', 'sky')
+    ]);
+    const data = prefs.getData();
+    expect(data.tagColors['工作']).toBe('green'); // 同 tag 最后入队者胜
+    expect(data.tagColors['报销']).toBe('sky');
+  });
+
+  it('零侵入沿用：setTagColor 前后笔记 .md 字节 hash 不变（颜色仅存本地 prefs）', async () => {
+    const note = await env.notes.create(draftNote('色板零侵入'));
+    const before = await notesDigest();
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setTagColor(note.meta.title, 'violet');
+    expect(await notesDigest()).toBe(before);
   });
 });

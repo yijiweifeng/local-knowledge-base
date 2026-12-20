@@ -153,6 +153,8 @@ export const IPC = {
   PrefsTogglePin: 'prefs:togglePin',
   /** 记录最近访问（载荷 PrefsIdPayload；MRU 去重前置 + 容量截断 + 剪枝；返回更新后的 PrefsData） */
   PrefsRecordRecent: 'prefs:recordRecent',
+  /** 设置标签颜色（0.13.0 批次 5-2 C46；载荷 PrefsTagColorPayload，colorKey 空 = 清除；返回更新后的 PrefsData） */
+  PrefsSetTagColor: 'prefs:setTagColor',
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
   HistoryList: 'history:list',
@@ -381,6 +383,13 @@ export interface PrefsIdPayload {
   id: string;
 }
 
+/** prefs:setTagColor 载荷（0.13.0 批次 5-2 C46；tag trim 后空 → VALIDATION；
+ *  colorKey null/空串 = 清除该标签颜色，非空须 ∈ TAG_COLOR_KEYS 否则 VALIDATION） */
+export interface PrefsTagColorPayload {
+  tag: string;
+  colorKey: string | null;
+}
+
 // ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
 
 /** history:list 载荷（noteId 非 UUID 形态 → VALIDATION 错误） */
@@ -595,6 +604,8 @@ export interface KbApi {
   prefsTogglePin(id: string): Promise<IpcResult<PrefsData>>;
   /** 记录最近访问（MRU 去重前置 + 容量截断 RECENT_MAX + 剪枝；返回更新后的数据） */
   prefsRecordRecent(id: string): Promise<IpcResult<PrefsData>>;
+  /** 设置标签颜色（0.13.0 批次 5-2 C46；colorKey null/空串 = 清除；返回更新后的数据） */
+  prefsSetTagColor(payload: PrefsTagColorPayload): Promise<IpcResult<PrefsData>>;
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
   historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;

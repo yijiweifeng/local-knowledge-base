@@ -170,6 +170,9 @@ export interface PrefsData {
   pins: string[];
   /** 最近访问笔记 id（MRU 序，上限 RECENT_MAX；读与写都按 notes/<id>.md 存在性剪枝） */
   recent: string[];
+  /** 标签名 → 色键（TAG_COLOR_KEYS 值域；0.13.0 批次 5-2 C46 新增；v1 文件迁移回落 {}；
+   *  非法色键读取时剔除；陈旧标签色项不剪枝——标签回归即恢复颜色，克制） */
+  tagColors: Record<string, string>;
 }
 
 /** 应用配置（userData/config.json 持久化结构） */

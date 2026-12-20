@@ -90,6 +90,18 @@
      S4 明暗双底对比度走查微调 */
   --todo-done: #8a94a2;
 
+  /* 标签色板八键（0.13.0 批次 5-2 C46，D3 定夺）：色相环克制取八，避开主色青绿 #0d9488 近邻
+     （green 取草绿向、sky 取湖蓝向拉开）；「清新高级」基调；设计建议值——S4 明暗双底对比度
+     ≥3:1 走查微调（UNCLEAR-11）；prefs 存键不存值——键名为稳定标识，色值可安全调校 */
+  --tag-color-red: #cf5b56;
+  --tag-color-orange: #d98a4e;
+  --tag-color-amber: #c2992a;
+  --tag-color-green: #5aa46a;
+  --tag-color-sky: #4e9cc4;
+  --tag-color-indigo: #6b7cc4;
+  --tag-color-violet: #9a6cc9;
+  --tag-color-pink: #cd6f9e;
+
   /* —— 圆角：2xs/xs/sm/md/lg/xl/pill/circle 全档位 —— */
   --radius-2xs: 3px;
   --radius-xs: 6px;
@@ -241,6 +253,16 @@
 
   /* 待办完成项弱化色（0.13.0 批次 5-2 C51）：暗底提亮档（弱化灰蓝同族，保暗底可读性） */
   --todo-done: #8f99a6;
+
+  /* 标签色板八键（0.13.0 批次 5-2 C46）：暗底同族提亮（保对比度 ≥3:1 走查口径，UNCLEAR-11） */
+  --tag-color-red: #e07d78;
+  --tag-color-orange: #e5a068;
+  --tag-color-amber: #d9b34a;
+  --tag-color-green: #74bd84;
+  --tag-color-sky: #6fb4d9;
+  --tag-color-indigo: #8b9ad9;
+  --tag-color-violet: #b489dd;
+  --tag-color-pink: #e08cb5;
 
   /* 豁免登记（结构类/组合型，不覆盖）：圆角/字号/间距/布局/动效全家族、--shadow-*
      （暗底上阴影感知弱，沿用）、--ring 与 --brand-gradient（var 组装自动随）、--font-mono、
@@ -662,6 +684,138 @@ button,
 
 .tag-item.active {
   font-weight: 500;
+}
+
+/* ---- 标签颜色（0.13.0 批次 5-2 C46，设计 1.7.2）：标签行 = 过滤按钮 + 悬停色点按钮；
+   色点 ≤8px 圆点、background 全 var(--tag-color-*) 引用零字面量；浮卡 z-index 45 族
+   （HoverPreviewCard/大纲面板同族阶梯）；无自由取色（八键色板克制） ---- */
+
+/* 标签行容器：过滤 pill 与色点按钮并排（tag-list flex-wrap 子项由 button 改为 tag-row） */
+.tag-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+}
+
+.tag-item .tag-color-dot {
+  margin-right: var(--space-2xs);
+  vertical-align: middle;
+}
+
+/* 色点：≤8px 圆点（结构值 8px 与 --space 档位对齐；background 类逐键映射 token） */
+.tag-color-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-circle);
+  flex-shrink: 0;
+}
+
+.tag-color-dot.tag-color-dot-empty {
+  border: 1px solid var(--border-strong);
+  background: none;
+}
+
+.tag-color-red { background: var(--tag-color-red); }
+.tag-color-orange { background: var(--tag-color-orange); }
+.tag-color-amber { background: var(--tag-color-amber); }
+.tag-color-green { background: var(--tag-color-green); }
+.tag-color-sky { background: var(--tag-color-sky); }
+.tag-color-indigo { background: var(--tag-color-indigo); }
+.tag-color-violet { background: var(--tag-color-violet); }
+.tag-color-pink { background: var(--tag-color-pink); }
+
+/* 悬停色点按钮：未悬停隐藏（已着色者 tag-item 内色点常态显——「已着色者常态显色点、
+   未着色者悬停显按钮」PRD 口径） */
+.tag-color-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-circle);
+  background: none;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.tag-row:hover .tag-color-btn,
+.tag-color-btn:focus-visible {
+  opacity: 1;
+}
+
+.tag-color-btn:hover {
+  background: var(--bg-hover);
+}
+
+/* 透明全屏背景：点击外部关闭浮卡（卡片 z 序在其上） */
+.tag-color-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+}
+
+/* 色板浮卡：fixed 定位（锚点 rect 派生——HoverPreviewCard 定位手法同款）；modal 家族视觉语言 */
+.tag-color-picker {
+  position: fixed;
+  z-index: 45;
+  width: 176px; /* 与 TagColorPicker PICKER_WIDTH 同值（定位计算基准） */
+  padding: var(--space-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.tag-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-sm);
+}
+
+.tag-color-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  padding: 0;
+}
+
+.tag-color-swatch:hover {
+  box-shadow: var(--ring);
+}
+
+.tag-color-swatch.active {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--surface);
+}
+
+.tag-color-none {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-sm);
+  padding: var(--space-xs) 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+  cursor: pointer;
+  text-align: center;
+}
+
+.tag-color-none:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tag-color-none.active {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .sidebar-empty {

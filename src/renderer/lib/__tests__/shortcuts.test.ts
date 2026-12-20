@@ -935,3 +935,35 @@ describe('C52 命令面板动作增量（0.13.0 批次 5-2 T03，设计 1.6；27
     store.set({ selected: null, selectedId: null });
   });
 });
+
+// ---- 批次 5-2 T04 增量：C46 标签色板浮卡（设计 D6/§8 序表：
+// 浮层（… advancedFilter → tagColorPicker）→ backupDialog → …；非模态不入 overlayOpen，inNoteFind 先例）----
+
+describe('tagColorPicker 层序与登记（0.13.0 批次 5-2 T04）', () => {
+  it('tagColorPicker 入 Esc 层序——advancedFilter 之后（两者同开先关过滤面板）、焦点模式之前', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // advancedFilter 在 tagColorPicker 之上：两者同开先关高级过滤面板
+    store.set({ advancedFilterOpen: true, tagColorPickerTag: '工作', focusMode: false });
+    close.run();
+    expect(store.getSnapshot().advancedFilterOpen).toBe(false);
+    expect(store.getSnapshot().tagColorPickerTag).toBe('工作'); // 关闭即止：不动下一层
+    // 无上层浮层：tagColorPicker 先于焦点模式关闭（Esc 即关——非模态无执行态）
+    store.set({ advancedFilterOpen: false, tagColorPickerTag: '工作', focusMode: true });
+    close.run();
+    expect(store.getSnapshot().tagColorPickerTag).toBeNull();
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('overlay.close label 含色板文案；tagColorPicker 非模态不入 App.tsx overlayOpen 名单（源码级静态断言）', async () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('标签色板');
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    // 非模态浮卡不入 overlayOpen 布尔名单（inNoteFind 先例——不阻断全局快捷键）
+    expect(src).not.toContain('tagColorPickerTag');
+  });
+});

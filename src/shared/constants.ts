@@ -122,8 +122,14 @@ export const BULK_BATCH_THRESHOLD = 20;
 // ---- 置顶与最近（0.8.0 C25）----
 /** 置顶/最近存储文件名（位于 .kbmeta/ 目录，随知识库走；写权限归 PrefsService 独占） */
 export const PREFS_FILE_NAME = 'prefs.json';
-/** prefs 文件结构版本（修改结构时递增并写迁移；不符时隔离降级空态） */
-export const PREFS_VERSION = 1;
+/** prefs 文件结构版本（修改结构时递增并写迁移；不符时隔离降级空态）。
+ *  0.13.0 批次 5-2 C46：1→2（新增 tagColors 字段；v1 文件读齐迁移 + 立即回写 v2——quarantine
+ *  仅对真损坏/真未知版本生效，v1 读路径必须兼容，误伤 = 用户置顶/最近丢失红线，OQ3）。
+ *  同批 C47 queries 字段为 v2 追加不再 bump（T05）。 */
+export const PREFS_VERSION = 2;
+/** 标签色板八键（0.13.0 批次 5-2 C46 新增；prefs tagColors 值域单一来源——存键不存值，
+ *  色值 --tag-color-{key} token 可安全调校；八色相环克制取八，避开主色青绿近邻） */
+export const TAG_COLOR_KEYS = ['red', 'orange', 'amber', 'green', 'sky', 'indigo', 'violet', 'pink'] as const;
 /** 最近列表容量上限（主进程剪枝与渲染层共用同一口径） */
 export const RECENT_MAX = 20;
 

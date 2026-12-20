@@ -13,8 +13,10 @@
  * → 批次 5-1 T07 Esc 分层插入未保存更改确认框（inNoteFind 之后；编辑态分支增加脏检查——OQ2 已批准）
  * → 批次 5-1 T08 Esc 分层插入标签管理对话框（unsavedChanges 之后，任务锁语义——本批四层至此齐备）
  * → 批次 5-1 T09 增命令 daily.open（mod+d 每日笔记；注册表无冲突，OQ4 代理裁定 P1 做）。
+ * → 批次 5-2 T04 Esc 分层插入标签色板浮卡（advancedFilter 之后、backupDialog 之前——
+ *   非模态不入 overlayOpen；本批四层插入之一，设计 D6/§8 序表同步）。
  */
-import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 import { isDraftDirty } from './draft-guard';
 
@@ -28,8 +30,9 @@ import { isDraftDirty } from './draft-guard';
  * 批次 5-1 本批插入后完整终态序表（T02/T05/T07/T08 四任务四层，设计 §8）：
  * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
- * backupDialog（锁定）→ importDialog（锁定）→ lightbox → inNoteFind（非模态，不入 overlayOpen）→
- * unsavedChanges → tagsManage（锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
+ * tagColorPicker（非模态，C46 批次 5-2 插入）→ backupDialog（锁定）→ importDialog（锁定）→
+ * lightbox → inNoteFind（非模态，不入 overlayOpen）→ unsavedChanges →
+ * tagsManage（锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -80,6 +83,13 @@ function closeTopLayer(): void {
   // 浮层（… templateDialog → advancedFilter）→ 焦点模式 → 编辑态 → 搜索态）----
   if (s.advancedFilterOpen) {
     store.set({ advancedFilterOpen: false });
+    return;
+  }
+  // ---- 标签色板浮卡（0.13.0 批次 5-2 C46 插入层：设计 D6/§8 序表同步——
+  // 浮层（… advancedFilter → tagColorPicker）→ backupDialog → …；非模态不入 overlayOpen
+  //（inNoteFind 先例）；无执行态、Esc 即关）----
+  if (s.tagColorPickerTag !== null) {
+    closeTagColorPicker();
     return;
   }
   // ---- 备份对话框（0.11.0 批次 4 T01 插入层：设计 §8 固定序表同步——
@@ -182,7 +192,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理）/文内搜索栏/未保存更改确认框 / 过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理）/文内搜索栏/未保存更改确认框 / 过滤面板 / 标签色板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },

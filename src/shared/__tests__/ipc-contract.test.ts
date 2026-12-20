@@ -149,6 +149,15 @@ describe('置顶与最近频道显式断言（0.8.0 C25；上方循环已自动�
     expect(handlers).toContain('ctx.services.prefs.recordRecent(payload.id)');
   });
 
+  it('prefs:setTagColor 线名固定 + handlers 委托 ctx.services.prefs.setTagColor（0.13.0 批次 5-2 C46 增量）', async () => {
+    expect(IPC.PrefsSetTagColor).toBe('prefs:setTagColor');
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.PrefsSetTagColor');
+    expect(handlers).toContain('ctx.services.prefs.setTagColor(payload.tag, payload.colorKey)');
+    const preload = await readSrc('preload/index.ts');
+    expect(preload).toContain('prefsSetTagColor: (payload) => invoke(IPC.PrefsSetTagColor, payload)');
+  });
+
   it('core/prefs-service.ts 不依赖 electron（共享知识硬约定，bulk 先例同款）', async () => {
     const src = await readSrc('core/prefs-service.ts');
     expect(src, 'core/prefs-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);

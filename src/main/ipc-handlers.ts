@@ -40,6 +40,7 @@ import {
   type NoteListFilter,
   type NoteUpdatePayload,
   type PrefsIdPayload,
+  type PrefsTagColorPayload,
   type SaveImagePayload,
   type SaveLinkPayload,
   type SiyuanCancelPayload,
@@ -634,6 +635,13 @@ export function registerIpcHandlers(ctx: AppContext): void {
   ipcMain.handle(
     IPC.PrefsRecordRecent,
     handle(async (_e, payload: PrefsIdPayload) => ctx.services.prefs.recordRecent(payload.id))
+  );
+  // 标签颜色（0.13.0 批次 5-2 C46）：tag 空/色键非法由 PrefsService 抛 ValidationError → 信封 VALIDATION
+  ipcMain.handle(
+    IPC.PrefsSetTagColor,
+    handle(async (_e, payload: PrefsTagColorPayload) =>
+      ctx.services.prefs.setTagColor(payload.tag, payload.colorKey)
+    )
   );
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----

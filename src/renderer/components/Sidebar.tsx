@@ -4,11 +4,12 @@
  * 最近分区（0.8.0 C25）：展示 recentIds 前 10（渲染时按现有 notes 二次过滤陈旧 id——双保险）；
  * 空列表时整分区隐藏（UNCLEAR-5 裁定）；分区 id 供命令面板「显示最近」动作 scrollIntoView 定位。
  */
-import { useMemo } from 'react';
-import { run, selectNote, store, toggleTodoView, useApp } from '../state/store';
+import { useMemo, useState } from 'react';
+import { openTagColorPicker, run, selectNote, store, toggleTodoView, useApp } from '../state/store';
 import { SIDEBAR_RECENT_SECTION_ID } from '../lib/commands';
 import { collectTodos } from '../lib/todo-extract';
 import { EmptyState } from './EmptyState';
+import { TagColorPicker } from './TagColorPicker';
 import type { Note, NoteType } from '../../shared/types';
 
 /** 类型过滤按钮定义 */
@@ -31,6 +32,11 @@ export function Sidebar(): JSX.Element {
   const viewTrash = useApp((s) => s.viewTrash);
   const viewTodos = useApp((s) => s.viewTodos);
   const recentIds = useApp((s) => s.recentIds);
+  /** 标签颜色（0.13.0 批次 5-2 C46）：prefs tagColors 切片——标签名前色点渲染与色板按钮状态 */
+  const tagColors = useApp((s) => s.tagColors);
+  /** 色板浮卡锚点 rect（组件局部会话态——HoverPreviewCard 计时手法同族的定位数据；
+   *  开合状态本身走 store.tagColorPickerTag（closeTopLayer 层序消费）） */
+  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
 
   /** 各类型条目数（侧栏计数，帮助用户预判筛选结果规模） */
   const counts = useMemo(() => {
@@ -81,15 +87,42 @@ export function Sidebar(): JSX.Element {
           >
             不限
           </button>
-          {tags.map((tag) => (
-            <button
-              key={tag}
-              className={`tag-item${filterTag === tag ? ' active' : ''}`}
-              onClick={() => store.set({ filterTag: filterTag === tag ? null : tag, viewTrash: false, viewTodos: false, showCompletedTodos: false })}
-            >
-              {tag}
-            </button>
-          ))}
+          {tags.map((tag) => {
+            const colorKey = tagColors[tag];
+            return (
+              <span className="tag-row" key={tag}>
+                <button
+                  className={`tag-item${filterTag === tag ? ' active' : ''}`}
+                  onClick={() => store.set({ filterTag: filterTag === tag ? null : tag, viewTrash: false, viewTodos: false, showCompletedTodos: false })}
+                >
+                  {/* 标签名前色点（0.13.0 C46）：已着色者常态显色点（≤8px 圆点、全 token；
+                      色点仅辅助非唯一信息通道——标签文本恒在，可访问性口径） */}
+                  {colorKey !== undefined && (
+                    <span className={`tag-color-dot tag-color-${colorKey}`} aria-hidden="true" />
+                  )}
+                  {tag}
+                </button>
+                {/* 悬停色点按钮（C46）：title 定稿「颜色」；已着色者显当前色、未着色者显空心点；
+                    点击开色板浮卡（锚点 rect 供 TagColorPicker fixed 定位） */}
+                <button
+                  className="tag-color-btn"
+                  title="颜色"
+                  aria-label={`设置标签「${tag}」的颜色`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPickerAnchor(e.currentTarget.getBoundingClientRect());
+                    openTagColorPicker(tag);
+                  }}
+                >
+                  {colorKey !== undefined ? (
+                    <span className={`tag-color-dot tag-color-${colorKey}`} aria-hidden="true" />
+                  ) : (
+                    <span className="tag-color-dot tag-color-dot-empty" aria-hidden="true" />
+                  )}
+                </button>
+              </span>
+            );
+          })}
           {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮 */}
           {tags.length === 0 && <EmptyState className="sidebar-empty" icon="🏷" title="暂无标签" />}
         </div>
@@ -140,6 +173,11 @@ export function Sidebar(): JSX.Element {
         </div>
         <div className="form-hint">删除的笔记移入 .trash/，可一键还原；卸载应用后数据仍存活。</div>
       </div>
+
+      {/* 标签色板浮卡（0.13.0 批次 5-2 C46）：非模态浮卡不入 overlayOpen；Esc 经 closeTopLayer
+          tagColorPicker 层关闭（禁自建 window Esc 监听共享约定）；锚点为组件局部会话态，
+          浮卡关闭（tag=null）时组件返回 null——残留锚点无消费路径零影响 */}
+      <TagColorPicker anchor={pickerAnchor} />
     </aside>
   );
 }

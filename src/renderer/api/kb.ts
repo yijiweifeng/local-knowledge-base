@@ -333,6 +333,10 @@ export const kb = {
   prefsRecordRecent(id: string): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsRecordRecent(id));
   },
+  /** 设置标签颜色（0.13.0 批次 5-2 C46；colorKey null/空串 = 清除；返回更新后的数据） */
+  prefsSetTagColor(tag: string, colorKey: string | null): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsSetTagColor({ tag, colorKey }));
+  },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法抛 KbError(VALIDATION)） */

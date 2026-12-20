@@ -226,6 +226,13 @@ export interface AppState {
   pinnedIds: string[];
   /** 最近访问笔记 id（MRU 序，上限 RECENT_MAX；记录时机 = selectNote 成功路径，fire-and-forget） */
   recentIds: string[];
+  // ---- 标签颜色（0.13.0 批次 5-2 C46）----
+  /** 标签名 → 色键（prefs.json tagColors 切片；refreshNotes prefsGet 联动搭车——watcher 刷新/
+   *  删除/批量终态全路径覆盖；侧栏标签前色点渲染与 TagColorPicker 浮卡选中态消费） */
+  tagColors: Record<string, string>;
+  /** 色板浮卡目标标签（null = 关闭；会话态不落盘——tagColorPickerTag 非模态浮卡不入 overlayOpen，
+   *  入 closeTopLayer 层序 tagColorPicker 层——advancedFilter 之后插入，设计 D6/§8 序表） */
+  tagColorPickerTag: string | null;
 }
 
 const initialState: AppState = {
@@ -296,7 +303,9 @@ const initialState: AppState = {
   advancedFilterOpen: false,
   focusMode: false,
   pinnedIds: [],
-  recentIds: []
+  recentIds: [],
+  tagColors: {},
+  tagColorPickerTag: null
 };
 
 type Listener = () => void;
@@ -397,9 +406,10 @@ export async function refreshNotes(): Promise<void> {
   store.set(patch);
   // 置顶与最近联动（设计 1.8.3）：末尾顺带拉取 prefs——watcher 刷新/删除/批量终态/设置变更
   // 全走此路径，置顶组与最近分区实时一致（含剪枝跟随）；失败静默保持现状不清空
-  // （仿 syncOverview 静默先例，不落状态栏）
+  // （仿 syncOverview 静默先例，不落状态栏）。0.13.0 批次 5-2 C46：tagColors 切片同一切片搭车
+  //（零新增拉取路径——颜色随 prefs 实时一致，点色即显免重启）
   void kb.prefsGet()
-    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent }))
+    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors }))
     .catch(() => undefined);
 }
 
@@ -762,6 +772,26 @@ export async function copyNotePath(): Promise<void> {
 export async function togglePin(id: string): Promise<void> {
   const data = await kb.prefsTogglePin(id);
   store.set({ pinnedIds: data.pins, recentIds: data.recent });
+}
+
+/**
+ * 设置标签颜色（0.13.0 批次 5-2 C46，设计 1.7.2）：kb 调用 → tagColors 切片整体替换
+ * （点选即生效——侧栏色点实时刷新免重启）；colorKey null = 清除该标签颜色；
+ * 调用方经 run() 包裹，失败落状态栏（简体中文 ValidationError 既有）。
+ */
+export async function setTagColor(tag: string, colorKey: string | null): Promise<void> {
+  const data = await kb.prefsSetTagColor(tag, colorKey);
+  store.set({ tagColors: data.tagColors });
+}
+
+/** 打开标签色板浮卡（tagColorPickerTag 会话态；非模态不入 overlayOpen——inNoteFind 先例） */
+export function openTagColorPicker(tag: string): void {
+  store.set({ tagColorPickerTag: tag });
+}
+
+/** 关闭标签色板浮卡（Esc/选中/点击外部/再点同标签） */
+export function closeTagColorPicker(): void {
+  store.set({ tagColorPickerTag: null });
 }
 
 // ---- 思源同步 ----
