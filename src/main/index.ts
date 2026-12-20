@@ -2,7 +2,7 @@
  * Electron 主进程入口：app 生命周期、窗口创建、IPC 注册、MCP 子进程管理。
  * 数据流：UI → preload → IPC → core → 文件系统；主进程自身不直接触碰知识库文件。
  */
-import { app, BrowserWindow, ipcMain, protocol, screen, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol, screen, shell } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -343,6 +343,12 @@ if (!gotTheLock) {
 
   app.whenReady()
     .then(async () => {
+      // 移除默认应用菜单栏（File/Edit/View/Window/Help）：应用为全自定义 UI（自有工具栏/命令面板/
+      // 快捷键），默认菜单冗余且占据一行标题栏下方空间。setApplicationMenu(null) 整行移除——
+      // 渲染层自有快捷键（Ctrl+F/S/J/E、Esc 层序）为 keydown 处理不依赖菜单角色；输入框复制/
+      // 粘贴/撤销为 Chromium 原生能力；窗口最小化/最大化/关闭走标题栏原生控件不受影响。
+      Menu.setApplicationMenu(null);
+
       protocol.handle('kbmedia', handleMediaRequest);
 
       // 配置读写集中在 ConfigStore：get() 始终返回最近一次成功保存的值
