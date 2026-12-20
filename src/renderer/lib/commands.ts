@@ -21,7 +21,7 @@
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setLock, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, exportCurrentPdf, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setLock, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -382,6 +382,21 @@ export function buildCommandActions(): CommandAction[] {
       },
       run: () => {
         void run(exportCurrentHtml);
+      }
+    },
+    {
+      // PDF 导出（0.14.0 批次 3 C60，OQ9 双入口之二）：与 ViewerEditor「导出 PDF」按钮同一动作；
+      // when 守卫 note.exportHtml 同款（有选中且非编辑态——无选中置灰口径）；动作表 32→33
+      id: 'note.exportPdf',
+      label: '导出 PDF',
+      keywords: ['导出', 'pdf', 'PDF', 'export'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        void run(() => exportCurrentPdf());
       }
     },
     {

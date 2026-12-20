@@ -142,6 +142,9 @@ export interface AppState {
   tagDialogMode: BulkTagMode | null;
   /** 会话内最近一次导出目录（P1-02；仅渲染层会话态，不落盘） */
   exportLastDir: string;
+  /** PDF 导出任务是否运行中（0.14.0 批次 3 C60；任务锁语义注释登记——backupRunning 先例同款：
+   *  busy 口径按钮与命令面板动作置忙防御，主进程 pdf-export 模块级 busy 双保险；仅渲染层会话态不落盘） */
+  exportPdfRunning: boolean;
   // ---- 一键全库备份（0.11.0 批次 4 C06）----
   /** 备份与恢复对话框是否打开（入 overlayOpen 口径与 Esc 层序——advancedFilter 之后插入，设计 §8 序表） */
   backupDialogOpen: boolean;
@@ -319,6 +322,7 @@ const initialState: AppState = {
   exportDialogOpen: false,
   tagDialogMode: null,
   exportLastDir: '',
+  exportPdfRunning: false,
   backupDialogOpen: false,
   backupLastDir: '',
   backupRunning: false,
@@ -1559,39 +1563,19 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 /**
- * 导出当前笔记为自包含 HTML（设计 1.6：ViewerEditor「⇗ 导出」按钮与命令面板 note.exportHtml 共用）。
- * 守卫（selected 非 null 且非编辑态）→ 目录选择（dialog:chooseDir 复用「选择导出目录」+
- * exportLastDir 会话记忆回写）→ 组装：
- * ① 媒体引用预解析（解析为替换映射后改写——设计 1.6.2）：站内图片 fetch(kbmedia://) 字节
- *    + 8MB 护栏 + 分块 base64 data URI（UNCLEAR-5：协议 supportFetchAPI 已注册，fetch 可行性
- *    S4 隔离首验；失败按缺失占位兜底）；音视频 → toFileUrl file:// 可点击链接；缺失/过大 → 占位；
- * ② rewriteBodyForExport 三形态改写（resolver 同步映射查表）；
- * ③ ReactMarkdown 既有插件栈（remarkGfm + rehypeRaw + rehypeCodeTables；rehypeHeadingAnchors
- *    为应用内导航属性不入分享产物）+ renderToStaticMarkup 静态标签片段；
- * ④ buildExportHtml 自包含模板（内嵌浅色样式表 token 值快照；P1 类型感知 linkUrl/summary）；
- * ⑤ kb.exportHtml 主进程命名规划 + SafeFs 原子写 → 状态栏终态（含未内嵌计数提示拼接）。
- * 零库侵入：全程库只读（kbmedia fetch 为只读协议通道），产物只落用户选定外部目录；
- * 思源同步零触碰。调用方经 run() 包裹，失败落状态栏。
+ * 导出装配段（0.14.0 批次 3 C60，D5 抽取共享——HTML/PDF 共用）：exportCurrentHtml ①–④ 段
+ * （媒体预解析/正文改写/静态标签/模板组装）原样迁移——kbmedia fetch/8MB 护栏/占位口径零改动
+ * （站内图片 fetch(kbmedia://) 字节 + 8MB 护栏 + 分块 base64 data URI，UNCLEAR-5；音视频 →
+ * toFileUrl file:// 链接；缺失/过大 → 占位；ReactMarkdown 既有插件栈 remarkGfm + rehypeRaw +
+ * rehypeCodeTables + renderToStaticMarkup 静态标签；buildExportHtml 自包含模板 P1 类型感知）。
+ * 零行为变更（HTML 导出回归断言钉死：同笔记同配置产物一致）。
  */
-export async function exportCurrentHtml(): Promise<void> {
+async function assembleExportHtml(note: Note): Promise<{ html: string; stats: { embedded: number; linked: number; placeholder: number } }> {
   const state = store.getSnapshot();
-  const current = state.selected;
-  if (current === null) {
-    throw new KbError('VALIDATION', '没有选中的笔记，无法导出');
-  }
-  if (state.editing) {
-    throw new KbError('VALIDATION', '编辑态下无法导出，请先保存并退出编辑');
-  }
-  const dir = await kb.chooseDir({
-    title: '选择导出目录',
-    ...(state.exportLastDir.length > 0 ? { defaultPath: state.exportLastDir } : {})
-  });
-  if (dir === null) return; // 静默取消
-  store.set({ exportLastDir: dir });
   const kbRoot = state.config?.kbRoot ?? '';
   const stats = { embedded: 0, linked: 0, placeholder: 0 };
   // ① 媒体引用预解析（异步 fetch 等先行，rewrite 阶段 resolver 纯同步查表）
-  const refs = extractExportMediaRefs(current.body);
+  const refs = extractExportMediaRefs(note.body);
   const refActions = new Map<string, ExportMediaAction>();
   for (const ref of refs) {
     const dotIndex = ref.lastIndexOf('.');
@@ -1630,7 +1614,7 @@ export async function exportCurrentHtml(): Promise<void> {
     }
   }
   // ② 正文改写（三形态；预解析映射 miss → keep 原样）
-  const rewritten = rewriteBodyForExport(current.body, ({ target }) => refActions.get(target) ?? { kind: 'keep' });
+  const rewritten = rewriteBodyForExport(note.body, ({ target }) => refActions.get(target) ?? { kind: 'keep' });
   // ③ ReactMarkdown + renderToStaticMarkup（默认组件集产出静态标签；store 为 .ts 用 createElement）
   const bodyHtml = renderToStaticMarkup(
     createElement(
@@ -1641,18 +1625,46 @@ export async function exportCurrentHtml(): Promise<void> {
   );
   // ④ 模板组装（P1 类型感知：link 类型突出 URL；摘要独立段落）
   const html = buildExportHtml({
-    title: current.meta.title,
-    typeLabel: EXPORT_TYPE_LABELS[current.meta.type],
-    tags: current.meta.tags,
-    updatedAt: current.meta.updatedAt.slice(0, 16).replace('T', ' '),
+    title: note.meta.title,
+    typeLabel: EXPORT_TYPE_LABELS[note.meta.type],
+    tags: note.meta.tags,
+    updatedAt: note.meta.updatedAt.slice(0, 16).replace('T', ' '),
     bodyHtml,
-    ...(current.meta.type === 'link' && current.meta.url !== undefined && current.meta.url.length > 0
-      ? { linkUrl: current.meta.url }
+    ...(note.meta.type === 'link' && note.meta.url !== undefined && note.meta.url.length > 0
+      ? { linkUrl: note.meta.url }
       : {}),
-    ...(current.meta.summary !== undefined && current.meta.summary.trim().length > 0
-      ? { summary: current.meta.summary }
+    ...(note.meta.summary !== undefined && note.meta.summary.trim().length > 0
+      ? { summary: note.meta.summary }
       : {})
   });
+  return { html, stats };
+}
+
+/**
+ * 导出当前笔记为自包含 HTML（设计 1.6：ViewerEditor「⇗ 导出」按钮与命令面板 note.exportHtml 共用）。
+ * 守卫（selected 非 null 且非编辑态）→ 目录选择（dialog:chooseDir 复用「选择导出目录」+
+ * exportLastDir 会话记忆回写）→ assembleExportHtml 装配段（0.14.0 批次 3 C60 D5 抽取共享——
+ * ①媒体预解析/②正文改写/③静态标签/④模板组装，行为零变更）→
+ * ⑤ kb.exportHtml 主进程命名规划 + SafeFs 原子写 → ⑥ 状态栏终态（含未内嵌计数提示拼接）。
+ * 零库侵入：全程库只读（kbmedia fetch 为只读协议通道），产物只落用户选定外部目录；
+ * 思源同步零触碰。调用方经 run() 包裹，失败落状态栏。
+ */
+export async function exportCurrentHtml(): Promise<void> {
+  const state = store.getSnapshot();
+  const current = state.selected;
+  if (current === null) {
+    throw new KbError('VALIDATION', '没有选中的笔记，无法导出');
+  }
+  if (state.editing) {
+    throw new KbError('VALIDATION', '编辑态下无法导出，请先保存并退出编辑');
+  }
+  const dir = await kb.chooseDir({
+    title: '选择导出目录',
+    ...(state.exportLastDir.length > 0 ? { defaultPath: state.exportLastDir } : {})
+  });
+  if (dir === null) return; // 静默取消
+  store.set({ exportLastDir: dir });
+  const { html, stats } = await assembleExportHtml(current);
   // ⑤ 主进程命名规划 + SafeFs 原子写（同名序号惯例）
   const { fileName } = await kb.exportHtml({ dir, noteId: current.meta.id, title: current.meta.title, html });
   // ⑥ 状态栏终态（发生项提示按实际拼接）
@@ -1660,4 +1672,41 @@ export async function exportCurrentHtml(): Promise<void> {
   if (stats.linked > 0) parts.push('视频/音频未内嵌，已转为本地文件链接');
   if (stats.placeholder > 0) parts.push(`${stats.placeholder} 个媒体未内嵌`);
   store.set({ statusMessage: { kind: 'info', text: parts.join(' · ') } });
+}
+
+/**
+ * 导出当前笔记为 PDF（0.14.0 批次 3 C60，设计 1.12/D5）：守卫同款 exportCurrentHtml（selected
+ * 非 null 且非编辑态）→ assembleExportHtml 装配段共享（零行为变更）→ kb.exportPdf（主进程
+ * pdf-export 模块：隐藏窗口 printToPDF A4 背景 + 保存对话框同名序号）→ 成功状态栏「已导出 PDF」
+ * 定稿 / null 静默（用户取消保存对话框——dialog cancel 语义不落错误）/ 异常经调用方 run 落状态栏
+ * 中文（CoreError 透传）。exportPdfRunning 任务锁（busy 口径——按钮与命令面板动作置忙防御，
+ * 主进程模块级 busy 双保险；backupRunning 先例同款）。零笔记写入零内容触碰（只读 body →
+ * 产物落用户选定目录库外）；思源零触碰。调用方经 run() 包裹。
+ */
+export async function exportCurrentPdf(): Promise<void> {
+  const state = store.getSnapshot();
+  const current = state.selected;
+  if (current === null) {
+    throw new KbError('VALIDATION', '没有选中的笔记，无法导出');
+  }
+  if (state.editing) {
+    throw new KbError('VALIDATION', '编辑态下无法导出，请先保存并退出编辑');
+  }
+  if (state.exportPdfRunning) return; // 任务锁：导出中重复触发拒绝（单任务口径——主进程 busy 双保险）
+  store.set({ exportPdfRunning: true });
+  try {
+    const { html } = await assembleExportHtml(current);
+    const result = await kb.exportPdf({
+      title: current.meta.title,
+      noteId: current.meta.id,
+      html,
+      lastDir: state.exportLastDir
+    });
+    if (result !== null) {
+      store.set({ statusMessage: { kind: 'info', text: '已导出 PDF' } }); // 文案定稿
+    }
+    // null = 用户取消保存对话框 → 静默（不落错误）
+  } finally {
+    store.set({ exportPdfRunning: false }); // 任务锁释放（finally 必达——异常路径同释放）
+  }
 }

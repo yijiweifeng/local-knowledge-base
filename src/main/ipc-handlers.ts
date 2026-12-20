@@ -38,6 +38,7 @@ import {
   type IpcErrorCode,
   type IpcResult,
   type MediaSaveMediaBytesPayload,
+  type NoteExportPdfPayload,
   type NoteListFilter,
   type NoteUpdatePayload,
   type PrefsIdPayload,
@@ -64,6 +65,7 @@ import { NoteService } from '../core/note-service';
 import { HistoryService } from '../core/history-service';
 import { TemplateService } from '../core/template-service';
 import { ExportNaming } from '../core/bulk/export-naming';
+import { exportPdfFromHtml } from './pdf-export';
 import { SearchService } from '../core/search/search-service';
 import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
@@ -947,6 +949,26 @@ export function registerIpcHandlers(ctx: AppContext): void {
       const fileName = ExportNaming.uniqueFileName(stem, taken, '.html');
       await new SafeFs().atomicWrite(join(dir, fileName), html);
       return { fileName };
+    })
+  );
+
+  // ---- 单篇 PDF 导出（0.14.0 批次 3 C60）----
+  // 薄委托 main/pdf-export 模块（「Electron 能力留主进程」纪律强化——模块本身即主进程模块；
+  // 命名职责留主进程 + busy 占用 ValidationError 中文 / 取消 null 静默 / 失败 CoreError 中文）
+  ipcMain.handle(
+    IPC.NoteExportPdf,
+    handle(async (_e, payload: NoteExportPdfPayload) => {
+      const html = typeof payload?.html === 'string' ? payload.html : '';
+      if (html.length === 0) {
+        throw new CoreError('导出内容为空', 'VALIDATION'); // export:html 同款校验口径
+      }
+      const lastDir = typeof payload?.lastDir === 'string' ? payload.lastDir.trim() : '';
+      return exportPdfFromHtml({
+        title: typeof payload?.title === 'string' ? payload.title : '',
+        noteId: typeof payload?.noteId === 'string' ? payload.noteId : '',
+        html,
+        ...(lastDir.length > 0 ? { lastDir } : {})
+      });
     })
   );
 }

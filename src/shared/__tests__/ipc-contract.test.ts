@@ -446,3 +446,33 @@ describe('标签治理频道显式断言（0.12.0 批次 5-1 C40；上方循环�
     expect(ipcSrc).toMatch(/tagMerge\(payload: TagGovernPayload\): Promise<IpcResult<TagGovernResult>>/);
   });
 });
+
+describe('单篇 PDF 导出频道显式断言（0.14.0 批次 3 C60；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('note:exportPdf 线名固定（<域>:<动作> 惯例——note 域 exportHtml 同族）', () => {
+    expect(IPC.NoteExportPdf).toBe('note:exportPdf');
+  });
+
+  it('handlers 注册：薄委托 exportPdfFromHtml（Electron 能力留主进程纪律强化——模块本身即主进程模块）+ html 空校验 export:html 同款', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.NoteExportPdf');
+    expect(handlers).toContain("import { exportPdfFromHtml } from './pdf-export'");
+    expect(handlers).toContain('exportPdfFromHtml({');
+    expect(handlers).toContain("导出内容为空"); // export:html 同款校验口径
+    // lastDir trim 非空才透传（缺省模块内 homeDir 回退）
+    expect(handlers).toMatch(/payload\.lastDir\.trim\(\)/);
+  });
+
+  it('main/pdf-export.ts 模块依赖面：electron + ExportNaming 同源（主进程模块——无 renderer 依赖）', async () => {
+    const src = await readSrc('main/pdf-export.ts');
+    expect(src).toMatch(/from 'electron'/);
+    expect(src).toMatch(/from '\.\.\/core\/bulk\/export-naming'/);
+    expect(src, 'main 模块不得 import renderer').not.toMatch(/from '\.\.\/renderer/);
+  });
+
+  it('preload 白名单转发 + KbApi 契约（NoteExportPdfPayload → NoteExportPdfResult | null；null = 用户取消静默）', async () => {
+    const preload = await readSrc('preload/index.ts');
+    expect(preload).toContain('noteExportPdf: (payload) => invoke(IPC.NoteExportPdf, payload)');
+    const ipcSrc = await readSrc('shared/ipc.ts');
+    expect(ipcSrc).toMatch(/noteExportPdf\(payload: NoteExportPdfPayload\): Promise<IpcResult<NoteExportPdfResult \| null>>/);
+  });
+});

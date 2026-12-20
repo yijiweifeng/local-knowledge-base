@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { copyNotePath, createNoteFromUnresolved, deleteSelected, exportCurrentHtml, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { copyNotePath, createNoteFromUnresolved, deleteSelected, exportCurrentHtml, exportCurrentPdf, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -85,6 +85,8 @@ export function ViewerEditor(): JSX.Element {
   const pinnedIds = useApp((s) => s.pinnedIds);
   /** 锁定 id 清单（0.14.0 批次 3 C55）：prefs locks 切片——锁定按钮态与 meta「已锁定」徽标消费 */
   const locks = useApp((s) => s.locks);
+  /** PDF 导出任务锁（0.14.0 批次 3 C60）：busy 期间「导出 PDF」按钮禁用态（主进程 busy 双保险） */
+  const exportPdfRunning = useApp((s) => s.exportPdfRunning);
 
   // 思源关联信息（来源路径与徽标，P1-13/P0-14/P0-19）：选中笔记变化时拉取；
   // 未同步或拉取失败时为空（不显示来源行），同步完成后列表刷新会带新对象重拉
@@ -473,6 +475,17 @@ export function ViewerEditor(): JSX.Element {
               ⛶ {focusMode ? '退出焦点' : '焦点'}
             </button>
             <button className="btn" title="导出当前笔记为自包含 HTML（图片内嵌、离线可开）" onClick={() => void run(exportCurrentHtml)}>⇗ 导出</button>
+            {/* 导出 PDF（0.14.0 批次 3 C60，OQ9 双入口之一）：「⇗ 导出」相邻同族 .btn；title 定稿
+                「将当前笔记导出为 PDF 文件」；busy 期间禁用态（exportPdfRunning 任务锁——主进程 busy 双保险）；
+                成功「已导出 PDF」/取消静默/失败经 run 落状态栏中文 */}
+            <button
+              className="btn"
+              title="将当前笔记导出为 PDF 文件"
+              disabled={exportPdfRunning}
+              onClick={() => void run(() => exportCurrentPdf())}
+            >
+              导出 PDF
+            </button>
             <button className="btn" onClick={() => void copyBody()}>复制正文</button>
             {/* 在文件夹中显示 / 复制路径（0.13.0 批次 5-2 C52，OQ9 双入口之一）：.btn 家族零新样式；
                 主进程 shell.showItemInFolder / clipboard.writeText；失败经 run 落状态栏简体中文 */}

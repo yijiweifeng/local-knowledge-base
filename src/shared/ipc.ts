@@ -205,7 +205,11 @@ export const IPC = {
   ImportPickFile: 'import:pickFile',
   // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
   /** 导出当前笔记为自包含 HTML（载荷 ExportHtmlPayload；主进程命名规划 + SafeFs 原子写；返回 { fileName }） */
-  ExportHtml: 'export:html'
+  ExportHtml: 'export:html',
+  // ---- 单篇 PDF 导出（0.14.0 批次 3 C60）----
+  /** 导出当前笔记为 PDF（载荷 NoteExportPdfPayload；主进程 pdf-export 模块隐藏窗口 printToPDF +
+   *  保存对话框；取消 → null 静默；busy 占用 ValidationError 中文；失败 CoreError 中文） */
+  NoteExportPdf: 'note:exportPdf'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -537,6 +541,27 @@ export interface ExportHtmlResult {
   fileName: string;
 }
 
+// ---- 单篇 PDF 导出频道载荷（0.14.0 批次 3 C60）----
+
+/** note:exportPdf 载荷（渲染层 assembleExportHtml 装配产物；命名职责留主进程——
+ *  lastDir = store.exportLastDir 会话记忆同族传入，showSaveDialog defaultPath 消费；
+ *  渲染层无目录扫描能力——偏差登记 §5-4：PRD「html + suggestedName」调整为本形态） */
+export interface NoteExportPdfPayload {
+  /** 笔记标题（ExportNaming.sanitizeFileStem 清洗为文件名主干） */
+  title: string;
+  /** 笔记 id（命名回退基准：标题清洗为空时用） */
+  noteId: string;
+  /** 完整自包含 HTML 文档字符串（buildExportHtml 产物——图片 data URI 内嵌零外链） */
+  html: string;
+  /** 导出目录（会话记忆；缺省回退 app.getPath('home')） */
+  lastDir?: string;
+}
+
+/** note:exportPdf 响应：落盘文件名（null = 用户取消保存对话框——静默信封语义在 KbApi 注释） */
+export interface NoteExportPdfResult {
+  fileName: string;
+}
+
 // ---- 标签治理频道载荷（0.12.0 批次 5-1 C40）----
 
 /** tag:rename / tag:merge 共用载荷（source/target trim 后空或相同 → ValidationError 中文；
@@ -714,6 +739,9 @@ export interface KbApi {
   // ---- 单篇 HTML 导出（0.11.0 批次 4 C11）----
   /** 导出当前笔记为自包含 HTML：主进程命名规划（ExportNaming 同源 + .html 既有名扫描）+ SafeFs 原子写；返回落盘文件名 */
   exportHtml(payload: ExportHtmlPayload): Promise<IpcResult<ExportHtmlResult>>;
+  // ---- 单篇 PDF 导出（0.14.0 批次 3 C60）----
+  /** 导出当前笔记为 PDF：主进程隐藏窗口 printToPDF + 保存对话框；返回落盘文件名；null = 用户取消（静默） */
+  noteExportPdf(payload: NoteExportPdfPayload): Promise<IpcResult<NoteExportPdfResult | null>>;
 }
 
 declare global {

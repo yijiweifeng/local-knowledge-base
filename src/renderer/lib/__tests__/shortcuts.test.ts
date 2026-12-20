@@ -1204,6 +1204,43 @@ describe('C55 笔记锁定守卫与动作（0.14.0 批次 3 T04）', () => {
   });
 });
 
+// ---- 0.14.0 批次 3 T09 增量：C60 单篇 PDF 导出命令面板动作（设计 1.12——label/when 守卫/keywords
+// 与 note.exportHtml 同款口径；run 经 kb 依赖 node 不可直测，隔离手工核验 rig kb-verify-i50b3）----
+
+describe('C60 note.exportPdf 命令面板动作（0.14.0 批次 3 T09）', () => {
+  it('动作注册在位：label 定稿「导出 PDF」+ keywords 含 导出/pdf/PDF/export + group 动作', () => {
+    const action = buildCommandActions().find((a) => a.id === 'note.exportPdf');
+    expect(action).toBeDefined();
+    expect(action!.label).toBe('导出 PDF');
+    expect(action!.group).toBe('动作');
+    expect(action!.keywords).toContain('导出');
+    expect(action!.keywords).toContain('pdf');
+    expect(action!.keywords).toContain('PDF');
+    expect(action!.keywords).toContain('export');
+  });
+
+  it('when 守卫：selected 存在且非编辑态才放行（note.exportHtml 同款守卫——编辑态导出无意义口径）', () => {
+    // 无选中 → 置灰
+    store.set({ selected: null, selectedId: null, editing: false });
+    expect(buildCommandActions().find((a) => a.id === 'note.exportPdf')!.when!()).toBe(false);
+    // 有选中非编辑态 → 放行
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: false });
+    expect(buildCommandActions().find((a) => a.id === 'note.exportPdf')!.when!()).toBe(true);
+    // 编辑态 → 置灰
+    store.set({ editing: true });
+    expect(buildCommandActions().find((a) => a.id === 'note.exportPdf')!.when!()).toBe(false);
+    store.set({ selected: null, selectedId: null, editing: false });
+  });
+
+  it('动作表增量口径：note.exportPdf 计入静态动作清单（32→33 联动——与 lockToggle 无重名）', () => {
+    store.set({ selected: null, selectedId: null, locks: [], tags: [] });
+    const actions = buildCommandActions();
+    const staticIds = actions.filter((a) => !a.id.startsWith('filter.tag.')).map((a) => a.id);
+    expect(new Set(staticIds).size).toBe(staticIds.length); // id 全局唯一（exportPdf 无重名）
+    expect(staticIds).toContain('note.exportPdf');
+  });
+});
+
 // ---- 0.14.0 批次 3 T06 增量：C54 文内搜索切换会话态（设计 1.9.2——toggle 翻转/关栏重置/
 // 切笔记重置；selectNote 经 kb 依赖 node 不可直测，同款重置补丁位以 clearSelection 直测 +
 // 源码对称性钉死 + 隔离手工核验）----
