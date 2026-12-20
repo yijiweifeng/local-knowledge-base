@@ -88,11 +88,14 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
   const readingRaw = isPlainObject(raw['reading']) ? raw['reading'] : {};
   const themeRaw = isPlainObject(raw['theme']) ? raw['theme'] : {};
   const listRaw = isPlainObject(raw['list']) ? raw['list'] : {};
+  const windowRaw = isPlainObject(raw['window']) ? raw['window'] : null;
   const defaultThresholds = defaults.siyuan.thresholds;
   const posInt = (value: unknown): number | null =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
   const ratio = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1 ? value : null;
+  // window 段坐标合法性（0.16.0 批次 5 T04 C79——数值有限即合法；负坐标为多屏语义如实保留，clamp 兜底）
+  const isValidCoordinate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   return {
     kbRoot: kbRoot.length > 0 ? kbRoot : defaults.kbRoot,
     mediaLayout: raw['mediaLayout'] === 'flat' ? 'flat' : 'fixed',
@@ -160,7 +163,20 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
         listRaw['density'] === 'compact' || listRaw['density'] === 'standard' || listRaw['density'] === 'loose'
           ? listRaw['density']
           : defaults.list.density
-    }
+    },
+    // 窗口尺寸记忆段（0.16.0 批次 5 T04 C79，设计 D4①——可选段口径与「必选补默认」族的语义差异）：
+    // 段缺失或 width/height 非法 → 键整体省略（不补默认键——「无记录」自然表达首启 1280×840 现状默认
+    // 零回归）；x/y 数值可缺省（回落 Electron 默认居中）；width/height 正整数校验防脏数据（D4③）
+    ...(windowRaw !== null && posInt(windowRaw['width']) !== null && posInt(windowRaw['height']) !== null
+      ? {
+          window: {
+            ...(isValidCoordinate(windowRaw['x']) ? { x: windowRaw['x'] } : {}),
+            ...(isValidCoordinate(windowRaw['y']) ? { y: windowRaw['y'] } : {}),
+            width: posInt(windowRaw['width']) as number,
+            height: posInt(windowRaw['height']) as number
+          }
+        }
+      : {})
   };
 }
 
@@ -188,7 +204,10 @@ export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppCon
     // 主题段按字段合并（0.9.0 批次 2 C14：未提供的字段沿用当前值）
     theme: { ...current.theme, ...(patch.theme ?? {}) },
     // 列表排序段按字段合并（0.12.0 批次 5-1 C33：未提供的字段沿用当前值）
-    list: { ...current.list, ...(patch.list ?? {}) }
+    list: { ...current.list, ...(patch.list ?? {}) },
+    // 窗口段保留（0.16.0 批次 5 T04 C79，设计 D4①③：主进程专属段不入 ConfigPatch——渲染层零改动；
+    // mergeConfigPatch 为设置保存路径，window 由主进程 writeWindowSegment 专管，此处仅防陈旧覆盖）
+    ...(current.window !== undefined ? { window: current.window } : {})
   };
 }
 
@@ -409,5 +428,28 @@ export class ConfigStore {
     this.raw = writeConfig(this.dir, this.raw, next, this.fs);
     this.current = structuredClone(next);
     return this.get();
+  }
+
+  /**
+   * 窗口段专用写缝（0.16.0 批次 5 T04 C79，设计 D4②——主进程防抖高频写适配）：
+   * - 无 .bak 拷贝：窗口段非用户设置——「上一版配置备份」语义保留给真实设置变更（replace/writeConfig）；
+   * - raw + current 双更新：内存态与磁盘态一致纪律——后续渲染层驱动 replace() 时
+   *   `{...raw, ...config}` 展开不丢不旧（config 无 window 键时 raw.window 天然保留）；
+   * - 原子写（writeConfigText temp+rename 复用）；
+   * - blocked / 落盘失败 → 静默 false（best-effort——C58 lastBackupAt 防御纪律同款，窗口写噪声
+   *   不得阻断或惊扰用户；replace() 的抛错语义不适配高频写）。
+   * @returns 是否成功落盘（false = 静默失败，内存态保持原值）
+   */
+  writeWindowSegment(segment: AppConfig['window']): boolean {
+    if (this.blocked || segment === undefined) return false;
+    const nextRaw: Record<string, unknown> = { ...this.raw, window: segment };
+    try {
+      writeConfigText(join(this.dir, CONFIG_FILE_NAME), nextRaw, this.fs);
+    } catch {
+      return false; // 静默 best-effort（内存态不更新——下次写以旧值为基底）
+    }
+    this.raw = nextRaw;
+    this.current = { ...this.current, window: { ...segment } };
+    return true;
   }
 }

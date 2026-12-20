@@ -2,7 +2,7 @@
  * Electron 主进程入口：app 生命周期、窗口创建、IPC 注册、MCP 子进程管理。
  * 数据流：UI → preload → IPC → core → 文件系统；主进程自身不直接触碰知识库文件。
  */
-import { app, BrowserWindow, protocol, shell } from 'electron';
+import { app, BrowserWindow, protocol, screen, shell } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -23,6 +23,7 @@ import type { CoreServiceBundle } from './ipc-handlers';
 import { BulkManager } from './bulk-manager';
 import { McpManager } from './mcp-manager';
 import { ConfigStore } from './config-store';
+import { clampWindowBounds } from './window-bounds';
 import { SiyuanSyncManager } from './siyuan-sync-manager';
 import { broadcastBulkProgress, broadcastSiyuanProgress, createCoreServices, registerIpcHandlers, type AppContext } from './ipc-handlers';
 
@@ -33,6 +34,9 @@ app.commandLine.appendSwitch('disable-gpu-rasterization');
 /** 当前知识库根目录（kbmedia 协议处理器动态读取，支持设置中切换后即时生效） */
 let currentKbRoot = '';
 let mainWindow: BrowserWindow | null = null;
+/** ConfigStore 模块级引用（0.16.0 批次 5 T04 C79，设计 D4⑤——mainWindow 同族模式；
+ *  createWindow 读缝 + activate 重建路径同缝可达；whenReady 内实例化后赋值） */
+let configStoreRef: ConfigStore | null = null;
 let mcpManager: McpManager | null = null;
 let vaultWatcher: VaultWatcher | null = null;
 let syncManager: SiyuanSyncManager | null = null;
@@ -86,7 +90,9 @@ function defaultConfig(): AppConfig {
     theme: { mode: 'light' },
     // 列表排序/密度默认值（0.12.0 批次 5-1 C33 + 0.13.0 批次 5-2 C50 新增）：默认 updated/standard = 现状零回归；
     // 旧 config 无 list 段或无 density 字段行为不变
-    list: { sort: 'updated', density: 'standard' }
+    list: { sort: 'updated', density: 'standard' },
+    // 窗口尺寸记忆（0.16.0 批次 5 T04 C79，设计 D4①）：可选段零键增量——「无记录」以键不存在表达
+    // （首启 1280×840 现状默认零回归；normalizeConfig 缺省省略键不补默认——注释登记）
   };
 }
 
@@ -197,11 +203,37 @@ function extensionMime(abs: string): string | undefined {
   return map[ext];
 }
 
+/** 窗口 bounds 防抖持久化（0.16.0 批次 5 T04 C79，设计 D4⑤——resize/move 500ms 合并写 + close 末次写双保险；
+ *  写失败静默 best-effort——writeWindowSegment 内部口径） */
+let boundsSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 立即落盘当前窗口 bounds（close 末次写；防抖挂账一并冲销——静默不阻断关闭） */
+function persistWindowBoundsNow(win: BrowserWindow): void {
+  if (boundsSaveTimer !== null) {
+    clearTimeout(boundsSaveTimer);
+    boundsSaveTimer = null;
+  }
+  const store = configStoreRef;
+  if (store === null) return;
+  const b = win.getBounds();
+  store.writeWindowSegment({ x: b.x, y: b.y, width: b.width, height: b.height });
+}
+
 /** 创建主窗口并加载渲染层 */
 async function createWindow(): Promise<void> {
+  // C79 窗口尺寸记忆（0.16.0 批次 5 T04，设计 D4⑤）：读 config.window → clamp（workArea 交集 +
+  // 下限 + 坐标缺失回落）→ bounds；无记录/非法值 → 现状默认 1280×840 不传 x/y（Electron 默认居中零回归）
+  const bounds = clampWindowBounds(
+    configStoreRef?.get().window,
+    screen.getPrimaryDisplay().workArea,
+    960,
+    600
+  );
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
+    ...(bounds.x !== undefined ? { x: bounds.x } : {}),
+    ...(bounds.y !== undefined ? { y: bounds.y } : {}),
+    width: bounds.width,
+    height: bounds.height,
     minWidth: 960,
     minHeight: 600,
     title: '本地知识库',
@@ -228,7 +260,23 @@ async function createWindow(): Promise<void> {
     await mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
   }
 
-  mainWindow.on('closed', () => {
+  // C79 持久化接线（设计 D4⑤）：resize/move 防抖 500ms 合并写；close 末次写（挂账冲销）——
+  // 渲染层零改动零新 IPC；T08（C75）close 拦截将包裹在本末次写之后（迭代时序 §1.1-⑱）
+  const win = mainWindow;
+  const scheduleBoundsSave = (): void => {
+    if (boundsSaveTimer !== null) clearTimeout(boundsSaveTimer);
+    boundsSaveTimer = setTimeout(() => {
+      boundsSaveTimer = null;
+      persistWindowBoundsNow(win);
+    }, 500);
+  };
+  win.on('resize', scheduleBoundsSave);
+  win.on('move', scheduleBoundsSave);
+  win.on('close', () => {
+    persistWindowBoundsNow(win); // 末次写（先于 T08 拦截裁决——T04 先行时序钉死）
+  });
+
+  win.on('closed', () => {
     mainWindow = null;
   });
 }
@@ -251,6 +299,7 @@ if (!gotTheLock) {
 
       // 配置读写集中在 ConfigStore：get() 始终返回最近一次成功保存的值
       const configStore = new ConfigStore(app.getPath('userData'), defaultConfig());
+      configStoreRef = configStore; // C79 模块级读缝（createWindow/activate 重建同缝——D4⑤）
       if (configStore.loaded.source !== 'primary') {
         console.warn('[config] 本次未使用主配置文件:', configStore.loaded.recovered ?? configStore.loaded.source);
       }

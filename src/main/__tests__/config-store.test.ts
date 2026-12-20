@@ -717,3 +717,101 @@ describe('list.density 密度字段规范化（0.13.0 批次 5-2 C50：列表密
     expect(loadConfig(dir, DEFAULTS).config.list).toEqual({ sort: 'title', density: 'loose' });
   });
 });
+
+describe('window 段规范化与专用写缝（0.16.0 批次 5 T04 C79，设计 D4——可选段口径）', () => {
+  it('normalizeConfig：段缺失 → 键整体省略（不补默认键——首启 1280×840 现状默认零回归）', () => {
+    const config = normalizeConfig({ kbRoot: USER_ROOT }, DEFAULTS);
+    expect('window' in config).toBe(false);
+    expect(config.window).toBeUndefined();
+  });
+
+  it('normalizeConfig：合法段透传（x/y 全量 / x,y 缺省省略键）', () => {
+    const full = normalizeConfig({ window: { x: 100, y: 50, width: 1400, height: 900 } }, DEFAULTS);
+    expect(full.window).toEqual({ x: 100, y: 50, width: 1400, height: 900 });
+    const partial = normalizeConfig({ window: { width: 1400, height: 900 } }, DEFAULTS);
+    expect(partial.window).toEqual({ width: 1400, height: 900 });
+    expect('x' in (partial.window ?? {})).toBe(false);
+  });
+
+  it('normalizeConfig：width/height 非法（非正整数/字符串/缺失）→ 键整体省略；段非对象 → 省略', () => {
+    expect(normalizeConfig({ window: { width: 0, height: 800 } }, DEFAULTS).window).toBeUndefined();
+    expect(normalizeConfig({ window: { width: -5, height: 800 } }, DEFAULTS).window).toBeUndefined();
+    expect(normalizeConfig({ window: { width: 1.5, height: 800 } }, DEFAULTS).window).toBeUndefined(); // 非整数
+    expect(normalizeConfig({ window: { width: '1400', height: 800 } }, DEFAULTS).window).toBeUndefined();
+    expect(normalizeConfig({ window: { x: 1 } }, DEFAULTS).window).toBeUndefined(); // 无 width/height
+    expect(normalizeConfig({ window: 'nope' }, DEFAULTS).window).toBeUndefined();
+  });
+
+  it('normalizeConfig：x/y 负坐标如实保留（多屏语义——clamp 兜底口径）', () => {
+    expect(normalizeConfig({ window: { x: -1920, y: 0, width: 1400, height: 900 } }, DEFAULTS).window).toEqual({
+      x: -1920,
+      y: 0,
+      width: 1400,
+      height: 900
+    });
+  });
+
+  it('writeWindowSegment：正常写 → true + 落盘 window 段 + get() 同步（raw+current 双更新）', () => {
+    const store = new ConfigStore(dir, DEFAULTS);
+    expect(store.writeWindowSegment({ x: 100, y: 50, width: 1400, height: 900 })).toBe(true);
+    expect(readMain()['window']).toEqual({ x: 100, y: 50, width: 1400, height: 900 });
+    expect(store.get().window).toEqual({ x: 100, y: 50, width: 1400, height: 900 }); // current 同步
+  });
+
+  it('writeWindowSegment：无 .bak 拷贝（窗口段非用户设置——上一版备份语义保留给真实设置变更）', () => {
+    writeMain({ kbRoot: USER_ROOT });
+    const store = new ConfigStore(dir, DEFAULTS);
+    expect(existsSync(`${file}${CONFIG_BACKUP_SUFFIX}`)).toBe(false);
+    store.writeWindowSegment({ width: 1400, height: 900 });
+    expect(existsSync(`${file}${CONFIG_BACKUP_SUFFIX}`)).toBe(false); // 写后仍无备份
+    // 对照：replace() 真实设置保存仍产生 .bak（既有语义零回归）
+    store.replace({ ...store.get(), kbRoot: 'D:\other' });
+    expect(existsSync(`${file}${CONFIG_BACKUP_SUFFIX}`)).toBe(true);
+  });
+
+  it('writeWindowSegment：blocked（主文件不可读）→ false 静默且不写盘', () => {
+    writeMain({ kbRoot: USER_ROOT });
+    const store = new ConfigStore(dir, DEFAULTS, fsWith({ readText: () => { throw new Error('占用'); } }));
+    expect(store.loaded.saveBlocked).toBe(true);
+    expect(store.writeWindowSegment({ width: 1400, height: 900 })).toBe(false);
+    expect(readMain()['window']).toBeUndefined(); // 磁盘零变更
+  });
+
+  it('writeWindowSegment：落盘失败 → false 静默且内存态不更新（best-effort——C58 防御同款）', () => {
+    writeMain({ kbRoot: USER_ROOT });
+    let fail = false;
+    const store = new ConfigStore(dir, DEFAULTS, fsWith({ writeText: (f, t) => { if (fail) throw new Error('磁盘炸了'); (nodeConfigFs.writeText)(f, t); } }));
+    fail = true;
+    expect(store.writeWindowSegment({ width: 1400, height: 900 })).toBe(false);
+    expect(store.get().window).toBeUndefined(); // 内存态保持原值（下次写以旧值为基底）
+    fail = false;
+    expect(store.writeWindowSegment({ width: 1400, height: 900 })).toBe(true); // 恢复后可写
+  });
+
+  it('mergeConfigPatch 保留 window 键（主进程专属段——设置保存路径不丢不旧）', () => {
+    const withWindow = { ...DEFAULTS, window: { x: 10, y: 20, width: 1300, height: 850 } };
+    const merged = mergeConfigPatch(withWindow, { shortcuts: { enabled: false } });
+    expect(merged.window).toEqual({ x: 10, y: 20, width: 1300, height: 850 });
+    const without = mergeConfigPatch(DEFAULTS, { shortcuts: { enabled: false } });
+    expect('window' in without).toBe(false); // 无记录不补键
+  });
+
+  it('回滚兼容：writeWindowSegment 后 replace()（设置保存）window 段保留；旧版 normalizeConfig 忽略该键无害', () => {
+    writeMain({ kbRoot: USER_ROOT });
+    const store = new ConfigStore(dir, DEFAULTS);
+    store.writeWindowSegment({ width: 1400, height: 900 });
+    store.replace({ ...store.get(), shortcuts: { enabled: false } });
+    expect(readMain()['window']).toEqual({ width: 1400, height: 900 }); // {...raw, ...config} raw 保留机制
+    expect(store.get().window).toEqual({ width: 1400, height: 900 });
+    // 旧版 0.15.0 兼容模拟：旧版 normalizeConfig 无 window 分支 → 输出不含 window 键（忽略无害）；
+    // 且 writeConfig raw 保留 → 旧版任何设置保存原样带回 window 段（D4⑥ 论证落地）
+    const oldVersionNormalize = (raw: Record<string, unknown>): Record<string, unknown> => {
+      const { window: _ignored, ...rest } = raw; // 旧版不识别 window 键
+      return rest;
+    };
+    const raw = readMain();
+    expect('window' in oldVersionNormalize(raw)).toBe(false); // 忽略
+    const keptBack = { ...raw, ...oldVersionNormalize(raw) };
+    expect(keptBack['window']).toEqual({ width: 1400, height: 900 }); // raw 保留带回
+  });
+});

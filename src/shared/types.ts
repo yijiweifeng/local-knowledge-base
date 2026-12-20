@@ -205,6 +205,22 @@ export interface AppConfig {
   theme: ThemeConfig;
   /** 列表排序配置（0.12.0 批次 5-1 C33 新增；normalizeConfig 保证补默认 updated，必选） */
   list: ListConfig;
+  /** 窗口尺寸记忆（0.16.0 批次 5 T04 C79 新增；主进程专属段——不入 ConfigPatch/渲染层零改动；
+   *  可选段口径：normalizeConfig 缺省/非法省略键（不补默认键——「无记录」= 首启 1280×840 现状默认零回归，
+   *  与 C33「必选补默认」族语义差异如实登记设计 D4①）；x/y 可缺省回落 Electron 默认居中 */
+  window?: WindowBounds;
+}
+
+/** 窗口边界记录（0.16.0 批次 5 T04 C79——window 段字段形态；clampWindowBounds 消费 + 主进程写缝写入） */
+export interface WindowBounds {
+  /** 窗口左上角 X 坐标（可缺省——回落 Electron 默认居中；多显示器断开 clamp 兜底） */
+  x?: number;
+  /** 窗口左上角 Y 坐标（可缺省——同上） */
+  y?: number;
+  /** 窗口宽度（正整数；clamp minWidth 下限钳制） */
+  width: number;
+  /** 窗口高度（正整数；clamp minHeight 下限钳制） */
+  height: number;
 }
 
 // ---- 思源笔记同步（0.6.0）----
