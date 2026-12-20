@@ -13,12 +13,14 @@
  * 批次 4 T01 增量：data.backup（备份与恢复——打开 BackupDialog 模态）。
  * 批次 4 T02 增量：data.import（导入 Markdown——打开 ImportDialog 模态；T04 空态按钮接线复用）。
  * 批次 4 T03 增量：note.exportHtml（导出当前笔记为 HTML，P1；与 ViewerEditor「⇗ 导出」同动作）。
+ * 批次 5-1 T04 增量：view.randomReview（随机回顾——均匀随机抽取旧笔记打开，空池状态栏轻提示）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openImportDialog, openSyncPanel, run, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openImportDialog, openSyncPanel, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
+import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
 
 /** 侧栏「最近」分区 DOM id（Sidebar 渲染锚点；view.recent 动作 scrollIntoView 定位用） */
@@ -138,6 +140,23 @@ export function buildCommandActions(): CommandAction[] {
       },
       run: () => {
         toggleFocusMode();
+      }
+    },
+    {
+      id: 'view.randomReview',
+      label: '随机回顾',
+      keywords: ['回顾', '复习', '随机', '重访', 'review', 'random'],
+      group: '动作',
+      // when 恒真（设计 1.7）：空池经状态栏轻提示不拦截动作可见性；再次执行可重抽（无会话状态）
+      run: () => {
+        const state = store.getSnapshot();
+        const id = pickRandomNote(state.notes, state.selectedId);
+        if (id === null) {
+          store.set({ statusMessage: { kind: 'info', text: '暂无可回顾的笔记' } });
+          return;
+        }
+        // 走既有 selectNote 单一入口（最近访问记录为预期联动——L316-320 单一记录点天然覆盖）
+        void run(() => selectNote(id));
       }
     },
     ...TYPE_FILTER_LABELS.map(
