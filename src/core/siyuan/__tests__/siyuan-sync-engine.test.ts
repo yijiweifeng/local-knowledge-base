@@ -4,6 +4,40 @@
  * 装配：假思源（127.0.0.1 随机端口，纯内存）+ 真实 SiyuanClient（真实 HTTP）
  * + createTestEnv 的临时知识库。绝不连接真实思源实例，绝不触碰真实用户数据目录；
  * 测试结束后按环境清理，不杀任何进程。
+ *
+ * ============================================================================
+ * C72 并行抖动治理根因报告（0.15.0 批次 4 T10，设计 D5/§1.10——头注登记件）：
+ *
+ * 症状：全量并行运行下「记录丢失重建」describe 用例间歇失败（~1/5 起，批次 1 起
+ * 历批登记；本批 T06/T09 验证期实测「重建后本地有改动」与 S9「非法文档 ID 丢弃」
+ * 两例均见触发）；单独重跑本文件恒绿。
+ *
+ * 归因枚举（设计 D5 候选面逐条实证）：
+ * (a) sleep 面——排除：harness 已注入 sleep: async () => undefined（本文件 setup，
+ *     「删除后历史复核等待 3 秒 → 测试注入 0」既有交付，§1.1-⑫ 实锤）。
+ * (b) 引擎时点 Date.now（engine L460 startedAtMs / L660 进度节流）——排除：两者皆
+ *     展示/节流字段，不参与本 describe 用例断言比较（逐断言复核确认）。
+ * (c) 测试层异步序——**确认（根因）**：引擎终态 persistRunSummary 与终态保存为
+ *     fire-and-forget `void store.save()`（siyuan-sync-engine.ts L644/L757/L774/
+ *     L1330，save = atomicWrite tmp+rename）；resume/precheck Promise 解析时该
+ *     延迟写未必落盘。两用例在 resume 解析后立即同步 rm 记录文件（记录丢失模拟）
+ *     或篡改记录再 save（S9）——并行负载（vitest 多 worker 争抢 I/O）下延迟
+ *     rename 落在 rm/篡改写之后：记录文件被旧内容「复活」→ 下次 load 见非空
+ *     items → 无 first-sync/无重建 → precheck 直跑更新 → 'completed'（预期
+ *     'waiting-confirm'）。与「单独重跑恒绿/并行 ~1/5」症状完全吻合。
+ * (d) fixture 共享态——排除：createTestEnv per-test tmpdir 隔离；模块级缓存面
+ *     （todo-extract lastNotes 等）与本 describe 无交集。
+ * (e) 文件系统时序（Windows rename 落盘序）——与 (c) 同根：延迟写与测试同步写
+ *     的落盘竞态，由 (c) 之修复一并治理。
+ *
+ * 修复（测试层确定化——src/core/siyuan/ 引擎源文件零 diff 默认口径）：
+ * harness store Proxy 缝记录引擎经 deps 发起的全部 save() Promise（fire-and-forget
+ * 语义零改动），firstPush/firstPull 返回前排空（drainSaves）——resume 解析后测试
+ * 对记录文件的任何操作均在全部已发起写完成之后，文件状态确定。断言零弱化
+ * （确定化注入 permitted、断言弱化 prohibited——48 例描述与断言逐字未动）。
+ *
+ * 验收：全量 10 连跑零触发（记录附 T10 提交说明）；siyuan-sync-engine 48 例零回归。
+ * ============================================================================
  */
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -67,6 +101,16 @@ interface Harness {
   client: RecordingClient;
   engine: SiyuanSyncEngine;
   progress: SyncProgress[];
+  /**
+   * C72 治理（0.15.0 批次 4 T10）：排空引擎已发起的全部 syncStore.save() Promise——
+   * 引擎终态 persistRunSummary/终态保存为 fire-and-forget `void store.save()`
+   * （engine L644/L757/L774/L1330），resume/precheck 解析时其 atomicWrite（tmp+rename）
+   * 可能尚未落盘；测试随后同步 rm/篡改记录文件在并行负载下会被延迟写「复活」覆盖
+   * （记录丢失重建/记录篡改两用例的间歇失败根因——详见文件头注根因报告）。
+   * 测试层 Proxy 缝记录 save 队列（引擎源文件零 diff——测试层确定化默认口径）；
+   * drain 后文件状态确定。断言零弱化（确定化注入 permitted）。
+   */
+  drainSaves(): Promise<void>;
 }
 
 let h: Harness;
@@ -91,8 +135,30 @@ async function setup(so: SetupOpts = {}): Promise<Harness> {
       ? so.clientFactory(baseUrl)
       : new RecordingClient({ baseUrl, tokenProvider: () => 'fake-token', probeTimeoutMs: 3000 });
   const progress: SyncProgress[] = [];
+  // C72 治理：store Proxy 缝——记录引擎经 deps 发起的全部 save() Promise（引擎自身
+  // fire-and-forget 语义零改动；测试侧 drainSaves 排空后文件状态确定）
+  const pendingSaves: Array<Promise<unknown>> = [];
+  const storeProxy = new Proxy(env.syncStore, {
+    get(target, prop) {
+      if (prop === 'save') {
+        return (): Promise<void> => {
+          const p = target.save();
+          pendingSaves.push(p);
+          return p;
+        };
+      }
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+    }
+  });
+  const drainSaves = async (): Promise<void> => {
+    while (pendingSaves.length > 0) {
+      const batch = pendingSaves.splice(0);
+      await Promise.all(batch);
+    }
+  };
   const engine = new SiyuanSyncEngine({
-    store: env.syncStore,
+    store: storeProxy,
     client,
     notes: env.notes,
     media: env.media,
@@ -102,7 +168,7 @@ async function setup(so: SetupOpts = {}): Promise<Harness> {
     onProgress: (p) => progress.push(p),
     progressThrottleMs: 0
   });
-  return { env, server, client, engine, progress };
+  return { env, server, client, engine, progress, drainSaves };
 }
 
 afterEach(async () => {
@@ -150,14 +216,18 @@ function rec(): ReturnType<TestEnv['syncStore']['getRecord']> {
 async function firstPush(targetNotebookId = NB1.id): Promise<SyncRunSnapshot> {
   const snap = await h.engine.precheck(opts('push'));
   expect(snap.state).toBe('waiting-confirm');
-  return h.engine.resume(snap.runId, { decision: 'confirm', targetNotebookId });
+  const result = await h.engine.resume(snap.runId, { decision: 'confirm', targetNotebookId });
+  await h.drainSaves(); // C72：终态 fire-and-forget save 排空后再返回（文件状态确定）
+  return result;
 }
 
 /** 首次拉取：必停 waiting-confirm（first-sync），确认后跑完 */
 async function firstPull(): Promise<SyncRunSnapshot> {
   const snap = await h.engine.precheck(opts('pull'));
   expect(snap.state).toBe('waiting-confirm');
-  return h.engine.resume(snap.runId, { decision: 'confirm' });
+  const result = await h.engine.resume(snap.runId, { decision: 'confirm' });
+  await h.drainSaves(); // C72：终态 fire-and-forget save 排空后再返回（文件状态确定）
+  return result;
 }
 
 /** 手工写入一条已同步记录（免走完整推送流程的场景用） */
