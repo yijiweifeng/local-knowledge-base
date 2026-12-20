@@ -2749,3 +2749,67 @@ audio {
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- 文内搜索栏与正文高亮（0.12.0 批次 5-1 T05，设计 1.8.3/D2；全部消费 token，禁新增字面量） ----
+   阅读区顶部下挂轻量条：sticky 下挂随正文滚动不消失；z-index 45 族（大纲面板同族，阶梯登记 §8）；
+   正文高亮 .kb-find-hit（弱化底色 = mark 族）/ .kb-find-hit-current（主色强调）——
+   T06 定位/T10 待办点击定位复用同一对类（共享地基）。 */
+
+.viewer-find-bar {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  max-width: var(--layout-reader-width);
+  margin-left: auto;
+  margin-right: auto;
+  margin-bottom: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.viewer-find-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: var(--font-size-body);
+}
+
+.viewer-find-input:focus-visible {
+  outline: none;
+  border-color: var(--accent-border);
+  box-shadow: var(--ring);
+}
+
+.viewer-find-count {
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.viewer-find-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.kb-find-hit {
+  background: var(--mark);
+  color: var(--mark-text);
+  border-radius: var(--radius-2xs);
+}
+
+.kb-find-hit-current {
+  background: var(--accent);
+  color: var(--on-accent);
+}

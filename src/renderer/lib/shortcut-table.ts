@@ -8,9 +8,10 @@
  * → 批次 3 T05 Esc 分层插入高级过滤面板层（templateDialog 之后，最终序表同步）
  * → 批次 4 T01 Esc 分层插入备份对话框层（advancedFilter 之后、焦点层之前，锁定语义：运行中不关）
  * → 批次 4 T02 Esc 分层插入导入对话框层（backupDialog 之后，最终序表同步）
- * → 批次 5-1 T02 Esc 分层插入图片放大浮层（importDialog 之后、焦点层之前，设计 §8 序表同步）。
+ * → 批次 5-1 T02 Esc 分层插入图片放大浮层（importDialog 之后、焦点层之前，设计 §8 序表同步）
+ * → 批次 5-1 T05 Esc 分层插入文内搜索栏（lightbox 之后，非模态不入 overlayOpen——D1 定夺）。
  */
-import { closeBackupDialog, closeExportDialog, closeImportDialog, closeLightbox, closeSyncPanel, closeTagDialog, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeExportDialog, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagDialog, openInNoteFind, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 
 /**
@@ -20,8 +21,8 @@ import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
- * 批次 5-1 T02 后序表：浮层（… importDialog → lightbox）→ 焦点模式 → 编辑态 → 搜索态
- *（后续 T05/T07/T08 再插入 inNoteFind/unsavedChanges/tagsManage 三层，终态见设计 §8）。
+ * 批次 5-1 T05 后序表：浮层（… importDialog → lightbox → inNoteFind）→ 焦点模式 → 编辑态 → 搜索态
+ *（后续 T07/T08 再插入 unsavedChanges/tagsManage 两层，终态见设计 §8）。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -94,6 +95,13 @@ function closeTopLayer(): void {
     closeLightbox();
     return;
   }
+  // ---- 文内搜索栏（0.12.0 批次 5-1 T05 插入层：设计 §8 序表同步——
+  // 浮层（… importDialog → lightbox → inNoteFind）→ 焦点模式 → 编辑态 → 搜索态；
+  // 非模态不入 overlayOpen 名单（D1 定夺）；经动作关闭 = 关 + 重置查询/current）----
+  if (s.inNoteFindOpen) {
+    closeInNoteFind();
+    return;
+  }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
   if (s.focusMode) {
     store.set({ focusMode: false });
@@ -116,10 +124,20 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'search.focus',
       keys: 'mod+f', // T03 起：Ctrl/Cmd+K 让位命令面板（palette.open），聚焦搜索框迁 mod+f
-      label: '聚焦搜索框',
+      label: '文内搜索 / 聚焦搜索框',
       category: '导航',
+      // 批次 5-1 T05（OQ1 代理裁定，D1 定夺）：同键两义 run 内分派——不加 when 守卫
+      //（when 为假会整体拦截命令，连现状兜底路径也失去；分支式分派两态皆可达、既有命令零回归）：
+      // 快照有选中笔记且非编辑态 → 打开文内搜索栏（Typora/Obsidian/浏览器心智：笔记在场页内查找优先）；
+      // 无选中或编辑态 → 维持现状（searchFocusTick 递增聚焦全局搜索框，SearchBar 消费不变）。
+      // 编辑态文内搜索列 P1 不做（D2）。
       run: () => {
-        const tick = store.getSnapshot().searchFocusTick;
+        const s = store.getSnapshot();
+        if (s.selectedId !== null && !s.editing) {
+          openInNoteFind();
+          return;
+        }
+        const tick = s.searchFocusTick;
         store.set({ searchFocusTick: tick + 1 });
       }
     },
@@ -138,7 +156,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大）/过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大）/文内搜索栏 / 过滤面板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },

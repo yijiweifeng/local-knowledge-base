@@ -23,8 +23,10 @@ import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type He
 import { buildLinkGraph, KBNOTE_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { countWords } from '../lib/word-count';
+import { planTextMatches } from '../lib/viewer-find';
 import { MarkdownEditor } from './MarkdownEditor';
 import { OutlinePanel } from './OutlinePanel';
+import { ViewerFindBar } from './ViewerFindBar';
 import { LinkPanel } from './LinkPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { EmptyState } from './EmptyState';
@@ -168,6 +170,91 @@ export function ViewerEditor(): JSX.Element {
     const pruned = outlineCollapsed.filter((k) => valid.has(k));
     if (pruned.length !== outlineCollapsed.length) store.set({ outlineCollapsed: pruned });
   }, [headings, outlineCollapsed]);
+
+  // ---- 文内搜索高亮重放（0.12.0 批次 5-1 T05，设计 1.8.3/D2 共享地基——T06/T10 定位复用）----
+  const inNoteFindOpen = useApp((s) => s.inNoteFindOpen);
+  const inNoteFindQuery = useApp((s) => s.inNoteFindQuery);
+  const inNoteFindCurrent = useApp((s) => s.inNoteFindCurrent);
+  /** 文内搜索命中总数（本 effect 重放计算；ViewerFindBar 计数区同源消费） */
+  const [findTotal, setFindTotal] = useState(0);
+  /** 滚动触发记忆：文内搜索模式仅 current 引用变化滚动——body 更新重放高亮不重跳（UNCLEAR-6） */
+  const findScrollRef = useRef({ open: false, current: -1 });
+
+  // 两遍确定性重放（折叠重放先例同款模式）：第一遍 unwrap 全部既有 .kb-find-hit span 并对
+  // 受影响父节点 normalize()（恢复 React 渲染原貌）；第二遍 TreeWalker 遍历文本节点 +
+  // planTextMatches 纯函数计划重新包裹。与折叠重放共存：折叠只碰直接子元素 display/data
+  // 属性、高亮只碰文本节点层，互不干扰。编辑态 article 不渲染 → bodyRef null → no-op。
+  useLayoutEffect(() => {
+    const root = bodyRef.current;
+    if (root === null) return;
+    // ---- 第一遍：unwrap 陈旧高亮 span + normalize 受影响父节点 ----
+    const stale = Array.from(root.querySelectorAll('span.kb-find-hit'));
+    if (stale.length > 0) {
+      const parents = new Set<Node>();
+      for (const span of stale) {
+        const parent = span.parentNode;
+        if (parent === null) continue;
+        parents.add(parent);
+        while (span.firstChild !== null) parent.insertBefore(span.firstChild, span);
+        span.remove();
+      }
+      for (const parent of parents) parent.normalize();
+    }
+    // ---- 第二遍：决议活动计划（inNoteFindOpen && 查询非空 → 文内搜索计划；否则无高亮。
+    //      T06 在此接入定位计划分支：locateIntent 非空 → 全部弱化 + 首个强调）----
+    const query = inNoteFindQuery.trim();
+    if (!inNoteFindOpen || query.length === 0) {
+      setFindTotal(0);
+      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent };
+      return;
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let tn: Node | null;
+    while ((tn = walker.nextNode()) !== null) textNodes.push(tn as Text);
+    const plans = textNodes.map((n) => planTextMatches(n.nodeValue ?? '', query));
+    const total = plans.reduce((sum, p) => sum + p.length, 0);
+    setFindTotal(total);
+    if (total === 0) {
+      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent };
+      return;
+    }
+    // 当前命中夹取进 [0, total-1]（body 变化后防越界强调；计数区同口径夹取）
+    const current = Math.min(Math.max(inNoteFindCurrent, 0), total - 1);
+    // 施加：逐节点区间切分包裹 span（UTF-16 偏移；全部命中弱化底色，第 current 处主色强调）
+    let hitIndex = 0;
+    for (let i = 0; i < textNodes.length; i++) {
+      const plan = plans[i];
+      if (plan.length === 0) continue;
+      const node = textNodes[i];
+      const text = node.nodeValue ?? '';
+      const frag = document.createDocumentFragment();
+      let cursor = 0;
+      for (const [start, end] of plan) {
+        if (start > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, start)));
+        const span = document.createElement('span');
+        span.className = hitIndex === current ? 'kb-find-hit kb-find-hit-current' : 'kb-find-hit';
+        span.textContent = text.slice(start, end);
+        frag.appendChild(span);
+        hitIndex += 1;
+        cursor = end;
+      }
+      if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+      node.replaceWith(frag);
+    }
+    // 滚动：仅 current 引用变化（打开计入变化）→ rAF + scrollIntoView（reduced-motion → auto，
+    // OutlinePanel L65-66 同款；body 更新重放不重跳——UNCLEAR-6）
+    const prev = findScrollRef.current;
+    findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent };
+    if (prev.open !== inNoteFindOpen || prev.current !== inNoteFindCurrent) {
+      requestAnimationFrame(() => {
+        const el = root.querySelector('.kb-find-hit-current');
+        if (el === null) return;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      });
+    }
+  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, outlineCollapsed, editing]);
 
   if (!ready) {
     return (
@@ -328,6 +415,10 @@ export function ViewerEditor(): JSX.Element {
             </button>
           </div>
         </header>
+
+        {/* 文内搜索栏（0.12.0 批次 5-1 T05，设计 1.8.3）：阅读区顶部下挂轻量条（非模态；
+            sticky 下挂随正文滚动不消失；z-index 45 族与大纲面板同族——global.css 分区） */}
+        {inNoteFindOpen && <ViewerFindBar total={findTotal} />}
 
         <div className="viewer-meta">
           <span className={`badge badge-${meta.type}`}>{meta.type}</span>

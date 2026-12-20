@@ -45,6 +45,7 @@ import {
   EMPTY_ADV_FILTER,
   type AdvancedFilterState
 } from '../lib/advanced-filter';
+import { nextCurrent, prevCurrent } from '../lib/viewer-find';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -133,6 +134,14 @@ export interface AppState {
   /** 放大浮层图片源（会话态不落盘——null = 关闭，outlineOpen 先例同款登记；入 overlayOpen 口径与
    *  Esc 层序——importDialog 之后插入，设计 §8 序表；多图独立开合：关闭即清、再开即新） */
   lightboxSrc: string | null;
+  // ---- 文内搜索（0.12.0 批次 5-1 T05）----
+  /** 文内搜索栏开关（会话态不落盘——outlineCollapsed 同款登记；非模态不入 overlayOpen 名单，D1 定夺；
+   *  入 closeTopLayer 层序；切换笔记/清除选中即关闭并重置——PRD P0 会话态口径） */
+  inNoteFindOpen: boolean;
+  /** 文内搜索查询词（会话态不落盘；查询变更 → current 重置 0——实时重算） */
+  inNoteFindQuery: string;
+  /** 文内搜索当前命中索引（0 起；会话态不落盘；stepInNoteFind 环绕流转） */
+  inNoteFindCurrent: number;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -216,6 +225,9 @@ const initialState: AppState = {
   importLastDir: '',
   importRunning: false,
   lightboxSrc: null,
+  inNoteFindOpen: false,
+  inNoteFindQuery: '',
+  inNoteFindCurrent: 0,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -325,10 +337,20 @@ export async function refreshNotes(): Promise<void> {
     .catch(() => undefined);
 }
 
-/** 选中笔记（读取全文 + mtime，退出编辑模式；成功后记录最近访问；顺带重置折叠态——OQ2 会话态口径） */
+/** 选中笔记（读取全文 + mtime，退出编辑模式；成功后记录最近访问；顺带重置折叠态——OQ2 会话态口径；
+ *  文内搜索三项重置——C37 切换笔记即关闭重置，PRD P0 会话态口径） */
 export async function selectNote(id: string): Promise<void> {
   const { note, mtimeMs } = await kb.readNote(id);
-  store.set({ selectedId: id, selected: note, selectedMtimeMs: mtimeMs, editing: false, outlineCollapsed: [] });
+  store.set({
+    selectedId: id,
+    selected: note,
+    selectedMtimeMs: mtimeMs,
+    editing: false,
+    outlineCollapsed: [],
+    inNoteFindOpen: false,
+    inNoteFindQuery: '',
+    inNoteFindCurrent: 0
+  });
   // 记录最近（OQ5 裁定口径：被打开即记录）：所有打开路径（列表/搜索/面板/切换器/最近分区/新建后选中）
   // 都经本函数，单一记录点天然全覆盖；fire-and-forget 不阻塞选笔记、失败静默
   void kb.prefsRecordRecent(id)
@@ -336,9 +358,18 @@ export async function selectNote(id: string): Promise<void> {
     .catch(() => undefined);
 }
 
-/** 取消选中（顺带重置折叠态——OQ2 会话态口径，与 selectNote 同款） */
+/** 取消选中（顺带重置折叠态——OQ2 会话态口径，与 selectNote 同款；文内搜索三项重置——C37 同款） */
 export function clearSelection(): void {
-  store.set({ selectedId: null, selected: null, selectedMtimeMs: 0, editing: false, outlineCollapsed: [] });
+  store.set({
+    selectedId: null,
+    selected: null,
+    selectedMtimeMs: 0,
+    editing: false,
+    outlineCollapsed: [],
+    inNoteFindOpen: false,
+    inNoteFindQuery: '',
+    inNoteFindCurrent: 0
+  });
 }
 
 /** 进入编辑模式（顺带退出焦点模式——互斥收敛为单向，避免「编辑态下 Esc 先关焦点还是先退编辑」的歧义，0.9.0 C20 设计 1.3-D3） */
@@ -774,6 +805,40 @@ export function openLightbox(src: string): void {
 /** 关闭图片放大浮层（清 null = 关闭；Esc 走 closeTopLayer lightbox 层，禁自建 window 监听） */
 export function closeLightbox(): void {
   store.set({ lightboxSrc: null });
+}
+
+// ---- 文内搜索（0.12.0 批次 5-1 T05，设计 1.8.2）----
+
+/**
+ * 打开文内搜索栏（search.focus run 分派体，OQ1 代理裁定：有选中且非编辑态时页内查找优先）。
+ * 已开 → no-op；会话态重置由关闭路径承担（重开即净态——selectNote/clearSelection 已重置）。
+ */
+export function openInNoteFind(): void {
+  const s = store.getSnapshot();
+  if (s.inNoteFindOpen) return;
+  store.set({ inNoteFindOpen: true });
+}
+
+/** 关闭文内搜索栏并重置查询/current（Esc 层序 / 切换笔记 / 清除选中共用——关 + 重置口径） */
+export function closeInNoteFind(): void {
+  store.set({ inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0 });
+}
+
+/** 设置文内搜索查询词（变更 → current 重置 0——实时重算，设计 1.8.2） */
+export function setInNoteFindQuery(q: string): void {
+  store.set({ inNoteFindQuery: q, inNoteFindCurrent: 0 });
+}
+
+/**
+ * 上一处/下一处命中流转（环绕：total=0 → no-op；nextCurrent/prevCurrent 纯函数）。
+ * total 参数说明：命中总数在 ViewerEditor DOM 重放中计算（store 无该会话字段——设计 1.8.2
+ * 三字段之外零新增），流转组件持 total 传入（签名微增 total 参数，偏差登记见 T05 提交）。
+ */
+export function stepInNoteFind(dir: 1 | -1, total: number): void {
+  const s = store.getSnapshot();
+  if (total <= 0) return; // 无命中：no-op（按钮态由组件层弱化）
+  const current = dir === 1 ? nextCurrent(s.inNoteFindCurrent, total) : prevCurrent(s.inNoteFindCurrent, total);
+  store.set({ inNoteFindCurrent: current });
 }
 
 /** 打开打标对话框（add=添加 / remove=移除） */

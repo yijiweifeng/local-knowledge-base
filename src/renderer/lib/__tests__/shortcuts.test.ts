@@ -633,4 +633,70 @@ describe('命令表（shortcut-table.ts）', () => {
       for (const d of buildShortcutTable()) reg.register(d);
     }).not.toThrow();
   });
+
+  // ---- 批次 5-1 T05 增量：C37 文内搜索（search.focus 两态分派 + inNoteFind 层序 + label；
+  // 设计 §8 序表同步：浮层（… importDialog → lightbox → inNoteFind）→ 焦点 → 编辑态 → 搜索态。
+  // 注：locateIntent 交接预填与清除断言随字段落地归 T06（设计将 locateIntent 字段列入 T06，
+  // T05 openInNoteFind 暂无意图源可预填——语义不变，测试时点后移一格）----
+
+  it('T05 增量（批次 5-1）：search.focus 两态分派——有选中且非编辑态 → 打开文内搜索栏（已开 no-op）', () => {
+    const focus = buildShortcutTable().find((d) => d.id === 'search.focus')!;
+    // 有选中 + 非编辑态 → openInNoteFind（不动 searchFocusTick）
+    store.set({ selectedId: TEST_NOTE.meta.id, selected: TEST_NOTE, editing: false, inNoteFindOpen: false, searchFocusTick: 0 });
+    const tickBefore = store.getSnapshot().searchFocusTick;
+    focus.run();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(true);
+    expect(store.getSnapshot().searchFocusTick).toBe(tickBefore); // 分派不触达现状路径
+    // 已开 → no-op（查询/current 不重置——续输场景）
+    store.set({ inNoteFindQuery: '报销', inNoteFindCurrent: 2 });
+    focus.run();
+    expect(store.getSnapshot().inNoteFindQuery).toBe('报销');
+    expect(store.getSnapshot().inNoteFindCurrent).toBe(2);
+    store.set({ selected: null, selectedId: null, inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0 });
+  });
+
+  it('T05 增量（批次 5-1）：search.focus 无选中/编辑态 → searchFocusTick 递增维持现状（既有命令零回归）', () => {
+    const focus = buildShortcutTable().find((d) => d.id === 'search.focus')!;
+    // 无选中 → 现状路径（聚焦全局搜索框）
+    store.set({ selectedId: null, selected: null, editing: false, inNoteFindOpen: false });
+    const before = store.getSnapshot().searchFocusTick;
+    focus.run();
+    expect(store.getSnapshot().searchFocusTick).toBe(before + 1);
+    expect(store.getSnapshot().inNoteFindOpen).toBe(false);
+    // 有选中但编辑态 → 维持现状语义（D1：编辑态文内搜索列 P1 不做）
+    store.set({ selectedId: TEST_NOTE.meta.id, selected: TEST_NOTE, editing: true });
+    focus.run();
+    expect(store.getSnapshot().searchFocusTick).toBe(before + 2);
+    expect(store.getSnapshot().inNoteFindOpen).toBe(false);
+    store.set({ selected: null, selectedId: null, editing: false });
+  });
+
+  it('T05 增量（批次 5-1）：inNoteFind 入 Esc 层序——lightbox 之后、焦点模式之前（关闭即止 + 关 + 重置）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // lightbox 在 inNoteFind 之上：两者同开先关 lightbox
+    store.set({ lightboxSrc: 'kbmedia://kb/a.png', inNoteFindOpen: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().lightboxSrc).toBeNull();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(true); // 关闭即止：不动下一层
+    // 无上层浮层：inNoteFind 先于焦点模式关闭（经动作关闭 = 关 + 重置查询/current）
+    store.set({ lightboxSrc: null, inNoteFindOpen: true, inNoteFindQuery: '报销', inNoteFindCurrent: 1, focusMode: true });
+    close.run();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(false);
+    expect(store.getSnapshot().inNoteFindQuery).toBe('');
+    expect(store.getSnapshot().inNoteFindCurrent).toBe(0);
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('T05 增量（批次 5-1）：overlay.close label 含文内搜索文案；search.focus label 两义同步；命令表全量注册无冲突', () => {
+    const table = buildShortcutTable();
+    const close = table.find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('文内搜索');
+    const focus = table.find((d) => d.id === 'search.focus')!;
+    expect(focus.label).toBe('文内搜索 / 聚焦搜索框'); // 帮助面板从注册表渲染 label——文案同步天然达成
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of table) reg.register(d);
+    }).not.toThrow();
+  });
 });
