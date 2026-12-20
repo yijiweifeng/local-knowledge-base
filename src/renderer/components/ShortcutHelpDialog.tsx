@@ -38,6 +38,11 @@ export function ShortcutHelpDialog(): JSX.Element {
             ))}
           </div>
         ))}
+        {/* 语法说明静态行（0.14.0 批次 3 C54/C53，设计 1.9.2/1.10——T06/T07 先后落位同区）：
+            面板内容 = 注册表清单无自由文案区先例，底部追加静态 form-hint 行（登记 §1.1-㉓） */}
+        <div className="form-row">
+          <div className="form-hint">文内搜索支持正则（.* 按钮）与大小写敏感（Aa 按钮）。</div>
+        </div>
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={close}>关闭</button>
         </div>

@@ -168,6 +168,12 @@ export interface AppState {
   inNoteFindQuery: string;
   /** 文内搜索当前命中索引（0 起；会话态不落盘；stepInNoteFind 环绕流转） */
   inNoteFindCurrent: number;
+  /** 文内搜索大小写敏感开关（0.14.0 批次 3 C54 Aa 按钮；会话态不落盘——C37 查询同族；
+   *  切换笔记/关栏重置 false；ViewerEditor 重放 effect 依赖——切换即重算） */
+  inNoteFindCaseSensitive: boolean;
+  /** 文内搜索正则开关（0.14.0 批次 3 C54 .* 按钮；会话态不落盘；重置口径同 Aa——
+   *  正则默认大小写不敏感、与 Aa 叠加去 i（OQ2）；无效正则计数区「正则表达式无效」） */
+  inNoteFindRegex: boolean;
   // ---- 搜索段落定位（0.12.0 批次 5-1 T06）----
   /** 定位意图（会话态不落盘——搜索命中行/待办行点击携带查询词；时机语义单一来源
    *  lib/locate-intent.ts：consume 保留 / switchNote/newSearch/degrade 清除，OQ9——
@@ -323,6 +329,8 @@ const initialState: AppState = {
   inNoteFindOpen: false,
   inNoteFindQuery: '',
   inNoteFindCurrent: 0,
+  inNoteFindCaseSensitive: false,
+  inNoteFindRegex: false,
   locateIntent: null,
   editorDraft: null,
   editorBaseline: null,
@@ -494,6 +502,9 @@ export async function selectNote(id: string): Promise<boolean> {
     inNoteFindOpen: false,
     inNoteFindQuery: '',
     inNoteFindCurrent: 0,
+    // C54 重置点（0.14.0 批次 3 T06）：切换笔记 Aa/.* 开关重置 false（会话态缺省全关——PRD P0 口径）
+    inNoteFindCaseSensitive: false,
+    inNoteFindRegex: false,
     locateIntent: null,
     hitsOpen: false // C48：切换笔记收起命中预览（搜索会话驱动例外——D6 登记；三面板「不重置」口径区分）
   });
@@ -517,6 +528,8 @@ export function clearSelection(): void {
     inNoteFindOpen: false,
     inNoteFindQuery: '',
     inNoteFindCurrent: 0,
+    inNoteFindCaseSensitive: false, // C54 重置点：取消选中 Aa/.* 重置（selectNote 同款）
+    inNoteFindRegex: false,
     locateIntent: null,
     hitsOpen: false // C48：取消选中收起命中预览（selectNote 同款例外口径）
   });
@@ -1400,14 +1413,42 @@ export function openInNoteFind(): void {
   });
 }
 
-/** 关闭文内搜索栏并重置查询/current（Esc 层序 / 切换笔记 / 清除选中共用——关 + 重置口径） */
+/** 关闭文内搜索栏并重置查询/current（Esc 层序 / 切换笔记 / 清除选中共用——关 + 重置口径）；
+ *  0.14.0 批次 3 C54：Aa/.* 开关同列重置（关栏即缺省全关——会话态口径） */
 export function closeInNoteFind(): void {
-  store.set({ inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0 });
+  store.set({
+    inNoteFindOpen: false,
+    inNoteFindQuery: '',
+    inNoteFindCurrent: 0,
+    inNoteFindCaseSensitive: false,
+    inNoteFindRegex: false
+  });
 }
 
 /** 设置文内搜索查询词（变更 → current 重置 0——实时重算，设计 1.8.2） */
 export function setInNoteFindQuery(q: string): void {
   store.set({ inNoteFindQuery: q, inNoteFindCurrent: 0 });
+}
+
+/**
+ * 切换大小写敏感开关（0.14.0 批次 3 C54 Aa 按钮）：会话态翻转 + current 重置 0
+ * （setInNoteFindQuery「查询变更 → 实时重算」同构链路——切换即重算）；ViewerEditor
+ * 重放 effect 依赖数组含本开关（订阅天然联动）。
+ */
+export function toggleInNoteFindCaseSensitive(): void {
+  store.set({
+    inNoteFindCaseSensitive: !store.getSnapshot().inNoteFindCaseSensitive,
+    inNoteFindCurrent: 0
+  });
+}
+
+/** 切换正则开关（0.14.0 批次 3 C54 .* 按钮）：会话态翻转 + current 重置 0（Aa 同构；
+ *  无效正则时 planTextMatches 返回 []、计数区「正则表达式无效」——validateFindQuery 判定） */
+export function toggleInNoteFindRegex(): void {
+  store.set({
+    inNoteFindRegex: !store.getSnapshot().inNoteFindRegex,
+    inNoteFindCurrent: 0
+  });
 }
 
 /**

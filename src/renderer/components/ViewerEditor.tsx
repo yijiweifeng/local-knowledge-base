@@ -189,6 +189,10 @@ export function ViewerEditor(): JSX.Element {
   const inNoteFindOpen = useApp((s) => s.inNoteFindOpen);
   const inNoteFindQuery = useApp((s) => s.inNoteFindQuery);
   const inNoteFindCurrent = useApp((s) => s.inNoteFindCurrent);
+  /** 大小写敏感/正则开关（0.14.0 批次 3 C54）：planTextMatches options 传参——切换即重算
+   *  （依赖数组扩展，与「查询变化实时重算」链路同构；selectNote/clearSelection/closeInNoteFind 重置） */
+  const inNoteFindCaseSensitive = useApp((s) => s.inNoteFindCaseSensitive);
+  const inNoteFindRegex = useApp((s) => s.inNoteFindRegex);
   /** 定位意图（批次 5-1 T06，C38：搜索命中行/待办行点击携带；消费 effect 施加定位高亮） */
   const locateIntent = useApp((s) => s.locateIntent);
   /** 文内搜索命中总数（本 effect 重放计算；ViewerFindBar 计数区同源消费） */
@@ -235,11 +239,14 @@ export function ViewerEditor(): JSX.Element {
       return;
     }
     const activeQuery = searchMode ? query : locate?.query ?? '';
+    // C54 options 传参（0.14.0 批次 3 T06）：Aa/.* 开关会话态——定位模式两开关经
+    // selectNote/clearSelection 重置恒 false（结构性口径），三态口径与子串现状同构
+    const findOptions = { caseSensitive: inNoteFindCaseSensitive, regex: inNoteFindRegex };
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];
     let tn: Node | null;
     while ((tn = walker.nextNode()) !== null) textNodes.push(tn as Text);
-    const plans = textNodes.map((n) => planTextMatches(n.nodeValue ?? '', activeQuery));
+    const plans = textNodes.map((n) => planTextMatches(n.nodeValue ?? '', activeQuery, findOptions));
     const total = plans.reduce((sum, p) => sum + p.length, 0);
     setFindTotal(total);
     if (total === 0) {
@@ -305,7 +312,7 @@ export function ViewerEditor(): JSX.Element {
     if (locateChanged && total > 1) {
       store.set({ statusMessage: { kind: 'info', text: `正文命中 ${total} 处` } });
     }
-  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, locateIntent, outlineCollapsed, editing, searchQuery, hitParagraphs, selected]);
+  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, inNoteFindCaseSensitive, inNoteFindRegex, locateIntent, outlineCollapsed, editing, searchQuery, hitParagraphs, selected]);
 
   if (!ready) {
     return (

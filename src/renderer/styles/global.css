@@ -73,6 +73,9 @@
   /* 锁定徽标弱化底（0.14.0 批次 3 C55，D2）：中性灰蓝弱化态——fg 走既有 --text-dim（弱化口径；
      暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校） */
   --badge-lock: #e7ebf0;
+  /* 文内搜索切换按钮激活态浅染（0.14.0 批次 3 C54，设计 1.9.2）：主色青绿浅染——
+     暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校 */
+  --find-toggle-active: #d3f0ec;
 
   /* 代码 / 引用 / 输入底 */
   --code-bg: #f8fafc;
@@ -245,6 +248,8 @@
   --badge-music-fg: #f7a8c9;
   /* 锁定徽标弱化底暗色对应校（0.14.0 批次 3 C55）：暗底中性灰——fg --text-dim 暗值自动随 */
   --badge-lock: #2c343d;
+  /* 文内搜索切换按钮激活态暗色对应校（0.14.0 批次 3 C54）：暗底青绿深染——fg --accent-strong 暗值自动随 */
+  --find-toggle-active: #123f38;
 
   /* 代码 / 引用 / 输入底 */
   --code-bg: #10161c;
@@ -3123,6 +3128,19 @@ audio {
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* 文内搜索切换按钮（0.14.0 批次 3 C54，设计 1.9.2）：Aa/.* 字符图标零资源与 ↑↓✕ 同族；
+   激活态 = --find-toggle-active 浅染 + aria-pressed/data-active 机器可区分（OQ2 分支来源断言） */
+.viewer-find-toggle {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+}
+
+.viewer-find-toggle-active {
+  background: var(--find-toggle-active);
+  color: var(--accent-strong);
 }
 
 .viewer-find-nav {

@@ -6,14 +6,31 @@
  * ↑↓ 键为组件级 onKeyDown（arrowup/arrowdown 不在注册表，天然无冲突）；
  * 浮层组件禁止自建 window Esc 监听（共享约定）——Esc 关闭走 closeTopLayer inNoteFind 层。
  * total 由 ViewerEditor 高亮重放 effect 计算传入（store 无命中数字段——D2 口径）。
+ *
+ * 0.14.0 批次 3 C54 扩展（设计 1.9.2）：「Aa」「.*」两枚切换按钮插入位 = 计数区与 ↑↓ nav 之间
+ * （字符图标零资源同族；title 定稿「区分大小写」「正则表达式」）；激活态 = aria-pressed +
+ * data-active 属性 + --find-toggle-active token 主色浅染类（机器可区分——OQ2 口径服务
+ * 分支来源断言）；计数区：query 非空 && regex && !validateFindQuery → 「正则表达式无效」
+ * 文案定稿（total 按 0 处理——↑↓ nextCurrent/prevCurrent total<=0 天然 no-op 零额外代码）。
  */
 import { useEffect, useRef } from 'react';
-import { closeInNoteFind, setInNoteFindQuery, stepInNoteFind, useApp } from '../state/store';
-import { formatFindCount } from '../lib/viewer-find';
+import {
+  closeInNoteFind,
+  setInNoteFindQuery,
+  stepInNoteFind,
+  toggleInNoteFindCaseSensitive,
+  toggleInNoteFindRegex,
+  useApp
+} from '../state/store';
+import { formatFindCount, validateFindQuery } from '../lib/viewer-find';
 
 export function ViewerFindBar({ total }: { total: number }): JSX.Element {
   const query = useApp((s) => s.inNoteFindQuery);
   const current = useApp((s) => s.inNoteFindCurrent);
+  /** 大小写敏感开关（0.14.0 C54 Aa）：会话态——切换即重算（ViewerEditor effect 依赖联动） */
+  const caseSensitive = useApp((s) => s.inNoteFindCaseSensitive);
+  /** 正则开关（0.14.0 C54 .*）：会话态——无效正则计数区文案判定消费 */
+  const regex = useApp((s) => s.inNoteFindRegex);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // 打开即 autofocus + 全选（续输即换词；设计 1.8.3）
@@ -22,10 +39,16 @@ export function ViewerFindBar({ total }: { total: number }): JSX.Element {
     inputRef.current?.select();
   }, []);
 
-  /** 计数展示口径：空查询（trim 空）→ 空串；current 夹取进 [0, total-1]（body 变化后防越界显示） */
+  /** 计数展示口径：空查询（trim 空）→ 空串；无效正则（regex 开且构造失败）→「正则表达式无效」
+   *  文案定稿（validateFindQuery 单一来源）；current 夹取进 [0, total-1]（body 变化后防越界显示） */
   const trimmed = query.trim();
   const displayCurrent = total > 0 ? Math.min(Math.max(current, 0), total - 1) : 0;
-  const countText = trimmed.length === 0 ? '' : formatFindCount(displayCurrent, total);
+  const countText =
+    trimmed.length === 0
+      ? ''
+      : regex && !validateFindQuery(query, { regex: true, caseSensitive })
+        ? '正则表达式无效'
+        : formatFindCount(displayCurrent, total);
 
   const step = (dir: 1 | -1): void => {
     stepInNoteFind(dir, total);
@@ -50,6 +73,26 @@ export function ViewerFindBar({ total }: { total: number }): JSX.Element {
         placeholder="在笔记中查找…"
       />
       <span className="viewer-find-count">{countText}</span>
+      {/* Aa/.* 切换按钮（0.14.0 批次 3 C54）：计数区与 ↑↓ nav 之间；激活态 aria-pressed +
+          data-active 机器可区分（OQ2——分支来源断言口径）+ token 浅染类 */}
+      <button
+        className={`btn btn-sm viewer-find-toggle${caseSensitive ? ' viewer-find-toggle-active' : ''}`}
+        title="区分大小写"
+        aria-pressed={caseSensitive}
+        data-active={caseSensitive ? 'true' : 'false'}
+        onClick={toggleInNoteFindCaseSensitive}
+      >
+        Aa
+      </button>
+      <button
+        className={`btn btn-sm viewer-find-toggle${regex ? ' viewer-find-toggle-active' : ''}`}
+        title="正则表达式"
+        aria-pressed={regex}
+        data-active={regex ? 'true' : 'false'}
+        onClick={toggleInNoteFindRegex}
+      >
+        .*
+      </button>
       <span className="viewer-find-nav">
         <button className="btn btn-sm viewer-find-step" title="上一处（↑）" onClick={() => step(-1)}>↑</button>
         <button className="btn btn-sm viewer-find-step" title="下一处（↓）" onClick={() => step(1)}>↓</button>

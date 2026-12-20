@@ -16,7 +16,7 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { startEditing, store, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { clearSelection, closeInNoteFind, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
 import { buildCommandActions } from '../commands';
 import type { Note } from '../../../shared/types';
 
@@ -1201,5 +1201,52 @@ describe('C55 笔记锁定守卫与动作（0.14.0 批次 3 T04）', () => {
     const staticIds = actions.filter((a) => !a.id.startsWith('filter.tag.')).map((a) => a.id);
     expect(new Set(staticIds).size).toBe(staticIds.length); // id 全局唯一（lockToggle 无重名）
     expect(staticIds).toContain('note.lockToggle');
+  });
+});
+
+// ---- 0.14.0 批次 3 T06 增量：C54 文内搜索切换会话态（设计 1.9.2——toggle 翻转/关栏重置/
+// 切笔记重置；selectNote 经 kb 依赖 node 不可直测，同款重置补丁位以 clearSelection 直测 +
+// 源码对称性钉死 + 隔离手工核验）----
+
+describe('C54 文内搜索切换会话态（0.14.0 批次 3 T06）', () => {
+  /** 复位现场（避免污染后续用例） */
+  function resetFindState(): void {
+    store.set({
+      inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0,
+      inNoteFindCaseSensitive: false, inNoteFindRegex: false
+    });
+  }
+
+  it('toggle 翻转：Aa/.* 会话态翻转 + current 重置 0（查询变更实时重算同构链路）', () => {
+    resetFindState();
+    store.set({ inNoteFindCurrent: 5 });
+    toggleInNoteFindCaseSensitive();
+    expect(store.getSnapshot().inNoteFindCaseSensitive).toBe(true);
+    expect(store.getSnapshot().inNoteFindCurrent).toBe(0); // 切换即重算——current 重置
+    toggleInNoteFindCaseSensitive();
+    expect(store.getSnapshot().inNoteFindCaseSensitive).toBe(false); // 再翻回
+    toggleInNoteFindRegex();
+    expect(store.getSnapshot().inNoteFindRegex).toBe(true);
+    toggleInNoteFindRegex();
+    expect(store.getSnapshot().inNoteFindRegex).toBe(false);
+    resetFindState();
+  });
+
+  it('closeInNoteFind 重置：关栏两开关重置 false（缺省全关——会话态口径）', () => {
+    store.set({ inNoteFindOpen: true, inNoteFindCaseSensitive: true, inNoteFindRegex: true });
+    closeInNoteFind();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(false);
+    expect(store.getSnapshot().inNoteFindCaseSensitive).toBe(false);
+    expect(store.getSnapshot().inNoteFindRegex).toBe(false);
+    resetFindState();
+  });
+
+  it('clearSelection 重置：取消选中两开关重置 false（selectNote 同款重置补丁位对称钉死）', () => {
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, inNoteFindOpen: true, inNoteFindCaseSensitive: true, inNoteFindRegex: true });
+    clearSelection();
+    expect(store.getSnapshot().selected).toBeNull();
+    expect(store.getSnapshot().inNoteFindCaseSensitive).toBe(false); // 切笔记/取消选中重置全关
+    expect(store.getSnapshot().inNoteFindRegex).toBe(false);
+    resetFindState();
   });
 });

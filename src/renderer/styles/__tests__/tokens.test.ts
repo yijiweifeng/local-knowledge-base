@@ -106,7 +106,9 @@ const COLOR_TOKENS = [
   '--tag-color-red', '--tag-color-orange', '--tag-color-amber', '--tag-color-green',
   '--tag-color-sky', '--tag-color-indigo', '--tag-color-violet', '--tag-color-pink',
   // 0.14.0 批次 3 C55：锁定徽标弱化底（暗色覆盖分区对应调校——防漏调校名单钉死惯例）
-  '--badge-lock'
+  '--badge-lock',
+  // 0.14.0 批次 3 C54：文内搜索切换按钮激活态浅染（暗色覆盖分区对应调校）
+  '--find-toggle-active'
 ] as const;
 
 /** 暗色覆盖分区选择器（带花括号形态：文件头注释亦提及该选择器，须以块形态定位） */
