@@ -42,6 +42,7 @@ import {
   type PrefsIdPayload,
   type PrefsQueryPayload,
   type PrefsTagColorPayload,
+  type RenameRefsPayload,
   type SaveImagePayload,
   type SaveLinkPayload,
   type SiyuanCancelPayload,
@@ -69,6 +70,7 @@ import { PrefsService } from '../core/prefs-service';
 import { BackupService } from '../core/backup-service';
 import { ImportService } from '../core/import-service';
 import { TagGovernanceService } from '../core/tag-governance-service';
+import { RenameRefsService } from '../core/rename-refs-service';
 import { FrontmatterCodec } from '../core/frontmatter';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
@@ -99,6 +101,8 @@ export interface CoreServiceBundle {
   import: ImportService;
   /** 标签治理（0.12.0 批次 5-1 C40；notes/codec 注入，随 kbRoot 切换自动跟随——本批唯一批量写库服务） */
   tagGovernance: TagGovernanceService;
+  /** 重命名引用同步（0.13.0 批次 5-2 C43；notes 注入，随 kbRoot 切换自动跟随——本批 5-2 唯一批量写库服务） */
+  renameRefs: RenameRefsService;
 }
 
 /** 主进程 IPC 上下文 */
@@ -160,7 +164,9 @@ export async function createCoreServices(
   const importService = new ImportService(kbRoot, { notes, media, codec: new FrontmatterCodec() });
   // 标签治理（0.12.0 批次 5-1 C40）：notes/codec 注入（写库仅经 NoteService 既有 update 公共路径，零新写路径）
   const tagGovernance = new TagGovernanceService(notes, new FrontmatterCodec());
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService, tagGovernance };
+  // 重命名引用同步（0.13.0 批次 5-2 C43）：notes 注入（notes 先建后注入惯例；写库仅经既有 update 公共路径）
+  const renameRefs = new RenameRefsService(notes);
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService, tagGovernance, renameRefs };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -284,6 +290,13 @@ export function registerIpcHandlers(ctx: AppContext): void {
       await ctx.services.notes.delete(id);
     })
   );
+  // ---- 重命名引用同步（0.13.0 批次 5-2 C43，D1 编排）----
+  // 校验/占用由 RenameRefsService 抛 ValidationError → 信封 VALIDATION；Conflict/NotFound 计 issues 中文
+  ipcMain.handle(
+    IPC.NoteRewriteRefs,
+    handle(async (_e, payload: RenameRefsPayload) => ctx.services.renameRefs.rewrite(payload))
+  );
+
   // ---- 在文件夹中显示 / 复制路径（0.13.0 批次 5-2 C52，设计 1.6）----
   // Electron 能力（shell/clipboard）按设计留在本文件（BulkReveal 同族纪律）；
   // UUID 校验与存在性经 notes.read（NotFoundError 中文信封既有）；toNote 恒填充 absolutePath

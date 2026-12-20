@@ -19,6 +19,8 @@ const kbApi: KbApi = {
   noteListByTag: (tag) => invoke(IPC.NoteListByTag, tag),
   noteListTrash: () => invoke(IPC.NoteListTrash),
   noteRestore: (id) => invoke(IPC.NoteRestore, id),
+  // ---- 重命名引用同步（0.13.0 批次 5-2 C43）----
+  noteRewriteRefs: (payload) => invoke(IPC.NoteRewriteRefs, payload),
   // ---- 在文件夹中显示 / 复制路径（0.13.0 批次 5-2 C52）----
   noteReveal: (id) => invoke(IPC.NoteReveal, id),
   noteCopyPath: (id) => invoke(IPC.NoteCopyPath, id),

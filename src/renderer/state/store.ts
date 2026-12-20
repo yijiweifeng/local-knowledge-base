@@ -25,6 +25,7 @@ import type {
   SyncProgress
 } from '../../shared/types';
 import type { BulkStartPayload } from '../../shared/ipc';
+import type { RenameRefsResult } from '../../shared/types';
 import { BULK_BATCH_THRESHOLD } from '../../shared/constants';
 import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
@@ -188,6 +189,16 @@ export interface AppState {
   /** 标签治理任务是否运行中（任务锁语义：执行中 Esc 与遮罩点击不关——exportDialog/backupDialog
    *  先例同款；进度数据为组件本地态不入 store） */
   tagGovernRunning: boolean;
+  // ---- 重命名引用同步（0.13.0 批次 5-2 C43，D1 编排——OQ1 已批准）----
+  /** 重命名确认框载荷（null = 关闭；MarkdownEditor doSave 标题变更检测直 set——不保存、留编辑态；
+   *  入 overlayOpen 名单（16→17）与 Esc 层序——tagsManage 之后、焦点模式之前插入，设计 D6/§8 序表） */
+  renameConfirm: { oldTitle: string; newTitle: string; refIds: string[]; duplicateTitle: boolean } | null;
+  /** 引用同步任务是否运行中（任务锁语义：执行中 Esc/遮罩点击不关——closeTagManageDialog 先例同款；
+   *  取消只能经对话框按钮终态后） */
+  renameRefsRunning: boolean;
+  /** 引用同步终态结果（result 态结果面板数据——「引用更新完成：成功 {n} 篇 · 失败 {m} 篇」+ 逐条；
+   *  C40 结果面板先例；关闭确认框即清） */
+  renameRefsResult: RenameRefsResult | null;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -308,6 +319,9 @@ const initialState: AppState = {
   unsavedPendingIntent: null,
   tagManageOpen: false,
   tagGovernRunning: false,
+  renameConfirm: null,
+  renameRefsRunning: false,
+  renameRefsResult: null,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -626,6 +640,62 @@ export function openTagManageDialog(): void {
 export function closeTagManageDialog(): void {
   if (store.getSnapshot().tagGovernRunning) return;
   store.set({ tagManageOpen: false });
+}
+
+// ---- 重命名引用同步编排（0.13.0 批次 5-2 C43，D1——标题先存 / 引用后改，OQ1 已批准）----
+
+/**
+ * 关闭重命名确认框（Esc 层序 renameConfirm 层与「取消」按钮/结果面板「关闭」共用）：
+ * running 中不关（任务锁语义——closeTagManageDialog 先例同款；取消只能经对话框按钮终态后）。
+ * 关闭即清 renameConfirm/renameRefsResult；二次 Esc 关框后落编辑态分支
+ * （脏检查 → unsavedChanges 确认框——「取消重命名但草稿仍脏」场景链路自然正确，D6）。
+ */
+export function closeRenameConfirm(): void {
+  if (store.getSnapshot().renameRefsRunning) return;
+  store.set({ renameConfirm: null, renameRefsResult: null });
+}
+
+/**
+ * 「同步更新引用」（D1 编排）：running 锁 → ① commitDraft(editorDraft) 标题先存
+ * （'failed' → 解锁返回——不触碰任何引用笔记，错误已落状态栏；CONFLICT 覆盖/放弃流既有语义）
+ * → ② kb.noteRewriteRefs({ ids, oldTitle, newTitle }) 单次 IPC（串行改写 + 乐观锁 + issues
+ * 简体中文在服务内）→ renameRefsResult 终态 → refreshNotes()（watcher 亦触发双保险）→ 解锁
+ * （对话框停留 result 态——「引用更新完成：成功 {n} 篇 · 失败 {m} 篇」+ 失败逐条，C40 先例）。
+ */
+export async function confirmRenameWithRefs(): Promise<void> {
+  const state = store.getSnapshot();
+  const confirm = state.renameConfirm;
+  if (confirm === null || state.renameRefsRunning) return;
+  const draft = state.editorDraft;
+  store.set({ renameRefsRunning: true });
+  try {
+    // ① 标题先存（失败 → 中止、不触碰任何引用笔记）
+    const outcome = draft === null ? 'failed' : await commitDraft(draft);
+    if (outcome === 'failed') return; // 错误已落状态栏（commitDraft 内）；解锁（finally）
+    // ② 引用改写（单次 IPC；任务锁在服务内 busy——占用中 ValidationError 中文信封既有）
+    const result = await kb.noteRewriteRefs({ ids: confirm.refIds, oldTitle: confirm.oldTitle, newTitle: confirm.newTitle });
+    store.set({ renameRefsResult: result });
+    await refreshNotes();
+  } catch (err) {
+    store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
+  } finally {
+    store.set({ renameRefsRunning: false }); // 解锁（对话框停留 result/confirming 态由结果判定）
+  }
+}
+
+/**
+ * 「仅改标题」（现状行为随时可选）：commitDraft(editorDraft) 纯标题保存
+ * （history-service 去重规则②「纯元数据变更（body 未变）跳过」天然零快照噪音，D1 辨析）
+ * → 'saved'/'discarded' → closeRenameConfirm（saveSelected 已退编辑态——现状行为）；
+ * 'failed' → 留框留编辑态（错误已落状态栏）。
+ */
+export async function titleOnlyRename(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.renameConfirm === null || state.renameRefsRunning) return;
+  const draft = state.editorDraft;
+  const outcome = draft === null ? 'failed' : await commitDraft(draft);
+  if (outcome === 'failed') return; // 留框留编辑态
+  closeRenameConfirm();
 }
 
 /**

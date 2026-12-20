@@ -1055,3 +1055,59 @@ describe('capture.open 与 captureOverlay 层序（0.13.0 批次 5-2 T08）', ()
     expect(src).not.toContain('s.captureOverlayOpen ||');
   });
 });
+
+// ---- 批次 5-2 T10 增量：C43 重命名确认框（设计 D6/§8 终态序表：
+// 浮层（… tagsManage → renameConfirm）→ 焦点模式 → 编辑态 → 搜索态；模态入 overlayOpen 17 项）----
+
+describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
+  const CONFIRM = { oldTitle: '旧题', newTitle: '新题', refIds: ['a'], duplicateTitle: false };
+
+  it('renameConfirm 入 Esc 层序——tagsManage 之后（先关标签管理）、焦点模式之前（PRD 明示插入位）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // tagsManage 在 renameConfirm 之上：两者同开先关标签管理（关闭即止）
+    store.set({ tagManageOpen: true, renameConfirm: CONFIRM, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().tagManageOpen).toBe(false);
+    expect(store.getSnapshot().renameConfirm).toEqual(CONFIRM); // 关闭即止：不动下一层
+    // 无上层浮层：renameConfirm 先于焦点模式关闭
+    store.set({ tagManageOpen: false, renameConfirm: CONFIRM, focusMode: true });
+    close.run();
+    expect(store.getSnapshot().renameConfirm).toBeNull();
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ focusMode: false });
+  });
+
+  it('任务锁：renameRefsRunning 中 Esc 不关（经动作关闭保留锁定语义——closeTagManageDialog 先例）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    store.set({ renameConfirm: CONFIRM, renameRefsRunning: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().renameConfirm).toEqual(CONFIRM); // 执行中不关
+    store.set({ renameRefsRunning: false });
+    close.run();
+    expect(store.getSnapshot().renameConfirm).toBeNull(); // 终态后可关
+    expect(store.getSnapshot().renameRefsResult).toBeNull(); // 关闭即清
+  });
+
+  it('overlayOpen 布尔名单 17 项（源码级静态断言——renameConfirmOpen 计入）+ label 含重命名确认文案', async () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('重命名确认');
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    // overlayOpen 表达式块（overlayOpen: 起至 inInput: 前）内 '||' 计数 + 1 = 名单项数
+    const start = src.indexOf('overlayOpen:');
+    const end = src.indexOf('inInput:', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const block = src.slice(start, end);
+    expect(block).toContain('s.renameConfirm !== null'); // 17 项之新增成员
+    const count = (block.match(/\|\|/g) ?? []).length + 1;
+    expect(count).toBe(17); // 既有 16 项 + renameConfirmOpen = 17（设计 D6 终态）
+    // 三非模态浮层不入名单（inNoteFind 先例——tagColorPicker/hitsPreview/captureOverlay）
+    expect(src).not.toContain('s.tagColorPickerTag !== null ||');
+    expect(src).not.toContain('s.hitsOpen ||');
+    expect(src).not.toContain('s.captureOverlayOpen ||');
+  });
+});

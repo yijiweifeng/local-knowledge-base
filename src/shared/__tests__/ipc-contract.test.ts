@@ -173,6 +173,22 @@ describe('置顶与最近频道显式断言（0.8.0 C25；上方循环已自动�
   });
 });
 
+describe('重命名引用同步频道显式断言（0.13.0 批次 5-2 C43；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('note:rewriteRefs 线名固定 + handlers 委托 ctx.services.renameRefs.rewrite', async () => {
+    expect(IPC.NoteRewriteRefs).toBe('note:rewriteRefs');
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.NoteRewriteRefs');
+    expect(handlers).toContain('ctx.services.renameRefs.rewrite(payload)');
+    const preload = await readSrc('preload/index.ts');
+    expect(preload).toContain('noteRewriteRefs: (payload) => invoke(IPC.NoteRewriteRefs, payload)');
+  });
+
+  it('core/rename-refs-service.ts 不依赖 electron（共享知识硬约定，tag-governance 先例同款）', async () => {
+    const src = await readSrc('core/rename-refs-service.ts');
+    expect(src, 'core/rename-refs-service.ts 不得 import electron').not.toMatch(/from\s+'electron'/);
+  });
+});
+
 describe('在文件夹中显示与复制路径频道显式断言（0.13.0 批次 5-2 C52；上方循环已自动覆盖，此处防回归钉死契约）', () => {
   it('2 个频道线名固定（note:reveal / note:copyPath）', () => {
     expect(IPC.NoteReveal).toBe('note:reveal');

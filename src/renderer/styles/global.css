@@ -3280,3 +3280,34 @@ audio {
   box-shadow: var(--shadow-lg), var(--ring);
   border-color: var(--accent-border);
 }
+
+/* ---- 重命名确认框（0.13.0 批次 5-2 C43，D1）：modal 家族既有形态零新样式增量；
+   P1 引用清单与失败清单为语义列表（form-hint 同族字号色；可滚动 max-height token 族） ---- */
+.rename-ref-list {
+  margin-top: var(--space-sm);
+  max-height: 30vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.rename-ref-item {
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--bg-alt);
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rename-ref-issues {
+  margin: var(--space-md) 0 0;
+  padding-left: var(--space-4xl);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  max-height: 20vh;
+  overflow-y: auto;
+}

@@ -42,6 +42,7 @@ import type {
   McpStatus,
   Note,
   PrefsData,
+  RenameRefsResult,
   RestorePreview,
   SearchHit,
   SiyuanConnectionResult,
@@ -103,6 +104,10 @@ export const kb = {
   /** 删除笔记 */
   deleteNote(id: string): Promise<void> {
     return unwrap<void>(api().noteDelete(id));
+  },
+  /** 重命名引用批量同步（0.13.0 批次 5-2 C43；返回成功/失败计数 + 逐条 issues 简体中文） */
+  noteRewriteRefs(payload: { ids: string[]; oldTitle: string; newTitle: string }): Promise<RenameRefsResult> {
+    return unwrap<RenameRefsResult>(api().noteRewriteRefs(payload));
   },
   /** 在文件夹中显示笔记文件（0.13.0 批次 5-2 C52；主进程 shell.showItemInFolder，失败中文信封） */
   revealNoteFile(id: string): Promise<void> {

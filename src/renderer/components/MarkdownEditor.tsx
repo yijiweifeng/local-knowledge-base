@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Note } from '../../shared/types';
+import { scanWikiTitleRefs } from '../../shared/wiki-refs';
 import { kb } from '../api/kb';
 import { commitDraft, run, store, useApp } from '../state/store';
 
@@ -86,15 +87,39 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
 
   /** 保存（批次 5-1 T07 行为等价重构，D3）：CONFLICT「覆盖保存/放弃」流提取为 store commitDraft
    *  （确认文案/放弃重载/乐观锁语义逐字沿用——与确认框「保存并继续」共用）；本处变薄委托
-   *  （setSaving 包裹），行为零变化。tagsText → 数组口径单一来源 = lib/draft-guard parseDraftTags。 */
+   *  （setSaving 包裹），行为零变化。tagsText → 数组口径单一来源 = lib/draft-guard parseDraftTags。
+   *  0.13.0 批次 5-2 C43（D1 编排）：委托 commitDraft 之前前置标题变更检测——标题 trim 后
+   *  与 editorBaseline.title.trim() 不等且存在引用 → 打开确认框（不保存、留编辑态）；
+   *  相等（含纯空白差异）或零引用 → 现状 commitDraft 直通零回归。 */
   const doSave = useCallback(async (): Promise<void> => {
+    // ---- C43 标题变更检测（委托前前置分支——现状路径字节级直通）----
+    const snapshot = store.getSnapshot();
+    const baseline = snapshot.editorBaseline;
+    const oldTitle = (baseline?.title ?? note.meta.title).trim();
+    const newTitle = title.trim();
+    if (newTitle !== oldTitle) {
+      // 渲染层内存扫描（零 IPC，C01 全量扫描先例）：围栏/行内代码/![[ 排除 + 精确与别名匹配
+      const refIds = scanWikiTitleRefs(snapshot.notes, oldTitle);
+      if (refIds.length > 0) {
+        // 有引用 → 确认框接管（不保存、留编辑态）；重名警示内存判定零 IPC
+        const duplicateTitle = snapshot.notes.some(
+          (n) => n.meta.id !== note.meta.id && n.meta.title.trim() === newTitle
+        );
+        store.set({
+          renameConfirm: { oldTitle, newTitle, refIds, duplicateTitle },
+          renameRefsResult: null
+        });
+        return; // 不保存——确认框三选接管（同步更新引用/仅改标题/取消）
+      }
+    }
+    // 标题未变 / 零引用：现状 commitDraft 直通（含 CONFLICT 流）——零弹窗零回归
     setSaving(true);
     try {
       await commitDraft({ title, tagsText, summary, body });
     } finally {
       setSaving(false);
     }
-  }, [title, tagsText, summary, body]);
+  }, [title, tagsText, summary, body, note.meta.title]);
 
   /** 图片入库：逐张落盘并在光标处插入引用 */
   const handleImages = useCallback(async (files: File[]): Promise<void> => {

@@ -19,8 +19,10 @@
  *   阅读区会话浮层族，设计 D6/§8 序表同步）。
  * → 批次 5-2 T08 增命令 capture.open（mod+j 快速收集——注册表无冲突核实；captureOverlay 层
  *   插入 hitsPreview 之后、unsavedChanges 之前，设计 D6/§8 序表同步）。
+ * → 批次 5-2 T10 Esc 分层插入重命名确认框（tagsManage 之后、焦点模式之前——PRD 明示插入位，
+ *   模态入 overlayOpen 名单 16→17，任务锁语义，设计 D6/§8 序表同步——本批四层至此齐备）。
  */
-import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
+import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
 import { isDraftDirty } from './draft-guard';
 
@@ -31,13 +33,13 @@ import { isDraftDirty } from './draft-guard';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
- * 批次 5-2 插入后完整序表（T04/T07/T08 已插，T10 待插；设计 D6/§8 终态序表）：
+ * 批次 5-2 四层插入完毕后的完整终态序表（设计 D6/§8——本批 T04/T07/T08/T10 四任务四层齐备）：
  * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
- * tagColorPicker（非模态，C46 批次 5-2 插入）→ backupDialog（锁定）→ importDialog（锁定）→
- * lightbox → inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48 批次 5-2 插入）→
- * captureOverlay（非模态，C44 批次 5-2 插入）→ unsavedChanges →
- * tagsManage（锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
+ * tagColorPicker（非模态，C46）→ backupDialog（锁定）→ importDialog（锁定）→ lightbox →
+ * inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48）→
+ * captureOverlay（非模态，C44）→ unsavedChanges → tagsManage（锁定：执行中不关）→
+ * renameConfirm（C43，锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -152,6 +154,14 @@ function closeTopLayer(): void {
     closeTagManageDialog();
     return;
   }
+  // ---- 重命名确认框（0.13.0 批次 5-2 C43 插入层：设计 D6/§8 终态序表——
+  // 浮层（… tagsManage → renameConfirm）→ 焦点模式 → 编辑态 → 搜索态（PRD 明示插入位）；
+  // 经动作关闭：保留任务锁语义（执行中不关，取消只能经对话框按钮终态后）；
+  // 二次 Esc 关框后落编辑态分支（脏检查 → unsavedChanges——链路自然正确，D6）----
+  if (s.renameConfirm !== null) {
+    closeRenameConfirm();
+    return;
+  }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
   if (s.focusMode) {
     store.set({ focusMode: false });
@@ -211,7 +221,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理）/文内搜索栏/命中预览/快速收集/未保存更改确认框 / 过滤面板 / 标签色板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理/重命名确认）/文内搜索栏/命中预览/快速收集/未保存更改确认框 / 过滤面板 / 标签色板 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },

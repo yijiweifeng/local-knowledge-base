@@ -796,6 +796,19 @@ export interface TagGovernResult {
   issues: Array<{ id: string; title?: string; message: string }>;
 }
 
+/**
+ * 重命名引用同步终态结果（note:rewriteRefs 响应；0.13.0 批次 5-2 C43——镜像 TagGovernResult 形态）：
+ * body 有变 → 自动快照合法触发（每篇被改笔记可经历史面板还原，D1 辨析）。
+ */
+export interface RenameRefsResult {
+  /** 成功改写篇数（replaced=0 计 skip 不入本计数——并发已改） */
+  successCount: number;
+  /** 失败篇数（单条失败不中断——已完成部分保留） */
+  failCount: number;
+  /** 逐条失败清单（简体中文原因；title 读取不到时可省略） */
+  issues: Array<{ id: string; title?: string; message: string }>;
+}
+
 /** 存储体检报告（设置页展示 + 孤儿清理依据） */
 export interface StorageReport {
   /** 三大目录字节数（notes / media / trash） */

@@ -42,6 +42,7 @@ import { ImageLightbox } from './components/ImageLightbox';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { TagManageDialog } from './components/TagManageDialog';
 import { QuickCaptureOverlay } from './components/QuickCaptureOverlay';
+import { RenameConfirmDialog } from './components/RenameConfirmDialog';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -139,6 +140,7 @@ export default function App(): JSX.Element {
   const unsavedChangesOpen = useApp((s) => s.unsavedChangesOpen);
   const tagManageOpen = useApp((s) => s.tagManageOpen);
   const captureOverlayOpen = useApp((s) => s.captureOverlayOpen); // 快速收集浮层（0.13.0 批次 5-2 C44；非模态不入 overlayOpen）
+  const renameConfirm = useApp((s) => s.renameConfirm); // 重命名确认框（0.13.0 批次 5-2 C43；模态入 overlayOpen 名单 16→17）
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -181,6 +183,7 @@ export default function App(): JSX.Element {
       const ctx: ShortcutContext = {
         enabled: s.config?.shortcuts?.enabled ?? true, // 防御式缺省开（bootstrap 完成前 config=null 按启用处理）
         overlayOpen:
+          s.renameConfirm !== null ||
           s.commandPaletteOpen ||
           s.quickSwitcherOpen ||
           s.shortcutHelpOpen ||
@@ -329,6 +332,9 @@ export default function App(): JSX.Element {
       {/* 快速收集输入浮层（0.13.0 批次 5-2 C44）：非模态不入 overlayOpen（inNoteFind 先例）；
           Esc 层序 captureOverlay 层（hitsPreview 之后插入——D6/§8 序表） */}
       {captureOverlayOpen && <QuickCaptureOverlay />}
+      {/* 重命名确认框（0.13.0 批次 5-2 C43）：入 overlayOpen 名单（16→17）与 Esc 层序
+          （tagsManage 之后、焦点模式之前——PRD 明示插入位；任务锁：执行中不关） */}
+      {renameConfirm !== null && <RenameConfirmDialog />}
     </div>
   );
 }

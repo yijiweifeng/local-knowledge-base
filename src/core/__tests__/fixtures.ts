@@ -21,6 +21,7 @@ import { TemplateService } from '../template-service';
 import { BackupService } from '../backup-service';
 import { ImportService } from '../import-service';
 import { TagGovernanceService } from '../tag-governance-service';
+import { RenameRefsService } from '../rename-refs-service';
 import { FrontmatterCodec } from '../frontmatter';
 
 export interface TestEnv {
@@ -53,6 +54,8 @@ export interface TestEnv {
   importer: ImportService;
   /** 标签治理（0.12.0 批次 5-1 C40 增量装配；notes/codec 注入——与 main/ipc-handlers 装配同源） */
   tagGovernance: TagGovernanceService;
+  /** 重命名引用同步（0.13.0 批次 5-2 C43 增量装配；notes 注入——与 main/ipc-handlers 装配同源） */
+  renameRefs: RenameRefsService;
   /** 删除临时目录 */
   cleanup(): Promise<void>;
 }
@@ -91,6 +94,8 @@ export async function createTestEnv(): Promise<TestEnv> {
   const importer = new ImportService(root, { notes, media, codec: new FrontmatterCodec() });
   // 标签治理装配（0.12.0 批次 5-1 C40；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/codec 注入）
   const tagGovernance = new TagGovernanceService(notes, new FrontmatterCodec());
+  // 重命名引用同步装配（0.13.0 批次 5-2 C43；与 main/ipc-handlers 的 createCoreServices 装配同源——notes 注入）
+  const renameRefs = new RenameRefsService(notes);
   return {
     root,
     indexDir,
@@ -110,6 +115,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     backup,
     importer,
     tagGovernance,
+    renameRefs,
     cleanup: async () => {
       await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
     }

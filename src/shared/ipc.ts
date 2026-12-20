@@ -29,6 +29,7 @@ import type {
   SyncOverview,
   SyncProgress,
   SyncRunSnapshot,
+  RenameRefsResult,
   TagGovernResult,
   ThemeConfig,
   VideoInfo,
@@ -74,6 +75,8 @@ export const IPC = {
   NoteListTrash: 'note:listTrash',
   /** 回收站笔记还原（移回 notes/） */
   NoteRestore: 'note:restore',
+  /** 重命名引用批量同步（0.13.0 批次 5-2 C43；载荷 RenameRefsPayload；串行 + mtime 乐观锁 + issues 简体中文不中断；busy 占用 ValidationError 中文） */
+  NoteRewriteRefs: 'note:rewriteRefs',
   /** 在文件夹中显示笔记文件（0.13.0 批次 5-2 C52；载荷 = id 字符串直传——note:delete 同构；主进程 shell.showItemInFolder） */
   NoteReveal: 'note:reveal',
   /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；载荷 = id 字符串直传；主进程 clipboard.writeText——窗口失焦场景较渲染层 navigator.clipboard 更稳） */
@@ -392,6 +395,14 @@ export interface PrefsTagColorPayload {
   colorKey: string | null;
 }
 
+/** note:rewriteRefs 载荷（0.13.0 批次 5-2 C43；ids = 引用旧标题的笔记 id 清单（渲染层检测产出，
+ *  含被改名笔记自身）；oldTitle/newTitle trim 后空或相同 → ValidationError；busy 占用 → ValidationError 中文） */
+export interface RenameRefsPayload {
+  ids: string[];
+  oldTitle: string;
+  newTitle: string;
+}
+
 /** prefs:recordQuery 载荷（0.13.0 批次 5-2 C47；一频道两态——query 记录（trim 空不写入）/
  *  clear=true 清除历史；可选字段向后兼容惯例——siyuan Token「省略=保持」同款语义族，UNCLEAR-14） */
 export interface PrefsQueryPayload {
@@ -514,6 +525,8 @@ export interface KbApi {
   noteListTrash(): Promise<IpcResult<Note[]>>;
   /** 回收站笔记还原（移回 notes/，同 id 活跃笔记存在时报校验错误） */
   noteRestore(id: string): Promise<IpcResult<Note>>;
+  /** 重命名引用批量同步（0.13.0 批次 5-2 C43；返回 RenameRefsResult——成功/失败计数 + 逐条 issues 简体中文） */
+  noteRewriteRefs(payload: RenameRefsPayload): Promise<IpcResult<RenameRefsResult>>;
   /** 在文件夹中显示笔记文件（0.13.0 批次 5-2 C52；主进程 shell.showItemInFolder，失败中文信封） */
   noteReveal(id: string): Promise<IpcResult<void>>;
   /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；主进程 clipboard.writeText） */
