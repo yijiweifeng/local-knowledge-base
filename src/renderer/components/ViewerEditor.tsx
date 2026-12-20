@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { copyNotePath, createNoteFromUnresolved, deleteSelected, exportCurrentHtml, exportCurrentPdf, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { copyNotePath, createNoteFromUnresolved, deleteSelected, duplicateCurrentNote, exportCurrentHtml, exportCurrentPdf, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -492,6 +492,16 @@ export function ViewerEditor(): JSX.Element {
             <button className="btn" title="在系统文件管理器中定位当前笔记文件" onClick={() => void run(revealNoteFile)}>在文件夹中显示</button>
             <button className="btn" title="复制当前笔记的绝对路径到剪贴板" onClick={() => void run(copyNotePath)}>复制路径</button>
             <button className="btn" onClick={() => startEditing()}>编辑</button>
+            {/* 创建副本（0.16.0 批次 5 T05，C82——OQ9 双入口之二）：「编辑」之后「锁定」之前
+                （PRD 倾向位）；title 定稿「将当前笔记复制为新笔记（标题自动加「（复制）」）」；
+                第 16 按钮拥挤度如实登记（§1.1-⑬）；失败经 run 落状态栏简体中文 */}
+            <button
+              className="btn"
+              title="将当前笔记复制为新笔记（标题自动加「（复制）」）"
+              onClick={() => void run(duplicateCurrentNote)}
+            >
+              创建副本
+            </button>
             {/* 锁定/解锁（0.14.0 批次 3 C55，D2）：「编辑」同族 .btn 位（PRD 线框 [编辑][锁定] 相邻）；
                 文案/title 定稿「锁定」/「解锁」+「锁定笔记，防止误改」/「解锁笔记」；字符零资源纯文本形态；
                 失败经 run 落状态栏；锁定态仅存本地 prefs（零笔记写入；阅读不受锁定影响——只拦编辑） */}

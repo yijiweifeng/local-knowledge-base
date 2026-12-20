@@ -17,11 +17,12 @@
  * 批次 5-1 T08 增量：tags.manage（标签管理——打开 TagManageDialog 模态，本批唯一批量写库特性入口）。
  * 批次 5-2 T03 增量：note.reveal / note.copyPath（C52——与 ViewerEditor 操作行两按钮同动作，OQ9 双入口）。
  * 批次 5-2 T08 增量：note.capture / note.openInbox（C44 快速收集——浮层唤起与收件箱直达；29→31 动作）。
+ * 批次 5 T05 增量：note.duplicate（C82 创建副本——与 ViewerEditor「创建副本」按钮同动作；33→34 动作，OQ9 双入口）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, exportCurrentPdf, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setLock, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { copyNotePath, createBlankNote, deleteSelected, duplicateCurrentNote, exportCurrentHtml, exportCurrentPdf, openBackupDialog, openCaptureOverlay, openDailyNote, openImportDialog, openInboxNote, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setLock, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from '../../shared/random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -446,6 +447,21 @@ export function buildCommandActions(): CommandAction[] {
       // 0.13.0 批次 5-2 T08（C44 P1 做）：直达 selectNote + 编辑态；未命中状态栏提示不代建
       run: () => {
         void run(openInboxNote);
+      }
+    },
+    {
+      // 创建副本（0.16.0 批次 5 T05，C82——OQ9 双入口之一）：与 ViewerEditor「创建副本」按钮同一动作；
+      // when 守卫 note.exportHtml 同款（有选中且非编辑态——无选中置灰口径）；动作表 33→34
+      id: 'note.duplicate',
+      label: '创建副本',
+      keywords: ['副本', '复制', 'duplicate', '复制笔记', '创建副本'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        void run(duplicateCurrentNote);
       }
     },
     {

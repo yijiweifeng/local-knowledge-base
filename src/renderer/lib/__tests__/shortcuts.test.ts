@@ -16,7 +16,7 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, dismissPdfBatchResult, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, dismissPdfBatchResult, duplicateCurrentNote, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
 import { buildCommandActions } from '../commands';
 import type { BulkProgress, BulkResult, Note } from '../../../shared/types';
 import type { PdfBatchResult } from '../bulk-pdf-plan';
@@ -1207,7 +1207,7 @@ describe('C55 笔记锁定守卫与动作（0.14.0 批次 3 T04）', () => {
     resetLockState();
   });
 
-  it('动作表增量口径：note.lockToggle 计入静态动作清单（31→32 联动——C60 exportPdf 再 32→33）', () => {
+  it('动作表增量口径：note.lockToggle 计入静态动作清单（31→32 联动——C60 exportPdf 再 32→33；批次 5 T05 C82 再 33→34 联动登记）', () => {
     store.set({ selected: null, selectedId: null, locks: [], tags: [] });
     const actions = buildCommandActions();
     const staticIds = actions.filter((a) => !a.id.startsWith('filter.tag.')).map((a) => a.id);
@@ -1244,7 +1244,7 @@ describe('C60 note.exportPdf 命令面板动作（0.14.0 批次 3 T09）', () =>
     store.set({ selected: null, selectedId: null, editing: false });
   });
 
-  it('动作表增量口径：note.exportPdf 计入静态动作清单（32→33 联动——与 lockToggle 无重名）', () => {
+  it('动作表增量口径：note.exportPdf 计入静态动作清单（32→33 联动——与 lockToggle 无重名；批次 5 T05 C82 再 33→34 联动登记）', () => {
     store.set({ selected: null, selectedId: null, locks: [], tags: [] });
     const actions = buildCommandActions();
     const staticIds = actions.filter((a) => !a.id.startsWith('filter.tag.')).map((a) => a.id);
@@ -1446,5 +1446,115 @@ describe('C77 批量终态卡单面纪律（store 发起点互清编排）', () 
     dismissPdfBatchResult();
     expect(store.getSnapshot().pdfBatchResult).toBeNull();
     expect(store.getSnapshot().bulkResult).toBeNull(); // 清场后另一方向仍为空（互不复活）
+  });
+});
+
+// ============================================================================
+// C82 创建副本（0.16.0 批次 5 T05，设计 OQ10——note:create 复用零新 IPC + 动作表 33→34 受控）
+// 动作注册断言 + duplicateCurrentNote 编排直测（window.kb 信封桩——C77 harness 同款注入）。
+// 分支来源口径：首选/递增分支以新笔记标题逐字断言；状态栏文案以《》书名号特征区分既有族。
+// ============================================================================
+
+describe('C82 note.duplicate 命令面板动作与副本编排（0.16.0 批次 5 T05）', () => {
+  const savedWindowC82 = (globalThis as unknown as { window?: unknown }).window;
+  let createCalls: Array<Record<string, unknown>>;
+
+  describe('动作注册（commands.ts）', () => {
+    it('label 定稿「创建副本」+ keywords 五枚 + group 动作（33→34 联动在位）', () => {
+      const action = buildCommandActions().find((a) => a.id === 'note.duplicate');
+      expect(action).toBeDefined();
+      expect(action!.label).toBe('创建副本');
+      expect(action!.group).toBe('动作');
+      expect(action!.keywords).toEqual(['副本', '复制', 'duplicate', '复制笔记', '创建副本']);
+    });
+
+    it('when 守卫 note.exportHtml 同款：有选中且非编辑态才放行', () => {
+      store.set({ selected: null, selectedId: null, editing: false });
+      expect(buildCommandActions().find((a) => a.id === 'note.duplicate')!.when!()).toBe(false);
+      store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id, editing: false });
+      expect(buildCommandActions().find((a) => a.id === 'note.duplicate')!.when!()).toBe(true);
+      store.set({ editing: true });
+      expect(buildCommandActions().find((a) => a.id === 'note.duplicate')!.when!()).toBe(false);
+      store.set({ selected: null, selectedId: null, editing: false });
+    });
+  });
+
+  describe('duplicateCurrentNote 编排（store 直测）', () => {
+    beforeEach(() => {
+      createCalls = [];
+      const ok = <T>(data: T) => Promise.resolve({ ok: true as const, data });
+      const kb = {
+        noteList: () => ok([] as Note[]),
+        tagList: () => ok([] as string[]),
+        noteListTrash: () => ok([] as Note[]),
+        prefsGet: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+        noteCreate: (note: Note) => {
+          createCalls.push(note as unknown as Record<string, unknown>);
+          return ok({ ...note, meta: { ...note.meta, id: 'copy-1', createdAt: '2026-12-20T00:00:00.000Z' }, relativePath: 'notes/copy-1.md' });
+        },
+        prefsRecordRecent: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+        noteRead: (id: string) => {
+          const n: Note = { meta: { id, type: 'note', title: '甲（复制）', tags: ['a'], createdAt: '', updatedAt: '' }, body: 'A 正文', relativePath: `notes/${id}.md` };
+          return ok({ note: n, mtimeMs: 1 });
+        }
+      };
+      (globalThis as unknown as { window: unknown }).window = { kb };
+      store.set({
+        notes: [],
+        tags: [],
+        selected: null,
+        selectedId: null,
+        editing: false,
+        locks: [],
+        editorDraft: null,
+        editorBaseline: null,
+        statusMessage: null,
+        viewTrash: false
+      });
+    });
+
+    afterEach(() => {
+      (globalThis as unknown as { window?: unknown }).window = savedWindowC82;
+    });
+
+    it('首选分支：载荷字段逐项复制（type/tags/summary/body 原样 + 空串口径）+ 选中/编辑态/状态栏定稿', async () => {
+      const source: Note = {
+        meta: { id: 'src-1', type: 'link', title: '甲', tags: ['a', 'b'], url: 'https://e.com', summary: '摘要', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' },
+        body: 'A 正文',
+        relativePath: 'notes/src-1.md'
+      };
+      store.set({ notes: [source], selected: source, selectedId: 'src-1', editing: false });
+      await duplicateCurrentNote();
+      expect(createCalls).toHaveLength(1);
+      const payload = createCalls[0] as unknown as Note;
+      expect(payload.meta.id).toBe(''); // 空串既有口径（主进程生成 UUID）
+      expect(payload.meta.type).toBe('link'); // 复制原类型
+      expect(payload.meta.title).toBe('甲（复制）'); // 首选递增（全角）
+      expect(payload.meta.tags).toEqual(['a', 'b']); // 复制
+      expect(payload.meta.summary).toBe('摘要'); // 复制
+      expect(payload.meta.createdAt).toBe('');
+      expect(payload.meta.updatedAt).toBe('');
+      expect(payload.body).toBe('A 正文'); // 原样复制
+      const s = store.getSnapshot();
+      expect(s.selectedId).toBe('copy-1'); // selectNote 新 id
+      expect(s.editing).toBe(true); // 编辑态进入（即刻可改名）
+      expect(s.statusMessage?.text).toBe('已创建副本《甲（复制）》。'); // 定稿逐字
+    });
+
+    it('递增分支：既有「甲（复制）」占用 → 标题「甲（复制 2）」', async () => {
+      const source: Note = { meta: { id: 'src-2', type: 'note', title: '甲', tags: [], createdAt: '', updatedAt: '' }, body: '', relativePath: 'notes/src-2.md' };
+      const taken: Note = { meta: { id: 'old-1', type: 'note', title: '甲（复制）', tags: [], createdAt: '', updatedAt: '' }, body: '', relativePath: 'notes/old-1.md' };
+      store.set({ notes: [source, taken], selected: source, selectedId: 'src-2', editing: false });
+      await duplicateCurrentNote();
+      expect((createCalls[0] as unknown as Note).meta.title).toBe('甲（复制 2）');
+      expect(store.getSnapshot().statusMessage?.text).toBe('已创建副本《甲（复制 2）》。');
+    });
+
+    it('无选中守卫：状态栏错误提示 + 零 createNote 调用', async () => {
+      store.set({ selected: null, selectedId: null, editing: false });
+      await duplicateCurrentNote();
+      expect(createCalls).toHaveLength(0);
+      expect(store.getSnapshot().statusMessage?.text).toBe('请先选中要创建副本的笔记');
+    });
   });
 });

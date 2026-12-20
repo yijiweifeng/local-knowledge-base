@@ -50,10 +50,10 @@ describe('buildFailReasonLines（失败原因逐条——含笔记标题定位�
   });
 });
 
-describe('命令面板动作表 33 维持（C69 零动作增量口径——T09 断言登记）', () => {
-  it('commands.ts 静态动作 id 计数 = 33（批量 PDF 入口为 BulkActionBar 按钮非命令面板）', async () => {
+describe('命令面板动作表计数（0.16.0 批次 5 T05 受控更新 33→34——C82 note.duplicate 唯一增量）', () => {
+  it('commands.ts 静态动作 id 计数 = 34（C69 批量 PDF 入口为 BulkActionBar 按钮非命令面板 + C82 副本动作——受控更新登记）', async () => {
     const commandsSrc = await readFile(join(here, '..', 'commands.ts'), 'utf8');
     const ids = commandsSrc.match(/id: '/g) ?? [];
-    expect(ids).toHaveLength(33);
+    expect(ids).toHaveLength(34); // 33→34 受控更新（批次 5 唯一动作增量 = C82 note.duplicate；C73 合并零命令动作维持）
   });
 });

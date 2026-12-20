@@ -33,6 +33,7 @@ import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
 import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
+import { uniqueCopyTitle } from '../lib/note-duplicate';
 import {
   buildCancelledText,
   buildDoneText,
@@ -868,6 +869,42 @@ export async function createBlankNote(): Promise<Note> {
   await selectNote(note.meta.id);
   tryBeginEditing(note.meta.id); // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）
   return note;
+}
+
+/**
+ * 创建当前笔记的副本（0.16.0 批次 5 C82，T05——OQ10 定稿；note:create 既有通道复用零新 IPC）：
+ * uniqueCopyTitle 递增标题（全角「（复制）」文化）→ body/tags/summary/type 原样复制（媒体引用
+ * 相对路径库级有效原样保留；createdAt·updatedAt 空串既有口径——与 createBlankNote 同款）→
+ * refreshNotes → selectNote(新 id) → tryBeginEditing（编辑态即刻可改名——startEditing 先例口径；
+ * C43 引用检测对全新标题零引用直通）→ 状态栏定稿「已创建副本《{t}》。」。
+ * 置顶/最近不自动加入（prefs 零触碰——创建语义现状）；历史：新笔记零快照（保存后才入链）。
+ */
+export async function duplicateCurrentNote(): Promise<void> {
+  const state = store.getSnapshot();
+  const current = state.selected;
+  if (current === null) {
+    store.set({ statusMessage: { kind: 'error', text: '请先选中要创建副本的笔记' } });
+    return;
+  }
+  const copyTitle = uniqueCopyTitle(state.notes.map((n) => n.meta.title), current.meta.title);
+  const note = await kb.createNote({
+    meta: {
+      id: '',
+      type: current.meta.type,
+      title: copyTitle,
+      tags: [...current.meta.tags],
+      ...(current.meta.summary !== undefined ? { summary: current.meta.summary } : {}),
+      createdAt: '',
+      updatedAt: ''
+    },
+    body: current.body,
+    relativePath: '',
+    absolutePath: undefined
+  });
+  await refreshNotes();
+  await selectNote(note.meta.id);
+  tryBeginEditing(note.meta.id); // 用户即刻可改名（C43 零引用直通）
+  store.set({ statusMessage: { kind: 'info', text: `已创建副本《${copyTitle}》。` } });
 }
 
 /**
