@@ -31,6 +31,7 @@ import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/
 import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
+import { buildDeleteConfirmText, countTitleRefs } from '../lib/delete-confirm';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import {
   buildExportHtml,
@@ -999,7 +1000,17 @@ export async function deleteSelected(): Promise<void> {
   }
   const id = state.selected.meta.id;
   const title = state.selected.meta.title;
-  if (!window.confirm(`确认删除「${title}」？将移入回收站，可一键还原。`)) return;
+  // 删除引用披露（0.14.0 批次 3 C56，设计 1.8.2）：脏草稿守卫先行口径零改动 → 计数 + 文案
+  // 计算（try/catch 降级——披露计算异常回落现状文案不阻断删除，防御口径）→ window.confirm →
+  // 既有删除链路零改动（只增披露信息，不增交互步骤、不改删除行为——OQ4① 批准口径）
+  let confirmText: string;
+  try {
+    const refCount = countTitleRefs(state.notes, title, id);
+    confirmText = buildDeleteConfirmText(title, refCount);
+  } catch {
+    confirmText = buildDeleteConfirmText(title, 0); // 降级：现状文案（n=0 逐字零回归基线）
+  }
+  if (!window.confirm(confirmText)) return;
   await kb.deleteNote(id);
   clearSelection();
   await refreshNotes();
