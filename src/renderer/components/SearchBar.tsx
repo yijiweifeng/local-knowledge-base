@@ -74,8 +74,11 @@ export function SearchBar(): JSX.Element {
     // 主断言——recordQuery/退出重置全语义零改动）；有操作符 → 三路径（token 路径索引+内存后置
     // 过滤 / 纯操作符路径全量过滤 updatedAt 倒序 / 空值空集短路不发索引请求）
     const ast = parseSearchSyntax(trimmed);
+    // C64 排除语法增量（0.15.0 批次 4 T04，D2 第一次增量——与 C65 同点错峰）：
+    // 纯排除查询（`-foo` 无 textTokens）→ 纯操作符路径 buildOperatorHits（全活跃减法）
     const hasOps =
-      ast.tags.length > 0 || ast.types.length > 0 || ast.phrases.length > 0 || ast.emptyTag || ast.emptyType;
+      ast.tags.length > 0 || ast.types.length > 0 || ast.phrases.length > 0 || ast.emptyTag || ast.emptyType ||
+      ast.excludes.length > 0 || ast.excludedTags.length > 0 || ast.emptyExclude;
     if (!hasOps) {
       void run(async () => {
         const hits = await kb.search(trimmed);
@@ -86,7 +89,7 @@ export function SearchBar(): JSX.Element {
       });
     } else {
       void run(async () => {
-        const emptyResult = ast.emptyTag || ast.emptyType;
+        const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude;
         const hits = emptyResult
           ? [] // 空值/非法 type → 空候选集诚实（零结果现状空态——不发索引请求）
           : ast.textTokens.length > 0

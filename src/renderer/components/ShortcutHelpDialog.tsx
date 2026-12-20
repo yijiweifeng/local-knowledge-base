@@ -43,6 +43,7 @@ export function ShortcutHelpDialog(): JSX.Element {
             文案定稿逐字（PRD C53 P0 UI 口径 + C54 P1） */}
         <div className="form-row">
           <div className="form-hint">搜索支持 tag:标签名、type:类型、"精确短语" 组合检索。（短语可含空格。）</div>
+          <div className="form-hint">搜索支持排除语法：词前加 - 排除含该词的结果；-tag:标签名 排除含该标签的笔记。</div>
           <div className="form-hint">文内搜索支持正则（.* 按钮）与大小写敏感（Aa 按钮）。</div>
         </div>
         <div className="modal-actions">

@@ -26,8 +26,11 @@ describe('parseSearchSyntax（0.14.0 批次 3 C53 词法解析）', () => {
       tags: [],
       types: [],
       phrases: [],
+      excludes: [],
+      excludedTags: [],
       emptyTag: false,
-      emptyType: false
+      emptyType: false,
+      emptyExclude: false
     });
     expect(parseSearchSyntax('单字').textTokens).toEqual(['单字']);
     expect(parseSearchSyntax('').textTokens).toEqual([]);
@@ -92,8 +95,11 @@ describe('parseSearchSyntax（0.14.0 批次 3 C53 词法解析）', () => {
       tags: ['报销'],
       types: [],
       phrases: ['季度总结'],
+      excludes: [],
+      excludedTags: [],
       emptyTag: false,
-      emptyType: false
+      emptyType: false,
+      emptyExclude: false
     });
   });
 });
@@ -302,8 +308,11 @@ describe('引号感知词法收口（0.15.0 批次 4 C63，设计 D1/§1.6——
       tags: [],
       types: [],
       phrases: [],
+      excludes: [],
+      excludedTags: [],
       emptyTag: false,
-      emptyType: false
+      emptyType: false,
+      emptyExclude: false
     });
   });
 
@@ -315,5 +324,93 @@ describe('引号感知词法收口（0.15.0 批次 4 C63，设计 D1/§1.6——
     const hits = buildOperatorHits(ns, parseSearchSyntax('"季度 总结"'));
     expect(hits.map((h) => h.id)).toEqual(['id-1']);
     expect(hits[0].snippet).toBe('');
+  });
+});
+
+describe('排除语法（0.15.0 批次 4 C64，设计 D2/§1.6——AST 只增 + matchesSyntax 合取否定）', () => {
+  it('-词 提取：excludes 承载排除词（--词 仅剥首个 - 余下原样；词中 - 普通词）', () => {
+    expect(parseSearchSyntax('meeting -work').excludes).toEqual(['work']);
+    expect(parseSearchSyntax('--meetup').excludes).toEqual(['-meetup']);
+    expect(parseSearchSyntax('abc-def').textTokens).toEqual(['abc-def']); // 词中 - 零变更
+    expect(parseSearchSyntax('-work').textTokens).toEqual([]);
+  });
+
+  it('-词 排除：body 大小写不敏感子串（含围栏内同排除——body 全文口径联动）', () => {
+    const ast = parseSearchSyntax('-work');
+    expect(matchesSyntax(note('id-x1', [], 'note', 'meeting WORK plan'), ast)).toBe(false);
+    expect(matchesSyntax(note('id-x2', [], 'note', 'meeting plan'), ast)).toBe(true);
+    const fenced = note('id-x3', [], 'note', '```\n-work\n```');
+    expect(matchesSyntax(fenced, ast)).toBe(false); // 围栏不排除——与短语同族口径
+  });
+
+  it('-tag:值 提取：值口径与 tag: 一致（trim + 大小写敏感精确）；空值 → emptyExclude', () => {
+    const ast = parseSearchSyntax('-tag:工作');
+    expect(ast.excludedTags).toEqual(['工作']);
+    expect(ast.emptyExclude).toBe(false);
+    expect(parseSearchSyntax('-tag:').emptyExclude).toBe(true);
+    expect(parseSearchSyntax('-tag:   ').emptyExclude).toBe(true); // 空白值同族诚实
+  });
+
+  it('-tag:值 排除：tags 精确大小写敏感（不敏感不命中）', () => {
+    const n = note('id-t1', ['工作'], 'note', '正文');
+    expect(matchesSyntax(n, parseSearchSyntax('-tag:工作'))).toBe(false);
+    expect(matchesSyntax(n, parseSearchSyntax('-tag:  工作'))).toBe(false); // 值 trim 口径与 tag: 一致
+    expect(matchesSyntax(n, parseSearchSyntax('-tag:WORK'))).toBe(true); // 大小写敏感——不命中不排除
+  });
+
+  it('同型合取否定：-a -b = 不含 a 且不含 b（逐条件破坏——与正向同型 OR 区分）', () => {
+    const ast = parseSearchSyntax('-a -b');
+    expect(matchesSyntax(note('id-a1', [], 'note', '含 a 无 b'), ast)).toBe(false); // 破坏条件一
+    expect(matchesSyntax(note('id-a2', [], 'note', '无 a 含 b'), ast)).toBe(false); // 破坏条件二
+    expect(matchesSyntax(note('id-a3', [], 'note', 'a 和 b 都有'), ast)).toBe(false);
+    expect(matchesSyntax(note('id-a4', [], 'note', '干净正文'), ast)).toBe(true);
+    expect(parseSearchSyntax('meeting -work -meetup').excludes).toEqual(['work', 'meetup']); // Obsidian 原文口径
+  });
+
+  it('跨族 AND：tag:报销 -归档（tag 命中且 body 不含归档才通过）', () => {
+    const ast = parseSearchSyntax('tag:报销 -归档');
+    expect(matchesSyntax(note('id-m1', ['报销'], 'note', '正文干净'), ast)).toBe(true);
+    expect(matchesSyntax(note('id-m2', ['报销'], 'note', '归档相关'), ast)).toBe(false);
+    expect(matchesSyntax(note('id-m3', ['其他'], 'note', '正文干净'), ast)).toBe(false);
+  });
+
+  it('空值诚实：- / -tag: → emptyExclude → matchesSyntax false + buildOperatorHits []', () => {
+    expect(parseSearchSyntax('-').emptyExclude).toBe(true);
+    expect(matchesSyntax(note('id-e1', [], 'note', '任意'), parseSearchSyntax('-'))).toBe(false);
+    expect(buildOperatorHits([note('id-e2', [], 'note', '任意')], parseSearchSyntax('-'))).toEqual([]);
+  });
+
+  it('引号内 - 字面："-x" 为短语非排除（T03 词法地基——quoted 永不进 - 判定）', () => {
+    const ast = parseSearchSyntax('"-x"');
+    expect(ast.phrases).toEqual(['-x']);
+    expect(ast.excludes).toEqual([]);
+    expect(ast.emptyExclude).toBe(false);
+  });
+
+  it('混合查询：meeting -work → textTokens + excludes 各就位（token 路径过滤语义）', () => {
+    const ast = parseSearchSyntax('meeting -work');
+    expect(ast.textTokens).toEqual(['meeting']);
+    expect(ast.excludes).toEqual(['work']);
+  });
+
+  it('纯排除路径：buildOperatorHits 全活跃笔记减法（updatedAt 倒序 + snippet 空串）', () => {
+    const ns = [
+      note('id-p1', [], 'note', '含 work 的正文', '2025-01-03T00:00:00.000Z'),
+      note('id-p2', [], 'note', '干净正文', '2025-01-02T00:00:00.000Z'),
+      note('id-p3', [], 'note', '也干净', '2025-01-01T00:00:00.000Z')
+    ];
+    const hits = buildOperatorHits(ns, parseSearchSyntax('-work'));
+    expect(hits.map((h) => h.id)).toEqual(['id-p2', 'id-p3']);
+    expect(hits.every((h) => h.snippet === '' && h.score === 0)).toBe(true);
+  });
+
+  it('SearchBar hasOps/emptyResult 结构断言（源码级——第一次增量形态钉死，T05 第二次增量联动）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const barSrc = await readFile(join(here, '..', '..', 'renderer', 'components', 'SearchBar.tsx'), 'utf8');
+    expect(barSrc).toContain('ast.excludes.length > 0 || ast.excludedTags.length > 0 || ast.emptyExclude');
+    expect(barSrc).toContain('const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude;');
   });
 });

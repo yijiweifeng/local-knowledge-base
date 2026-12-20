@@ -32,7 +32,7 @@
 import { VALID_NOTE_TYPES } from './constants';
 import type { Note, NoteType, SearchHit } from './types';
 
-/** 解析产物 AST（D1 钉死结构；emptyTag/emptyType 为「空候选集贡献」标志——AND 短路语义） */
+/** 解析产物 AST（D1 钉死结构；emptyTag/emptyType/emptyExclude 为「空候选集贡献」标志——AND 短路语义） */
 export interface SearchSyntaxAst {
   /** 普通文本词（保持输入序——供索引路径 join(' ') 原样下发） */
   textTokens: string[];
@@ -42,10 +42,16 @@ export interface SearchSyntaxAst {
   types: NoteType[];
   /** "精确短语" 清单（同型多值 OR；body 大小写不敏感子串） */
   phrases: string[];
+  /** -词 排除清单（0.15.0 批次 4 C64，D2：同型多值 = 合取否定 AND；body 大小写不敏感子串） */
+  excludes: string[];
+  /** -tag:值 排除清单（0.15.0 批次 4 C64；值口径与 tag: 一致——trim + 大小写敏感精确） */
+  excludedTags: string[];
   /** tag: 空值标志（true → 整体空候选集——零结果诚实） */
   emptyTag: boolean;
   /** type: 空值/非法枚举值标志（true → 整体空候选集） */
   emptyType: boolean;
+  /** 排除空值标志（0.15.0 批次 4 C64：`-`/`-tag:` 空值 → true → 整体空候选集诚实） */
+  emptyExclude: boolean;
 }
 
 /** 词法扫描 token（scanTokens 私有产物）：text = 段字面；quoted = true 时引号内短语（可含空格） */
@@ -106,8 +112,11 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
     tags: [],
     types: [],
     phrases: [],
+    excludes: [],
+    excludedTags: [],
     emptyTag: false,
-    emptyType: false
+    emptyType: false,
+    emptyExclude: false
   };
   // 引号感知扫描 → 逐 token 消费：引号短语 → phrases（前缀判定跳过——引号内字面零变更）；
   // 普通 token → tag:/type: 前缀判定链 → textToken 兜底
@@ -141,6 +150,26 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
       }
       continue;
     }
+    // - 前缀排除判定（0.15.0 批次 4 C64，D2——引号感知词法地基 T03：quoted 永不进本支，
+    // 引号内 `-` 字面天然成立；`--词` 仅剥首个 `-` 余下原样；词中 `-`（abc-def）非起始不命中）
+    if (token.text.startsWith('-')) {
+      const rest = token.text.slice(1);
+      if (rest.toLowerCase().startsWith('tag:')) {
+        const value = rest.slice(4).trim();
+        if (value.length === 0) {
+          ast.emptyExclude = true; // -tag: 空值 → 空候选集诚实（emptyTag 族同族）
+        } else {
+          ast.excludedTags.push(value); // 值口径与 tag: 一致（trim + 大小写敏感精确）
+        }
+        continue;
+      }
+      if (rest.length === 0) {
+        ast.emptyExclude = true; // `-` 裸词 → 空候选集诚实
+      } else {
+        ast.excludes.push(rest); // 排除词（含 `--词` 剥首个后的 `-词` 原样形态）
+      }
+      continue;
+    }
     ast.textTokens.push(token.text); // 普通词（含未闭合引号原样容错形态）保持输入序
   }
   return ast;
@@ -148,17 +177,28 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
 
 /**
  * 单笔记判定单一来源（filterHitsBySyntax 与 buildOperatorHits 共用——口径漂移零风险）：
- * emptyTag/emptyType 首检（空候选集诚实）→ tag 精确大小写敏感（同型 OR）→ type 枚举（同型 OR）
- * → 短语 body 大小写不敏感子串（同型 OR；围栏不排除——全文语义）。跨类型 AND。
+ * empty 标志首检（空候选集诚实——C64 扩展 emptyExclude）→ tag 精确大小写敏感（同型 OR）
+ * → type 枚举（同型 OR）→ 短语 body 大小写不敏感子串（同型 OR；围栏不排除——全文语义）
+ * → 排除检查（C64，D2：excludes body 不敏感子串**合取否定 AND**——任一命中即 false；
+ * excludedTags 精确大小写敏感）→ true。跨类型 AND。
+ *
+ * 口径差异如实记录（非缺陷）：正向词 = 索引族（search-service content = summary+tags+url+body）；
+ * 排除/短语 = body 全文族——C53 口径族既有差异延续。
  */
 export function matchesSyntax(note: Note, ast: SearchSyntaxAst): boolean {
-  if (ast.emptyTag || ast.emptyType) return false; // 空值/非法值 → 整体空候选集（AND 短路）
+  if (ast.emptyTag || ast.emptyType || ast.emptyExclude) return false; // 空值 → 整体空候选集（AND 短路）
   if (ast.tags.length > 0 && !ast.tags.some((tag) => note.meta.tags.includes(tag))) return false;
   if (ast.types.length > 0 && !ast.types.includes(note.meta.type)) return false;
   if (ast.phrases.length > 0) {
     const lowerBody = note.body.toLowerCase();
     if (!ast.phrases.some((phrase) => lowerBody.includes(phrase.toLowerCase()))) return false;
   }
+  // 排除检查（C64 合取否定——与正向同型 OR 区分：`-a -b` = 不含 a 且不含 b，任一命中即排除）
+  if (ast.excludes.length > 0) {
+    const lowerBody = note.body.toLowerCase();
+    if (ast.excludes.some((word) => lowerBody.includes(word.toLowerCase()))) return false;
+  }
+  if (ast.excludedTags.length > 0 && ast.excludedTags.some((tag) => note.meta.tags.includes(tag))) return false;
   return true;
 }
 
