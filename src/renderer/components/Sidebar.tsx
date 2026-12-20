@@ -34,6 +34,9 @@ export function Sidebar(): JSX.Element {
   const recentIds = useApp((s) => s.recentIds);
   /** 标签颜色（0.13.0 批次 5-2 C46）：prefs tagColors 切片——标签名前色点渲染与色板按钮状态 */
   const tagColors = useApp((s) => s.tagColors);
+  /** 标签管理对话框开关（0.14.0 批次 3 C62，D6 三件配套之一）：tagManageOpen 期间本侧栏
+   *  色板挂载点条件卸载——防对话框内复用时的双挂载双 backdrop */
+  const tagManageOpen = useApp((s) => s.tagManageOpen);
   /** 色板浮卡锚点 rect（组件局部会话态——HoverPreviewCard 计时手法同族的定位数据；
    *  开合状态本身走 store.tagColorPickerTag（closeTopLayer 层序消费）） */
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
@@ -176,8 +179,11 @@ export function Sidebar(): JSX.Element {
 
       {/* 标签色板浮卡（0.13.0 批次 5-2 C46）：非模态浮卡不入 overlayOpen；Esc 经 closeTopLayer
           tagColorPicker 层关闭（禁自建 window Esc 监听共享约定）；锚点为组件局部会话态，
-          浮卡关闭（tag=null）时组件返回 null——残留锚点无消费路径零影响 */}
-      <TagColorPicker anchor={pickerAnchor} />
+          浮卡关闭（tag=null）时组件返回 null——残留锚点无消费路径零影响。
+          0.14.0 批次 3 C62（D6 三件配套之一）：tagManageOpen 期间条件卸载——TagManageDialog
+          内复用色板时防双挂载双 backdrop（store.tagColorPickerTag 为唯一开合事实源，
+          卸载期间对话框内挂载位正常消费） */}
+      {!tagManageOpen && <TagColorPicker anchor={pickerAnchor} />}
     </aside>
   );
 }

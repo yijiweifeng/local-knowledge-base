@@ -758,6 +758,31 @@ button,
   background: var(--bg-hover);
 }
 
+/* 标签管理对话框行（0.14.0 批次 3 C62）：行内色点 margin 与侧栏 tag-item 同族；
+   行悬停显现「颜色」按钮走 .tag-row:hover .tag-color-btn 既有机制（tag-manage-row 复用 tag-row 类族零新主体） */
+.tag-manage-item .tag-color-dot {
+  margin-right: var(--space-2xs);
+  vertical-align: middle;
+}
+
+/* 对话框内色板提层（0.14.0 批次 3 C62，D6 阶梯登记）：modal-mask z100 族内局部覆盖——
+   backdrop 101 / picker 102（对话框内容之上、同对话框内最高）；侧栏挂载点 tagManageOpen
+   期间条件卸载防双挂载（Sidebar）；Esc 层序经 closeTopLayer tagColorPicker 组末位移修复 */
+.tag-manage-modal .tag-color-backdrop {
+  z-index: 101;
+}
+
+.tag-manage-modal .tag-color-picker {
+  z-index: 102;
+}
+
+/* 命令面板 filter.tag.* 行内色点（0.14.0 批次 3 C62）：≤8px 行内 CSS 圆点零图片资源
+   （tag-color-dot 类族复用；无色标签项零变化——CommandPalette 渲染层派生） */
+.palette-row .tag-color-dot {
+  margin-right: var(--space-2xs);
+  vertical-align: middle;
+}
+
 /* 透明全屏背景：点击外部关闭浮卡（卡片 z 序在其上） */
 .tag-color-backdrop {
   position: fixed;

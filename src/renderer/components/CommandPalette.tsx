@@ -40,6 +40,9 @@ export function CommandPalette(): JSX.Element {
   const notes = useApp((s) => s.notes);
   const pinnedIds = useApp((s) => s.pinnedIds);
   const recentIds = useApp((s) => s.recentIds);
+  /** 标签颜色（0.14.0 批次 3 C62）：prefs tagColors 既有切片——filter.tag.* 项行内色点数据源
+   *  （C46 联动零新增；命令动作结构零改动——色点为渲染层派生，不动 CommandAction 类型） */
+  const tagColors = useApp((s) => s.tagColors);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -140,6 +143,13 @@ export function CommandPalette(): JSX.Element {
   const renderRow = (en: PaletteEntry): JSX.Element => {
     const index = indexByKey.get(en.key) ?? -1;
     const note = en.note;
+    // 行内色点（0.14.0 批次 3 C62）：filter.tag.* 动态项（id 前缀可判）且 tagColors[tag] 有色 →
+    // label 前渲染色点（tag-color-dot 类族复用 ≤8px 行内 CSS 圆点零图片资源；无色标签项零变化）
+    const action = en.action;
+    const tagDotKey =
+      action !== null && action.id.startsWith('filter.tag.')
+        ? tagColors[action.id.slice('filter.tag.'.length)]
+        : undefined;
     return (
       <button
         key={en.key}
@@ -154,7 +164,12 @@ export function CommandPalette(): JSX.Element {
             <span className="palette-row-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
           </>
         ) : (
-          <span className="palette-row-title">{en.label}</span>
+          <>
+            {tagDotKey !== undefined && (
+              <span className={`tag-color-dot tag-color-${tagDotKey}`} aria-hidden="true" />
+            )}
+            <span className="palette-row-title">{en.label}</span>
+          </>
         )}
       </button>
     );

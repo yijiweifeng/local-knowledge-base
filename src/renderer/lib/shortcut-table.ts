@@ -21,6 +21,9 @@
  *   插入 hitsPreview 之后、unsavedChanges 之前，设计 D6/§8 序表同步）。
  * → 批次 5-2 T10 Esc 分层插入重命名确认框（tagsManage 之后、焦点模式之前——PRD 明示插入位，
  *   模态入 overlayOpen 名单 16→17，任务锁语义，设计 D6/§8 序表同步——本批四层至此齐备）。
+ * → 0.14.0 批次 3 T02 Esc 分层 tagColorPicker 检查移至浮层组末（renameConfirm 之后——
+ *   修复 TagManageDialog 内打开色板时 Esc 层序错误：z100 对话框视觉恒在上先关上层正确，
+ *   C62/D6 定夺；overlayOpen 名单 17 项不变——色板非模态先例；序表四处同步）。
  */
 import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
@@ -33,13 +36,14 @@ import { isDraftDirty } from './draft-guard';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
- * 批次 5-2 四层插入完毕后的完整终态序表（设计 D6/§8——本批 T04/T07/T08/T10 四任务四层齐备）：
+ * 完整终态序表（0.14.0 批次 3 T02 位移后——设计 D6/§8；批次 5-2 四层插入 + C62 色板组末）：
  * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
- * tagColorPicker（非模态，C46）→ backupDialog（锁定）→ importDialog（锁定）→ lightbox →
+ * backupDialog（锁定）→ importDialog（锁定）→ lightbox →
  * inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48）→
  * captureOverlay（非模态，C44）→ unsavedChanges → tagsManage（锁定：执行中不关）→
- * renameConfirm（C43，锁定：执行中不关））→ 焦点模式 → 编辑态 → 搜索态。
+ * renameConfirm（C43，锁定：执行中不关）→ tagColorPicker（非模态，C46——0.14.0 批次 3 C62
+ * 移至浮层组末：修复对话框内色板 Esc 层序，D6 定夺））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -90,13 +94,6 @@ function closeTopLayer(): void {
   // 浮层（… templateDialog → advancedFilter）→ 焦点模式 → 编辑态 → 搜索态）----
   if (s.advancedFilterOpen) {
     store.set({ advancedFilterOpen: false });
-    return;
-  }
-  // ---- 标签色板浮卡（0.13.0 批次 5-2 C46 插入层：设计 D6/§8 序表同步——
-  // 浮层（… advancedFilter → tagColorPicker）→ backupDialog → …；非模态不入 overlayOpen
-  //（inNoteFind 先例）；无执行态、Esc 即关）----
-  if (s.tagColorPickerTag !== null) {
-    closeTagColorPicker();
     return;
   }
   // ---- 备份对话框（0.11.0 批次 4 T01 插入层：设计 §8 固定序表同步——
@@ -160,6 +157,14 @@ function closeTopLayer(): void {
   // 二次 Esc 关框后落编辑态分支（脏检查 → unsavedChanges——链路自然正确，D6）----
   if (s.renameConfirm !== null) {
     closeRenameConfirm();
+    return;
+  }
+  // ---- 标签色板浮卡（0.13.0 批次 5-2 C46 插入层；0.14.0 批次 3 C62/D6 移至浮层组末——
+  // 浮层（… tagsManage → renameConfirm → tagColorPicker）→ 焦点模式 → …；修复 TagManageDialog
+  // 内打开色板时 Esc 先关对话框的层序错误（z100 对话框视觉恒在上，先关上层正确）；
+  // 非模态不入 overlayOpen（inNoteFind 先例）；无执行态、Esc 即关）----
+  if (s.tagColorPickerTag !== null) {
+    closeTagColorPicker();
     return;
   }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----

@@ -936,13 +936,14 @@ describe('C52 命令面板动作增量（0.13.0 批次 5-2 T03，设计 1.6；27
   });
 });
 
-// ---- 批次 5-2 T04 增量：C46 标签色板浮卡（设计 D6/§8 序表：
-// 浮层（… advancedFilter → tagColorPicker）→ backupDialog → …；非模态不入 overlayOpen，inNoteFind 先例）----
+// ---- 批次 5-2 T04 增量：C46 标签色板浮卡（设计 D6/§8 序表；0.14.0 批次 3 T02/C62 受控联动：
+// tagColorPicker 检查移至浮层组末——浮层（… tagsManage → renameConfirm → tagColorPicker）→
+// 焦点模式 → …；非模态不入 overlayOpen，inNoteFind 先例）----
 
-describe('tagColorPicker 层序与登记（0.13.0 批次 5-2 T04）', () => {
+describe('tagColorPicker 层序与登记（0.13.0 批次 5-2 T04；0.14.0 批次 3 T02 层序位移联动）', () => {
   it('tagColorPicker 入 Esc 层序——advancedFilter 之后（两者同开先关过滤面板）、焦点模式之前', () => {
     const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
-    // advancedFilter 在 tagColorPicker 之上：两者同开先关高级过滤面板
+    // advancedFilter 在 tagColorPicker 之上（组末位仍在其后）：两者同开先关高级过滤面板
     store.set({ advancedFilterOpen: true, tagColorPickerTag: '工作', focusMode: false });
     close.run();
     expect(store.getSnapshot().advancedFilterOpen).toBe(false);
@@ -953,6 +954,30 @@ describe('tagColorPicker 层序与登记（0.13.0 批次 5-2 T04）', () => {
     expect(store.getSnapshot().tagColorPickerTag).toBeNull();
     expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
     store.set({ focusMode: false });
+  });
+
+  it('tagColorPicker 移至浮层组末——与 tagsManage/renameConfirm 同开先关对话框再关色板（C62 层序修复）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // tagsManage 在组末 tagColorPicker 之上：两者同开先关标签管理对话框（关闭即止——色板保留）
+    store.set({ tagManageOpen: true, tagGovernRunning: false, tagColorPickerTag: '工作', renameConfirm: null, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().tagManageOpen).toBe(false);
+    expect(store.getSnapshot().tagColorPickerTag).toBe('工作'); // 关闭即止：不动下一层
+    // 第二次 Esc 关色板（组末——非模态无执行态即关）
+    store.set({ tagManageOpen: false, tagColorPickerTag: '工作', focusMode: false });
+    close.run();
+    expect(store.getSnapshot().tagColorPickerTag).toBeNull();
+    // renameConfirm 同规则：两者同开先关重命名确认框（z100 对话框视觉恒在上先关上层正确——D6）
+    store.set({
+      tagColorPickerTag: '工作',
+      renameConfirm: { oldTitle: '旧题', newTitle: '新题', refIds: ['a'], duplicateTitle: false },
+      renameRefsRunning: false,
+      focusMode: false
+    });
+    close.run();
+    expect(store.getSnapshot().renameConfirm).toBeNull();
+    expect(store.getSnapshot().tagColorPickerTag).toBe('工作'); // 色板保留（关闭即止）
+    store.set({ tagColorPickerTag: null });
   });
 
   it('overlay.close label 含色板文案；tagColorPicker 非模态不入 App.tsx overlayOpen 名单（源码级静态断言）', async () => {

@@ -8,11 +8,21 @@
  * tagsManage 层经动作关闭保留锁定语义）→ 终态结果面板「更新完成：成功 N 篇 · 失败 M 篇」
  * + 失败原因逐条 → refreshNotes + refreshTags（watcher 亦触发，双保险实时一致）。
  * 校验（渲染层前置 + core 防御双层）：source/target 空或相同 → 提示不执行。
+ *
+ * 颜色能力触达（0.14.0 批次 3 C62，设计 1.5/D6）：标签行前色点（tag-color-dot 类族复用零新
+ * CSS 主体）+ 行悬停「颜色」按钮（tag-color-btn 同族，title 定稿「颜色」——侧栏同款）→
+ * openTagColorPicker(tag) + 行锚点 rect → TagColorPicker 组件零改动复用（store 驱动
+ * tagColorPickerTag + 锚点 fixed 定位；含「无颜色」项）；设色/清除即写 prefs（setTagColor
+ * 既有频道零新增）+ tagColors 切片实时刷新对话框内色点（useApp 订阅天然联动）。
+ * 三件配套（D6 定夺）：Sidebar 挂载点 tagManageOpen 期间条件卸载（防双挂载双 backdrop）；
+ * 本容器增类名 tag-manage-modal（局部提层 CSS backdrop 101 / picker 102——modal 100 族之上）；
+ * closeTopLayer tagColorPicker 检查移至浮层组末（Esc 层序修复——shortcut-table D6）。
  */
 import { useMemo, useState } from 'react';
 import type { TagGovernResult } from '../../shared/types';
 import { kb } from '../api/kb';
-import { closeTagManageDialog, refreshNotes, refreshTags, store, useApp } from '../state/store';
+import { closeTagManageDialog, openTagColorPicker, refreshNotes, refreshTags, store, useApp } from '../state/store';
+import { TagColorPicker } from './TagColorPicker';
 
 type GovernMode = 'rename' | 'merge';
 
@@ -21,6 +31,8 @@ export function TagManageDialog(): JSX.Element | null {
   const running = useApp((s) => s.tagGovernRunning);
   const tags = useApp((s) => s.tags);
   const notes = useApp((s) => s.notes);
+  /** 标签颜色（0.14.0 C62）：prefs tagColors 切片——行前色点与色点按钮状态（Sidebar C46 同源） */
+  const tagColors = useApp((s) => s.tagColors);
   // 组件本地态（关闭即卸载重挂载——天然复位；任务锁走 store.tagGovernRunning）
   const [source, setSource] = useState<string | null>(null);
   const [mode, setMode] = useState<GovernMode | null>(null);
@@ -28,6 +40,8 @@ export function TagManageDialog(): JSX.Element | null {
   const [mergeTarget, setMergeTarget] = useState('');
   const [result, setResult] = useState<TagGovernResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 色板浮卡锚点 rect（组件局部会话态——Sidebar pickerAnchor 同族；开合状态走 store.tagColorPickerTag） */
+  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
 
   /** 各标签篇数（store.notes 内存计算零 IPC——D4 预览计数口径；含 tags 表外陈旧引用防御） */
   const tagCounts = useMemo(() => {
@@ -96,27 +110,54 @@ export function TagManageDialog(): JSX.Element | null {
   };
 
   return (
-    <div className="modal-mask" onClick={running ? undefined : closeTagManageDialog}>
+    <div className={`modal-mask tag-manage-modal`} onClick={running ? undefined : closeTagManageDialog}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">标签管理</div>
 
-        {/* 标签列表（全量 + 计数；选中源标签高亮） */}
+        {/* 标签列表（全量 + 计数；选中源标签高亮；0.14.0 C62：行前色点 + 行悬停「颜色」按钮
+            ——tag-row/tag-color-dot/tag-color-btn 类族复用侧栏 C46 形态零新 CSS 主体） */}
         <div className="form-row">
           <label className="form-label">标签</label>
           {tags.length === 0 ? (
             <div className="form-hint">暂无标签</div>
           ) : (
             <div className="tag-manage-list">
-              {tags.map((tag) => (
-                <button
-                  key={tag}
-                  className={`btn btn-sm tag-manage-item${source === tag ? ' btn-primary' : ''}`}
-                  disabled={running}
-                  onClick={() => pickSource(tag)}
-                >
-                  {tag}（{tagCounts.get(tag) ?? 0} 篇）
-                </button>
-              ))}
+              {tags.map((tag) => {
+                const colorKey = tagColors[tag];
+                return (
+                  <span className="tag-row tag-manage-row" key={tag}>
+                    <button
+                      className={`btn btn-sm tag-manage-item${source === tag ? ' btn-primary' : ''}`}
+                      disabled={running}
+                      onClick={() => pickSource(tag)}
+                    >
+                      {/* 有色标签行前色点（≤8px 圆点、全 token；色点仅辅助非唯一信息通道——标签文本恒在） */}
+                      {colorKey !== undefined && (
+                        <span className={`tag-color-dot tag-color-${colorKey}`} aria-hidden="true" />
+                      )}
+                      {tag}（{tagCounts.get(tag) ?? 0} 篇）
+                    </button>
+                    {/* 行悬停「颜色」按钮（title 定稿「颜色」——侧栏同款）：点击开色板浮卡
+                        （锚点 rect 供 TagColorPicker fixed 定位）；已着色者显当前色、未着色者显空心点 */}
+                    <button
+                      className="tag-color-btn"
+                      title="颜色"
+                      aria-label={`设置标签「${tag}」的颜色`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPickerAnchor(e.currentTarget.getBoundingClientRect());
+                        openTagColorPicker(tag);
+                      }}
+                    >
+                      {colorKey !== undefined ? (
+                        <span className={`tag-color-dot tag-color-${colorKey}`} aria-hidden="true" />
+                      ) : (
+                        <span className="tag-color-dot tag-color-dot-empty" aria-hidden="true" />
+                      )}
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           )}
         </div>
@@ -204,6 +245,12 @@ export function TagManageDialog(): JSX.Element | null {
           </button>
         </div>
       </div>
+      {/* 色板浮卡（0.14.0 批次 3 C62，D6 三件配套之二）：TagColorPicker 组件零改动复用
+          （store 驱动 tagColorPickerTag + 锚点 fixed 定位；含「无颜色」项）；挂载位在本容器内 →
+          局部提层 CSS .tag-manage-modal .tag-color-backdrop/.tag-color-picker（101/102——modal 100 族之上）；
+          Sidebar 挂载点 tagManageOpen 期间条件卸载（防双挂载双 backdrop）；
+          Esc 经 closeTopLayer tagColorPicker 层关闭（浮层组末——D6 层序位移） */}
+      <TagColorPicker anchor={pickerAnchor} />
     </div>
   );
 }
