@@ -914,3 +914,24 @@ describe('showCompletedTodos 会话态开关（0.13.0 批次 5-2 C51，设计 1.
     store.set({ viewTrash: false, viewTodos: false, showCompletedTodos: false, filterType: null, filterTag: null, searchHits: null, searchQuery: '' });
   });
 });
+
+describe('C52 命令面板动作增量（0.13.0 批次 5-2 T03，设计 1.6；27→29 动作口径）', () => {
+  it('note.reveal / note.copyPath 注册在位：label 文案定稿、when = 有选中守卫', () => {
+    store.set({ selected: null, selectedId: null, editing: false });
+    const actions = buildCommandActions();
+    const reveal = actions.find((a) => a.id === 'note.reveal');
+    const copyPath = actions.find((a) => a.id === 'note.copyPath');
+    expect(reveal).toBeDefined();
+    expect(copyPath).toBeDefined();
+    expect(reveal!.label).toBe('在文件夹中显示');
+    expect(copyPath!.label).toBe('复制路径');
+    // when 守卫：无选中 → false（置灰口径）
+    expect(reveal!.when!()).toBe(false);
+    expect(copyPath!.when!()).toBe(false);
+    // 有选中 → true（编辑态不拦——两动作与编辑态无冲突语义）
+    store.set({ selected: TEST_NOTE, selectedId: TEST_NOTE.meta.id });
+    expect(reveal!.when!()).toBe(true);
+    expect(copyPath!.when!()).toBe(true);
+    store.set({ selected: null, selectedId: null });
+  });
+});

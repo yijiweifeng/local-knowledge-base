@@ -74,6 +74,10 @@ export const IPC = {
   NoteListTrash: 'note:listTrash',
   /** 回收站笔记还原（移回 notes/） */
   NoteRestore: 'note:restore',
+  /** 在文件夹中显示笔记文件（0.13.0 批次 5-2 C52；载荷 = id 字符串直传——note:delete 同构；主进程 shell.showItemInFolder） */
+  NoteReveal: 'note:reveal',
+  /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；载荷 = id 字符串直传；主进程 clipboard.writeText——窗口失焦场景较渲染层 navigator.clipboard 更稳） */
+  NoteCopyPath: 'note:copyPath',
   LinkFetch: 'link:fetch',
   LinkSave: 'link:save',
   LinkSaveManual: 'link:saveManual',
@@ -492,6 +496,10 @@ export interface KbApi {
   noteListTrash(): Promise<IpcResult<Note[]>>;
   /** 回收站笔记还原（移回 notes/，同 id 活跃笔记存在时报校验错误） */
   noteRestore(id: string): Promise<IpcResult<Note>>;
+  /** 在文件夹中显示笔记文件（0.13.0 批次 5-2 C52；主进程 shell.showItemInFolder，失败中文信封） */
+  noteReveal(id: string): Promise<IpcResult<void>>;
+  /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；主进程 clipboard.writeText） */
+  noteCopyPath(id: string): Promise<IpcResult<void>>;
   linkFetch(url: string): Promise<IpcResult<FetchMeta | null>>;
   linkSave(payload: SaveLinkPayload): Promise<IpcResult<Note>>;
   linkSaveManual(meta: FrontMatter): Promise<IpcResult<Note>>;

@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { deleteSelected, exportCurrentHtml, openLightbox, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { copyNotePath, deleteSelected, exportCurrentHtml, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -428,6 +428,10 @@ export function ViewerEditor(): JSX.Element {
             </button>
             <button className="btn" title="导出当前笔记为自包含 HTML（图片内嵌、离线可开）" onClick={() => void run(exportCurrentHtml)}>⇗ 导出</button>
             <button className="btn" onClick={() => void copyBody()}>复制正文</button>
+            {/* 在文件夹中显示 / 复制路径（0.13.0 批次 5-2 C52，OQ9 双入口之一）：.btn 家族零新样式；
+                主进程 shell.showItemInFolder / clipboard.writeText；失败经 run 落状态栏简体中文 */}
+            <button className="btn" title="在系统文件管理器中定位当前笔记文件" onClick={() => void run(revealNoteFile)}>在文件夹中显示</button>
+            <button className="btn" title="复制当前笔记的绝对路径到剪贴板" onClick={() => void run(copyNotePath)}>复制路径</button>
             <button className="btn" onClick={() => startEditing()}>编辑</button>
             <button className="btn btn-danger" onClick={() => void run(() => deleteSelected())}>删除</button>
             {/* 置顶（0.8.0 C25）：★ 字符图标零资源；已置顶加主色态 */}

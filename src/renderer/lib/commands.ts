@@ -15,11 +15,12 @@
  * 批次 4 T03 增量：note.exportHtml（导出当前笔记为 HTML，P1；与 ViewerEditor「⇗ 导出」同动作）。
  * 批次 5-1 T04 增量：view.randomReview（随机回顾——均匀随机抽取旧笔记打开，空池状态栏轻提示）。
  * 批次 5-1 T08 增量：tags.manage（标签管理——打开 TagManageDialog 模态，本批唯一批量写库特性入口）。
+ * 批次 5-2 T03 增量：note.reveal / note.copyPath（C52——与 ViewerEditor 操作行两按钮同动作，OQ9 双入口）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
 import { KbError, kb } from '../api/kb';
-import { createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openDailyNote, openImportDialog, openSyncPanel, openTagManageDialog, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
+import { copyNotePath, createBlankNote, deleteSelected, exportCurrentHtml, openBackupDialog, openDailyNote, openImportDialog, openSyncPanel, openTagManageDialog, revealNoteFile, run, selectNote, setViewerPanel, startEditing, store, toggleAdvancedFilterPanel, toggleFocusMode, togglePin } from '../state/store';
 import { extractHeadings } from './headings';
 import { pickRandomNote } from './random-review';
 import { gateSiyuan } from './siyuan-gate';
@@ -361,6 +362,35 @@ export function buildCommandActions(): CommandAction[] {
       },
       run: () => {
         void run(exportCurrentHtml);
+      }
+    },
+    {
+      id: 'note.reveal',
+      label: '在文件夹中显示',
+      keywords: ['文件夹', '定位', '资源管理器', 'reveal', '文件'],
+      group: '动作',
+      // 0.13.0 批次 5-2 T03（C52，OQ9 双入口）：与 ViewerEditor「在文件夹中显示」按钮同一动作；
+      // when = 有选中（无选中置灰口径沿面板既有守卫机制）；失败经 run 落状态栏简体中文
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null;
+      },
+      run: () => {
+        void run(revealNoteFile);
+      }
+    },
+    {
+      id: 'note.copyPath',
+      label: '复制路径',
+      keywords: ['路径', '复制', '剪贴板', '绝对路径', 'copy'],
+      group: '动作',
+      // 0.13.0 批次 5-2 T03（C52，OQ9 双入口）：与 ViewerEditor「复制路径」按钮同一动作；成功状态栏「已复制文件路径」
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null;
+      },
+      run: () => {
+        void run(copyNotePath);
       }
     },
     {

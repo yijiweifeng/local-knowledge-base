@@ -104,6 +104,14 @@ export const kb = {
   deleteNote(id: string): Promise<void> {
     return unwrap<void>(api().noteDelete(id));
   },
+  /** 在文件夹中显示笔记文件（0.13.0 批次 5-2 C52；主进程 shell.showItemInFolder，失败中文信封） */
+  revealNoteFile(id: string): Promise<void> {
+    return unwrap<void>(api().noteReveal(id));
+  },
+  /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；主进程 clipboard.writeText） */
+  copyNotePath(id: string): Promise<void> {
+    return unwrap<void>(api().noteCopyPath(id));
+  },
   /** 笔记列表（可按类型/标签过滤） */
   listNotes(filter?: NoteListFilter): Promise<Note[]> {
     return unwrap<Note[]>(api().noteList(filter));

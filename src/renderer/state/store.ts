@@ -733,6 +733,29 @@ export async function restoreFromTrash(id: string): Promise<void> {
   store.set({ statusMessage: { kind: 'info', text: '已还原' } });
 }
 
+/**
+ * 在文件夹中显示当前选中笔记的文件（0.13.0 批次 5-2 C52，设计 1.6）：selected 守卫（无选中 no-op）
+ * → kb 包装调用（主进程 shell.showItemInFolder）；失败经调用方 run() 落状态栏（简体中文前缀 +
+ * Electron 返回信息，BulkReveal 错误口径先例）。零笔记写入零内容触碰。
+ */
+export async function revealNoteFile(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.selectedId === null) return;
+  await kb.revealNoteFile(state.selectedId);
+}
+
+/**
+ * 复制当前选中笔记的绝对路径到剪贴板（0.13.0 批次 5-2 C52，设计 1.6）：selected 守卫
+ * → kb 包装调用（主进程 clipboard.writeText——窗口失焦场景较渲染层 navigator.clipboard 更稳）
+ * → 成功状态栏轻提示「已复制文件路径」（文案定稿）；失败经调用方 run() 落状态栏。
+ */
+export async function copyNotePath(): Promise<void> {
+  const state = store.getSnapshot();
+  if (state.selectedId === null) return;
+  await kb.copyNotePath(state.selectedId);
+  store.set({ statusMessage: { kind: 'info', text: '已复制文件路径' } });
+}
+
 // ---- 置顶与最近（0.8.0 C25）----
 
 /** 切换笔记置顶（调用方经 run() 包裹，失败落状态栏）；一次 set 两切片（主进程已做 recent 剪枝） */

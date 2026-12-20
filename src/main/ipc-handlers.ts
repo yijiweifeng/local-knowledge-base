@@ -2,7 +2,7 @@
  * IPC 频道 → core 服务调用桥。
  * 统一 try/catch → IpcResult 信封；core 错误码原样透传给渲染层。
  */
-import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { promises as fsp } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type {
@@ -280,6 +280,29 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.NoteDelete,
     handle(async (_e, id: string) => {
       await ctx.services.notes.delete(id);
+    })
+  );
+  // ---- 在文件夹中显示 / 复制路径（0.13.0 批次 5-2 C52，设计 1.6）----
+  // Electron 能力（shell/clipboard）按设计留在本文件（BulkReveal 同族纪律）；
+  // UUID 校验与存在性经 notes.read（NotFoundError 中文信封既有）；toNote 恒填充 absolutePath
+  ipcMain.handle(
+    IPC.NoteReveal,
+    handle(async (_e, id: string) => {
+      const note = await ctx.services.notes.read(id);
+      const filePath = note.absolutePath ?? '';
+      if (filePath.length === 0) throw new CoreError('笔记文件路径不可用', 'INTERNAL');
+      // Electron 33 类型面：showItemInFolder 返回 void（无 openPath 式错误字符串回执）——
+      // 失败面仅剩路径不可用守卫（上方）与 notes.read NotFound 中文信封（既有）
+      shell.showItemInFolder(filePath);
+    })
+  );
+  ipcMain.handle(
+    IPC.NoteCopyPath,
+    handle(async (_e, id: string) => {
+      const note = await ctx.services.notes.read(id);
+      const filePath = note.absolutePath ?? '';
+      if (filePath.length === 0) throw new CoreError('笔记文件路径不可用', 'INTERNAL');
+      clipboard.writeText(filePath);
     })
   );
   ipcMain.handle(

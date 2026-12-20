@@ -155,6 +155,31 @@ describe('置顶与最近频道显式断言（0.8.0 C25；上方循环已自动�
   });
 });
 
+describe('在文件夹中显示与复制路径频道显式断言（0.13.0 批次 5-2 C52；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('2 个频道线名固定（note:reveal / note:copyPath）', () => {
+    expect(IPC.NoteReveal).toBe('note:reveal');
+    expect(IPC.NoteCopyPath).toBe('note:copyPath');
+  });
+
+  it('2 个频道在 handlers 注册：notes.read 取 absolutePath + shell.showItemInFolder / clipboard.writeText 委托', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    for (const key of ['NoteReveal', 'NoteCopyPath'] as const) {
+      expect(handlers).toContain(`IPC.${key}`);
+    }
+    expect(handlers).toContain('ctx.services.notes.read(id)');
+    // shell/clipboard 属 Electron 能力，只出现在 ipc-handlers（BulkReveal「Electron 能力留主进程」纪律）
+    expect(handlers).toContain('shell.showItemInFolder(filePath)');
+    expect(handlers).toContain('clipboard.writeText(filePath)');
+    expect(handlers).toContain('笔记文件路径不可用');
+  });
+
+  it('preload 白名单转发 2 方法（载荷 = id 字符串直传，note:delete 同构）', async () => {
+    const preload = await readSrc('preload/index.ts');
+    expect(preload).toContain('noteReveal: (id) => invoke(IPC.NoteReveal, id)');
+    expect(preload).toContain('noteCopyPath: (id) => invoke(IPC.NoteCopyPath, id)');
+  });
+});
+
 describe('本地版本历史频道显式断言（0.10.0 批次 3 C05；上方循环已自动覆盖，此处防回归钉死契约）', () => {
   it('4 个频道线名固定（history:list / history:read / history:create / history:restore）', () => {
     expect(IPC.HistoryList).toBe('history:list');
