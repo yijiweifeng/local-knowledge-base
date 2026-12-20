@@ -719,4 +719,78 @@ describe('命令表（shortcut-table.ts）', () => {
     expect(store.getSnapshot().inNoteFindQuery).toBe('');
     store.set({ inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0 });
   });
+
+  // ---- 批次 5-1 T07 增量：C39 未保存更改保护（编辑态 Esc 脏检查 + unsavedChanges 层序 + label；
+  // 设计 §8 序表同步：浮层（… inNoteFind → unsavedChanges）→ 焦点 → 编辑态（脏 → 确认框）→ 搜索态）----
+
+  it('T07 增量（批次 5-1）：编辑态 Esc 两态——脏 → 确认框（intent=cancelEditing）；非脏（含纯空白差异）→ 现状 editing:false', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // 脏：正文变更 → 打开确认框，不退编辑态（OQ2 已批准的行为变更）
+    store.set({
+      editing: true,
+      lightboxSrc: null,
+      inNoteFindOpen: false,
+      unsavedChangesOpen: false,
+      unsavedPendingIntent: null,
+      focusMode: false,
+      editorBaseline: { title: 'A', tagsText: '', summary: '', body: '正文' },
+      editorDraft: { title: 'A', tagsText: '', summary: '', body: '正文改了' }
+    });
+    close.run();
+    expect(store.getSnapshot().editing).toBe(true); // 关框即止：编辑态保留
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(true);
+    expect(store.getSnapshot().unsavedPendingIntent).toEqual({ kind: 'cancelEditing' });
+    // 非脏（纯空白差异 trim 口径不判脏）：现状行为 editing:false 零回归
+    store.set({
+      unsavedChangesOpen: false,
+      unsavedPendingIntent: null,
+      editorDraft: { title: 'A', tagsText: '', summary: '', body: '  正文  ' }
+    });
+    close.run();
+    expect(store.getSnapshot().editing).toBe(false);
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(false);
+    // 无镜像（非编辑态挂载前路径）：不判脏直通现状
+    store.set({ editorBaseline: null, editorDraft: null });
+  });
+
+  it('T07 增量（批次 5-1）：unsavedChanges 入 Esc 层序——inNoteFind 之后、焦点模式之前（Esc = 取消：仅关框）', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    // inNoteFind 在 unsavedChanges 之上：两者同开先关搜索栏
+    store.set({ inNoteFindOpen: true, unsavedChangesOpen: true, focusMode: false });
+    close.run();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(false);
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(true); // 关闭即止：不动下一层
+    // 无上层浮层：unsavedChanges 先于焦点模式关闭；Esc = 取消（编辑态与意图不动）
+    store.set({
+      inNoteFindOpen: false,
+      unsavedChangesOpen: true,
+      unsavedPendingIntent: { kind: 'cancelEditing' },
+      editing: true,
+      focusMode: true
+    });
+    close.run();
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(false);
+    expect(store.getSnapshot().unsavedPendingIntent).toBeNull();
+    expect(store.getSnapshot().editing).toBe(true); // 取消语义：留编辑态什么都不做
+    expect(store.getSnapshot().focusMode).toBe(true); // 关闭即止：不动下一层
+    store.set({ editing: false, focusMode: false, unsavedPendingIntent: null });
+  });
+
+  it('T07 增量（批次 5-1）：App.tsx overlayOpen 布尔名单含 unsavedChangesOpen（源码级静态断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, '..', '..', 'App.tsx'), 'utf8');
+    expect(src).toContain('s.unsavedChangesOpen');
+  });
+
+  it('T07 增量（批次 5-1）：overlay.close label 含未保存更改文案；命令表全量注册无冲突', () => {
+    const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
+    expect(close.label).toContain('未保存更改');
+    const reg = new ShortcutRegistry();
+    expect(() => {
+      for (const d of buildShortcutTable()) reg.register(d);
+    }).not.toThrow();
+  });
 });

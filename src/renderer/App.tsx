@@ -39,6 +39,7 @@ import { TemplateDialog } from './components/TemplateDialog';
 import { BackupDialog } from './components/BackupDialog';
 import { ImportDialog } from './components/ImportDialog';
 import { ImageLightbox } from './components/ImageLightbox';
+import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { StatusBar } from './components/StatusBar';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
@@ -133,6 +134,7 @@ export default function App(): JSX.Element {
   const backupDialogOpen = useApp((s) => s.backupDialogOpen);
   const importDialogOpen = useApp((s) => s.importDialogOpen);
   const lightboxSrc = useApp((s) => s.lightboxSrc);
+  const unsavedChangesOpen = useApp((s) => s.unsavedChangesOpen);
   const focusMode = useApp((s) => s.focusMode);
 
   useEffect(() => {
@@ -188,7 +190,8 @@ export default function App(): JSX.Element {
           s.advancedFilterOpen ||
           s.backupDialogOpen ||
           s.importDialogOpen ||
-          s.lightboxSrc !== null,
+          s.lightboxSrc !== null ||
+          s.unsavedChangesOpen,
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -314,6 +317,8 @@ export default function App(): JSX.Element {
       {importDialogOpen && <ImportDialog />}
       {/* 图片放大浮层（0.12.0 批次 5-1 C34）：入 overlayOpen 名单与 Esc 层序（importDialog 之后插入） */}
       {lightboxSrc !== null && <ImageLightbox />}
+      {/* 未保存更改确认框（0.12.0 批次 5-1 C39）：入 overlayOpen 名单与 Esc 层序（inNoteFind 之后插入） */}
+      {unsavedChangesOpen && <UnsavedChangesDialog />}
     </div>
   );
 }

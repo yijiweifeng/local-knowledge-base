@@ -47,12 +47,23 @@ import {
 } from '../lib/advanced-filter';
 import { nextCurrent, prevCurrent } from '../lib/viewer-find';
 import { createLocateIntent, type LocateIntent } from '../lib/locate-intent';
+import { isDraftDirty, parseDraftTags, type EditorDraft } from '../lib/draft-guard';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
   kind: 'info' | 'error';
   text: string;
 }
+
+/** 未保存更改确认框待执行意图（三意图编排，D3）：select=切换到他篇（携带目标 id）/
+ *  cancelEditing=退出编辑（OQ2 已批准的 Esc 行为变更路径）/ delete=删除当前笔记（P1） */
+export type UnsavedPendingIntent =
+  | { kind: 'select'; targetId: string }
+  | { kind: 'cancelEditing' }
+  | { kind: 'delete' };
+
+/** 草稿提交终态（commitDraft）：saved=已保存 / discarded=放弃并重新加载 / failed=失败（错误已落状态栏） */
+export type DraftCommitOutcome = 'saved' | 'discarded' | 'failed';
 
 /** 全局应用状态 */
 export interface AppState {
@@ -148,6 +159,17 @@ export interface AppState {
    *  lib/locate-intent.ts：consume 保留 / switchNote/newSearch/degrade 清除，OQ9——
    *  高亮持续至切换笔记或发起新搜索；selectNote/clearSelection/doSearch/openInNoteFind 四处接线） */
   locateIntent: LocateIntent | null;
+  // ---- 草稿保护（0.12.0 批次 5-1 T07）----
+  /** 编辑器草稿镜像（MarkdownEditor 击键 useEffect 同步；仅编辑态非 null——卸载 effect 清空
+   *  镜像与基线，单点清理覆盖一切退出路径；D3 草稿可达性定夺） */
+  editorDraft: EditorDraft | null;
+  /** 进入编辑时快照（MarkdownEditor 挂载 effect [] 依赖捕获——防 watcher 刷新 note prop 污染基线） */
+  editorBaseline: EditorDraft | null;
+  /** 未保存更改确认框是否打开（入 overlayOpen 名单与 Esc 层序——inNoteFind 之后插入，设计 §8 序表；
+   *  Esc = 「取消」语义：关框留编辑态） */
+  unsavedChangesOpen: boolean;
+  /** 确认框待执行意图（select=切换到他篇 / cancelEditing=退出编辑 / delete=删除——三意图编排 D3） */
+  unsavedPendingIntent: UnsavedPendingIntent | null;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -235,6 +257,10 @@ const initialState: AppState = {
   inNoteFindQuery: '',
   inNoteFindCurrent: 0,
   locateIntent: null,
+  editorDraft: null,
+  editorBaseline: null,
+  unsavedChangesOpen: false,
+  unsavedPendingIntent: null,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -352,6 +378,19 @@ export async function refreshNotes(): Promise<void> {
  *  返回类型（T06 只增签名）：true = 已选中；T07 起 false = 被脏草稿守卫拦截（确认框接管）——
  *  既有调用方忽略返回值零回归；openNoteAndLocate 消费该值。 */
 export async function selectNote(id: string): Promise<boolean> {
+  // 脏草稿守卫（批次 5-1 T07，D3 拦截点定夺 = store 层单一入口全路径覆盖）：
+  // 编辑态 && 切换到另一篇 && 镜像判脏 → 打开确认框（intent=select）并返回 false（调用方接管）；
+  // 同篇重选不拦截（PRD 触发点①限定「切换选中另一篇笔记」，UNCLEAR-4）；非脏路径现状零回归
+  const guardState = store.getSnapshot();
+  if (
+    guardState.editing &&
+    guardState.selectedId !== null &&
+    guardState.selectedId !== id &&
+    isDraftDirty(guardState.editorBaseline, guardState.editorDraft)
+  ) {
+    store.set({ unsavedChangesOpen: true, unsavedPendingIntent: { kind: 'select', targetId: id } });
+    return false;
+  }
   const { note, mtimeMs } = await kb.readNote(id);
   store.set({
     selectedId: id,
@@ -479,6 +518,69 @@ export async function refreshTags(): Promise<void> {
   store.set({ tags });
 }
 
+// ---- 草稿保护与确认框（0.12.0 批次 5-1 T07，设计 1.10.2/D3）----
+
+/** 打开未保存更改确认框（守卫拦截路径与 deleteSelected P1 扩展共用；意图随框设置） */
+export function openUnsavedChanges(intent: UnsavedPendingIntent): void {
+  store.set({ unsavedChangesOpen: true, unsavedPendingIntent: intent });
+}
+
+/** 关闭未保存更改确认框（Esc = 「取消」语义：仅关框留编辑态什么都不做；意图随框清除） */
+export function closeUnsavedChanges(): void {
+  store.set({ unsavedChangesOpen: false, unsavedPendingIntent: null });
+}
+
+/**
+ * 提交草稿（批次 5-1 T07，D3 commitDraft 提取——行为等价重构）：MarkdownEditor.doSave 与
+ * 确认框「保存并继续」共用；现 doSave 的 CONFLICT「覆盖保存/放弃」window.confirm 流既有语义
+ * 原样搬移（确认文案逐字不变、放弃分支重载磁盘+退编辑语义不变、错误落状态栏不变）——
+ * 不改既有保存通道与 mtime 乐观锁语义（saveSelected 通道零改动）。
+ * 终态：saved=已保存 / discarded=放弃并重新加载（editing 已退）/ failed=失败（错误已落状态栏，
+ * 调用方据此决定不执行原意图——确认框「保存失败不切换」编排）。
+ */
+export async function commitDraft(draft: EditorDraft): Promise<DraftCommitOutcome> {
+  const state = store.getSnapshot();
+  const current = state.selected;
+  if (!current) {
+    store.set({ statusMessage: { kind: 'error', text: '没有选中的笔记，无法保存' } });
+    return 'failed';
+  }
+  const payload = {
+    title: draft.title,
+    tags: parseDraftTags(draft.tagsText),
+    body: draft.body,
+    summary: draft.summary.trim().length > 0 ? draft.summary.trim() : undefined
+  };
+  try {
+    await saveSelected(payload);
+    return 'saved';
+  } catch (err) {
+    if (err instanceof KbError && err.code === 'CONFLICT') {
+      // CONFLICT「覆盖保存/放弃」流（MarkdownEditor 原 doSave L71-100 既有语义原样搬移，文案逐字不变）
+      const overwrite = window.confirm('该笔记已被其他程序（或 MCP 客户端）修改。\n\n确定「覆盖保存」？取消则放弃本次修改并重新加载。');
+      if (overwrite) {
+        try {
+          // 覆盖语义：以磁盘最新 mtime 为基准重新提交本编辑器内容
+          const { mtimeMs } = await kb.readNote(current.meta.id);
+          store.set({ selectedMtimeMs: mtimeMs });
+          await saveSelected(payload);
+          return 'saved';
+        } catch (err2) {
+          store.set({ statusMessage: { kind: 'error', text: err2 instanceof Error ? err2.message : String(err2) } });
+          return 'failed';
+        }
+      }
+      // 放弃：重新加载磁盘内容（退编辑语义不变）
+      const { note: fresh } = await kb.readNote(current.meta.id);
+      store.set({ selected: fresh });
+      store.set({ editing: false });
+      return 'discarded';
+    }
+    store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
+    return 'failed';
+  }
+}
+
 /** 新建空白笔记并进入编辑模式 */
 export async function createBlankNote(): Promise<Note> {
   const note = await kb.createNote({
@@ -532,10 +634,16 @@ export async function createNoteFromTemplate(template: { name: string; body: str
   store.set({ editing: true, pendingEditorCursor: draft.cursorOffset, templateDialogOpen: false });
 }
 
-/** 删除当前选中笔记（软删除：移入 .trash/ 回收站，可一键还原） */
+/** 删除当前选中笔记（软删除：移入 .trash/ 回收站，可一键还原）。
+ *  P1 脏检查扩展（批次 5-1 T07，设计 1.10.2）：编辑态脏草稿 → 先走同一确认框（intent=delete，
+ *  保存/放弃后回到本函数走既有删除确认流）；非脏路径既有 window.confirm 流程零回归。 */
 export async function deleteSelected(): Promise<void> {
   const state = store.getSnapshot();
   if (!state.selected) return;
+  if (state.editing && isDraftDirty(state.editorBaseline, state.editorDraft)) {
+    openUnsavedChanges({ kind: 'delete' });
+    return;
+  }
   const id = state.selected.meta.id;
   const title = state.selected.meta.title;
   if (!window.confirm(`确认删除「${title}」？将移入回收站，可一键还原。`)) return;

@@ -2813,3 +2813,12 @@ audio {
   background: var(--accent);
   color: var(--on-accent);
 }
+
+/* ---- 未保存更改确认框（0.12.0 批次 5-1 C39，设计 1.10.3；复用 modal 家族增量，全 token） ----
+   modal-mask/modal 家族零新类承载主体；仅提示行微调（form-hint 同族字号色）。 */
+
+.unsaved-hint {
+  margin-top: 0;
+  font-size: var(--font-size-body);
+  color: var(--text-dim);
+}

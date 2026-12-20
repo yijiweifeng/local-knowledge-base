@@ -6,8 +6,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Note } from '../../shared/types';
-import { KbError, kb } from '../api/kb';
-import { run, saveSelected, store, useApp } from '../state/store';
+import { kb } from '../api/kb';
+import { commitDraft, run, store, useApp } from '../state/store';
 
 /** 从剪贴板/文件列表中提取图片文件 */
 function extractImages(items: FileList | File[] | null | undefined): File[] {
@@ -41,13 +41,30 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
   const [imageBusy, setImageBusy] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
-  /** 标签输入 → 数组（逗号/中文逗号/空格分隔） */
-  const parseTags = useCallback((text: string): string[] => {
-    return text
-      .split(/[,，\s]+/)
-      .map((t) => t.trim())
-      .filter((t) => t.length > 0);
+  // ---- 草稿保护接线（0.12.0 批次 5-1 T07，设计 1.10.2/D3）----
+  // 挂载捕获基线（[] 依赖防 watcher 刷新 note prop 污染基线——进入编辑时快照）
+  useEffect(() => {
+    store.set({
+      editorBaseline: {
+        title: note.meta.title,
+        tagsText: note.meta.tags.join(', '),
+        summary: note.meta.summary ?? '',
+        body: note.body
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps —— 基线只认挂载时刻（D3 口径）
   }, []);
+  // 草稿镜像：击键同步 store.editorDraft（仅编辑态非 null——卸载清理覆盖一切退出路径）
+  useEffect(() => {
+    store.set({ editorDraft: { title, tagsText, summary, body } });
+  }, [title, tagsText, summary, body]);
+  // 卸载清理：清镜像与基线（单点清理覆盖一切退出路径：保存/取消/Esc/切换——D3）
+  useEffect(
+    () => () => {
+      store.set({ editorDraft: null, editorBaseline: null });
+    },
+    []
+  );
 
   /** 在光标处插入文本并归还焦点 */
   const insertAtCursor = useCallback((insert: string): void => {
@@ -67,37 +84,17 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
     });
   }, [body]);
 
-  /** 保存：CONFLICT 时提供「覆盖保存」（重新读取 mtime 后重试）选项 */
+  /** 保存（批次 5-1 T07 行为等价重构，D3）：CONFLICT「覆盖保存/放弃」流提取为 store commitDraft
+   *  （确认文案/放弃重载/乐观锁语义逐字沿用——与确认框「保存并继续」共用）；本处变薄委托
+   *  （setSaving 包裹），行为零变化。tagsText → 数组口径单一来源 = lib/draft-guard parseDraftTags。 */
   const doSave = useCallback(async (): Promise<void> => {
-    const draft = { title, tags: parseTags(tagsText), body, summary: summary.trim().length > 0 ? summary.trim() : undefined };
     setSaving(true);
     try {
-      await saveSelected(draft);
-    } catch (err) {
-      if (err instanceof KbError && err.code === 'CONFLICT') {
-        const overwrite = window.confirm('该笔记已被其他程序（或 MCP 客户端）修改。\n\n确定「覆盖保存」？取消则放弃本次修改并重新加载。');
-        if (overwrite) {
-          try {
-            // 覆盖语义：以磁盘最新 mtime 为基准重新提交本编辑器内容
-            const { mtimeMs } = await kb.readNote(note.meta.id);
-            store.set({ selectedMtimeMs: mtimeMs });
-            await saveSelected(draft);
-          } catch (err2) {
-            store.set({ statusMessage: { kind: 'error', text: err2 instanceof Error ? err2.message : String(err2) } });
-          }
-        } else {
-          // 放弃：重新加载磁盘内容
-          const { note: fresh } = await kb.readNote(note.meta.id);
-          store.set({ selected: fresh });
-          store.set({ editing: false });
-        }
-      } else {
-        store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
-      }
+      await commitDraft({ title, tagsText, summary, body });
     } finally {
       setSaving(false);
     }
-  }, [title, tagsText, body, summary, parseTags, note.meta.id]);
+  }, [title, tagsText, summary, body]);
 
   /** 图片入库：逐张落盘并在光标处插入引用 */
   const handleImages = useCallback(async (files: File[]): Promise<void> => {
