@@ -16,7 +16,16 @@
  * 既有频道零新增）+ tagColors 切片实时刷新对话框内色点（useApp 订阅天然联动）。
  * 三件配套（D6 定夺）：Sidebar 挂载点 tagManageOpen 期间条件卸载（防双挂载双 backdrop）；
  * 本容器增类名 tag-manage-modal（局部提层 CSS backdrop 101 / picker 102——modal 100 族之上）；
- * closeTopLayer tagColorPicker 检查移至浮层组末（Esc 层序修复——shortcut-table D6）。
+ * closeTopLayer tagColorPicker 检查移至浮层组末（Esc 层序位移——shortcut-table D6；
+ * 同开态先关色板之修正见下【修复】段与 shortcut-table tagManage 前置专检）。
+ *
+ * 【修复】对话框内色板点击冒泡关对话框（C62/D6 修复，rig kb-verify-i50b3 实探 P2）：
+ * 色板原与 .modal 平级挂载于 mask 内——色块/「无颜色」click 沿原路径冒泡直达 mask onClick，
+ * 设色成功但对话框同灭（管理会话丢失）。修复：色板挂载点包一层无样式点击阻断容器
+ * （stopPropagation；零布局贡献——fixed 子树定位不受影响，0 尺寸 flex item 不改 mask 居中）；
+ * mask 空白关框语义零回归；backdrop 路径无需阻断——mousedown 即关色板，节点移除后
+ * 浏览器不再向 mask 派发 click（Chromium 活体实证）。Esc 同开态层序经 shortcut-table
+ * tagManage 前置专检修正（先关色板留对话框——条件卸载保证同开色板必为本对话框副本）。
  */
 import { useMemo, useState } from 'react';
 import type { TagGovernResult } from '../../shared/types';
@@ -249,8 +258,16 @@ export function TagManageDialog(): JSX.Element | null {
           （store 驱动 tagColorPickerTag + 锚点 fixed 定位；含「无颜色」项）；挂载位在本容器内 →
           局部提层 CSS .tag-manage-modal .tag-color-backdrop/.tag-color-picker（101/102——modal 100 族之上）；
           Sidebar 挂载点 tagManageOpen 期间条件卸载（防双挂载双 backdrop）；
-          Esc 经 closeTopLayer tagColorPicker 层关闭（浮层组末——D6 层序位移） */}
-      <TagColorPicker anchor={pickerAnchor} />
+          Esc 同开态经 closeTopLayer tagManage 前置专检先关色板（提层 z102 视觉恒在 z100
+          对话框之上——先关上层），第二次 Esc 关框（shortcut-table C62/D6 修复）；
+          【修复】点击阻断容器（C62/D6 修复，rig 实探 P2）：色板原与 .modal 平级挂载于 mask 内，
+          色块/「无颜色」click 冒泡直达 mask onClick 连对话框同灭——本层无样式容器阻断冒泡
+          （零布局贡献：fixed 子树定位不变，0 尺寸 flex item 不改 mask 居中）；mask 空白关框
+          语义零回归；backdrop 无需阻断——mousedown 即关色板，节点移除后浏览器不再向 mask
+          派发 click（Chromium 实证） */}
+      <div onClick={(e) => e.stopPropagation()}>
+        <TagColorPicker anchor={pickerAnchor} />
+      </div>
     </div>
   );
 }

@@ -24,6 +24,12 @@
  * → 0.14.0 批次 3 T02 Esc 分层 tagColorPicker 检查移至浮层组末（renameConfirm 之后——
  *   修复 TagManageDialog 内打开色板时 Esc 层序错误：z100 对话框视觉恒在上先关上层正确，
  *   C62/D6 定夺；overlayOpen 名单 17 项不变——色板非模态先例；序表四处同步）。
+ * → C62/D6 修复（rig kb-verify-i50b3 实探）：组末位移的前提（色板 z44/45 恒在对话框之下）
+ *   在对话框内场景不成立——C62 提层 CSS 使对话框内色板 z101/102 视觉恒在 z100 对话框之上，
+ *   且条件卸载保证同开态色板必为对话框副本；组末位移反使 tagsManage 检查先于色板、
+ *   同开态成先关对话框。修正：tagsManage 检查之前增同开态前置专检——先关色板留对话框
+ *   （先关上层），第二次 Esc 关框；组末色板检查保留（侧栏色板与其他 z100 对话框同开
+ *   仍先关对话框——正确）。
  */
 import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
@@ -41,9 +47,10 @@ import { isDraftDirty } from './draft-guard';
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
  * backupDialog（锁定）→ importDialog（锁定）→ lightbox →
  * inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48）→
- * captureOverlay（非模态，C44）→ unsavedChanges → tagsManage（锁定：执行中不关）→
- * renameConfirm（C43，锁定：执行中不关）→ tagColorPicker（非模态，C46——0.14.0 批次 3 C62
- * 移至浮层组末：修复对话框内色板 Esc 层序，D6 定夺））→ 焦点模式 → 编辑态 → 搜索态。
+ * captureOverlay（非模态，C44）→ unsavedChanges → tagsManage（锁定：执行中不关；
+ * 与 tagColorPicker 同开态前置专检：先关色板留对话框——C62/D6 修复）→
+ * renameConfirm（C43，锁定：执行中不关）→ tagColorPicker（非模态，C46——浮层组末：
+ * 侧栏色板与其他层同开先关上层））→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -144,6 +151,15 @@ function closeTopLayer(): void {
     closeUnsavedChanges();
     return;
   }
+  // ---- 标签管理对话框 + 色板同开态前置专检（C62/D6 修复）：Sidebar 条件卸载（tagManageOpen
+  // 期间不渲染）保证同开态色板必为对话框自身副本，局部提层 z102 视觉恒在 z100 对话框之上——
+  // 先关上层色板留对话框（管理会话不丢），第二次 Esc 经下方 tagsManage 检查关框（任务锁
+  // 语义不变）；侧栏色板与其他 z100 对话框同开不受影响（tagManageOpen 为假不落本专检，
+  // 那些层检查仍在组末色板检查之前——先关对话框正确）----
+  if (s.tagManageOpen && s.tagColorPickerTag !== null) {
+    closeTagColorPicker();
+    return;
+  }
   // ---- 标签管理对话框（0.12.0 批次 5-1 T08 插入层：设计 §8 最终序表同步——
   // 浮层（… unsavedChanges → tagsManage）→ 焦点模式 → 编辑态 → 搜索态；
   // 经动作关闭：保留任务锁语义（运行中不关，取消只能经对话框自身按钮）----
@@ -160,8 +176,9 @@ function closeTopLayer(): void {
     return;
   }
   // ---- 标签色板浮卡（0.13.0 批次 5-2 C46 插入层；0.14.0 批次 3 C62/D6 移至浮层组末——
-  // 浮层（… tagsManage → renameConfirm → tagColorPicker）→ 焦点模式 → …；修复 TagManageDialog
-  // 内打开色板时 Esc 先关对话框的层序错误（z100 对话框视觉恒在上，先关上层正确）；
+  // 浮层（… tagsManage → renameConfirm → tagColorPicker）→ 焦点模式 → …；tagManage 同开态
+  // 已由前置专检处理（先关色板留对话框——C62/D6 修复）——本检查承接侧栏色板与其他层同开：
+  // 那些层检查在前先关（z100 对话框视觉恒在 z44/45 色板之上），无色板上层时 Esc 即关；
   // 非模态不入 overlayOpen（inNoteFind 先例）；无执行态、Esc 即关）----
   if (s.tagColorPickerTag !== null) {
     closeTagColorPicker();
