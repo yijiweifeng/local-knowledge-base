@@ -1764,6 +1764,15 @@ audio {
   text-overflow: ellipsis;
 }
 
+/* 视频下载后台化：状态栏常驻任务指示辅助类（声明仅限 cursor/ellipsis/间距——零新 token 零动画；
+   max-width/ellipsis 为 status-path 同款声明，取消按钮内联间距承 .status-item 既有 gap） */
+.status-video-task {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 .status-spacer {
   flex: 1;
 }

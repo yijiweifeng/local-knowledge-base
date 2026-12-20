@@ -31,6 +31,7 @@ import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/
 import { applyPlaceholders, BUILTIN_TEMPLATES, findDefaultTemplate, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
+import type { VideoDownloadTask } from '../lib/video-task';
 import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
 import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
 import { uniqueCopyTitle } from '../lib/note-duplicate';
@@ -134,6 +135,10 @@ export interface AppState {
   settingsOpen: boolean;
   linkCollectorOpen: boolean;
   videoSaverOpen: boolean;
+  // ---- 链接视频下载任务（视频下载后台化 media-download-bg；会话态不落盘——pdfBatchRunning 族注释惯例同款登记）----
+  /** 链接下载任务态（null = 无任务曾发起/终态后保留终态快照；任务锁 + 状态栏指示 + 空条目清理引用载体；
+   *  下一次发起时整对象覆盖；终态收敛单点在 runLinkDownload——设计 D1/D2） */
+  videoDownloadTask: VideoDownloadTask | null;
   statusMessage: StatusMessage | null;
   /** 同步面板是否打开（非模态，可随时关闭） */
   syncPanelOpen: boolean;
@@ -375,6 +380,7 @@ const initialState: AppState = {
   settingsOpen: false,
   linkCollectorOpen: false,
   videoSaverOpen: false,
+  videoDownloadTask: null,
   statusMessage: null,
   syncPanelOpen: false,
   syncDirection: 'push',
