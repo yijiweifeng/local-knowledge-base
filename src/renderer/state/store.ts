@@ -32,6 +32,7 @@ import { applyPlaceholders, localDateStamp, localTimeLabel } from '../lib/templa
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 import { buildDeleteConfirmText, countTitleRefs } from '../lib/delete-confirm';
+import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import {
   buildExportHtml,
@@ -136,6 +137,10 @@ export interface AppState {
   /** 任务发起时的 operation+ids（终态据此构建撤销记录——BulkResult 只含 issues 不含成功清单，
    *  成功 id = 请求 ids − issues id 集，buildUndoRecord 纯函数） */
   pendingBulkRequest: { operation: BulkOperation; ids: string[] } | null;
+  /** 批量还原同名冲突篇数（0.15.0 批次 4 C67，设计 D3：终态聚合——成功还原集中存在同名笔记的
+   *  篇数；>0 时 BulkResultSummary restore 特有行渲染；仅渲染层会话态不落盘——bulkResult 先例
+   *  注释同款；startBulkRun 发起置 0 + 非 restore completed 终态归零防陈旧残留） */
+  bulkRestoreCollisions: number;
   /** 导出面板是否打开 */
   exportDialogOpen: boolean;
   /** 打标对话框模式（null = 关闭） */
@@ -319,6 +324,7 @@ const initialState: AppState = {
   bulkResult: null,
   lastBulkUndo: null,
   pendingBulkRequest: null,
+  bulkRestoreCollisions: 0,
   exportDialogOpen: false,
   tagDialogMode: null,
   exportLastDir: '',
@@ -1034,11 +1040,29 @@ export async function deleteSelected(): Promise<void> {
   store.set({ statusMessage: { kind: 'info', text: '已移入回收站' } });
 }
 
-/** 回收站笔记还原（移回 notes/，刷新列表与回收站视图） */
+/**
+ * 回收站笔记还原（移回 notes/，刷新列表与回收站视图）。
+ * C67 同名一致性复检（0.15.0 批次 4 T07，设计 D3——变体 B 事后披露零交互步增）：
+ * 还原前渲染层内存预检（trashNotes 未刷新时序安全——候选标题在还原成功前可达）→
+ * findTitleCollisions 纯函数（零 IPC 零落盘）→ 状态栏两分支：零冲突「已还原」现状
+ * 逐字零回归 / 有冲突定稿（首个冲突标题）；note-service.restore 零变更（同 id 守卫
+ * ValidationError「笔记已存在，无法还原」既有面维持——预检抛错降级不阻断，C56 防御口径）。
+ */
 export async function restoreFromTrash(id: string): Promise<void> {
+  let collisionTitle: string | null = null;
+  try {
+    const state = store.getSnapshot();
+    const trashNote = state.trashNotes.find((n) => n.meta.id === id);
+    if (trashNote !== undefined) {
+      const collisions = findTitleCollisions(state.notes, [trashNote.meta.title], [id]);
+      collisionTitle = collisions.length > 0 ? collisions[0] : null;
+    }
+  } catch {
+    collisionTitle = null; // 预检异常降级不阻断还原（现状文案）
+  }
   await kb.restoreNote(id);
   await refreshNotes();
-  store.set({ statusMessage: { kind: 'info', text: '已还原' } });
+  store.set({ statusMessage: { kind: 'info', text: restoreDisclosedMessage(collisionTitle) } });
 }
 
 /**
@@ -1242,7 +1266,8 @@ async function startBulkRun(request: Omit<BulkStartPayload, 'ids'>): Promise<boo
     store.set({
       bulkResult: null,
       pendingBulkRequest: { operation: request.operation, ids },
-      lastBulkUndo: null
+      lastBulkUndo: null,
+      bulkRestoreCollisions: 0 // C67 会话字段重置纪律（发起即置 0——防陈旧值残留）
     });
     return true;
   } catch (err) {
@@ -1314,6 +1339,34 @@ export function handleBulkProgress(progress: BulkProgress): void {
     bulkResult: progress.result ?? null,
     bulkSelectedIds: []
   };
+  // C67 批量还原同名聚合（0.15.0 批次 4 T07，设计 D3③——patch 前聚合：此时 trashNotes 未刷新
+  //（L refreshNotes 在 patch 之后），回收站标题数据可达）：成功集 = pendingBulkRequest.ids −
+  // result.issues id 集（buildUndoRecord 同款集合差口径——零 core 改动，bulk-service 成功项
+  // title 不入 BulkResult 的既有面约束下唯一可达通道）；completed 态聚合、cancelled 态不聚合
+  //（未处理项不进 issues——集合差会误计，UNCLEAR-4 诚实口径）；同 id 跳过项经 issues 天然排除；
+  // 非 restore 终态归零防陈旧残留
+  patch.bulkRestoreCollisions = 0;
+  if (
+    progress.state === 'completed' &&
+    progress.operation === 'restore' &&
+    progress.result !== undefined &&
+    state.pendingBulkRequest !== null &&
+    state.pendingBulkRequest.operation === 'restore'
+  ) {
+    try {
+      const issueIds = new Set(progress.result.issues.map((issue) => issue.id));
+      const successIds = state.pendingBulkRequest.ids.filter((id) => !issueIds.has(id));
+      const successSet = new Set(successIds);
+      const titles = state.trashNotes.filter((n) => successSet.has(n.meta.id)).map((n) => n.meta.title);
+      const collisions = findTitleCollisions(state.notes, titles, successIds);
+      if (collisions.length > 0) {
+        // m = 成功集中标题 ∈ 冲突清单的篇数（集外同名与集内互同名统一多重度口径）
+        patch.bulkRestoreCollisions = titles.filter((title) => collisions.includes(title.trim())).length;
+      }
+    } catch {
+      patch.bulkRestoreCollisions = 0; // 计数异常降级不阻断（C56 防御口径同款）
+    }
+  }
   if (progress.operation === 'undo') {
     // 撤销终态：记录已消耗（结果栏显示撤销终态清单，撤销按钮消失——一次性语义）
     patch.lastBulkUndo = null;

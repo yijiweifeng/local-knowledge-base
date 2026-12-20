@@ -38,6 +38,9 @@ const OPERATION_LABEL: Record<BulkOperation, string> = {
 /** 终态结果汇总：计数 + 导出特有信息 + 逐条原因（可关闭，设计 1.12）；撤销按钮与 P1 提示（C27） */
 function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
   const lastBulkUndo = useApp((s) => s.lastBulkUndo);
+  /** 批量还原同名冲突篇数（0.15.0 批次 4 C67，设计 D3③——restore 特有追加行数据源；
+   * export exportDir 特有行先例同族落点） */
+  const bulkRestoreCollisions = useApp((s) => s.bulkRestoreCollisions);
   const failText = result.failCount > 0 ? ` · 失败 ${result.failCount}` : '';
   const skipText = result.skipCount > 0 ? ` · 跳过 ${result.skipCount}` : '';
   /** 撤销按钮可见条件：记录存在且 operation 匹配（仅最近一次已完成 trash/tag 任务） */
@@ -73,6 +76,11 @@ function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
         </span>
       </div>
       {hint !== null && <div className="bulk-undo-hint">{hint}</div>}
+      {result.operation === 'restore' && bulkRestoreCollisions > 0 && (
+        <div className="bulk-result-meta">
+          还原的笔记中有 {bulkRestoreCollisions} 篇存在同名笔记，其标题的相关链接将无法自动解析。
+        </div>
+      )}
       {result.operation === 'export' && result.exportDir !== undefined && (
         <div className="bulk-result-meta">
           输出目录：{result.exportDir}
