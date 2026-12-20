@@ -25,6 +25,7 @@ import {
   createBlankNote,
   emptyTrashWithConfirm,
   openImportDialog,
+  openNoteAndLocate,
   restoreFromTrash,
   run,
   selectAllBulk,
@@ -393,7 +394,13 @@ export function ItemList(): JSX.Element {
             <div
               key={hit.id}
               className={`list-item${selectedId === hit.id ? ' active' : ''}`}
-              onClick={() => rowClick(hit.id)}
+              /* 批次 5-1 T06（C38）：搜索命中行点击改走定位入口——打开后自动定位首个正文命中
+                 并高亮（口径与 C37 一致）；批量勾选优先级与预览卡清理语义不变（rowClick 同款编排） */
+              onClick={() => {
+                hidePreview();
+                if (bulkMode) toggleBulkSelected(hit.id);
+                else void run(() => openNoteAndLocate(hit.id, searchQuery));
+              }}
               /* 悬浮预览接线：数据源 = noteById 内存全量 body；陈旧命中降级（UNCLEAR-11） */
               onMouseEnter={previewEnabled ? (e) => schedulePreview(e.currentTarget, () => {
                 if (note === undefined) return { title: hit.id, summary: extractPreviewText(hit.snippet) };

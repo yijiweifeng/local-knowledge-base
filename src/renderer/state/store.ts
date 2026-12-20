@@ -46,6 +46,7 @@ import {
   type AdvancedFilterState
 } from '../lib/advanced-filter';
 import { nextCurrent, prevCurrent } from '../lib/viewer-find';
+import { createLocateIntent, type LocateIntent } from '../lib/locate-intent';
 
 /** 底部状态栏的一次性消息 */
 export interface StatusMessage {
@@ -142,6 +143,11 @@ export interface AppState {
   inNoteFindQuery: string;
   /** 文内搜索当前命中索引（0 起；会话态不落盘；stepInNoteFind 环绕流转） */
   inNoteFindCurrent: number;
+  // ---- 搜索段落定位（0.12.0 批次 5-1 T06）----
+  /** 定位意图（会话态不落盘——搜索命中行/待办行点击携带查询词；时机语义单一来源
+   *  lib/locate-intent.ts：consume 保留 / switchNote/newSearch/degrade 清除，OQ9——
+   *  高亮持续至切换笔记或发起新搜索；selectNote/clearSelection/doSearch/openInNoteFind 四处接线） */
+  locateIntent: LocateIntent | null;
   // ---- 全局快捷键（0.8.0 C23）----
   /** 搜索框聚焦计数（注册表 search.focus 递增；SearchBar 监听 tick>0 且变化时 focus+select；先例 syncAutoStart） */
   searchFocusTick: number;
@@ -228,6 +234,7 @@ const initialState: AppState = {
   inNoteFindOpen: false,
   inNoteFindQuery: '',
   inNoteFindCurrent: 0,
+  locateIntent: null,
   searchFocusTick: 0,
   editorSaveTick: 0,
   shortcutHelpOpen: false,
@@ -287,8 +294,11 @@ function messageOf(err: unknown): string {
   return String(err);
 }
 
-/** 执行异步动作：异常统一落到状态栏错误消息 */
-export async function run(action: () => Promise<void>): Promise<void> {
+/** 执行异步动作：异常统一落到状态栏错误消息。
+ *  参数放宽为 Promise<unknown>（批次 5-1 T06）：selectNote 返回类型增为 Promise<boolean>
+ * （true=已选中 / false=被脏草稿守卫拦截——只增签名），既有 `run(() => selectNote(id))`
+ * 调用方忽略返回值零回归。 */
+export async function run(action: () => Promise<unknown>): Promise<void> {
   try {
     await action();
   } catch (err) {
@@ -338,8 +348,10 @@ export async function refreshNotes(): Promise<void> {
 }
 
 /** 选中笔记（读取全文 + mtime，退出编辑模式；成功后记录最近访问；顺带重置折叠态——OQ2 会话态口径；
- *  文内搜索三项重置——C37 切换笔记即关闭重置，PRD P0 会话态口径） */
-export async function selectNote(id: string): Promise<void> {
+ *  文内搜索三项重置——C37 切换笔记即关闭重置，PRD P0 会话态口径；locateIntent 清除——C38 switchNote 时机）。
+ *  返回类型（T06 只增签名）：true = 已选中；T07 起 false = 被脏草稿守卫拦截（确认框接管）——
+ *  既有调用方忽略返回值零回归；openNoteAndLocate 消费该值。 */
+export async function selectNote(id: string): Promise<boolean> {
   const { note, mtimeMs } = await kb.readNote(id);
   store.set({
     selectedId: id,
@@ -349,16 +361,19 @@ export async function selectNote(id: string): Promise<void> {
     outlineCollapsed: [],
     inNoteFindOpen: false,
     inNoteFindQuery: '',
-    inNoteFindCurrent: 0
+    inNoteFindCurrent: 0,
+    locateIntent: null
   });
   // 记录最近（OQ5 裁定口径：被打开即记录）：所有打开路径（列表/搜索/面板/切换器/最近分区/新建后选中）
   // 都经本函数，单一记录点天然全覆盖；fire-and-forget 不阻塞选笔记、失败静默
   void kb.prefsRecordRecent(id)
     .then((data) => store.set({ recentIds: data.recent }))
     .catch(() => undefined);
+  return true;
 }
 
-/** 取消选中（顺带重置折叠态——OQ2 会话态口径，与 selectNote 同款；文内搜索三项重置——C37 同款） */
+/** 取消选中（顺带重置折叠态——OQ2 会话态口径，与 selectNote 同款；文内搜索三项重置——C37 同款；
+ *  locateIntent 清除——C38 switchNote 时机） */
 export function clearSelection(): void {
   store.set({
     selectedId: null,
@@ -368,8 +383,22 @@ export function clearSelection(): void {
     outlineCollapsed: [],
     inNoteFindOpen: false,
     inNoteFindQuery: '',
-    inNoteFindCurrent: 0
+    inNoteFindCurrent: 0,
+    locateIntent: null
   });
+}
+
+/**
+ * 打开笔记并定位（0.12.0 批次 5-1 T06，设计 1.9）：搜索命中行/待办行点击专用入口——
+ * 携带查询词创建定位意图（trim 空 → null → 普通打开）→ 走 selectNote 单一入口（守卫拦截
+ * → false 时定位意图不设，确认框接管切换——UNCLEAR-4 关联）→ 设意图由 ViewerEditor
+ * 消费 effect 施加定位高亮（零命中降级正常打开）。口径与 C37 一致：大小写不敏感子串、首个正文命中。
+ */
+export async function openNoteAndLocate(id: string, query: string): Promise<void> {
+  const intent = createLocateIntent(query);
+  const selected = await selectNote(id);
+  if (!selected) return; // 脏草稿确认框接管切换（T07 守卫），定位意图不设
+  store.set({ locateIntent: intent });
 }
 
 /** 进入编辑模式（顺带退出焦点模式——互斥收敛为单向，避免「编辑态下 Esc 先关焦点还是先退编辑」的歧义，0.9.0 C20 设计 1.3-D3） */
@@ -812,11 +841,18 @@ export function closeLightbox(): void {
 /**
  * 打开文内搜索栏（search.focus run 分派体，OQ1 代理裁定：有选中且非编辑态时页内查找优先）。
  * 已开 → no-op；会话态重置由关闭路径承担（重开即净态——selectNote/clearSelection 已重置）。
+ * 交接语义（T06，D2/UNCLEAR-3）：定位意图存在时预填其查询词并清意图——「打开后搜索栏可直接续跳」
+ * 的最简实现；栏关闭后定位高亮不恢复（意图已消耗）。
  */
 export function openInNoteFind(): void {
   const s = store.getSnapshot();
   if (s.inNoteFindOpen) return;
-  store.set({ inNoteFindOpen: true });
+  store.set({
+    inNoteFindOpen: true,
+    inNoteFindQuery: s.locateIntent?.query ?? '',
+    inNoteFindCurrent: 0,
+    locateIntent: null
+  });
 }
 
 /** 关闭文内搜索栏并重置查询/current（Esc 层序 / 切换笔记 / 清除选中共用——关 + 重置口径） */

@@ -54,8 +54,9 @@ export function SearchBar(): JSX.Element {
     }
     void run(async () => {
       const hits = await kb.search(trimmed);
-      // 检索针对活跃笔记：回收站视图内发起搜索即切回笔记列表
-      store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false });
+      // 检索针对活跃笔记：回收站视图内发起搜索即切回笔记列表；
+      // locateIntent 清除（批次 5-1 T06，C38 newSearch 时机——OQ9：高亮持续至发起新搜索为止）
+      store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false, locateIntent: null });
     });
   }, []);
 

@@ -24,6 +24,7 @@ import { buildLinkGraph, KBNOTE_SCHEME, resolveNoteHref, transformWikiLinks } fr
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { countWords } from '../lib/word-count';
 import { planTextMatches } from '../lib/viewer-find';
+import { reduceLocateIntent, type LocateIntent } from '../lib/locate-intent';
 import { MarkdownEditor } from './MarkdownEditor';
 import { OutlinePanel } from './OutlinePanel';
 import { ViewerFindBar } from './ViewerFindBar';
@@ -175,15 +176,23 @@ export function ViewerEditor(): JSX.Element {
   const inNoteFindOpen = useApp((s) => s.inNoteFindOpen);
   const inNoteFindQuery = useApp((s) => s.inNoteFindQuery);
   const inNoteFindCurrent = useApp((s) => s.inNoteFindCurrent);
+  /** 定位意图（批次 5-1 T06，C38：搜索命中行/待办行点击携带；消费 effect 施加定位高亮） */
+  const locateIntent = useApp((s) => s.locateIntent);
   /** 文内搜索命中总数（本 effect 重放计算；ViewerFindBar 计数区同源消费） */
   const [findTotal, setFindTotal] = useState(0);
-  /** 滚动触发记忆：文内搜索模式仅 current 引用变化滚动——body 更新重放高亮不重跳（UNCLEAR-6） */
-  const findScrollRef = useRef({ open: false, current: -1 });
+  /** 滚动/提示触发记忆：文内搜索模式仅 current 引用变化滚动、定位模式仅意图引用变化滚动/提示——
+   *  body 更新重放高亮不重跳不重复提示（UNCLEAR-6/OQ9） */
+  const findScrollRef = useRef<{ open: boolean; current: number; locate: LocateIntent | null }>({
+    open: false,
+    current: -1,
+    locate: null
+  });
 
   // 两遍确定性重放（折叠重放先例同款模式）：第一遍 unwrap 全部既有 .kb-find-hit span 并对
   // 受影响父节点 normalize()（恢复 React 渲染原貌）；第二遍 TreeWalker 遍历文本节点 +
   // planTextMatches 纯函数计划重新包裹。与折叠重放共存：折叠只碰直接子元素 display/data
-  // 属性、高亮只碰文本节点层，互不干扰。编辑态 article 不渲染 → bodyRef null → no-op。
+  // 属性、高亮只碰文本节点层，互不干扰。编辑态 article 不渲染 → bodyRef null → no-op
+  //（定位仅阅读态发生——effect 显式守卫双保险，D2）。
   useLayoutEffect(() => {
     const root = bodyRef.current;
     if (root === null) return;
@@ -200,28 +209,37 @@ export function ViewerEditor(): JSX.Element {
       }
       for (const parent of parents) parent.normalize();
     }
-    // ---- 第二遍：决议活动计划（inNoteFindOpen && 查询非空 → 文内搜索计划；否则无高亮。
-    //      T06 在此接入定位计划分支：locateIntent 非空 → 全部弱化 + 首个强调）----
+    // ---- 第二遍：决议活动计划——文内搜索栏开且查询非空 → 搜索计划（全部弱化 + 第 current 处
+    //      强调）；否则定位意图非空 → 定位计划（全部弱化 + 首个强调，T06/C38）；否则无高亮。
+    //      交接语义：openInNoteFind 已清意图，两计划正常不共存；搜索优先为防御性排列。----
     const query = inNoteFindQuery.trim();
-    if (!inNoteFindOpen || query.length === 0) {
+    const locate = locateIntent; // 闭包内收窄：locateMode 蕴含非 null，查询词经可选链防御取值
+    const searchMode = inNoteFindOpen && query.length > 0;
+    const locateMode = !searchMode && locate !== null;
+    if (!searchMode && !locateMode) {
       setFindTotal(0);
-      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent };
+      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent, locate: null };
       return;
     }
+    const activeQuery = searchMode ? query : locate?.query ?? '';
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];
     let tn: Node | null;
     while ((tn = walker.nextNode()) !== null) textNodes.push(tn as Text);
-    const plans = textNodes.map((n) => planTextMatches(n.nodeValue ?? '', query));
+    const plans = textNodes.map((n) => planTextMatches(n.nodeValue ?? '', activeQuery));
     const total = plans.reduce((sum, p) => sum + p.length, 0);
     setFindTotal(total);
     if (total === 0) {
-      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent };
+      // 零命中降级（T06，OQ9）：正文无命中（仅标题/标签/meta 命中、watcher 后命中消失）→
+      // degrade 清意图，正常打开不定位（现状行为零回归）
+      if (locateMode) store.set({ locateIntent: reduceLocateIntent(locateIntent, 'degrade') });
+      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent, locate: null };
       return;
     }
-    // 当前命中夹取进 [0, total-1]（body 变化后防越界强调；计数区同口径夹取）
-    const current = Math.min(Math.max(inNoteFindCurrent, 0), total - 1);
-    // 施加：逐节点区间切分包裹 span（UTF-16 偏移；全部命中弱化底色，第 current 处主色强调）
+    // 强调位：搜索模式 = current 夹取进 [0, total-1]（body 变化后防越界；计数区同口径夹取）；
+    // 定位模式 = 首个命中（0）
+    const current = searchMode ? Math.min(Math.max(inNoteFindCurrent, 0), total - 1) : 0;
+    // 施加：逐节点区间切分包裹 span（UTF-16 偏移；全部命中弱化底色，强调位主色）
     let hitIndex = 0;
     for (let i = 0; i < textNodes.length; i++) {
       const plan = plans[i];
@@ -242,11 +260,13 @@ export function ViewerEditor(): JSX.Element {
       if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
       node.replaceWith(frag);
     }
-    // 滚动：仅 current 引用变化（打开计入变化）→ rAF + scrollIntoView（reduced-motion → auto，
-    // OutlinePanel L65-66 同款；body 更新重放不重跳——UNCLEAR-6）
+    // 滚动与 P1 提示触发判定（引用变化口径，UNCLEAR-6/OQ9）：
+    // 搜索模式 = open/current 引用变化；定位模式 = 意图引用变化（body 更新重放不重跳）
     const prev = findScrollRef.current;
-    findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent };
-    if (prev.open !== inNoteFindOpen || prev.current !== inNoteFindCurrent) {
+    const searchChanged = searchMode && (prev.open !== inNoteFindOpen || prev.current !== inNoteFindCurrent);
+    const locateChanged = locateMode && prev.locate !== locateIntent;
+    findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent, locate: locateIntent };
+    if (searchChanged || locateChanged) {
       requestAnimationFrame(() => {
         const el = root.querySelector('.kb-find-hit-current');
         if (el === null) return;
@@ -254,7 +274,12 @@ export function ViewerEditor(): JSX.Element {
         el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
       });
     }
-  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, outlineCollapsed, editing]);
+    // P1 多命中轻提示（T06，设计 1.9）：定位意图消费时 total > 1 → 状态栏「正文命中 N 处」
+    //（一次性——意图引用变化触发，重放不重复提示）
+    if (locateChanged && total > 1) {
+      store.set({ statusMessage: { kind: 'info', text: `正文命中 ${total} 处` } });
+    }
+  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, locateIntent, outlineCollapsed, editing]);
 
   if (!ready) {
     return (

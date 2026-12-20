@@ -699,4 +699,24 @@ describe('命令表（shortcut-table.ts）', () => {
       for (const d of table) reg.register(d);
     }).not.toThrow();
   });
+
+  // ---- 批次 5-1 T06 增量：C38 定位意图交接语义（T05 登记时点后移的断言在此落地——
+  // locateIntent 字段随 T06 落地，openInNoteFind 交接预填与清除语义钉死）----
+
+  it('T06 增量（批次 5-1）：openInNoteFind 交接语义——预填定位意图查询词并清意图（D2/UNCLEAR-3）', async () => {
+    const { openInNoteFind } = await import('../../state/store');
+    // 意图存在 → 打开搜索栏预填查询词并清意图（续跳最简实现）
+    store.set({ locateIntent: { query: '报销' }, inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0 });
+    openInNoteFind();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(true);
+    expect(store.getSnapshot().inNoteFindQuery).toBe('报销');
+    expect(store.getSnapshot().inNoteFindCurrent).toBe(0);
+    expect(store.getSnapshot().locateIntent).toBeNull();
+    // 无意图 → 预填空串（普通打开）
+    store.set({ inNoteFindOpen: false, inNoteFindQuery: '', locateIntent: null });
+    openInNoteFind();
+    expect(store.getSnapshot().inNoteFindOpen).toBe(true);
+    expect(store.getSnapshot().inNoteFindQuery).toBe('');
+    store.set({ inNoteFindOpen: false, inNoteFindQuery: '', inNoteFindCurrent: 0 });
+  });
 });
