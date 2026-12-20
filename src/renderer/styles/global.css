@@ -2649,6 +2649,64 @@ audio {
   min-width: 0;
 }
 
+/* ---- 最近搜索下拉（0.13.0 批次 5-2 C47，设计 1.8.2）：绝对定位输入框下挂、z-index 45 族
+   （search-filter-drop 同族）；modal 家族视觉语言（surface/border/shadow-lg/radius-lg）；全 token ---- */
+.search-recent-drop {
+  position: absolute;
+  top: calc(100% + var(--space-2xs));
+  left: 0;
+  right: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.search-recent-title {
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+.search-recent-item {
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--font-size-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-recent-item:hover,
+.search-recent-item.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.search-recent-clear {
+  margin-top: var(--space-2xs);
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: none;
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-recent-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
 /* 「过滤 ▾」按钮：输入行尾；激活态主色（btn-panel-active 同族语义） */
 .search-filter-btn {
   flex-shrink: 0;

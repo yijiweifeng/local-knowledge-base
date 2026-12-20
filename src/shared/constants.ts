@@ -132,6 +132,9 @@ export const PREFS_VERSION = 2;
 export const TAG_COLOR_KEYS = ['red', 'orange', 'amber', 'green', 'sky', 'indigo', 'violet', 'pink'] as const;
 /** 最近列表容量上限（主进程剪枝与渲染层共用同一口径） */
 export const RECENT_MAX = 20;
+/** 最近搜索词上限（0.13.0 批次 5-2 C47；prefs queries 截断口径——pushQuery 纯函数与
+ *  PrefsService.recordQuery 服务端强制同款单一来源） */
+export const QUERY_HISTORY_MAX = 10;
 
 // ---- 本地版本历史（0.10.0 批次 3 C05）----
 /** 快照目录名（位于 .kbmeta/ 下，随知识库走；写权限归 HistoryService 独占，bulk 经注入方法间接写入） */

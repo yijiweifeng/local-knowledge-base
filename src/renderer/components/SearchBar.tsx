@@ -3,6 +3,11 @@
  * 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）：输入行尾「过滤 ▾」按钮（激活态主色）+
  * 激活 chip 行（条件文本 + × 单独移除 + 清除全部，仅非空时渲染）+ FilterPanel
  * 内联下挂浮层（绝对定位搜索栏下方、非模态、z-index 45 族；Esc 与按钮再点关闭）。
+ * 最近搜索（0.13.0 批次 5-2 C47，设计 1.8.2）：搜索执行即记录（doSearch 防抖时机同源，
+ * recordQuery fire-and-forget）；聚焦且查询为空且有历史 → 「最近搜索」下拉卡片
+ * （点击/↑↓+Enter 重搜走 doSearch 既有路径；「清除记录」无确认框 + 状态栏定稿文案）；
+ * 局部会话态——非模态下拉不入 overlayOpen/closeTopLayer（inNoteFind 先例 + PRD 明示）；
+ * 输入框内 Esc 组件级：下拉开着先关下拉 consume，否则既有清空行为零回归。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { kb } from '../api/kb';
@@ -17,14 +22,25 @@ const DEBOUNCE_MS = 300;
 /** 快捷键提示文案按平台区分（⌘ / Ctrl） */
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgent);
 
+/** 失焦延迟关闭时长（毫秒）：下拉项点击/清除先于关闭消费（HoverPreviewCard 计时手法同款） */
+const BLUR_CLOSE_DELAY_MS = 150;
+
 export function SearchBar(): JSX.Element {
   const searchHits = useApp((s) => s.searchHits);
   const searchFocusTick = useApp((s) => s.searchFocusTick);
   const advFilter = useApp((s) => s.advFilter);
   const advancedFilterOpen = useApp((s) => s.advancedFilterOpen);
+  /** 最近搜索词（0.13.0 C47：prefs queries 切片——refreshNotes 联动 + recordQuery 回包搭车） */
+  const recentQueries = useApp((s) => s.recentQueries);
   const [input, setInput] = useState('');
   const timerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // ---- 最近搜索下拉（局部会话态：非模态不入 overlayOpen/closeTopLayer——PRD 明示）----
+  /** 下拉开关（聚焦开启；失焦延迟关闭——HoverPreviewCard 计时手法同款） */
+  const [recentOpen, setRecentOpen] = useState(false);
+  /** ↑↓ 高亮索引（-1 = 无高亮；Enter 消费） */
+  const [recentIndex, setRecentIndex] = useState(-1);
+  const blurTimerRef = useRef<number | null>(null);
 
   /** 激活条件 chip 描述（activeFilterChips 纯函数单一来源；仅非空时渲染 chip 行） */
   const chips = activeFilterChips(advFilter);
@@ -59,7 +75,31 @@ export function SearchBar(): JSX.Element {
       // locateIntent 清除（批次 5-1 T06，C38 newSearch 时机——OQ9：高亮持续至发起新搜索为止）
       store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false, viewTodos: false, locateIntent: null, showCompletedTodos: false }); // 末项为 C51 退出点重置
     });
+    // 搜索历史（0.13.0 批次 5-2 C47）：写入时机 = doSearch 防抖执行同源（300ms 静默即一次
+    // 搜索执行即一次记录；空查询提前 return 不写入）；fire-and-forget——recordRecent 静默
+    // 先例同款，失败不打扰搜索主流程；重搜同词经 pushQuery 去重置顶天然幂等
+    void kb.recordQuery(trimmed)
+      .then((data) => store.set({ recentQueries: data.queries }))
+      .catch(() => undefined);
   }, []);
+
+  /** 「清除记录」：直接清空 + 状态栏定稿文案（无确认框——克制）；下拉随空条件渲染天然收起 */
+  const clearRecent = useCallback((): void => {
+    void run(async () => {
+      await kb.clearQueries();
+      store.set({
+        recentQueries: [],
+        statusMessage: { kind: 'info', text: '已清除搜索记录' }
+      });
+    });
+  }, []);
+
+  /** 下拉项点击/Enter 选中：以该词重搜（doSearch 既有路径全语义零改动）+ 关下拉清高亮 */
+  const research = useCallback((q: string): void => {
+    setRecentOpen(false);
+    setRecentIndex(-1);
+    doSearch(q);
+  }, [doSearch]);
 
   // 防抖：每次输入重设计时器
   const onInputChange = useCallback((value: string): void => {
@@ -73,8 +113,22 @@ export function SearchBar(): JSX.Element {
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current);
     };
   }, []);
+
+  /** 下拉可见性（聚焦开启 + 查询为空 + 有历史；三条件收敛单点） */
+  const recentDropVisible = recentOpen && input.length === 0 && recentQueries.length > 0;
+
+  /** 失焦延迟关卡片（计时手法 HoverPreviewCard 同款；下拉项 mousedown preventDefault 不受影响） */
+  const scheduleBlurClose = (): void => {
+    if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current);
+    blurTimerRef.current = window.setTimeout(() => {
+      blurTimerRef.current = null;
+      setRecentOpen(false);
+      setRecentIndex(-1);
+    }, BLUR_CLOSE_DELAY_MS);
+  };
 
   return (
     <div className="search-bar">
@@ -84,8 +138,38 @@ export function SearchBar(): JSX.Element {
           className="search-input"
           value={input}
           onChange={(e) => onInputChange(e.target.value)}
+          onFocus={() => {
+            if (blurTimerRef.current !== null) {
+              window.clearTimeout(blurTimerRef.current);
+              blurTimerRef.current = null;
+            }
+            setRecentOpen(true); // 聚焦即开下拉资格（可见性三条件收敛）
+          }}
+          onBlur={scheduleBlurClose}
           onKeyDown={(e) => {
+            // 最近搜索下拉键盘流（0.13.0 C47）：↑↓ 流转高亮、Enter 选中重搜——先于既有分支
+            if (recentDropVisible && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+              e.preventDefault();
+              const len = recentQueries.length;
+              setRecentIndex((prev) => {
+                if (e.key === 'ArrowDown') return prev + 1 >= len ? 0 : prev + 1;
+                return prev - 1 < 0 ? len - 1 : prev - 1;
+              });
+              return;
+            }
+            if (recentDropVisible && e.key === 'Enter' && recentIndex >= 0 && recentIndex < recentQueries.length) {
+              e.preventDefault();
+              research(recentQueries[recentIndex]);
+              return;
+            }
+            // 输入框内 Esc 组件级（既有注释口径延续，非 window 监听不违共享约定）：
+            // 下拉开着先关下拉 consume；否则既有清空行为零回归
             if (e.key === 'Escape') {
+              if (recentDropVisible) {
+                setRecentOpen(false);
+                setRecentIndex(-1);
+                return;
+              }
               setInput('');
               store.set({ searchHits: null, searchQuery: '' });
             }
@@ -104,6 +188,25 @@ export function SearchBar(): JSX.Element {
           >
             ×
           </button>
+        )}
+        {/* 最近搜索下拉（0.13.0 批次 5-2 C47）：分区标题定稿「最近搜索」；容器 mousedown
+            preventDefault 保输入框焦点不丢（点击项 onClick 正常消费）；「清除记录」无确认框 */}
+        {recentDropVisible && (
+          <div className="search-recent-drop" onMouseDown={(e) => e.preventDefault()}>
+            <div className="search-recent-title">最近搜索</div>
+            {recentQueries.map((q, index) => (
+              <button
+                key={`${q}-${index}`}
+                className={`search-recent-item${index === recentIndex ? ' active' : ''}`}
+                onClick={() => research(q)}
+              >
+                {q}
+              </button>
+            ))}
+            <button className="search-recent-clear" onClick={clearRecent}>
+              清除记录
+            </button>
+          </div>
         )}
       </div>
       {/* 过滤 ▾（0.10.0 C28）：激活态主色；再点关闭（与 Esc 层序双入口） */}

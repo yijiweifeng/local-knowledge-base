@@ -40,6 +40,7 @@ import {
   type NoteListFilter,
   type NoteUpdatePayload,
   type PrefsIdPayload,
+  type PrefsQueryPayload,
   type PrefsTagColorPayload,
   type SaveImagePayload,
   type SaveLinkPayload,
@@ -641,6 +642,13 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.PrefsSetTagColor,
     handle(async (_e, payload: PrefsTagColorPayload) =>
       ctx.services.prefs.setTagColor(payload.tag, payload.colorKey)
+    )
+  );
+  // 搜索历史（0.13.0 批次 5-2 C47）：query trim 空不写入；clear=true 置空（一频道两态）
+  ipcMain.handle(
+    IPC.PrefsRecordQuery,
+    handle(async (_e, payload: PrefsQueryPayload) =>
+      ctx.services.prefs.recordQuery(payload.query ?? '', payload.clear === true)
     )
   );
 

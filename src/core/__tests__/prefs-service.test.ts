@@ -60,7 +60,7 @@ describe('PrefsService 加载与空态', () => {
   it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [] });
   });
 
   it('getData 返回副本：调用方改动不影响内部状态', async () => {
@@ -78,7 +78,7 @@ describe('PrefsService 加载与空态', () => {
     await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [] });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
     expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
@@ -103,7 +103,7 @@ describe('PrefsService 加载与空态', () => {
     );
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [] });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe('PrefsService 加载与空态', () => {
 
     const reader = new PrefsService(env.root);
     await reader.load();
-    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {} });
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [] });
   });
 });
 
@@ -304,10 +304,10 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
     await writePrefsRaw({ version: 1, pins: [id], recent: [id] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {} });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [] });
     // 立即回写 v2（原地升级）
     const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as Record<string, unknown>;
-    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {} });
+    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {}, queries: [] });
     // quarantine 红线：v1 读路径零 *.corrupt-* 产生
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(0);
@@ -347,7 +347,7 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
       await writePrefsRaw(version === undefined ? { pins: [], recent: [] } : { version, pins: [], recent: [] });
       const prefs = new PrefsService(env.root);
       await prefs.load();
-      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {} });
+      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [] });
       const files = await fsp.readdir(join(env.root, '.kbmeta'));
       expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`)).length).toBeGreaterThanOrEqual(1);
     }
@@ -400,5 +400,78 @@ describe('PrefsService.setTagColor（0.13.0 批次 5-2 C46）', () => {
     await prefs.load();
     await prefs.setTagColor(note.meta.title, 'violet');
     expect(await notesDigest()).toBe(before);
+  });
+});
+
+
+describe('PrefsService queries 搜索历史（0.13.0 批次 5-2 C47，设计 1.8.1）', () => {
+  /** 写入指定 JSON 内容的 prefs.json（构造 v2 历史形态样本） */
+  async function writePrefsRaw(json: unknown): Promise<void> {
+    await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
+    await fsp.writeFile(prefsPath(), JSON.stringify(json), 'utf8');
+  }
+
+  it('v2 文件缺 queries 字段：补默认 []（字段级 normalize 惯例）', async () => {
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {} });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().queries).toEqual([]);
+  });
+
+  it('queries 字段级 normalize：trim 空项剔除、大小写敏感去重（首见保留）、上限截断', async () => {
+    const many = Array.from({ length: 15 }, (_, i) => `q${i}`);
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [' 报销 ', '', '报销', 'ABC', 'abc', ...many] });
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    const queries = prefs.getData().queries;
+    expect(queries).toEqual(['报销', 'ABC', 'abc', ...many.slice(0, 7)]); // 上限 10 截断
+  });
+
+  it('recordQuery：空串/纯空白不落盘（原样返回）；非空入列置顶去重', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    const before = await fsp.readFile(prefsPath(), 'utf8').catch(() => null);
+    expect(before).toBeNull(); // 空查询路径不创建文件（不写入语义）
+    await prefs.recordQuery('');
+    await prefs.recordQuery('   ');
+    expect(prefs.getData().queries).toEqual([]);
+    await prefs.recordQuery(' 报销 ');
+    await prefs.recordQuery('季度');
+    await prefs.recordQuery('报销'); // 去重置顶（trim 形态）
+    expect(prefs.getData().queries).toEqual(['报销', '季度']);
+  });
+
+  it('recordQuery 服务端强制上限：超 QUERY_HISTORY_MAX 截断最旧', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    for (let i = 1; i <= 12; i++) await prefs.recordQuery(`q${i}`);
+    const queries = prefs.getData().queries;
+    expect(queries).toHaveLength(10);
+    expect(queries[0]).toBe('q12');
+    expect(queries).not.toContain('q1');
+    expect(queries).not.toContain('q2');
+  });
+
+  it('clear=true 置空落盘（一频道两态；清除后重新记录正常）', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.recordQuery('报销');
+    await prefs.recordQuery('', true); // clear 态：query 忽略
+    expect(prefs.getData().queries).toEqual([]);
+    const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as { queries: string[] };
+    expect(onDisk.queries).toEqual([]);
+    await prefs.recordQuery('季度');
+    expect(prefs.getData().queries).toEqual(['季度']);
+  });
+
+  it('写路径字段保全：togglePin/recordRecent/setTagColor 均不丢 queries', async () => {
+    const note = await env.notes.create(draftNote('保全'));
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.recordQuery('报销');
+    await prefs.setTagColor('工作', 'red');
+    await prefs.togglePin(note.meta.id);
+    await prefs.recordRecent(note.meta.id);
+    expect(prefs.getData().queries).toEqual(['报销']);
   });
 });

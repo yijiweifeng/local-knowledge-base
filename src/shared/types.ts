@@ -173,6 +173,9 @@ export interface PrefsData {
   /** 标签名 → 色键（TAG_COLOR_KEYS 值域；0.13.0 批次 5-2 C46 新增；v1 文件迁移回落 {}；
    *  非法色键读取时剔除；陈旧标签色项不剪枝——标签回归即恢复颜色，克制） */
   tagColors: Record<string, string>;
+  /** 最近搜索词（MRU 序，上限 QUERY_HISTORY_MAX=10；0.13.0 批次 5-2 C47 新增，同 v2 版本追加
+   *  不再 bump；v2 文件缺字段补默认 []；pushQuery 单一口径——trim/去重/截断/不可变） */
+  queries: string[];
 }
 
 /** 应用配置（userData/config.json 持久化结构） */

@@ -21,16 +21,18 @@ import {
   NOTE_FILE_EXT,
   PREFS_FILE_NAME,
   PREFS_VERSION,
+  QUERY_HISTORY_MAX,
   RECENT_MAX,
   TAG_COLOR_KEYS,
   UUID_PATTERN
 } from '../shared/constants';
+import { pushQuery } from '../shared/query-history';
 import type { PrefsData } from '../shared/types';
 import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
 function emptyPrefs(): PrefsData {
-  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {} };
+  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [] };
 }
 
 /** 字段级 normalize（config normalizeConfig 惯例同款）：tagColors 逐键校验——
@@ -44,6 +46,22 @@ function normalizeTagColors(value: unknown): Record<string, string> {
     if (typeof val === 'string' && (TAG_COLOR_KEYS as readonly string[]).includes(val)) {
       result[key] = val;
     }
+  }
+  return result;
+}
+
+/** queries 字段级 normalize（0.13.0 批次 5-2 C47）：pushQuery 同口径——trim 空项剔除、
+ *  大小写敏感去重（首见保留）、上限 QUERY_HISTORY_MAX 截断；非数组/缺失 → 空 [] */
+function normalizeQueries(value: unknown): string[] {
+  const items = toStringArray(value);
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of items) {
+    const trimmed = item.trim();
+    if (trimmed.length === 0 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= QUERY_HISTORY_MAX) break;
   }
   return result;
 }
@@ -117,7 +135,8 @@ export class PrefsService {
         version: PREFS_VERSION,
         pins: toStringArray(parsed['pins']),
         recent: toStringArray(parsed['recent']),
-        tagColors: {}
+        tagColors: {},
+        queries: [] // T05 queries 同版本追加：v1 迁移回落默认 []
       };
       // 立即回写 v2（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
@@ -136,7 +155,10 @@ export class PrefsService {
       version: PREFS_VERSION,
       pins: toStringArray(parsed['pins']),
       recent: toStringArray(parsed['recent']),
-      tagColors: normalizeTagColors(parsed['tagColors'])
+      tagColors: normalizeTagColors(parsed['tagColors']),
+      // queries 字段级 normalize（0.13.0 批次 5-2 C47）：pushQuery 同口径（trim/去重/截断）
+      //（v2 文件缺字段补默认 []——toStringArray 非数组返回空天然达成）
+      queries: normalizeQueries(parsed['queries'])
     };
   }
 
@@ -153,7 +175,7 @@ export class PrefsService {
 
   /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors } };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries] };
   }
 
   /**
@@ -174,7 +196,7 @@ export class PrefsService {
       const pins = this.data.pins.includes(id)
         ? this.data.pins.filter((p) => p !== id)
         : [...this.data.pins, id];
-      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors };
+      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors, queries: this.data.queries };
       await this.save();
       return this.getData();
     });
@@ -185,7 +207,7 @@ export class PrefsService {
     assertValidId(id);
     return this.enqueue(async () => {
       const merged = [id, ...this.data.recent.filter((r) => r !== id)].slice(0, RECENT_MAX);
-      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors };
+      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors, queries: this.data.queries };
       await this.save();
       return this.getData();
     });
@@ -215,6 +237,31 @@ export class PrefsService {
         next[name] = colorKey;
       }
       this.data = { ...this.data, tagColors: next };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 记录搜索词 / 清除历史（0.13.0 批次 5-2 C47，设计 1.8.1）：
+   * clear=true → queries 置空落盘（「清除记录」一频道两态，UNCLEAR-14）；
+   * 否则 q trim 空 → 原样返回不落盘（空查询不写入）；非空 → pushQuery（trim/去重/置顶/
+   * 截断 QUERY_HISTORY_MAX 单一口径）→ enqueue 串行 + save → getData()。
+   */
+  async recordQuery(q: string, clear = false): Promise<PrefsData> {
+    if (clear) {
+      return this.enqueue(async () => {
+        this.data = { ...this.data, queries: [] };
+        await this.save();
+        return this.getData();
+      });
+    }
+    const trimmed = typeof q === 'string' ? q.trim() : '';
+    if (trimmed.length === 0) {
+      return this.getData(); // 空查询不写入（原样返回，不落盘不入队）
+    }
+    return this.enqueue(async () => {
+      this.data = { ...this.data, queries: pushQuery(this.data.queries, trimmed) };
       await this.save();
       return this.getData();
     });

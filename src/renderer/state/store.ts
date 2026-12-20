@@ -233,6 +233,10 @@ export interface AppState {
   /** 色板浮卡目标标签（null = 关闭；会话态不落盘——tagColorPickerTag 非模态浮卡不入 overlayOpen，
    *  入 closeTopLayer 层序 tagColorPicker 层——advancedFilter 之后插入，设计 D6/§8 序表） */
   tagColorPickerTag: string | null;
+  // ---- 搜索历史（0.13.0 批次 5-2 C47）----
+  /** 最近搜索词（MRU 序，上限 QUERY_HISTORY_MAX；prefs.json queries 切片——refreshNotes
+   *  prefsGet 联动搭车（零新增拉取路径）；SearchBar 聚焦空查询「最近搜索」下拉消费） */
+  recentQueries: string[];
 }
 
 const initialState: AppState = {
@@ -305,7 +309,8 @@ const initialState: AppState = {
   pinnedIds: [],
   recentIds: [],
   tagColors: {},
-  tagColorPickerTag: null
+  tagColorPickerTag: null,
+  recentQueries: []
 };
 
 type Listener = () => void;
@@ -409,7 +414,7 @@ export async function refreshNotes(): Promise<void> {
   // （仿 syncOverview 静默先例，不落状态栏）。0.13.0 批次 5-2 C46：tagColors 切片同一切片搭车
   //（零新增拉取路径——颜色随 prefs 实时一致，点色即显免重启）
   void kb.prefsGet()
-    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors }))
+    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries }))
     .catch(() => undefined);
 }
 

@@ -70,6 +70,8 @@ const kbApi: KbApi = {
   prefsRecordRecent: (id) => invoke(IPC.PrefsRecordRecent, { id }),
   // ---- 标签颜色（0.13.0 批次 5-2 C46）----
   prefsSetTagColor: (payload) => invoke(IPC.PrefsSetTagColor, payload),
+  // ---- 搜索历史（0.13.0 批次 5-2 C47）----
+  prefsRecordQuery: (payload) => invoke(IPC.PrefsRecordQuery, payload),
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   historyList: (payload) => invoke(IPC.HistoryList, payload),
   historyRead: (payload) => invoke(IPC.HistoryRead, payload),

@@ -337,6 +337,14 @@ export const kb = {
   prefsSetTagColor(tag: string, colorKey: string | null): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsSetTagColor({ tag, colorKey }));
   },
+  /** 记录搜索词（0.13.0 批次 5-2 C47；trim 空不写入；返回更新后的数据） */
+  recordQuery(query: string): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsRecordQuery({ query }));
+  },
+  /** 清除搜索历史（0.13.0 批次 5-2 C47；queries 置空落盘） */
+  clearQueries(): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsRecordQuery({ clear: true }));
+  },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法抛 KbError(VALIDATION)） */
