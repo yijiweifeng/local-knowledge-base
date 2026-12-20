@@ -106,8 +106,8 @@ export function buildCommandActions(): CommandAction[] {
       keywords: ['全部', '所有', '笔记', 'all', '清除过滤'],
       group: '视图',
       run: () => {
-        // 清过滤 + 退出回收站 + 清搜索态（SearchBar 输入框随 searchHits=null 自动同步清空）
-        store.set({ filterType: null, filterTag: null, viewTrash: false, searchHits: null, searchQuery: '' });
+        // 清过滤 + 退出回收站/待办视图（批次 5-1 T10 互斥扩展）+ 清搜索态（SearchBar 输入框随 searchHits=null 自动同步清空）
+        store.set({ filterType: null, filterTag: null, viewTrash: false, viewTodos: false, searchHits: null, searchQuery: '' });
       }
     },
     {
@@ -116,7 +116,7 @@ export function buildCommandActions(): CommandAction[] {
       keywords: ['回收站', 'trash', '已删除'],
       group: '视图',
       run: () => {
-        store.set({ viewTrash: true });
+        store.set({ viewTrash: true, viewTodos: false }); // 互斥收敛（批次 5-1 T10）：进入回收站退出待办视图
       }
     },
     {
@@ -178,7 +178,7 @@ export function buildCommandActions(): CommandAction[] {
         keywords: ['类型', '过滤', 'type', label],
         group: '视图',
         run: () => {
-          store.set({ filterType: type, viewTrash: false });
+          store.set({ filterType: type, viewTrash: false, viewTodos: false }); // 互斥扩展（批次 5-1 T10）
         }
       })
     ),
@@ -189,7 +189,7 @@ export function buildCommandActions(): CommandAction[] {
         keywords: ['标签', '过滤', 'tag', tag],
         group: '视图',
         run: () => {
-          store.set({ filterTag: tag, viewTrash: false });
+          store.set({ filterTag: tag, viewTrash: false, viewTodos: false }); // 互斥扩展（批次 5-1 T10）
         }
       })
     ),

@@ -101,16 +101,17 @@ export function BulkActionBar(): JSX.Element {
   const bulkProgress = useApp((s) => s.bulkProgress);
   const bulkResult = useApp((s) => s.bulkResult);
   const viewTrash = useApp((s) => s.viewTrash);
+  const viewTodos = useApp((s) => s.viewTodos);
   const notes = useApp((s) => s.notes);
   const trashNotes = useApp((s) => s.trashNotes);
   const filterType = useApp((s) => s.filterType);
   const filterTag = useApp((s) => s.filterTag);
   const searchHits = useApp((s) => s.searchHits);
 
-  /** 与 ItemList 同口径的可见 id 集（computeVisibleIds 单一来源） */
+  /** 与 ItemList 同口径的可见 id 集（computeVisibleIds 单一来源；批次 5-1 T10 待办视图 → [] 防御同步） */
   const visibleIds = useMemo(
-    () => computeVisibleIds({ viewTrash, notes, trashNotes, filterType, filterTag, searchHits }),
-    [viewTrash, notes, trashNotes, filterType, filterTag, searchHits]
+    () => computeVisibleIds({ viewTrash, viewTodos, notes, trashNotes, filterType, filterTag, searchHits }),
+    [viewTrash, viewTodos, notes, trashNotes, filterType, filterTag, searchHits]
   );
   /** 「已选 N 条」与操作载荷同口径：选中 ∩ 当前视图可见（设计 1.3（1）） */
   const selectedCount = useMemo(() => {

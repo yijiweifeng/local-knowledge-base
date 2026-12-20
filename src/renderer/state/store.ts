@@ -83,6 +83,9 @@ export interface AppState {
   searchQuery: string;
   /** 是否处于回收站视图（true = ItemList 展示 .trash/ 笔记 + 还原按钮） */
   viewTrash: boolean;
+  /** 是否处于待办视图（0.12.0 批次 5-1 T10；会话态不落盘——viewTrash 先例同款；
+   *  与回收站/搜索/过滤互斥经 toggleTodoView 单点 + 既有退出点机械扩展收敛） */
+  viewTodos: boolean;
   /** 回收站笔记列表（viewTrash=true 时同步刷新） */
   trashNotes: Note[];
   /** 当前选中笔记 */
@@ -230,6 +233,7 @@ const initialState: AppState = {
   searchHits: null,
   searchQuery: '',
   viewTrash: false,
+  viewTodos: false,
   trashNotes: [],
   selectedId: null,
   selected: null,
@@ -746,18 +750,30 @@ export function closeSyncPanel(): void {
 
 // ---- 批量操作（0.7.0）----
 
+/** 切换待办视图（0.12.0 批次 5-1 T10，设计 1.13.2）：互斥收敛单点——viewTodos 取反、
+ *  viewTrash 必关（进入其一时退出另一）；退出待办视图的对称扩展在既有 viewTrash:false 退出点
+ *  机械增量（Sidebar 三处/commands 四处/SearchBar doSearch） */
+export function toggleTodoView(): void {
+  const s = store.getSnapshot();
+  store.set({ viewTodos: !s.viewTodos, viewTrash: false });
+}
+
 /**
  * 当前视图可见的笔记 id（纯函数；ItemList 与 BulkActionBar 共用）。
  * 全选范围与「选中 ∩ 可见」交集的同口径来源（PRD 裁定 4：全选 = 当前视图全部条目）。
+ * 待办视图分支（批次 5-1 T10 防御）：viewTodos → []（待办行非笔记实体，批量无意义——
+ * 即使残留选择集交集为空「请先勾选要操作的笔记」兜底）。
  */
 export function computeVisibleIds(s: {
   viewTrash: boolean;
+  viewTodos: boolean;
   notes: Note[];
   trashNotes: Note[];
   filterType: NoteType | null;
   filterTag: string | null;
   searchHits: SearchHit[] | null;
 }): string[] {
+  if (s.viewTodos) return [];
   if (s.viewTrash) return s.trashNotes.map((n) => n.meta.id);
   if (s.searchHits !== null) return s.searchHits.map((h) => h.id);
   const filterType = s.filterType;

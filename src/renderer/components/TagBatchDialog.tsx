@@ -21,6 +21,7 @@ export function TagBatchDialog(): JSX.Element {
   const tags = useApp((s) => s.tags);
   const notes = useApp((s) => s.notes);
   const viewTrash = useApp((s) => s.viewTrash);
+  const viewTodos = useApp((s) => s.viewTodos);
   const trashNotes = useApp((s) => s.trashNotes);
   const filterType = useApp((s) => s.filterType);
   const filterTag = useApp((s) => s.filterTag);
@@ -30,14 +31,14 @@ export function TagBatchDialog(): JSX.Element {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [newTagText, setNewTagText] = useState('');
 
-  /** 选中 ∩ 当前视图可见的笔记对象（与执行载荷同口径） */
+  /** 选中 ∩ 当前视图可见的笔记对象（与执行载荷同口径；批次 5-1 T10 待办视图 → [] 防御同步） */
   const selectedNotes = useMemo((): Note[] => {
-    const visibleIds = computeVisibleIds({ viewTrash, notes, trashNotes, filterType, filterTag, searchHits });
+    const visibleIds = computeVisibleIds({ viewTrash, viewTodos, notes, trashNotes, filterType, filterTag, searchHits });
     const visible = new Set(visibleIds);
     const ids = bulkSelectedIds.filter((id) => visible.has(id));
     const byId = new Map(notes.map((n) => [n.meta.id, n]));
     return ids.map((id) => byId.get(id)).filter((n): n is Note => n !== undefined);
-  }, [viewTrash, notes, trashNotes, filterType, filterTag, searchHits, bulkSelectedIds]);
+  }, [viewTrash, viewTodos, notes, trashNotes, filterType, filterTag, searchHits, bulkSelectedIds]);
 
   /** P1-03 预览（逐篇判定，与执行结果计数同口径）：N = 有变化篇数，M = 零变化篇数 */
   const preview = useMemo(() => {

@@ -38,6 +38,7 @@ import {
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
 import { sortNotes } from '../lib/note-sort';
+import { collectTodos } from '../lib/todo-extract';
 import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
 import { EmptyState } from './EmptyState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
@@ -149,6 +150,7 @@ export function ItemList(): JSX.Element {
   const selectedId = useApp((s) => s.selectedId);
   const ready = useApp((s) => s.ready);
   const viewTrash = useApp((s) => s.viewTrash);
+  const viewTodos = useApp((s) => s.viewTodos);
   const trashNotes = useApp((s) => s.trashNotes);
   const bulkMode = useApp((s) => s.bulkMode);
   const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
@@ -190,10 +192,11 @@ export function ItemList(): JSX.Element {
 
   /**
    * 视图签名清理（设计 1.3（1）/UNCLEAR 2 裁定）：
-   * 签名 = viewTrash + filterType + filterTag + (搜索态 ? searchQuery : '')；
-   * 签名变化（切换回收站 / 改过滤 / 进入退出搜索）即清空选择集。
+   * 签名 = viewTrash + viewTodos（批次 5-1 T10 增量分量——视图切换清选择集惯例同款）
+   * + filterType + filterTag + (搜索态 ? searchQuery : '')；
+   * 签名变化（切换回收站/待办 / 改过滤 / 进入退出搜索）即清空选择集。
    */
-  const viewSignature = `${viewTrash}|${filterType ?? ''}|${filterTag ?? ''}|${searchHits !== null ? searchQuery : ''}`;
+  const viewSignature = `${viewTrash}|${viewTodos}|${filterType ?? ''}|${filterTag ?? ''}|${searchHits !== null ? searchQuery : ''}`;
   const prevSignature = useRef<string | null>(null);
   useEffect(() => {
     if (prevSignature.current !== null && prevSignature.current !== viewSignature) {
@@ -202,12 +205,18 @@ export function ItemList(): JSX.Element {
     prevSignature.current = viewSignature;
   }, [viewSignature]);
 
-  /** 当前视图可见 id（全选范围与「已选 N 条」交集口径，与 BulkActionBar 共用 computeVisibleIds） */
+  /** 当前视图可见 id（全选范围与「已选 N 条」交集口径，与 BulkActionBar 共用 computeVisibleIds；
+   *  待办视图 → []——批次 5-1 T10 防御分支） */
   const visibleIds = useMemo(
-    () => computeVisibleIds({ viewTrash, notes, trashNotes, filterType, filterTag, searchHits }),
-    [viewTrash, notes, trashNotes, filterType, filterTag, searchHits]
+    () => computeVisibleIds({ viewTrash, viewTodos, notes, trashNotes, filterType, filterTag, searchHits }),
+    [viewTrash, viewTodos, notes, trashNotes, filterType, filterTag, searchHits]
   );
   const selectedSet = useMemo(() => new Set(bulkSelectedIds), [bulkSelectedIds]);
+
+  /** 待办清单（批次 5-1 T10，设计 1.13.2）：P0 仅未完成项（checked=false——OQ7 代理裁定）；
+   *  数据源 = 内存 notes 全量 body（零 IPC，C01 先例）；useMemo([notes]) 随 watcher 刷新自动重算
+   *  （collectTodos 单条目缓存 O(1) 命中）；「显示已完成」开关顺延（UNCLEAR-10） */
+  const uncheckedTodos = useMemo(() => collectTodos(notes).filter((t) => !t.checked), [notes]);
 
   // ---- 悬浮预览接线（0.9.0 批次 2 C31，设计 1.7.3）----
   /** 触发白名单守卫：普通列表（含置顶组）与搜索模式触发；回收站/批量模式不触发（PRD 口径的代码表达） */
@@ -354,6 +363,46 @@ export function ItemList(): JSX.Element {
             </div>
           </div>
         ))}
+      </section>
+    );
+  }
+
+  // ---- 待办视图（0.12.0 批次 5-1 T10，设计 1.13.2）----（优先级 viewTrash → viewTodos → 搜索 → 普通；
+  // 与搜索互斥——doSearch 已退出待办视图，顺序防御性排列；待办行非笔记实体：不渲染 BulkHeaderControls）
+  if (viewTodos) {
+    return (
+      <section className={sectionClass}>
+        <div className="list-header list-header-bulk">
+          <span>待办 · {uncheckedTodos.length} 项</span>
+        </div>
+        {uncheckedTodos.length === 0 && (
+          <EmptyState className="list-empty" icon="📋" title="暂无待办" description="笔记中未完成的清单事项会汇总在这里" />
+        )}
+        {uncheckedTodos.map((todo) => {
+          const note = noteById.get(todo.noteId);
+          return (
+            <div
+              key={`${todo.noteId}-${todo.orderIndex}`}
+              className="list-item"
+              /* 行点击 → 打开来源笔记并定位到该项文本（复用 T05/T06 定位机制；歧义定位首个匹配口径） */
+              onClick={() => {
+                hidePreview();
+                void run(() => openNoteAndLocate(todo.noteId, todo.text));
+              }}
+            >
+              <div className="list-item-title todo-row-title">
+                <span className="todo-check" aria-hidden="true">☐</span>
+                {todo.text}
+              </div>
+              <div className="list-item-meta">
+                {note !== undefined && (
+                  <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+                )}
+                <span className="todo-source">{note?.meta.title ?? todo.noteId}</span>
+              </div>
+            </div>
+          );
+        })}
       </section>
     );
   }

@@ -54,9 +54,10 @@ export function SearchBar(): JSX.Element {
     }
     void run(async () => {
       const hits = await kb.search(trimmed);
-      // 检索针对活跃笔记：回收站视图内发起搜索即切回笔记列表；
+      // 检索针对活跃笔记：回收站视图内发起搜索即切回笔记列表；待办视图同规则退出
+      //（批次 5-1 T10 互斥扩展——与 viewTrash 退出规则完全对称）；
       // locateIntent 清除（批次 5-1 T06，C38 newSearch 时机——OQ9：高亮持续至发起新搜索为止）
-      store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false, locateIntent: null });
+      store.set({ searchHits: hits, searchQuery: trimmed, viewTrash: false, viewTodos: false, locateIntent: null });
     });
   }, []);
 
