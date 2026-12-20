@@ -39,6 +39,7 @@ import {
 } from '../state/store';
 import { HOVER_DELAY_MS, extractPreviewText } from '../../shared/preview-text';
 import { sortNotes } from '../lib/note-sort';
+import { isNoteLocked } from '../lib/note-lock';
 import { collectTodos, groupTodosByCompletion } from '../../shared/todo-extract';
 import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../lib/advanced-filter';
 import { EmptyState } from './EmptyState';
@@ -157,6 +158,9 @@ export function ItemList(): JSX.Element {
   const bulkSelectedIds = useApp((s) => s.bulkSelectedIds);
   const running = useApp((s) => s.bulkProgress !== null);
   const pinnedIds = useApp((s) => s.pinnedIds);
+  /** 锁定笔记 id 清单（0.15.0 批次 4 C70：列表行锁定徽标数据源——prefs locks 切片订阅，
+   * C46/C55 先例同款；locks 只读零新增 IPC 零新增存储，锁定/解锁经 store 更新实时刷新） */
+  const locks = useApp((s) => s.locks);
   /** 高级过滤状态（0.10.0 批次 3 C28：搜索/普通两模式经组合过滤纯函数收敛） */
   const advFilter = useApp((s) => s.advFilter);
   /** 操作栏可能可见（选中 ≥1 / 执行中 / 有终态汇总）→ 列表留底部内边距不遮挡最后一条 */
@@ -317,6 +321,7 @@ export function ItemList(): JSX.Element {
         {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
         {pinned && <span className="pin-star" title="已置顶">★</span>}
         <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+        {isNoteLocked(locks, note.meta.id) && <span className="badge badge-lock">已锁定</span>}
         {note.meta.title}
       </div>
       <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
@@ -362,6 +367,7 @@ export function ItemList(): JSX.Element {
             <div className="list-item-title">
               {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
               <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+              {isNoteLocked(locks, note.meta.id) && <span className="badge badge-lock">已锁定</span>}
               {note.meta.title}
             </div>
             <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
@@ -424,7 +430,10 @@ export function ItemList(): JSX.Element {
               </div>
               <div className="list-item-meta">
                 {note !== undefined && (
-                  <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+                  <>
+                    <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+                    {isNoteLocked(locks, note.meta.id) && <span className="badge badge-lock">已锁定</span>}
+                  </>
                 )}
                 <span className="todo-source">{note?.meta.title ?? todo.noteId}</span>
               </div>
