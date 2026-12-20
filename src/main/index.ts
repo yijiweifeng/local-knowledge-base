@@ -2,11 +2,12 @@
  * Electron 主进程入口：app 生命周期、窗口创建、IPC 注册、MCP 子进程管理。
  * 数据流：UI → preload → IPC → core → 文件系统；主进程自身不直接触碰知识库文件。
  */
-import { app, BrowserWindow, protocol, screen, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, screen, shell } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import type { AppConfig, McpConfig } from '../shared/types';
+import type { WindowCloseResponsePayload } from '../shared/ipc';
 import { IPC } from '../shared/ipc';
 import {
   DEFAULT_MCP_PORT,
@@ -37,6 +38,30 @@ let mainWindow: BrowserWindow | null = null;
 /** ConfigStore 模块级引用（0.16.0 批次 5 T04 C79，设计 D4⑤——mainWindow 同族模式；
  *  createWindow 读缝 + activate 重建路径同缝可达；whenReady 内实例化后赋值） */
 let configStoreRef: ConfigStore | null = null;
+
+// ---- 退出路径草稿保护（0.16.0 批次 5 T08 C75，设计 D5——本批唯一新增 IPC 面）----
+/** 首段握手超时（3s——OQ3④ 定稿：仅约束首段同步裁决；对话框阶段用户驱动无超时；
+ *  渲染层无响应极端场景默认放行——退出可用性优先，草稿丢失风险如实登记） */
+const CLOSE_HANDSHAKE_TIMEOUT_MS = 3000;
+/** isQuitting 重入标志（allow 应答/超时后再次 close 放行——preventDefault 跳过） */
+let isQuitting = false;
+/** 首段握手在途标志（对话框已开时重复 close 事件忽略——不重复请求不重启定时器） */
+let closeHandshakePending = false;
+let closeHandshakeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearCloseHandshakeTimer(): void {
+  if (closeHandshakeTimer !== null) {
+    clearTimeout(closeHandshakeTimer);
+    closeHandshakeTimer = null;
+  }
+}
+
+/** 放行退出：清定时器 + isQuitting 置位 + close 重入（close 事件二次触发经守卫跳过 preventDefault） */
+function allowWindowClose(win: BrowserWindow): void {
+  clearCloseHandshakeTimer();
+  isQuitting = true;
+  win.close();
+}
 let mcpManager: McpManager | null = null;
 let vaultWatcher: VaultWatcher | null = null;
 let syncManager: SiyuanSyncManager | null = null;
@@ -274,12 +299,29 @@ async function createWindow(): Promise<void> {
   };
   win.on('resize', scheduleBoundsSave);
   win.on('move', scheduleBoundsSave);
-  win.on('close', () => {
-    persistWindowBoundsNow(win); // 末次写（先于 T08 拦截裁决——T04 先行时序钉死）
+  // C75 close 拦截（0.16.0 批次 5 T08，设计 D5①④）：X 按钮/Alt+F4/默认菜单退出/任务栏关闭
+  // 四面统一走 'close'（无自定义 Menu——§1.1-③ 实读）→ T04 bounds 末次写先行（迭代时序）→
+  // 首段握手（推送裁决请求 + 3s 超时默认放行）；isQuitting 重入放行；对话框已开重复 close 忽略
+  win.on('close', (e) => {
+    if (isQuitting) return; // 重入放行（allow 应答/超时路径的二次 close）
+    e.preventDefault();
+    persistWindowBoundsNow(win); // 末次写（T04 先行——bounds 落定先于拦截裁决）
+    if (closeHandshakePending) return; // 重复 close 事件（对话框已开）：忽略——用户驱动无超时
+    closeHandshakePending = true;
+    clearCloseHandshakeTimer();
+    closeHandshakeTimer = setTimeout(() => {
+      closeHandshakePending = false;
+      allowWindowClose(win); // 超时默认放行（渲染层无响应极端场景——退出可用性优先 OQ3④）
+    }, CLOSE_HANDSHAKE_TIMEOUT_MS);
+    win.webContents.send(IPC.WindowCloseRequest);
   });
 
   win.on('closed', () => {
     mainWindow = null;
+    // 握手会话态复位（窗口生命周期终结——activate 重建路径可重新拦截）
+    isQuitting = false;
+    closeHandshakePending = false;
+    clearCloseHandshakeTimer();
   });
 }
 
@@ -358,6 +400,19 @@ if (!gotTheLock) {
         sync: syncManager,
         bulk: bulkManager
       };
+
+      // C75 退出握手应答通道（main 侧协议 D5④：allow=true → isQuitting → close 重入放行；
+      // allow=false → 清定时器保持窗口——首段完成后对话框阶段仍可应答 true 直达放行（重试保存路径）；
+      // 注册于 ipc-handlers 之外：握手态为主进程窗口生命周期域（index.ts 单文件单点——§8 约定）
+      ipcMain.handle(IPC.WindowCloseResponse, (_event, payload: WindowCloseResponsePayload): void => {
+        const win = mainWindow;
+        if (win === null) return; // 防御：窗口不存在忽略
+        if (payload?.allow === true) {
+          allowWindowClose(win);
+        } else {
+          clearCloseHandshakeTimer(); // 保持窗口（对话框阶段用户驱动）
+        }
+      });
 
       registerIpcHandlers(ctx);
 

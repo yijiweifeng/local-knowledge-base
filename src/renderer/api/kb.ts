@@ -270,6 +270,15 @@ export const kb = {
   onKbChanged(callback: (files: string[]) => void): () => void {
     return api().onKbChanged(callback);
   },
+  // ---- 退出路径草稿保护（0.16.0 批次 5 T08 C75）----
+  /** 订阅窗口关闭裁决请求（App.tsx 接线；D5③ 同步分流裁决入口） */
+  onWindowCloseRequest(callback: () => void): () => void {
+    return api().onWindowCloseRequest(callback);
+  },
+  /** 应答退出放行裁决（true 放行 / false 保持窗口） */
+  windowCloseRespond(payload: { allow: boolean }): Promise<void> {
+    return api().windowCloseRespond(payload);
+  },
 
   // ---- 思源笔记同步（0.6.0）----
   /** 测试连接（用已保存的地址与 Token；只读/版本过低同样返回结果并视为未通过） */

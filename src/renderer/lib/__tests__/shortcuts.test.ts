@@ -16,7 +16,7 @@ import {
   type ShortcutDef
 } from '../shortcuts';
 import { buildShortcutTable, shortcutRegistry } from '../shortcut-table';
-import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, createBlankNote, dismissPdfBatchResult, duplicateCurrentNote, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
+import { bulkExportPdfSelected, bulkTrashSelected, clearSelection, closeInNoteFind, closeUnsavedChanges, createBlankNote, dismissPdfBatchResult, duplicateCurrentNote, handleWindowCloseRequest, respondQuitHandshake, startEditing, store, toggleInNoteFindCaseSensitive, toggleInNoteFindRegex, toggleShowCompletedTodos, toggleTodoView } from '../../state/store';
 import { buildCommandActions } from '../commands';
 import type { BulkProgress, BulkResult, Note } from '../../../shared/types';
 import type { PdfBatchResult } from '../bulk-pdf-plan';
@@ -1654,5 +1654,114 @@ describe('createBlankNote 默认模板接线（C80 编排直测）', () => {
     const note = createCalls[0] as unknown as Note;
     expect(note.meta.title).toBe('未命名笔记');
     expect(note.body).toContain('# 读书笔记：未命名笔记'); // {{title}} = 初始标题
+  });
+});
+
+// ============================================================================
+// C75 退出路径草稿保护（0.16.0 批次 5 T08，设计 D5③——渲染层裁决编排直测）
+// window.kb 信封桩捕获 windowCloseRespond 调用序（分支来源口径——batch2 P3-2 纪律）：
+// 净态即时放行/脏态对话框 + false/重复请求忽略/saved·放弃 true/failed·取消 false/
+// 既有三意图路径零触碰（零应答调用）——禁止仅凭「有弹窗」跨分支通过。
+// 主进程 close 拦截为 Electron 生命周期面不可单测——隔离手工验证项如实登记。
+// ============================================================================
+
+describe('C75 退出握手裁决编排（store 直测）', () => {
+  const savedWindowC75 = (globalThis as unknown as { window?: unknown }).window;
+  let respondCalls: boolean[];
+
+  beforeEach(() => {
+    respondCalls = [];
+    const ok = <T>(data: T) => Promise.resolve({ ok: true as const, data });
+    const kb = {
+      noteList: () => ok([] as Note[]),
+      tagList: () => ok([] as string[]),
+      noteListTrash: () => ok([] as Note[]),
+      prefsGet: () => ok({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      windowCloseRespond: (payload: { allow: boolean }) => {
+        respondCalls.push(payload.allow);
+        return ok(undefined);
+      }
+    };
+    (globalThis as unknown as { window: unknown }).window = { kb };
+    store.set({
+      editorBaseline: null,
+      editorDraft: null,
+      unsavedChangesOpen: false,
+      unsavedPendingIntent: null,
+      quitHandshakePending: false,
+      statusMessage: null
+    });
+  });
+
+  afterEach(() => {
+    (globalThis as unknown as { window?: unknown }).window = savedWindowC75;
+  });
+
+  const dirtyBaseline = { title: '甲', tagsText: '', summary: '', body: '原文' };
+  const dirtyDraft = { title: '甲', tagsText: '', summary: '', body: '改过的草稿' };
+
+  it('净态（非编辑态/零脏）→ 即时应答 allow=true，零弹窗（现状零回归）', () => {
+    handleWindowCloseRequest();
+    expect(respondCalls).toEqual([true]);
+    expect(store.getSnapshot().unsavedChangesOpen).toBe(false);
+    expect(store.getSnapshot().quitHandshakePending).toBe(false);
+  });
+
+  it('脏态 → 首段应答 allow=false + 打开确认框（quit 意图）+ pending 置位', () => {
+    store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest();
+    expect(respondCalls).toEqual([false]); // 首段应答 false（main 清定时器窗口保持）
+    const s = store.getSnapshot();
+    expect(s.unsavedChangesOpen).toBe(true);
+    expect(s.unsavedPendingIntent).toEqual({ kind: 'quit' });
+    expect(s.quitHandshakePending).toBe(true);
+  });
+
+  it('对话框已开重复请求 → 忽略不重复应答（窗口保持——用户驱动无超时）', () => {
+    store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest();
+    handleWindowCloseRequest(); // 重复 close 事件
+    handleWindowCloseRequest();
+    expect(respondCalls).toHaveLength(1); // 仅首段一次
+    expect(store.getSnapshot().unsavedPendingIntent).toEqual({ kind: 'quit' });
+  });
+
+  it('保存并退出 saved → 应答 true + pending 复位；放弃并退出 → 清镜像后应答 true', () => {
+    store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest();
+    respondQuitHandshake(true); // saved/放弃终态
+    expect(respondCalls).toEqual([false, true]);
+    expect(store.getSnapshot().quitHandshakePending).toBe(false);
+    respondQuitHandshake(true); // 幂等：重复调用零应答（防双答）
+    expect(respondCalls).toHaveLength(2);
+  });
+
+  it('保存失败/取消 → 应答 false 保持窗口（C39 failed 口径同款——错误已落状态栏）', () => {
+    store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest();
+    respondQuitHandshake(false); // failed 分支
+    expect(respondCalls).toEqual([false, false]);
+    expect(store.getSnapshot().quitHandshakePending).toBe(false);
+  });
+
+  it('取消/Esc（closeUnsavedChanges quit 分支）→ 应答 false + 关框 + pending 复位', () => {
+    store.set({ editorBaseline: dirtyBaseline, editorDraft: dirtyDraft });
+    handleWindowCloseRequest();
+    closeUnsavedChanges(); // onCancel/框自身 Esc 同款入口
+    const s = store.getSnapshot();
+    expect(respondCalls).toEqual([false, false]); // 首段 false + 取消 false
+    expect(s.unsavedChangesOpen).toBe(false);
+    expect(s.unsavedPendingIntent).toBeNull();
+    expect(s.quitHandshakePending).toBe(false);
+  });
+
+  it('既有三意图路径零触碰：select/cancelEditing/delete 关框零应答调用', () => {
+    store.set({ unsavedChangesOpen: true, unsavedPendingIntent: { kind: 'select', targetId: 'x' } });
+    closeUnsavedChanges();
+    store.set({ unsavedChangesOpen: true, unsavedPendingIntent: { kind: 'cancelEditing' } });
+    closeUnsavedChanges();
+    store.set({ unsavedChangesOpen: true, unsavedPendingIntent: { kind: 'delete' } });
+    closeUnsavedChanges();
+    expect(respondCalls).toHaveLength(0); // C39 三意图零回归
   });
 });

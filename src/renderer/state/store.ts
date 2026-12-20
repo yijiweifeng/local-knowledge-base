@@ -75,7 +75,10 @@ export interface StatusMessage {
 export type UnsavedPendingIntent =
   | { kind: 'select'; targetId: string }
   | { kind: 'cancelEditing' }
-  | { kind: 'delete' };
+  | { kind: 'delete' }
+  /** 退出应用（0.16.0 批次 5 T08 C75 只增扩展——D5⑤：三按钮文案 [取消][放弃并退出][保存并退出]；
+   *  终态走 window:closeResponse 应答通道——非编辑态/零脏即时放行不达此处） */
+  | { kind: 'quit' };
 
 /** 草稿提交终态（commitDraft）：saved=已保存 / discarded=放弃并重新加载 / failed=失败（错误已落状态栏） */
 export type DraftCommitOutcome = 'saved' | 'discarded' | 'failed';
@@ -225,6 +228,9 @@ export interface AppState {
   unsavedChangesOpen: boolean;
   /** 确认框待执行意图（select=切换到他篇 / cancelEditing=退出编辑 / delete=删除——三意图编排 D3） */
   unsavedPendingIntent: UnsavedPendingIntent | null;
+  /** C75 退出握手在途会话字段（0.16.0 批次 5 T08，设计 D5③——对话框已开重复 close 请求防重；
+   *  仅渲染层会话态不落盘；初值 false；quit 路径置位、终态应答复位——pdfBatchRunning 族纪律） */
+  quitHandshakePending: boolean;
   // ---- 标签治理（0.12.0 批次 5-1 C40）----
   /** 标签管理对话框是否打开（命令面板 tags.manage 动作入口；入 overlayOpen 口径与 Esc 层序——
    *  unsavedChanges 之后插入，设计 §8 最终序表） */
@@ -380,6 +386,7 @@ const initialState: AppState = {
   editorBaseline: null,
   unsavedChangesOpen: false,
   unsavedPendingIntent: null,
+  quitHandshakePending: false,
   tagManageOpen: false,
   tagGovernRunning: false,
   renameConfirm: null,
@@ -725,9 +732,42 @@ export function openUnsavedChanges(intent: UnsavedPendingIntent): void {
   store.set({ unsavedChangesOpen: true, unsavedPendingIntent: intent });
 }
 
-/** 关闭未保存更改确认框（Esc = 「取消」语义：仅关框留编辑态什么都不做；意图随框清除） */
+/** 关闭未保存更改确认框（Esc = 「取消」语义：仅关框留编辑态什么都不做；意图随框清除；
+ *  C75 扩展：quit 意图且握手在途 → 应答 allow=false 保持窗口 + pending 复位——取消/Esc 零动作口径） */
 export function closeUnsavedChanges(): void {
+  const intent = store.getSnapshot().unsavedPendingIntent;
   store.set({ unsavedChangesOpen: false, unsavedPendingIntent: null });
+  if (intent?.kind === 'quit') respondQuitHandshake(false);
+}
+
+/**
+ * C75 退出握手终态应答（0.16.0 批次 5 T08，设计 D5③——幂等：pending 未置位即 no-op，
+ * 既有三意图路径零触碰）：allow=true 放行退出 / false 保持窗口；pending 随应答复位。
+ * 调用序纪律：对话框终态先应答后关框（关框路径 closeUnsavedChanges 的 quit 分支经本函数幂等防双答）。
+ */
+export function respondQuitHandshake(allow: boolean): void {
+  if (!store.getSnapshot().quitHandshakePending) return;
+  store.set({ quitHandshakePending: false });
+  void kb.windowCloseRespond({ allow });
+}
+
+/**
+ * C75 渲染层脏裁决编排（0.16.0 批次 5 T08，设计 D5③——App.tsx onWindowCloseRequest 订阅接线）：
+ * 对话框已开（quitHandshakePending）→ 忽略不重复应答（重复 close 事件——窗口保持用户驱动）；
+ * isDraftDirty 复用（draft-guard 零改动）→ 净/非编辑态 → 即时应答 allow=true（现状零回归——
+ * 零脏关窗直退）；脏 → 首段应答 allow=false（main 清定时器窗口保持）+ 打开既有确认框
+ * （unsavedChanges 层复用——overlayOpen 名单 17 项零增量）+ pending 置位。
+ */
+export function handleWindowCloseRequest(): void {
+  const s = store.getSnapshot();
+  if (s.quitHandshakePending) return; // 重复请求忽略（对话框已开——D5③）
+  if (!isDraftDirty(s.editorBaseline, s.editorDraft)) {
+    void kb.windowCloseRespond({ allow: true }); // 净态即时放行（现状零回归）
+    return;
+  }
+  void kb.windowCloseRespond({ allow: false }); // 脏态首段应答 false（窗口保持——main 清定时器）
+  openUnsavedChanges({ kind: 'quit' });
+  store.set({ quitHandshakePending: true });
 }
 
 // ---- 标签治理（0.12.0 批次 5-1 C40，设计 1.11.3）----

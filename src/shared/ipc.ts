@@ -153,6 +153,14 @@ export const IPC = {
   BulkProgress: 'bulk:progress',
   /** 批量操作撤销（0.10.0 批次 3 C27；载荷 BulkUndoPayload——trash 移回 / tag 快照还原，单任务锁与批量互斥） */
   BulkUndo: 'bulk:undo',
+  // ---- 退出路径草稿保护（0.16.0 批次 5 T08 C75——本批唯一新增 IPC 频道对，契约受控登记）----
+  /** main → renderer 推送：窗口关闭裁决请求（无载荷；渲染层 isDraftDirty 同步分流后经
+   *  WindowCloseResponse 应答——首段握手 3s 超时默认放行 OQ3④；重复 close 事件由
+   *  渲染层 quitHandshakePending 防重不重复应答） */
+  WindowCloseRequest: 'window:closeRequest',
+  /** renderer → main 应答：是否放行退出（WindowCloseResponsePayload {allow}——true 放行退出 /
+   *  false 保持窗口；对话框阶段用户驱动无超时——取消后重试保存仍可应答 true 直达放行） */
+  WindowCloseResponse: 'window:closeResponse',
   // ---- 置顶与最近（0.8.0 C25）----
   /** 获取置顶与最近数据（无参；recent 已按笔记文件存在性剪枝） */
   PrefsGet: 'prefs:get',
@@ -565,6 +573,12 @@ export interface NoteExportPdfPayload {
   dir?: string;
 }
 
+/** window:closeResponse 应答载荷（0.16.0 批次 5 T08 C75——renderer → main 退出放行裁决） */
+export interface WindowCloseResponsePayload {
+  /** true = 放行退出（isQuitting 重入 close 放行）；false = 保持窗口（首段脏路径/取消/保存失败） */
+  allow: boolean;
+}
+
 /** note:exportPdf 响应：落盘文件名（null = 用户取消保存对话框——静默信封语义在 KbApi 注释） */
 export interface NoteExportPdfResult {
   fileName: string;
@@ -750,6 +764,14 @@ export interface KbApi {
   // ---- 单篇 PDF 导出（0.14.0 批次 3 C60）----
   /** 导出当前笔记为 PDF：主进程隐藏窗口 printToPDF + 保存对话框；返回落盘文件名；null = 用户取消（静默） */
   noteExportPdf(payload: NoteExportPdfPayload): Promise<IpcResult<NoteExportPdfResult | null>>;
+  // ---- 退出路径草稿保护（0.16.0 批次 5 T08 C75）----
+  /**
+   * 订阅窗口关闭裁决请求（main webContents.send 推送；App.tsx 接线调用——D5③ 同步分流裁决）。
+   * @returns 取消订阅函数
+   */
+  onWindowCloseRequest(callback: () => void): () => void;
+  /** 应答退出放行裁决（true 放行退出 / false 保持窗口——invoke 白名单方法） */
+  windowCloseRespond(payload: WindowCloseResponsePayload): Promise<void>;
 }
 
 declare global {

@@ -11,6 +11,7 @@ import { PREFS_VERSION } from '../shared/constants';
 import {
   createBlankNote,
   handleBulkProgress,
+  handleWindowCloseRequest,
   openSyncPanel,
   refreshNotes,
   refreshSyncOverview,
@@ -227,6 +228,10 @@ export default function App(): JSX.Element {
 
   // 知识库目录发生外部变更（如 Agent 经 MCP 写入）时实时刷新列表，无需重启
   useEffect(() => kb.onKbChanged(() => { void run(refreshNotes); }), []);
+
+  // C75 退出路径草稿保护（0.16.0 批次 5 T08，设计 D5③）：窗口关闭裁决订阅接线——
+  // 净态即时放行/脏态确认框三意图编排（store handleWindowCloseRequest 单一入口）
+  useEffect(() => kb.onWindowCloseRequest(() => handleWindowCloseRequest()), []);
 
   // 进入回收站视图时刷新一次回收站列表（修复首开陈旧：启动时 viewTrash=false，
   // refreshNotes 仅在 viewTrash=true 时加载 trashNotes，切换过去会看到空列表直至

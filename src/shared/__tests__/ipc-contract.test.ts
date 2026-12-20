@@ -19,7 +19,11 @@ async function readSrc(rel: string): Promise<string> {
 }
 
 /** main → renderer 推送频道（无 ipcMain.handle，由主进程 webContents.send 发送） */
-const PUSH_CHANNELS = new Set(['KbChanged']);
+// C75 受控登记（T08）：WindowCloseRequest 为推送频道（webContents.send——无 handle 注册）
+const PUSH_CHANNELS = new Set(['KbChanged', 'WindowCloseRequest']);
+/** main/index.ts 本地注册频道（窗口生命周期域握手——不进 ipc-handlers.ts，D5④ 单文件单点约定；
+ *  0.16.0 批次 5 T08 C75 受控登记：频道对 window:closeRequest/window:closeResponse 之二） */
+const MAIN_LOCAL_CHANNELS = new Set(['WindowCloseResponse']);
 
 describe('IPC 频道契约（shared/ipc.ts ↔ preload ↔ main）', () => {
   const preloadSrc = readSrc('preload/index.ts');
@@ -39,10 +43,26 @@ describe('IPC 频道契约（shared/ipc.ts ↔ preload ↔ main）', () => {
     for (const [key, channel] of Object.entries(IPC)) {
       if (PUSH_CHANNELS.has(key)) {
         expect(main, `主进程缺少推送频道发送: ${key}=${channel}`).toContain(`IPC.${key}`);
+      } else if (MAIN_LOCAL_CHANNELS.has(key)) {
+        // C75 受控：握手应答 ipcMain.handle 注册于 main/index.ts（窗口生命周期域单点——D5④）
+        expect(main, `主进程缺少本地频道注册: ${key}=${channel}`).toContain(`IPC.${key}`);
       } else {
         expect(handlers, `ipc-handlers 缺少频道注册: ${key}=${channel}`).toContain(`IPC.${key}`);
       }
     }
+  });
+
+  it('C75 退出握手频道对受控登记（0.16.0 批次 5 T08——本批唯一新增 IPC 面：推送 + 应答白名单双覆盖）', async () => {
+    const [preload, main] = await Promise.all([preloadSrc, mainSrc]);
+    // 频道值定稿（命名冲突防线——正则断言天然覆盖）
+    expect(IPC.WindowCloseRequest).toBe('window:closeRequest');
+    expect(IPC.WindowCloseResponse).toBe('window:closeResponse');
+    // main：推送发送 + 应答 handle 注册
+    expect(main).toContain('IPC.WindowCloseRequest'); // webContents.send 推送
+    expect(main).toContain('ipcMain.handle(IPC.WindowCloseResponse'); // 应答注册
+    // preload：订阅白名单 + invoke 应答（双通道）
+    expect(preload).toContain('ipcRenderer.on(IPC.WindowCloseRequest');
+    expect(preload).toContain('invoke(IPC.WindowCloseResponse');
   });
 
   it('频道值全局唯一（无重复注册冲突）', () => {

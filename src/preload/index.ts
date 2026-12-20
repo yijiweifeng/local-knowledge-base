@@ -102,7 +102,19 @@ const kbApi: KbApi = {
   exportHtml: (payload) => invoke(IPC.ExportHtml, payload),
   // ---- 单篇 PDF 导出（0.14.0 批次 3 C60）----
   noteExportPdf: (payload) => invoke(IPC.NoteExportPdf, payload),
+  // ---- 退出路径草稿保护（0.16.0 批次 5 T08 C75——本批唯一新增 IPC 频道对白名单）----
+  windowCloseRespond: (payload) => invoke(IPC.WindowCloseResponse, payload),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
+  // 退出裁决请求订阅（C75——webContents.send 推送；既有事件订阅模式同款）
+  onWindowCloseRequest: (callback) => {
+    const listener = (): void => {
+      callback();
+    };
+    ipcRenderer.on(IPC.WindowCloseRequest, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.WindowCloseRequest, listener);
+    };
+  },
   onKbChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, files: string[]): void => {
       callback(files);
