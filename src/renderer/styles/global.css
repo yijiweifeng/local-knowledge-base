@@ -1136,6 +1136,10 @@ audio {
   display: flex;
   align-items: center;
   gap: var(--space-xl);
+  /* 批次5 BugFix #3：操作按钮逐批累加（13–16 个）单行宽度远超窗口——窄窗下
+     flex-shrink:0 的按钮行把 flex:1/min-width:0 的标题挤到近零宽，CJK 逐字换行竖排。
+     允许 header 换行：拥挤时按钮行整组折到标题下方，标题独占一行保持可读。 */
+  flex-wrap: wrap;
 }
 
 .viewer-title {
@@ -1152,7 +1156,12 @@ audio {
 .viewer-actions {
   display: flex;
   gap: var(--space-md);
-  flex-shrink: 0;
+  /* 批次5 BugFix #3：按钮行可折——header 换行使整组按钮折到标题下方后，
+     若仍宽于容器则收缩（min-width:0，移除原 flex-shrink:0）并让按钮多行排布，
+     不再以单行超宽形态挤占标题。宽窗 surplus 下按钮行不收缩、维持单行右置原设计。 */
+  flex-wrap: wrap;
+  row-gap: var(--space-sm);
+  min-width: 0;
 }
 
 .viewer-meta {
