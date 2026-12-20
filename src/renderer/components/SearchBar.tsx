@@ -76,9 +76,11 @@ export function SearchBar(): JSX.Element {
     const ast = parseSearchSyntax(trimmed);
     // C64 排除语法增量（0.15.0 批次 4 T04，D2 第一次增量——与 C65 同点错峰）：
     // 纯排除查询（`-foo` 无 textTokens）→ 纯操作符路径 buildOperatorHits（全活跃减法）
+    // C65 任务操作符增量（0.15.0 批次 4 T05，第二次增量——同点两次已齐）：纯任务查询同族
     const hasOps =
       ast.tags.length > 0 || ast.types.length > 0 || ast.phrases.length > 0 || ast.emptyTag || ast.emptyType ||
-      ast.excludes.length > 0 || ast.excludedTags.length > 0 || ast.emptyExclude;
+      ast.excludes.length > 0 || ast.excludedTags.length > 0 || ast.emptyExclude ||
+      ast.tasks.length > 0 || ast.emptyTask;
     if (!hasOps) {
       void run(async () => {
         const hits = await kb.search(trimmed);
@@ -89,7 +91,7 @@ export function SearchBar(): JSX.Element {
       });
     } else {
       void run(async () => {
-        const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude;
+        const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude || ast.emptyTask;
         const hits = emptyResult
           ? [] // 空值/非法 type → 空候选集诚实（零结果现状空态——不发索引请求）
           : ast.textTokens.length > 0

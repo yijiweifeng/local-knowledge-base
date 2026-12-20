@@ -30,6 +30,7 @@
  *   排除——搜索为全文语义，C37 文内搜索对围栏内文本同样命中，口径单测钉死）。
  */
 import { VALID_NOTE_TYPES } from './constants';
+import { extractTodos } from './todo-extract';
 import type { Note, NoteType, SearchHit } from './types';
 
 /** 解析产物 AST（D1 钉死结构；emptyTag/emptyType/emptyExclude 为「空候选集贡献」标志——AND 短路语义） */
@@ -46,12 +47,17 @@ export interface SearchSyntaxAst {
   excludes: string[];
   /** -tag:值 排除清单（0.15.0 批次 4 C64；值口径与 tag: 一致——trim + 大小写敏感精确） */
   excludedTags: string[];
+  /** task:/task-todo:/task-done: 任务条件清单（0.15.0 批次 4 C65，D2：三前缀同族 OR——
+   *  scope 三态 × term 大小写不敏感子串；extractTodos 资产口径联动——围栏排除/GFM 两态） */
+  tasks: Array<{ scope: 'any' | 'todo' | 'done'; term: string }>;
   /** tag: 空值标志（true → 整体空候选集——零结果诚实） */
   emptyTag: boolean;
   /** type: 空值/非法枚举值标志（true → 整体空候选集） */
   emptyType: boolean;
   /** 排除空值标志（0.15.0 批次 4 C64：`-`/`-tag:` 空值 → true → 整体空候选集诚实） */
   emptyExclude: boolean;
+  /** 任务空值标志（0.15.0 批次 4 C65：task: 空 term → true → 整体空候选集诚实） */
+  emptyTask: boolean;
 }
 
 /** 词法扫描 token（scanTokens 私有产物）：text = 段字面；quoted = true 时引号内短语（可含空格） */
@@ -114,9 +120,11 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
     phrases: [],
     excludes: [],
     excludedTags: [],
+    tasks: [],
     emptyTag: false,
     emptyType: false,
-    emptyExclude: false
+    emptyExclude: false,
+    emptyTask: false
   };
   // 引号感知扫描 → 逐 token 消费：引号短语 → phrases（前缀判定跳过——引号内字面零变更）；
   // 普通 token → tag:/type: 前缀判定链 → textToken 兜底
@@ -170,6 +178,22 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
       }
       continue;
     }
+    // task 三前缀判定（0.15.0 批次 4 C65，D2——判定序长前缀先判防御性钉死：task-todo:/
+    // task-done: 先于 task:；三前缀互斥无碰撞——`task-todo:` 第 7 字符 `-` ≠ `:` 天然不以
+    // `task:` 起始；lowercase 域判定——TASK:/Task-Todo: 合法（tag: 族口径）；term = 前缀后
+    // 剩余段 trim，单 token 内段不跨空白（UNCLEAR-2——含空格需求引号包裹为短语场景））
+    const taskMatch = /^(task-todo:|task-done:|task:)/.exec(lower);
+    if (taskMatch !== null) {
+      const prefix = taskMatch[1];
+      const scope: 'todo' | 'done' | 'any' = prefix === 'task-todo:' ? 'todo' : prefix === 'task-done:' ? 'done' : 'any';
+      const term = token.text.slice(prefix.length).trim();
+      if (term.length === 0) {
+        ast.emptyTask = true; // 空 term → 空候选集诚实（emptyTag/emptyExclude 族同族）
+      } else {
+        ast.tasks.push({ scope, term }); // 同族多值 OR 由 matchesSyntax some 语义承担
+      }
+      continue;
+    }
     ast.textTokens.push(token.text); // 普通词（含未闭合引号原样容错形态）保持输入序
   }
   return ast;
@@ -186,7 +210,7 @@ export function parseSearchSyntax(raw: string): SearchSyntaxAst {
  * 排除/短语 = body 全文族——C53 口径族既有差异延续。
  */
 export function matchesSyntax(note: Note, ast: SearchSyntaxAst): boolean {
-  if (ast.emptyTag || ast.emptyType || ast.emptyExclude) return false; // 空值 → 整体空候选集（AND 短路）
+  if (ast.emptyTag || ast.emptyType || ast.emptyExclude || ast.emptyTask) return false; // 空值 → 整体空候选集（AND 短路）
   if (ast.tags.length > 0 && !ast.tags.some((tag) => note.meta.tags.includes(tag))) return false;
   if (ast.types.length > 0 && !ast.types.includes(note.meta.type)) return false;
   if (ast.phrases.length > 0) {
@@ -199,6 +223,20 @@ export function matchesSyntax(note: Note, ast: SearchSyntaxAst): boolean {
     if (ast.excludes.some((word) => lowerBody.includes(word.toLowerCase()))) return false;
   }
   if (ast.excludedTags.length > 0 && ast.excludedTags.some((tag) => note.meta.tags.includes(tag))) return false;
+  // 任务条件（C65，D2：extractTodos 单笔记单调用——多 task 条件复用同数组；scope 三态
+  // any/todo/done × term 大小写不敏感子串；同族 OR = some 语义；围栏排除 = 资产口径联动）
+  if (ast.tasks.length > 0) {
+    const items = extractTodos(note.meta.id, note.body);
+    const ok = ast.tasks.some((t) => {
+      const lowerTerm = t.term.toLowerCase();
+      return items.some((item) => {
+        if (t.scope === 'todo' && item.checked) return false;
+        if (t.scope === 'done' && !item.checked) return false;
+        return item.text.toLowerCase().includes(lowerTerm);
+      });
+    });
+    if (!ok) return false;
+  }
   return true;
 }
 

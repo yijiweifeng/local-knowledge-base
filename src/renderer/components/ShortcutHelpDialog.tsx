@@ -44,6 +44,7 @@ export function ShortcutHelpDialog(): JSX.Element {
         <div className="form-row">
           <div className="form-hint">搜索支持 tag:标签名、type:类型、"精确短语" 组合检索。（短语可含空格。）</div>
           <div className="form-hint">搜索支持排除语法：词前加 - 排除含该词的结果；-tag:标签名 排除含该标签的笔记。</div>
+          <div className="form-hint">搜索支持任务操作符：task:关键词 找含该任务的笔记，task-todo: 仅未完成，task-done: 仅已完成。</div>
           <div className="form-hint">文内搜索支持正则（.* 按钮）与大小写敏感（Aa 按钮）。</div>
         </div>
         <div className="modal-actions">

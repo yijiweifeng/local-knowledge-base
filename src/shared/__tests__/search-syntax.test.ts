@@ -28,9 +28,11 @@ describe('parseSearchSyntax（0.14.0 批次 3 C53 词法解析）', () => {
       phrases: [],
       excludes: [],
       excludedTags: [],
+      tasks: [],
       emptyTag: false,
       emptyType: false,
-      emptyExclude: false
+      emptyExclude: false,
+      emptyTask: false
     });
     expect(parseSearchSyntax('单字').textTokens).toEqual(['单字']);
     expect(parseSearchSyntax('').textTokens).toEqual([]);
@@ -97,9 +99,11 @@ describe('parseSearchSyntax（0.14.0 批次 3 C53 词法解析）', () => {
       phrases: ['季度总结'],
       excludes: [],
       excludedTags: [],
+      tasks: [],
       emptyTag: false,
       emptyType: false,
-      emptyExclude: false
+      emptyExclude: false,
+      emptyTask: false
     });
   });
 });
@@ -310,9 +314,11 @@ describe('引号感知词法收口（0.15.0 批次 4 C63，设计 D1/§1.6——
       phrases: [],
       excludes: [],
       excludedTags: [],
+      tasks: [],
       emptyTag: false,
       emptyType: false,
-      emptyExclude: false
+      emptyExclude: false,
+      emptyTask: false
     });
   });
 
@@ -411,6 +417,94 @@ describe('排除语法（0.15.0 批次 4 C64，设计 D2/§1.6——AST 只增 +
     const here = dirname(fileURLToPath(import.meta.url));
     const barSrc = await readFile(join(here, '..', '..', 'renderer', 'components', 'SearchBar.tsx'), 'utf8');
     expect(barSrc).toContain('ast.excludes.length > 0 || ast.excludedTags.length > 0 || ast.emptyExclude');
-    expect(barSrc).toContain('const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude;');
+    expect(barSrc).toContain('const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude'); // T05 后族扩展含 emptyTask（完整形态断言见下块）
+  });
+});
+
+describe('任务操作符（0.15.0 批次 4 C65，设计 D2/§1.6——AST 两字段 + extractTodos 复用同族 OR）', () => {
+  const todoBody = '- [ ] 报销差旅费\n- [x] 提交周报\n';
+
+  it('三前缀提取：task:/task-todo:/task-done: scope 三态（判定序长前缀先判——互斥无碰撞）', () => {
+    expect(parseSearchSyntax('task:报销').tasks).toEqual([{ scope: 'any', term: '报销' }]);
+    expect(parseSearchSyntax('task-todo:报销').tasks).toEqual([{ scope: 'todo', term: '报销' }]);
+    expect(parseSearchSyntax('task-done:报销').tasks).toEqual([{ scope: 'done', term: '报销' }]);
+    // 三前缀互斥：task-todo: 第 7 字符 - ≠ : ——不被 task: 误判（scope any 不出现）
+    expect(parseSearchSyntax('task-todo:x').tasks[0].scope).toBe('todo');
+  });
+
+  it('操作符名大小写不敏感（TASK:/Task-Todo:/Task-Done: 合法——tag: 族口径）', () => {
+    expect(parseSearchSyntax('TASK:报销').tasks).toEqual([{ scope: 'any', term: '报销' }]);
+    expect(parseSearchSyntax('Task-Todo:报销').tasks).toEqual([{ scope: 'todo', term: '报销' }]);
+    expect(parseSearchSyntax('Task-Done:报销').tasks).toEqual([{ scope: 'done', term: '报销' }]);
+  });
+
+  it('scope 三态 × 命中/未命中（task 全含/todo 仅未完成/done 仅已完成）', () => {
+    const n = note('id-k1', [], 'note', todoBody);
+    expect(matchesSyntax(n, parseSearchSyntax('task:报销'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('task:周报'))).toBe(true); // any 含已完成项
+    expect(matchesSyntax(n, parseSearchSyntax('task-todo:报销'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('task-todo:周报'))).toBe(false); // 已完成项不满足 todo
+    expect(matchesSyntax(n, parseSearchSyntax('task-done:周报'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('task-done:报销'))).toBe(false); // 未完成项不满足 done
+  });
+
+  it('checked 两态 x|X（GFM 口径联动——[X] 大写同为已完成）', () => {
+    const upper = note('id-k2', [], 'note', '- [X] 大写完成\n');
+    expect(matchesSyntax(upper, parseSearchSyntax('task-done:大写'))).toBe(true);
+    expect(matchesSyntax(upper, parseSearchSyntax('task-todo:大写'))).toBe(false);
+  });
+
+  it('围栏内任务行排除联动（extractTodos 资产口径——围栏内不提取即不命中）', () => {
+    const fenced = note('id-k3', [], 'note', '```\n- [ ] 围栏报销\n```\n');
+    expect(matchesSyntax(fenced, parseSearchSyntax('task:围栏报销'))).toBe(false);
+  });
+
+  it('term 子串大小写不敏感（任务文本同族口径）', () => {
+    const n = note('id-k4', [], 'note', '- [ ] 报销 Reimbursement 费用\n');
+    expect(matchesSyntax(n, parseSearchSyntax('task-todo:reimbursement'))).toBe(true);
+    expect(matchesSyntax(n, parseSearchSyntax('task-todo:REIMBURSE'))).toBe(true);
+  });
+
+  it('同族 OR：task:a task-todo:b = 含任务 a 或 含未完成任务 b', () => {
+    const ast = parseSearchSyntax('task:a task-todo:b');
+    expect(ast.tasks).toHaveLength(2);
+    expect(matchesSyntax(note('id-k5', [], 'note', '- [x] 完成 a'), ast)).toBe(true); // any 命中已完成 a
+    expect(matchesSyntax(note('id-k6', [], 'note', '- [ ] 待办 b'), ast)).toBe(true); // todo 命中
+    expect(matchesSyntax(note('id-k7', [], 'note', '- [x] 完成 b'), ast)).toBe(false); // 均不满足
+  });
+
+  it('跨族 AND：tag:工作 task:报销（两族同时满足才通过）', () => {
+    const ast = parseSearchSyntax('tag:工作 task:报销');
+    expect(matchesSyntax(note('id-k8', ['工作'], 'note', '- [ ] 报销差旅'), ast)).toBe(true);
+    expect(matchesSyntax(note('id-k9', ['其他'], 'note', '- [ ] 报销差旅'), ast)).toBe(false);
+    expect(matchesSyntax(note('id-k10', ['工作'], 'note', '- [ ] 写周报'), ast)).toBe(false);
+  });
+
+  it('空值诚实：task: 空 term → emptyTask → 空候选集（matchesSyntax false + buildOperatorHits []）', () => {
+    expect(parseSearchSyntax('task:').emptyTask).toBe(true);
+    expect(matchesSyntax(note('id-k11', [], 'note', todoBody), parseSearchSyntax('task:'))).toBe(false);
+    expect(buildOperatorHits([note('id-k12', [], 'note', todoBody)], parseSearchSyntax('task:'))).toEqual([]);
+  });
+
+  it('混合查询：tag:工作 task-todo:报销 → tags/tasks 各就位；纯任务路径全活跃过滤', () => {
+    const ast = parseSearchSyntax('tag:工作 task-todo:报销');
+    expect(ast.tags).toEqual(['工作']);
+    expect(ast.tasks).toEqual([{ scope: 'todo', term: '报销' }]);
+    const ns = [
+      note('id-k13', ['工作'], 'note', '- [ ] 报销差旅', '2025-01-02T00:00:00.000Z'),
+      note('id-k14', ['工作'], 'note', '- [x] 报销完成', '2025-01-01T00:00:00.000Z')
+    ];
+    const hits = buildOperatorHits(ns, ast);
+    expect(hits.map((h) => h.id)).toEqual(['id-k13']);
+  });
+
+  it('SearchBar hasOps/emptyResult 第二次增量形态钉死（源码级结构断言）', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { dirname, join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const barSrc = await readFile(join(here, '..', '..', 'renderer', 'components', 'SearchBar.tsx'), 'utf8');
+    expect(barSrc).toContain('ast.tasks.length > 0 || ast.emptyTask;');
+    expect(barSrc).toContain('const emptyResult = ast.emptyTag || ast.emptyType || ast.emptyExclude || ast.emptyTask;');
   });
 });
