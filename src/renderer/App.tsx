@@ -11,6 +11,7 @@ import { PREFS_VERSION } from '../shared/constants';
 import {
   createBlankNote,
   handleBulkProgress,
+  handleVideoProgress,
   handleWindowCloseRequest,
   openSyncPanel,
   refreshNotes,
@@ -247,6 +248,11 @@ export default function App(): JSX.Element {
   // 批量操作进度推送 → store（设计 1.3（4）：running 逐条更新进度；
   // 终态清空选择、记录结果快照、状态栏摘要并主动刷新列表一次，handleBulkProgress 内完成）
   useEffect(() => kb.onBulkProgress(handleBulkProgress), []);
+
+  // 视频下载进度推送 → 任务态（视频下载后台化 D1）：App 级常驻订阅——onBulkProgress 先例同款，
+  // 存续与对话框开合/笔记切换无关（任务跨视图存活，AC-2/AC-3）；守卫在 handleVideoProgress
+  // （仅任务 running 才写任务态——解析段事件被忽略，弹窗内解析进度仍走 VideoSaver 既有本地订阅）
+  useEffect(() => kb.onVideoProgress(handleVideoProgress), []);
 
   // 同步进度推送 → 全局状态（顶栏状态入口与面板共用；节流由主进程侧保证，P0-20）。
   // 进度事件同时驱动总览节流刷新（至多每秒一次）+ 停流后 800ms 尾刷：

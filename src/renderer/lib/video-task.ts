@@ -1,11 +1,17 @@
 /**
- * 链接视频下载任务模块（视频下载后台化 media-download-bg——任务态类型/文案/纯函数唯一来源）：
+ * 链接视频下载任务模块（视频下载后台化 media-download-bg——任务态类型/文案/纯函数/编排唯一来源）：
  * - PHASE_TEXT 自 VideoSaver 迁入（进度阶段 → 中文说明唯一来源）；与 App.tsx 批量 PDF 的
  *   同名常量互不相干（不同域不同映射——设计 §5-6 禁止合并/混淆）；
  * - 文案常量与组装函数：PRD §6 定稿逐字单点（组件零内联字面量——设计 §8 文案单点纪律）；
- * - T02 增补 runLinkDownload 编排主体与 appendToNote（自 VideoSaver 迁入，本地分支共用）。
+ * - runLinkDownload 编排主体：自 VideoSaver.doSave 链接分支逐语义迁移（设计 D2）——
+ *   建条目/挂载 → 下载入库 → 正文写入 → 终态收敛（唯一收敛点）；依赖注入可测（VideoTaskDeps）；
+ * - appendToNote 自 VideoSaver 迁入模块（本地 copy/ref 分支共用，行为逐字不变——设计 D2）。
  */
-import type { VideoInfo, VideoProgress } from '../../shared/types';
+import { kb, KbError } from '../api/kb';
+import type { AppState } from '../state/store';
+import { CANCELLED_MESSAGE } from '../../shared/cancel';
+import { buildMusicMvNoteBody, buildMusicNoteBody, buildVideoNoteBody, clipText } from '../../shared/video-note';
+import type { NoteType, VideoInfo, VideoProgress } from '../../shared/types';
 
 /** 任务状态机：running=下载中 / success=已保存 / failed=失败（空条目保留）/ cancelled=已取消（新建空条目丢弃） */
 export type VideoTaskStatus = 'running' | 'success' | 'failed' | 'cancelled';
@@ -104,4 +110,135 @@ export function buildTerminalSuccessText(kind: VideoTaskKind): string {
   if (kind === 'music') return '音乐已保存';
   if (kind === 'mv') return 'MV 已保存';
   return '视频已保存';
+}
+
+// ---- 编排（设计 D2：自 VideoSaver.doSave 链接分支逐语义迁移；依赖注入可测） ----
+
+/** 渲染层 kb API 类型（api/kb.ts 统一入口：拆 IPC 信封 + KbError 中文异常） */
+export type KbApi = typeof kb;
+
+/** appendToNote 所需笔记读写面（KbApi 子集——编排单测注入口径） */
+export type NoteAppender = Pick<KbApi, 'readNote' | 'updateNote'>;
+
+/** 编排依赖注入面（store 动作传真实依赖；单测注入 mock 覆盖全分支——设计 D2） */
+export interface VideoTaskDeps {
+  /** 渲染层 kb API（建条目/下载入库/正文读写/空条目清理） */
+  kbApi: KbApi;
+  /** store.set 浅合并补丁（任务态/终态消息/对话框收起） */
+  setStore: (patch: Partial<AppState>) => void;
+  /** store.getSnapshot（既有笔记查找 + 当前任务态读取） */
+  getSnapshot: () => AppState;
+  /** 笔记列表刷新（成功/取消终态共用——watcher 之外即时呈现） */
+  refreshNotes: () => Promise<void>;
+}
+
+/** 向已有笔记正文追加内容（读-改-写，带最新 mtime 基准——自 VideoSaver 逐字迁入；
+ *  本地 copy/ref 分支与链接编排共用，消除重复；kbApi 缺省真实 kb，编排单测注入桩） */
+export async function appendToNote(noteId: string, appendText: string, kbApi: NoteAppender = kb): Promise<void> {
+  const { note, mtimeMs } = await kbApi.readNote(noteId);
+  const patch = {
+    ...note,
+    body: `${note.body}${appendText}`
+  };
+  await kbApi.updateNote(noteId, patch, mtimeMs);
+}
+
+/**
+ * 链接下载编排主体（唯一终态收敛点——设计 D2/§8）：
+ * 1. 目标解析：新建条目（meta 镜像现状，createdNoteId 入任务态——替代组件 useRef，卸载不丢）
+ *    或挂载既有笔记（store 快照查找，不存在即失败终态）；
+ * 2. 下载入库：kind=music → 提取 MP3；video/mv → 下载转 MP4（现状 isAudioOnly 判定折叠进 kind，三分支语义等价）；
+ * 3. 正文写入：既有 shared/video-note 纯函数三分支 + appendToNote（读-改-写带 mtime）；
+ * 4. 终态收敛：成功 → refreshNotes + 成功文案 + 收起对话框 + task=success；
+ *    取消 → 仅新建条目 discard（失败静默）+ refreshNotes + 「已取消」+ task=cancelled；
+ *    失败 → 中文原因透传 + task=failed（空条目保留）。
+ * 取消清理语义逐字镜像现状（设计 §5-2 事实锁定，不顺手扩展）：仅 cancelled 分支丢弃新建空条目、
+ * 失败终态保留空条目（用户可手动删）、挂载场景 createdNoteId=null 零触碰。
+ * 本函数不抛出——一切异常在内部收敛为终态（调用方 startVideoDownload 无需 try/catch）。
+ */
+export async function runLinkDownload(req: LinkDownloadRequest, deps: VideoTaskDeps): Promise<void> {
+  /** 任务态补丁（仅任务存在时写入——createdNoteId/终态唯一载体） */
+  const patchTask = (patch: Partial<VideoDownloadTask>): void => {
+    const cur = deps.getSnapshot().videoDownloadTask;
+    if (cur === null) return;
+    deps.setStore({ videoDownloadTask: { ...cur, ...patch } });
+  };
+  try {
+    // 1. 目标笔记：新建条目 或 选用既有条目（meta 镜像现状 VideoSaver 链接分支）
+    let noteRel: string;
+    let noteId: string;
+    if (req.target === 'new') {
+      const entryType: NoteType = req.kind === 'video' ? 'video' : 'music';
+      const created = await deps.kbApi.createNote({
+        meta: {
+          id: '',
+          type: entryType,
+          title: req.noteTitle,
+          tags: req.tags,
+          url: req.webpageUrl ?? req.url,
+          summary: clipText(req.description, 200),
+          createdAt: '',
+          updatedAt: ''
+        },
+        body: '',
+        relativePath: '',
+        absolutePath: undefined
+      });
+      noteRel = created.relativePath;
+      noteId = created.meta.id;
+      // 新建条目 id 记入任务态：取消时清理这个空条目（挂载既有笔记时不动——createdNoteId 保持 null）
+      patchTask({ createdNoteId: noteId });
+    } else {
+      const existing = deps.getSnapshot().notes.find((n) => n.meta.id === req.targetNoteId);
+      if (!existing) throw new Error('目标笔记不存在，请刷新后重试');
+      noteRel = existing.relativePath;
+      noteId = existing.meta.id;
+    }
+
+    // 2. 下载入库：音频→提取 MP3 / 视频与 MV→下载转 MP4
+    const rel =
+      req.kind === 'music'
+        ? await deps.kbApi.videoAudioDownloadCopy(req.url, noteRel)
+        : await deps.kbApi.videoDownloadCopy(req.url, noteRel);
+
+    // 3. 正文写入：信息块 + 内容简介 + 播放引用（kind 三分支镜像现状 isMusic/isAudioOnly 判定）
+    const body =
+      req.kind === 'music'
+        ? buildMusicNoteBody(req.info, rel)
+        : req.kind === 'mv'
+          ? buildMusicMvNoteBody(req.info, rel)
+          : buildVideoNoteBody(req.info, rel);
+    await appendToNote(noteId, `\n${body}`, deps.kbApi);
+
+    // 4a. 终态收敛（成功）：刷新列表 + 成功文案 + 收起对话框 + 任务终态
+    await deps.refreshNotes();
+    deps.setStore({
+      videoSaverOpen: false,
+      statusMessage: { kind: 'info', text: buildTerminalSuccessText(req.kind) }
+    });
+    patchTask({ status: 'success' });
+  } catch (err) {
+    // 4b. 终态收敛（取消/失败）——清理语义逐字镜像现状（设计 §5-2 事实锁定）：
+    // 仅取消分支丢弃新建空条目（清理失败静默——条目留在列表，用户可手动删）；失败保留空条目；挂载零触碰
+    const cancelled = err instanceof KbError && err.message === CANCELLED_MESSAGE;
+    if (cancelled) {
+      const cur = deps.getSnapshot().videoDownloadTask;
+      const createdId = cur?.createdNoteId ?? null;
+      if (createdId !== null) {
+        // 用后置 null：清理只在取消分支单点发生，双入口（对话框/状态栏）并发点击天然幂等
+        patchTask({ createdNoteId: null });
+        try {
+          await deps.kbApi.videoDiscardNote(createdId);
+        } catch {
+          // 清理失败不掩盖取消结果：条目留在列表，用户可手动删除
+        }
+      }
+      await deps.refreshNotes();
+      deps.setStore({ statusMessage: { kind: 'info', text: CANCELLED_MESSAGE } });
+    } else {
+      // 失败：既有中文 CoreError 消息原样透传（不新造包装——PRD §6-4）
+      deps.setStore({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
+    }
+    patchTask({ status: cancelled ? 'cancelled' : 'failed' });
+  }
 }

@@ -3,13 +3,16 @@
  * - 本地文件：选择视频文件 → 复制入库 / 仅引用 → 挂到新视频条目或已有笔记
  * - 链接一键下载：粘贴 URL → 解析元数据（标题/上传者/时长/简介预览）→
  *   视频模式下载转 MP4 入库（video 条目）；音乐模式提取 MP3 或下载 MV 入库（music 条目），
- *   简介写入笔记正文与摘要，全程弹窗内进度条 + 可取消。
+ *   简介写入笔记正文与摘要。下载委托 store.startVideoDownload 全局编排后台执行
+ *   （视频下载后台化 media-download-bg——任务态/并发锁/取消入口/状态栏呈现由 store +
+ *   lib/video-task 承接，发起后对话框自动收起，重开显示任务态视图）。
  * 首次链接下载会自动准备 yt-dlp/ffmpeg 引擎（userData/engines，一次性）。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { kb, KbError } from '../api/kb';
-import { refreshNotes, run, store, useApp } from '../state/store';
-import { buildMusicMvNoteBody, buildMusicNoteBody, buildVideoNoteBody, clipText, formatDuration } from '../../shared/video-note';
+import { refreshNotes, run, startVideoDownload, store, useApp } from '../state/store';
+import { appendToNote, PHASE_TEXT, type VideoTaskKind } from '../lib/video-task';
+import { clipText, formatDuration } from '../../shared/video-note';
 import { CANCELLED_MESSAGE } from '../../shared/cancel';
 import type { NoteType, VideoInfo, VideoProgress } from '../../shared/types';
 
@@ -27,15 +30,6 @@ type TargetMode = 'new' | 'existing';
 type LinkKind = 'video' | 'music';
 /** 音乐条目下载格式：audio=仅音频（提取 MP3）；mv=音乐视频（MP4） */
 type MusicFormat = 'audio' | 'mv';
-
-/** 进度阶段 → 中文说明（消息缺省时兜底展示） */
-const PHASE_TEXT: Record<VideoProgress['phase'], string> = {
-  engine: '准备下载引擎',
-  parse: '解析视频信息',
-  download: '下载视频',
-  merge: '合并转 MP4',
-  copy: '保存到知识库'
-};
 
 export function VideoSaver(): JSX.Element {
   const open = useApp((s) => s.videoSaverOpen);
@@ -55,8 +49,6 @@ export function VideoSaver(): JSX.Element {
   const [tagsText, setTagsText] = useState('');
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<VideoProgress | null>(null);
-  /** 本次保存新建的条目 id：取消/失败时据此清理空条目（挂到已有笔记时为 null） */
-  const createdNoteIdRef = useRef<string | null>(null);
 
   const busy = saving || parsing;
 
@@ -82,7 +74,6 @@ export function VideoSaver(): JSX.Element {
     setTagsText('');
     setSaving(false);
     setProgress(null);
-    createdNoteIdRef.current = null;
   }, [open]);
 
   // 弹窗打开期间订阅主进程进度推送（关闭自动退订）
@@ -128,23 +119,11 @@ export function VideoSaver(): JSX.Element {
     }
   }, [url]);
 
-  /** 取消进行中的引擎下载/解析/视频下载/入库复制 */
+  /** 取消进行中的引擎下载/解析任务（链接下载任务取消走 store.cancelVideoDownload——双入口共用） */
   const doCancelTask = useCallback(async (): Promise<void> => {
     await run(async () => {
       await kb.videoCancel();
     });
-  }, []);
-
-  /** 丢弃本次保存新建的空条目（取消后执行；回收站软删除，失败静默——条目留在列表也不碍事） */
-  const discardCreatedNote = useCallback(async (): Promise<void> => {
-    const id = createdNoteIdRef.current;
-    createdNoteIdRef.current = null;
-    if (id === null) return;
-    try {
-      await kb.videoDiscardNote(id);
-    } catch {
-      // 清理失败不掩盖取消结果：条目留在列表，用户可手动删除
-    }
   }, []);
 
   /** 解析标签输入 */
@@ -152,39 +131,45 @@ export function VideoSaver(): JSX.Element {
     return tagsText.split(/[,，\s]+/).map((t) => t.trim()).filter((t) => t.length > 0);
   }, [tagsText]);
 
-  /** 执行保存（本地文件 / 链接下载 两分支） */
+  /** 执行保存（本地文件 / 链接下载 两分支——链接分支委托全局编排，视频下载后台化） */
   const doSave = useCallback(async (): Promise<void> => {
     if (target === 'new' && noteTitle.trim().length === 0) return;
     if (target === 'existing' && targetNoteId.length === 0) return;
     if (source === 'local' && srcPath.length === 0) return;
     if (source === 'link' && (info === null || saving)) return;
+
+    // 链接下载：委托 store.startVideoDownload（唯一发起入口——任务锁/建任务/自动收起/§6-6 提示
+    // 全在 store 内完成；编排主体 runLinkDownload 脱离组件生命周期——任务跨视图切换存活，AC-2）
+    if (source === 'link' && info) {
+      // 资源格式折叠：video=视频条目；music=仅音频（MP3）/ mv（音乐条目 MV）——镜像现状 isAudioOnly 判定
+      const kind: VideoTaskKind = linkKind === 'music' ? (musicFormat === 'audio' ? 'music' : 'mv') : 'video';
+      await startVideoDownload({
+        url: info.url,
+        kind,
+        target,
+        noteTitle: noteTitle.trim(),
+        tags: parseTags(),
+        targetNoteId,
+        description: info.description,
+        webpageUrl: info.webpageUrl,
+        info
+      });
+      return;
+    }
+
     setSaving(true);
     setProgress(null);
     try {
       const tags = parseTags();
-      // 音乐资源（链接来源）落 music 条目，其余落 video 条目
-      const isMusic = source === 'link' && linkKind === 'music';
-      const isAudioOnly = isMusic && musicFormat === 'audio';
-      const entryType: NoteType = isMusic ? 'music' : 'video';
+      // 本地保存恒落 video 条目（现状 isMusic/isAudioOnly 判定仅链接来源成立——链接分支已迁全局编排）
+      const entryType: NoteType = 'video';
 
       // 目标笔记：新建条目 或 选用既有条目
       let noteRel: string;
       let noteId: string;
       if (target === 'new') {
         const created = await kb.createNote({
-          meta:
-            source === 'link' && info
-              ? {
-                  id: '',
-                  type: entryType,
-                  title: noteTitle.trim(),
-                  tags,
-                  url: info.webpageUrl ?? info.url,
-                  summary: clipText(info.description, 200),
-                  createdAt: '',
-                  updatedAt: ''
-                }
-              : { id: '', type: entryType, title: noteTitle.trim(), tags, createdAt: '', updatedAt: '' },
+          meta: { id: '', type: entryType, title: noteTitle.trim(), tags, createdAt: '', updatedAt: '' },
           body: '',
           relativePath: '',
           absolutePath: undefined
@@ -197,21 +182,8 @@ export function VideoSaver(): JSX.Element {
         noteRel = existing.relativePath;
         noteId = existing.meta.id;
       }
-      // 新建条目的 id 记入 ref：取消/失败时清理这个空条目（已有笔记不动）
-      if (target === 'new') createdNoteIdRef.current = noteId;
 
-      if (source === 'link' && info) {
-        // 音频→提取 MP3 / 视频与 MV→下载转 MP4，入库后正文写入信息块 + 内容简介 + 播放引用
-        const rel = isAudioOnly
-          ? await kb.videoAudioDownloadCopy(info.url, noteRel)
-          : await kb.videoDownloadCopy(info.url, noteRel);
-        const body = isAudioOnly
-          ? buildMusicNoteBody(info, rel)
-          : isMusic
-            ? buildMusicMvNoteBody(info, rel)
-            : buildVideoNoteBody(info, rel);
-        await appendToNote(noteId, `\n${body}`);
-      } else if (mode === 'copy') {
+      if (mode === 'copy') {
         const rel = await kb.saveVideoCopy(srcPath, noteRel);
         await appendToNote(noteId, `\n## 视频\n\n![](${rel})\n源文件：${srcPath}\n`);
       } else {
@@ -222,17 +194,14 @@ export function VideoSaver(): JSX.Element {
       await refreshNotes();
       store.set({
         videoSaverOpen: false,
-        statusMessage: { kind: 'info', text: isMusic ? (isAudioOnly ? '音乐已保存' : 'MV 已保存') : '视频已保存' }
+        statusMessage: { kind: 'info', text: '视频已保存' }
       });
     } catch (err) {
       // 保存失败时清除进度残留（错误详情在底部状态栏展示），避免旧进度条误导
       setProgress(null);
-      // 用户取消：普通提示；链接下载被取消时顺带清掉本次新建的空条目（回收站可找回）
+      // 用户取消：普通提示（本地保存无新建空条目——现状取消清理判定仅链接来源成立，
+      // 链接分支迁全局编排后本地路径零回归；空条目清理单点在 runLinkDownload 取消分支）
       const cancelled = err instanceof KbError && err.message === CANCELLED_MESSAGE;
-      if (cancelled && source === 'link') {
-        await discardCreatedNote();
-        await refreshNotes();
-      }
       store.set({
         statusMessage: cancelled
           ? { kind: 'info', text: CANCELLED_MESSAGE }
@@ -241,7 +210,7 @@ export function VideoSaver(): JSX.Element {
     } finally {
       setSaving(false);
     }
-  }, [source, srcPath, mode, linkKind, musicFormat, info, target, targetNoteId, noteTitle, notes, parseTags, saving, discardCreatedNote]);
+  }, [source, srcPath, mode, linkKind, musicFormat, info, target, targetNoteId, noteTitle, notes, parseTags, saving]);
 
   // 保存按钮可用条件（两来源共用归属校验）
   const canSave =
@@ -434,14 +403,4 @@ export function VideoSaver(): JSX.Element {
       </div>
     </div>
   );
-}
-
-/** 向已有笔记正文追加内容（读-改-写，带最新 mtime 基准） */
-async function appendToNote(noteId: string, appendText: string): Promise<void> {
-  const { note, mtimeMs } = await kb.readNote(noteId);
-  const patch = {
-    ...note,
-    body: `${note.body}${appendText}`
-  };
-  await kb.updateNote(noteId, patch, mtimeMs);
 }

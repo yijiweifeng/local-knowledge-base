@@ -22,7 +22,8 @@ import type {
   SearchHit,
   SiyuanSyncDirection,
   SyncOverview,
-  SyncProgress
+  SyncProgress,
+  VideoProgress
 } from '../../shared/types';
 import type { BulkStartPayload } from '../../shared/ipc';
 import type { RenameRefsResult } from '../../shared/types';
@@ -31,7 +32,13 @@ import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/
 import { applyPlaceholders, BUILTIN_TEMPLATES, findDefaultTemplate, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
-import type { VideoDownloadTask } from '../lib/video-task';
+import {
+  BACKGROUND_DOWNLOAD_MESSAGE,
+  DOWNLOAD_BUSY_MESSAGE,
+  runLinkDownload,
+  type LinkDownloadRequest,
+  type VideoDownloadTask
+} from '../lib/video-task';
 import { buildBulkTrashConfirmText, buildDeleteConfirmText, countBulkTitleRefs, countTitleRefs } from '../lib/delete-confirm';
 import { findTitleCollisions, restoreDisclosedMessage } from '../lib/title-collision';
 import { uniqueCopyTitle } from '../lib/note-duplicate';
@@ -2230,4 +2237,57 @@ export async function exportCurrentPdf(): Promise<void> {
   } finally {
     store.set({ exportPdfRunning: false }); // 任务锁释放（finally 必达——异常路径同释放）
   }
+}
+
+// ---- 链接视频下载任务（视频下载后台化 media-download-bg，设计 D1/D2/D5）----
+
+/**
+ * 发起链接下载任务（唯一发起入口与唯一并发锁检查点——D5/§8）：
+ * running 中 → 拦截（状态栏 error DOWNLOAD_BUSY_MESSAGE §6-5 逐字，对齐 LOCK_BLOCKED_MESSAGE
+ * 拦截先例；不调任何 kb、不 spawn 第二任务——AC-7）；
+ * 空闲 → 建任务（running/kind/progress:null/createdNoteId:null/cancelPending:false，整对象覆盖
+ * 旧终态快照）+ 自动收起对话框（OQ5 裁定）+ §6-6 收起提示（info 一次性 5s 自清）
+ * → 委托 runLinkDownload 编排（终态收敛单点——成功/失败/取消全在该函数内收敛，本函数不抛出）。
+ */
+export async function startVideoDownload(req: LinkDownloadRequest): Promise<void> {
+  if (store.getSnapshot().videoDownloadTask?.status === 'running') {
+    store.set({ statusMessage: { kind: 'error', text: DOWNLOAD_BUSY_MESSAGE } });
+    return;
+  }
+  store.set({
+    videoDownloadTask: { status: 'running', kind: req.kind, progress: null, createdNoteId: null, cancelPending: false },
+    videoSaverOpen: false,
+    statusMessage: { kind: 'info', text: BACKGROUND_DOWNLOAD_MESSAGE }
+  });
+  await runLinkDownload(req, {
+    kbApi: kb,
+    setStore: (patch) => store.set(patch),
+    getSnapshot: () => store.getSnapshot(),
+    refreshNotes
+  });
+}
+
+/**
+ * 取消当前下载任务（双入口共用：对话框内「取消任务」/ 状态栏指示位「取消」——D2）：
+ * 置 cancelPending（防重复点击——点击置位→按钮禁用→任务终态复位）+ kb.videoCancel；
+ * 空条目清理只在 runLinkDownload 取消分支单点发生（两入口并发点击天然幂等：
+ * videoCancel 幂等 + discard 仅一次且 createdNoteId 用后置 null）。非 running 无操作。
+ */
+export async function cancelVideoDownload(): Promise<void> {
+  const task = store.getSnapshot().videoDownloadTask;
+  if (task === null || task.status !== 'running' || task.cancelPending) return;
+  store.set({ videoDownloadTask: { ...task, cancelPending: true } });
+  await kb.videoCancel();
+}
+
+/**
+ * 视频进度推送落任务态（App 级常驻订阅 handler——D1，onBulkProgress 先例同款）：
+ * 守卫仅 task.status==='running' 才写入——解析段（无任务）与终态后的迟到事件被忽略；
+ * 弹窗内解析进度仍走 VideoSaver 既有本地订阅（AC-8 解析语义零回归）。
+ * 订阅存续与 videoSaverOpen/笔记切换无关（任务跨视图存活——AC-2/AC-3）。
+ */
+export function handleVideoProgress(progress: VideoProgress): void {
+  const task = store.getSnapshot().videoDownloadTask;
+  if (task === null || task.status !== 'running') return;
+  store.set({ videoDownloadTask: { ...task, progress } });
 }
