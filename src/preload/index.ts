@@ -33,6 +33,8 @@ const kbApi: KbApi = {
   tagMerge: (payload) => invoke(IPC.TagMerge, payload),
   searchQuery: (q) => invoke(IPC.SearchQuery, q),
   mediaSaveImage: (payload) => invoke(IPC.MediaSaveImage, payload),
+  // ---- 拖拽媒体 bytes 落盘（0.14.0 批次 3 C59）----
+  mediaSaveMediaBytes: (payload) => invoke(IPC.MediaSaveMediaBytes, payload),
   mediaSaveVideoCopy: (payload) => invoke(IPC.MediaSaveVideoCopy, payload),
   mediaSaveVideoRef: (srcPath) => invoke(IPC.MediaSaveVideoRef, srcPath),
   mediaPickVideo: () => invoke(IPC.MediaPickVideo),

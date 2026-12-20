@@ -37,6 +37,7 @@ import {
   type ImportScanPayload,
   type IpcErrorCode,
   type IpcResult,
+  type MediaSaveMediaBytesPayload,
   type NoteListFilter,
   type NoteUpdatePayload,
   type PrefsIdPayload,
@@ -396,6 +397,16 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.MediaSaveImage,
     handle(async (_e, payload: SaveImagePayload) =>
       ctx.services.media.saveImage(payload.noteRel, Buffer.from(payload.data), payload.ext)
+    )
+  );
+  // 拖拽/粘贴媒体 bytes 落盘（0.14.0 批次 3 C59）：kind 分派视频/音频（白名单校验与命名口径
+  // 镜像路径式函数——Buffer.from 结构化克隆 saveImage 同款信封）
+  ipcMain.handle(
+    IPC.MediaSaveMediaBytes,
+    handle(async (_e, payload: MediaSaveMediaBytesPayload) =>
+      payload.kind === 'video'
+        ? ctx.services.media.saveVideoBytes(payload.noteRel, Buffer.from(payload.data), payload.fileName)
+        : ctx.services.media.saveAudioBytes(payload.noteRel, Buffer.from(payload.data), payload.fileName)
     )
   );
   ipcMain.handle(

@@ -219,3 +219,80 @@ describe('MediaService 复制模式取消（signal）', () => {
     expect(data.length).toBe(2 * 1024 * 1024);
   });
 });
+
+// ---- 0.14.0 批次 3 C59 增量（设计 1.11/D4）：bytes 模式保存函数——白名单校验中文/命名
+// nextIndex 序号/目录落盘/空 buffer ValidationError/非目标文件零触碰；白名单迁 shared/constants
+// 后既有断言零改动（export const 别名再导出保 0.11.0 契约形态）----
+
+describe('MediaService.saveVideoBytes / saveAudioBytes（0.14.0 批次 3 C59 bytes 模式）', () => {
+  it('视频 bytes 落盘 media/videos/：命名 <noteId>-<i>.mp4 + 字节一致 + 序号递增不覆盖', async () => {
+    const content = Buffer.from('fake video bytes'.repeat(50));
+    const rel0 = await env.media.saveVideoBytes(noteRel, content, 'demo.mp4');
+    expect(rel0).toBe(`media/videos/${noteId}-0.mp4`);
+    const data = await readFile(join(env.root, 'media', 'videos', `${noteId}-0.mp4`));
+    expect(data.equals(content)).toBe(true);
+    // 序号递增：第二次落盘 -1（nextIndex 口径镜像路径式函数）
+    const rel1 = await env.media.saveVideoBytes(noteRel, content, 'demo2.mp4');
+    expect(rel1).toBe(`media/videos/${noteId}-1.mp4`);
+    // 无 tmp 残留（writeBufferAtomic tmp+rename 纪律）
+    const { readdir } = await import('node:fs/promises');
+    const entries = await readdir(join(env.root, 'media', 'videos'));
+    expect(entries.filter((n) => n.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('大写扩展名 .MP4/.WAV 命中白名单（extname toLowerCase 口径——大小写不敏感）', async () => {
+    const rel = await env.media.saveVideoBytes(noteRel, Buffer.from('x'), 'CLIP.MP4');
+    expect(rel).toBe(`media/videos/${noteId}-0.mp4`); // 落盘扩展名小写归一
+    const relA = await env.media.saveAudioBytes(noteRel, Buffer.from('y'), 'SOUND.WAV');
+    expect(relA).toBe(`media/audio/${noteId}-0.wav`);
+  });
+
+  it('白名单校验中文（视频 .txt / 音频 .mp4 交叉拒绝——同文案口径镜像路径式函数）', async () => {
+    await expect(env.media.saveVideoBytes(noteRel, Buffer.from('x'), 'doc.txt'))
+      .rejects.toThrow(/不支持的视频格式/);
+    await expect(env.media.saveVideoBytes(noteRel, Buffer.from('x'), 'noext'))
+      .rejects.toThrow(/不支持的视频格式/);
+    await expect(env.media.saveAudioBytes(noteRel, Buffer.from('x'), 'movie.mp4'))
+      .rejects.toThrow(/不支持的音频格式/);
+  });
+
+  it('空 buffer ValidationError（视频/音频内容为空——saveImage 同款口径）', async () => {
+    await expect(env.media.saveVideoBytes(noteRel, Buffer.alloc(0), 'demo.mp4'))
+      .rejects.toThrow(ValidationError);
+    await expect(env.media.saveVideoBytes(noteRel, Buffer.alloc(0), 'demo.mp4'))
+      .rejects.toThrow(/视频内容为空/);
+    await expect(env.media.saveAudioBytes(noteRel, Buffer.alloc(0), 'demo.mp3'))
+      .rejects.toThrow(/音频内容为空/);
+  });
+
+  it('非法 noteRel ValidationError（safeNoteBaseName 口径镜像——saveImage 同款防御）', async () => {
+    await expect(env.media.saveVideoBytes('', Buffer.from('x'), 'demo.mp4'))
+      .rejects.toThrow(ValidationError);
+    await expect(env.media.saveAudioBytes('notes/../evil.mp3', Buffer.from('x'), 'demo.mp3'))
+      .rejects.toThrow(ValidationError);
+  });
+
+  it('非目标文件零触碰：bytes 落盘前后笔记 .md 与既有媒体目录字节不变', async () => {
+    const noteFile = join(env.root, 'notes', `${noteId}.md`);
+    // 预置笔记文件与既有图片（对照物）
+    const { mkdir, writeFile: wf } = await import('node:fs/promises');
+    await mkdir(join(env.root, 'notes'), { recursive: true });
+    await wf(noteFile, '# 既有笔记\n正文', 'utf8');
+    await env.media.saveImage(noteRel, PNG_BUF);
+    const { createHash } = await import('node:crypto');
+    const hashOf = async (p: string): Promise<string> =>
+      createHash('sha256').update(await readFile(p)).digest('hex');
+    const noteBefore = await hashOf(noteFile);
+    const imgBefore = await hashOf(join(env.root, 'media', 'images', `${noteId}-0.png`));
+    // bytes 落盘视频与音频
+    await env.media.saveVideoBytes(noteRel, Buffer.from('video bytes'), 'demo.mp4');
+    await env.media.saveAudioBytes(noteRel, Buffer.from('audio bytes'), 'demo.mp3');
+    // 非目标文件不变（仅新增 videos/audio 目录文件）
+    expect(await hashOf(noteFile)).toBe(noteBefore);
+    expect(await hashOf(join(env.root, 'media', 'images', `${noteId}-0.png`))).toBe(imgBefore);
+    // 目标产物存在
+    const { stat } = await import('node:fs/promises');
+    await stat(join(env.root, 'media', 'videos', `${noteId}-0.mp4`));
+    await stat(join(env.root, 'media', 'audio', `${noteId}-0.mp3`));
+  });
+});

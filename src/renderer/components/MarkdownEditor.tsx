@@ -1,6 +1,11 @@
 /**
- * Markdown 编辑器：标题/标签/摘要/正文编辑 + 图片粘贴/拖拽入库。
+ * Markdown 编辑器：标题/标签/摘要/正文编辑 + 媒体粘贴/拖拽入库。
  * - 图片：粘贴或拖入 → kb.saveImage 落盘到 media/ → 光标处插入 ![](相对路径)
+ * - 视频/音频（0.14.0 批次 3 C59，设计 1.11/D4）：extractMedia 三分组（图片 MIME 判定优先/
+ *   扩展名白名单大小写不敏感/其余 ignored 静默）→ 200MB 护栏过滤（超限中文提示跳过）→
+ *   图片走既有 saveImage 通道零改动 + 音视频走新通道 kb.saveMediaBytes（bytes IPC 结构化克隆）
+ *   → 全部光标处插入引用（同族语法）→ 状态栏三态文案（buildDropInsertMessage 定稿）；
+ *   失败口径与图片分支同构（整批 try、中文不静默、已插入部分保留）
  * - 保存：带 mtime 乐观锁提交；CONFLICT 时询问「覆盖 / 放弃」
  * - Ctrl/Cmd+S 保存，Esc 取消
  */
@@ -8,18 +13,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { scanWikiTitleRefs } from '../../shared/wiki-refs';
 import { kb } from '../api/kb';
+import { buildDropInsertMessage, buildOversizeMessage, extractMedia, MEDIA_DRAG_MAX_BYTES } from '../lib/drop-media';
 import { commitDraft, run, store, useApp } from '../state/store';
-
-/** 从剪贴板/文件列表中提取图片文件 */
-function extractImages(items: FileList | File[] | null | undefined): File[] {
-  if (!items) return [];
-  const result: File[] = [];
-  for (let i = 0; i < items.length; i++) {
-    const file = items[i];
-    if (file.type.startsWith('image/')) result.push(file);
-  }
-  return result;
-}
 
 /** 依据 MIME 推断扩展名 */
 function extFromMime(mime: string): string | undefined {
@@ -121,16 +116,49 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
     }
   }, [title, tagsText, summary, body, note.meta.title]);
 
-  /** 图片入库：逐张落盘并在光标处插入引用 */
-  const handleImages = useCallback(async (files: File[]): Promise<void> => {
+  /** 拖拽/粘贴媒体入库（0.14.0 批次 3 C59，设计 1.11/D4——handleImages 升级取代调用位）：
+   *  extractMedia 三分组 → 护栏过滤（超限入 oversize 计数中文提示跳过）→ 图片组既有
+   *  kb.saveImage 通道零改动 + 视频/音频组新通道 kb.saveMediaBytes（逐文件 arrayBuffer →
+   *  Uint8Array 包装内完成）→ 全部 insertAtCursor 引用（图片/媒体同族语法）→ 状态栏三态文案
+   *  （超限独立追加：主文案后空格拼接；全跳过无插入 → 超限文案独立成条）。失败口径与图片
+   *  分支现状同构：整批 try、错误状态栏简体中文不静默丢弃（已插入部分保留——保存由用户决策）。
+   *  分支来源断言口径：三分支以状态栏文案 + 落盘扩展名/目录归属双特征区分（P3-2 纪律）。 */
+  const handleDroppedMedia = useCallback(async (files: File[]): Promise<void> => {
     if (files.length === 0) return;
+    const groups = extractMedia(files);
+    const acceptedCount = groups.images.length + groups.videos.length + groups.audios.length;
+    if (acceptedCount === 0) return; // 全 ignored：静默跳过（零错误噪音——与图片分支现状同构）
+    // 护栏过滤（渲染层前置 200MB——交互护栏非安全边界，UNCLEAR-8 主进程不重复限长）
+    const images = groups.images.filter((f) => f.size <= MEDIA_DRAG_MAX_BYTES);
+    const videos = groups.videos.filter((f) => f.size <= MEDIA_DRAG_MAX_BYTES);
+    const audios = groups.audios.filter((f) => f.size <= MEDIA_DRAG_MAX_BYTES);
+    const oversize = acceptedCount - images.length - videos.length - audios.length;
+    const mediaCount = videos.length + audios.length;
+    if (images.length === 0 && mediaCount === 0) {
+      // 全部超限：独立文案（全 ignored 已在上方早退——不达此处）
+      store.set({ statusMessage: { kind: 'info', text: buildOversizeMessage(oversize) } });
+      return;
+    }
     setImageBusy(true);
     try {
-      for (const file of files) {
+      for (const file of images) {
         const rel = await kb.saveImage(note.relativePath, file, extFromMime(file.type));
         insertAtCursor(`\n![](${rel})\n`);
       }
-      store.set({ statusMessage: { kind: 'info', text: `已插入 ${files.length} 张图片（保存笔记后生效）` } });
+      for (const file of videos) {
+        const rel = await kb.saveMediaBytes({ noteRel: note.relativePath, kind: 'video', fileName: file.name, file });
+        insertAtCursor(`\n![](${rel})\n`);
+      }
+      for (const file of audios) {
+        const rel = await kb.saveMediaBytes({ noteRel: note.relativePath, kind: 'audio', fileName: file.name, file });
+        insertAtCursor(`\n![](${rel})\n`);
+      }
+      let message = buildDropInsertMessage(images.length, mediaCount);
+      if (oversize > 0) {
+        const extra = buildOversizeMessage(oversize);
+        message = message.length > 0 ? `${message} ${extra}` : extra; // 独立追加（D4 实现定夺）
+      }
+      store.set({ statusMessage: { kind: 'info', text: message } });
     } catch (err) {
       store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
     } finally {
@@ -169,7 +197,9 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
       onDragOver={(e) => { e.preventDefault(); }}
       onDrop={(e) => {
         e.preventDefault();
-        void run(async () => { await handleImages(extractImages(e.dataTransfer.files)); });
+        // C59：extractMedia 经 handleDroppedMedia 取代 extractImages/handleImages 调用位
+        //（图片单拖场景文案逐字零回归——buildDropInsertMessage 仅图态）
+        void run(async () => { await handleDroppedMedia(Array.from(e.dataTransfer.files)); });
       }}
     >
       <div className="editor-row">
@@ -192,10 +222,14 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onPaste={(e) => {
-            const images = extractImages(e.clipboardData?.files);
-            if (images.length > 0) {
+            // 粘贴板媒体分支（0.14.0 批次 3 C59 P1 做）：extractMedia 三分组判定——有媒体即
+            // preventDefault + handleDroppedMedia 同构接入（音视频粘贴与图片分支同款）；
+            // 纯非白名单文件不 preventDefault（现状图片分支语义同构）
+            const files = Array.from(e.clipboardData?.files ?? []);
+            const groups = extractMedia(files);
+            if (groups.images.length + groups.videos.length + groups.audios.length > 0) {
               e.preventDefault();
-              void run(async () => { await handleImages(images); });
+              void run(async () => { await handleDroppedMedia(files); });
             }
           }}
           placeholder="Markdown 正文…（Ctrl+S 保存）"

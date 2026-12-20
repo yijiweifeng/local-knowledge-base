@@ -8,6 +8,7 @@ import { basename, extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { CANCELLED_MESSAGE } from '../shared/cancel';
+import { AUDIO_EXTS as SHARED_AUDIO_EXTS, VIDEO_EXTS as SHARED_VIDEO_EXTS } from '../shared/constants';
 import { CoreError, SafeFs, ValidationError } from './safe-fs';
 import { VaultService } from './vault';
 
@@ -73,11 +74,13 @@ const IMAGE_SIGNATURES: ReadonlyArray<{ ext: string; test: (b: Buffer) => boolea
   { ext: 'bmp', test: (b) => b.length > 2 && b[0] === 0x42 && b[1] === 0x4d }
 ];
 
-/** 允许的视频扩展名（小写，含点；0.11.0 批次 4 T02 增 export——ImportService 引用白名单单一事实源，纯增量零行为变化） */
-export const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.mkv', '.avi', '.m4v']);
+/** 允许的视频扩展名（白名单单一来源迁 shared/constants——0.14.0 批次 3 C59/D4：渲染层 drop-media
+ *  与 core 双端同源，core import shared 方向合法；export const 别名保留 0.11.0 ImportService
+ *  引用路径与 ipc-contract 断言形态——纯别名零行为变化。原 0.11.0 批次 4 T02 增 export 沿革同上） */
+export const VIDEO_EXTS = SHARED_VIDEO_EXTS;
 
-/** 允许的音频扩展名（小写，含点；mp3 为 yt-dlp 提取产物，其余覆盖本地音频入库场景；0.11.0 批次 4 T02 增 export 同上） */
-export const AUDIO_EXTS = new Set(['.mp3', '.m4a', '.flac', '.wav', '.ogg', '.opus', '.aac']);
+/** 允许的音频扩展名（mp3 为 yt-dlp 提取产物，其余覆盖本地音频入库场景；别名纪律同上） */
+export const AUDIO_EXTS = SHARED_AUDIO_EXTS;
 
 /** 按魔数探测图片扩展名；未识别返回 null */
 function detectImageExt(buffer: Buffer): string | null {
@@ -205,6 +208,62 @@ export class MediaService {
       }
       throw err;
     }
+    return rel;
+  }
+
+  /**
+   * 视频保存 · bytes 模式（0.14.0 批次 3 C59，D4 定夺——拖拽场景）：File bytes 经 IPC 结构化克隆
+   * （saveImage 先例）→ safeFs.writeBufferAtomic tmp+rename 落盘（bytes 已在内存无流式管线）；
+   * 校验口径镜像 saveVideoByCopy（extname(fileName).toLowerCase() ∈ VIDEO_EXTS 白名单否则
+   * ValidationError 中文同文案口径——大小写不敏感 .MP4/.WAV 大写形态入流程）与命名
+   * （nextIndex + vault.videoRelPath + mkdir）。saveVideoByCopy 等路径式函数零改动。
+   * 护栏语义 = 渲染层前置 200MB（交互护栏非安全边界，UNCLEAR-8——主进程不重复限长）。
+   * @param noteRel 归属笔记相对路径（notes/<id>.md）
+   * @param buffer 视频字节（非空）
+   * @param fileName 拖入文件原名（扩展名判定唯一来源）
+   * @returns 媒体相对路径（POSIX，如 media/videos/<noteId>-<i>.mp4）
+   */
+  async saveVideoBytes(noteRel: string, buffer: Buffer, fileName: string): Promise<string> {
+    const ext = extname(typeof fileName === 'string' ? fileName : '').toLowerCase();
+    if (!VIDEO_EXTS.has(ext)) {
+      throw new ValidationError(`不支持的视频格式: ${ext || '(无扩展名)'}，支持 ${[...VIDEO_EXTS].join(', ')}`);
+    }
+    if (!buffer || buffer.length === 0) {
+      throw new ValidationError('视频内容为空');
+    }
+    const noteId = this.vault.noteIdFromFileName(this.safeNoteBaseName(noteRel));
+    const dir = this.vault.videoDir();
+    await fsp.mkdir(dir, { recursive: true });
+    const index = await this.nextIndex(dir, `${noteId}-`);
+    const rel = this.vault.videoRelPath(noteId, index, ext.slice(1));
+    const abs = this.vault.resolveSafe(rel);
+    await this.safeFs.writeBufferAtomic(abs, buffer);
+    return rel;
+  }
+
+  /**
+   * 音频保存 · bytes 模式（0.14.0 批次 3 C59，D4 定夺）：saveVideoBytes 同构镜像
+   * （AUDIO_EXTS 白名单中文校验 + audioDir/audioRelPath 命名 + writeBufferAtomic）。
+   * @param noteRel 归属笔记相对路径（notes/<id>.md）
+   * @param buffer 音频字节（非空）
+   * @param fileName 拖入文件原名（扩展名判定唯一来源）
+   * @returns 媒体相对路径（POSIX，如 media/audio/<noteId>-<i>.mp3）
+   */
+  async saveAudioBytes(noteRel: string, buffer: Buffer, fileName: string): Promise<string> {
+    const ext = extname(typeof fileName === 'string' ? fileName : '').toLowerCase();
+    if (!AUDIO_EXTS.has(ext)) {
+      throw new ValidationError(`不支持的音频格式: ${ext || '(无扩展名)'}，支持 ${[...AUDIO_EXTS].join(', ')}`);
+    }
+    if (!buffer || buffer.length === 0) {
+      throw new ValidationError('音频内容为空');
+    }
+    const noteId = this.vault.noteIdFromFileName(this.safeNoteBaseName(noteRel));
+    const dir = this.vault.audioDir();
+    await fsp.mkdir(dir, { recursive: true });
+    const index = await this.nextIndex(dir, `${noteId}-`);
+    const rel = this.vault.audioRelPath(noteId, index, ext.slice(1));
+    const abs = this.vault.resolveSafe(rel);
+    await this.safeFs.writeBufferAtomic(abs, buffer);
     return rel;
   }
 

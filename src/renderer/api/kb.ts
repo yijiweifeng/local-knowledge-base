@@ -166,6 +166,17 @@ export const kb = {
     const buffer = await file.arrayBuffer();
     return unwrap<string>(api().mediaSaveImage({ noteRel, data: new Uint8Array(buffer), ext }));
   },
+  /** 拖拽/粘贴视频音频 bytes 落盘（0.14.0 批次 3 C59）：File → arrayBuffer → Uint8Array
+   *  结构化克隆（saveImage 包装同款）→ media/videos|audio 落盘；返回媒体相对路径 */
+  async saveMediaBytes(params: { noteRel: string; kind: 'video' | 'audio'; fileName: string; file: Blob }): Promise<string> {
+    const buffer = await params.file.arrayBuffer();
+    return unwrap<string>(api().mediaSaveMediaBytes({
+      noteRel: params.noteRel,
+      kind: params.kind,
+      fileName: params.fileName,
+      data: new Uint8Array(buffer)
+    }));
+  },
   /** 复制视频到知识库；返回相对路径 */
   saveVideoCopy(srcPath: string, noteRel: string): Promise<string> {
     return unwrap<string>(api().mediaSaveVideoCopy({ srcPath, noteRel }));

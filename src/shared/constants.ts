@@ -24,6 +24,15 @@ export const TRASH_DIR = '.trash';
 /** 回收站内孤儿媒体落点子目录（清理时移入，可恢复不永久删） */
 export const TRASH_MEDIA_SUBDIR = 'media';
 
+// ---- 媒体扩展名白名单（0.14.0 批次 3 C59 自 core/media-service 迁入，D4 定夺）----
+/** 允许的视频扩展名（小写，含点；单一事实源——渲染层 drop-media 与 core media-service/import-service
+ *  双端同源消费；core import shared 方向合法、渲染层不得反向 import core。
+ *  0.11.0 批次 4 T02 增 export 历史沿革见 media-service 别名再导出注释） */
+export const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.mkv', '.avi', '.m4v']);
+
+/** 允许的音频扩展名（小写，含点；mp3 为 yt-dlp 提取产物，其余覆盖本地音频入库场景；同源纪律同上） */
+export const AUDIO_EXTS = new Set(['.mp3', '.m4a', '.flac', '.wav', '.ogg', '.opus', '.aac']);
+
 // ---- 应用数据目录（userData，与知识库分离，Git 不追踪）----
 /** 索引目录名 */
 export const INDEX_DIR_NAME = 'index';

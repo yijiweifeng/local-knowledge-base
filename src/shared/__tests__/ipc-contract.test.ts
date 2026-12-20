@@ -370,6 +370,34 @@ describe('导入生态频道显式断言（0.11.0 批次 4 C10；上方循环已
     expect(src).toMatch(/export const VIDEO_EXTS/);
     expect(src).toMatch(/export const AUDIO_EXTS/);
   });
+
+  it('白名单单一来源迁 shared/constants（0.14.0 批次 3 C59/D4——media-service 别名再导出保引用路径，双端同源）', async () => {
+    const constants = await readSrc('shared/constants.ts');
+    expect(constants).toMatch(/export const VIDEO_EXTS = new Set/);
+    expect(constants).toMatch(/export const AUDIO_EXTS = new Set/);
+    const mediaSvc = await readSrc('core/media-service.ts');
+    expect(mediaSvc).toMatch(/from '\.\.\/shared\/constants'/); // 单一来源 import 方向合法（core → shared）
+  });
+});
+
+describe('拖拽媒体 bytes 落盘频道显式断言（0.14.0 批次 3 C59；上方循环已自动覆盖，此处防回归钉死契约）', () => {
+  it('media:saveMediaBytes 线名固定', () => {
+    expect(IPC.MediaSaveMediaBytes).toBe('media:saveMediaBytes');
+  });
+
+  it('handlers 注册：kind 分派 saveVideoBytes/saveAudioBytes（Buffer.from 结构化克隆 saveImage 同款）', async () => {
+    const handlers = await readSrc('main/ipc-handlers.ts');
+    expect(handlers).toContain('IPC.MediaSaveMediaBytes');
+    expect(handlers).toContain('ctx.services.media.saveVideoBytes(payload.noteRel, Buffer.from(payload.data), payload.fileName)');
+    expect(handlers).toContain('ctx.services.media.saveAudioBytes(payload.noteRel, Buffer.from(payload.data), payload.fileName)');
+  });
+
+  it('preload 白名单转发 + KbApi 契约（MediaSaveMediaBytesPayload → string 相对路径信封）', async () => {
+    const preload = await readSrc('preload/index.ts');
+    expect(preload).toContain('mediaSaveMediaBytes: (payload) => invoke(IPC.MediaSaveMediaBytes, payload)');
+    const ipcSrc = await readSrc('shared/ipc.ts');
+    expect(ipcSrc).toMatch(/mediaSaveMediaBytes\(payload: MediaSaveMediaBytesPayload\): Promise<IpcResult<string>>/);
+  });
 });
 
 describe('单篇 HTML 导出频道显式断言（0.11.0 批次 4 C11；上方循环已自动覆盖，此处防回归钉死契约）', () => {

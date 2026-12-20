@@ -91,6 +91,9 @@ export const IPC = {
   TagMerge: 'tag:merge',
   SearchQuery: 'search:query',
   MediaSaveImage: 'media:saveImage',
+  /** 拖拽/粘贴视频音频 bytes 落盘（0.14.0 批次 3 C59；载荷 MediaSaveMediaBytesPayload——kind 分派
+   *  saveVideoBytes/saveAudioBytes 白名单校验镜像路径式函数；返回媒体相对路径 saveImage 同构信封） */
+  MediaSaveMediaBytes: 'media:saveMediaBytes',
   MediaSaveVideoCopy: 'media:saveVideoCopy',
   MediaSaveVideoRef: 'media:saveVideoRef',
   MediaPickVideo: 'media:pickVideo',
@@ -250,6 +253,19 @@ export interface SaveImagePayload {
 export interface SaveVideoCopyPayload {
   srcPath: string;
   noteRel: string;
+}
+
+/** media:saveMediaBytes 载荷（0.14.0 批次 3 C59，D4 定夺；fileName = 拖入文件原名——扩展名
+ *  判定唯一来源；data 结构化克隆 saveImage 先例 §1.1-⑲；kind 分派视频/音频落盘函数） */
+export interface MediaSaveMediaBytesPayload {
+  /** 归属笔记的相对路径（notes/<id>.md），用于媒体文件命名 */
+  noteRel: string;
+  /** 媒体类别（分派 saveVideoBytes / saveAudioBytes） */
+  kind: 'video' | 'audio';
+  /** 拖入文件原名（扩展名白名单校验来源——大小写不敏感） */
+  fileName: string;
+  /** 文件字节（渲染层 200MB 护栏前置——UNCLEAR-8 交互护栏非安全边界） */
+  data: Uint8Array;
 }
 
 /** video:downloadCopy 载荷：下载链接视频并复制入库，返回媒体相对路径 */
@@ -558,6 +574,8 @@ export interface KbApi {
   tagMerge(payload: TagGovernPayload): Promise<IpcResult<TagGovernResult>>;
   searchQuery(q: string): Promise<IpcResult<SearchHit[]>>;
   mediaSaveImage(payload: SaveImagePayload): Promise<IpcResult<string>>;
+  /** 拖拽/粘贴视频音频 bytes 落盘（0.14.0 批次 3 C59；返回媒体相对路径——saveImage 同构信封） */
+  mediaSaveMediaBytes(payload: MediaSaveMediaBytesPayload): Promise<IpcResult<string>>;
   mediaSaveVideoCopy(payload: SaveVideoCopyPayload): Promise<IpcResult<string>>;
   mediaSaveVideoRef(srcPath: string): Promise<IpcResult<string>>;
   mediaPickVideo(): Promise<IpcResult<string | null>>;
