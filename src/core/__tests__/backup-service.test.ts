@@ -18,6 +18,7 @@ import { basename, join } from 'node:path';
 import type { Note } from '../../shared/types';
 import { createTestEnv, type TestEnv } from './fixtures';
 import { BackupService } from '../backup-service';
+import { PrefsService } from '../prefs-service';
 import { ValidationError } from '../safe-fs';
 
 let env: TestEnv;
@@ -559,5 +560,88 @@ describe('还原门禁与统计（restorePreview / restore）', () => {
     expect(r1.body).toBe(n1.body);
     const r2 = await env.notes.read(n2.meta.id);
     expect(r2.body).toBe(n2.body);
+  });
+});
+
+// ---- 0.14.0 批次 3 C58 增量：备份终态 lastBackupAt 记录（设计 1.6.1/D3——仅成功终态、
+// best-effort 不阻断、未注入静默跳过；忠实口径：取消/失败不记录）----
+
+describe('备份终态 lastBackupAt 记录（0.14.0 批次 3 C58）', () => {
+  it('成功终态记录 lastBackupAt（ISO 8601 UTC 形态 + 落盘一致 + 重新 load 一致）', async () => {
+    await createNote('备份笔记', '正文内容');
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    expect(prefs.getData().lastBackupAt).toBeNull(); // 初始从未备份
+    const service = new BackupService(env.root, { notes: env.notes, history: env.history, prefs });
+    const result = await service.start({ dir: backupRoot }, plainCtx());
+    expect(result.cancelled).toBe(false);
+    expect(result.manifest).not.toBeNull();
+    const recorded = prefs.getData().lastBackupAt;
+    expect(typeof recorded).toBe('string');
+    expect(new Date(recorded as string).toISOString()).toBe(recorded); // ISO 8601 UTC 形态
+    // 落盘一致（原子写纪律）：重新 load 读出同值
+    const reloaded = new PrefsService(env.root);
+    await reloaded.load();
+    expect(reloaded.getData().lastBackupAt).toBe(recorded);
+  });
+
+  it('取消终态不记录（manifest 不写 = 忠实口径——lastBackupAt 保持 null）', async () => {
+    for (let i = 0; i < 5; i += 1) await createNote(`笔记${i}`, `正文${i}`);
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    const service = new BackupService(env.root, { notes: env.notes, history: env.history, prefs });
+    const abort = new AbortController();
+    const result = await service.start({ dir: backupRoot }, {
+      signal: abort.signal,
+      onProgress: (e) => {
+        if (e.done >= 2) abort.abort();
+      }
+    });
+    expect(result.cancelled).toBe(true);
+    expect(result.manifest).toBeNull(); // 不完整产物无身份
+    expect(prefs.getData().lastBackupAt).toBeNull(); // 取消不记录
+  });
+
+  it('任务级失败（目标目录被文件阻断——mkdir 向上抛）不记录 lastBackupAt', async () => {
+    await createNote('笔记', '正文');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-20T02:00:00Z'));
+      // 预测产物目录名（tsStamp 同口径：<库根目录名>-backup-<本地 yyyyMMdd-HHmmss>）——
+      // 预置同名文件：dirExists=false（非目录）→ 唯一名循环不移位 → mkdir 撞文件抛（任务级失败向上抛）
+      const d = new Date();
+      const pad = (v: number): string => String(v).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      await writeFile(join(backupRoot, `${basename(env.root)}-backup-${stamp}`), 'blocker', 'utf8');
+      const prefs = new PrefsService(env.root);
+      await prefs.load();
+      const service = new BackupService(env.root, { notes: env.notes, history: env.history, prefs });
+      await expect(service.start({ dir: backupRoot }, plainCtx())).rejects.toThrow();
+      expect(prefs.getData().lastBackupAt).toBeNull(); // 失败不记录（manifest 不写）
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prefs 未注入静默跳过（测试夹具旧装配兼容——备份主链路正常完成）', async () => {
+    await createNote('笔记', '正文');
+    const service = new BackupService(env.root, { notes: env.notes, history: env.history });
+    const result = await service.start({ dir: backupRoot }, plainCtx());
+    expect(result.cancelled).toBe(false);
+    expect(result.manifest).not.toBeNull();
+  });
+
+  it('记录失败不阻断备份（best-effort：setLastBackupAt 抛——主链路正常 + manifest 照写）', async () => {
+    await createNote('笔记', '正文');
+    // 故障注入 stub：记录必抛（真实场景 = prefs 占用/权限类 IO 失败）
+    const boom = { setLastBackupAt: () => Promise.reject(new Error('模拟 prefs 落盘失败')) };
+    const service = new BackupService(env.root, {
+      notes: env.notes,
+      history: env.history,
+      prefs: boom as unknown as PrefsService
+    });
+    const result = await service.start({ dir: backupRoot }, plainCtx());
+    expect(result.cancelled).toBe(false);
+    expect(result.manifest).not.toBeNull(); // 备份成功不因 prefs 写失败而失败（UNCLEAR-6）
   });
 });

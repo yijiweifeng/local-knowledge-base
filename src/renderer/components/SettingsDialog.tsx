@@ -18,6 +18,7 @@ import type {
 } from '../../shared/types';
 import { kb } from '../api/kb';
 import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/store';
+import { formatLocalDateTime } from '../lib/backup-status';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -26,6 +27,9 @@ export function SettingsDialog(): JSX.Element {
   const open = useApp((s) => s.settingsOpen);
   const config = useApp((s) => s.config);
   const mcpStatus = useApp((s) => s.mcpStatus);
+  /** 最近备份时间（0.14.0 批次 3 C58）：prefs lastBackupAt 切片——refreshNotes prefsGet 搭车
+   *  （备份终态 BackupDialog refreshNotes 调用即刷——P1 同会话即时；watcher 防抖联动沿用既有） */
+  const lastBackupAt = useApp((s) => s.lastBackupAt);
   const [portText, setPortText] = useState('');
   const [busy, setBusy] = useState(false);
   const [storageReport, setStorageReport] = useState<StorageReport | null>(null);
@@ -686,6 +690,24 @@ export function SettingsDialog(): JSX.Element {
               孤儿快照目录 {storageReport?.history?.orphanIds.length} 个（笔记已不存在；仅列清单，不自动删除）
             </div>
           )}
+        </div>
+
+        {/* 最近备份行（0.14.0 批次 3 C58，设计 1.6.2/D3）：lastBackupAt 切片——有记录展示
+            「最近备份：{yyyy-MM-dd HH:mm}」（formatLocalDateTime 本地时区）/无记录「尚未备份」；
+            历史快照行复用既有 0.10.0 HistoryStats（篇·份·体积已渲染——D3 定夺零新增字段/统计）；
+            非法时间串防御回落「尚未备份」（展示层容错——normalize 宽松口径同款哲学） */}
+        <div className="form-row">
+          <label className="form-label">最近备份</label>
+          <div className="form-inline">
+            <span>
+              {(() => {
+                if (lastBackupAt === null) return '尚未备份';
+                const parsed = new Date(lastBackupAt);
+                if (Number.isNaN(parsed.getTime())) return '尚未备份';
+                return `最近备份：${formatLocalDateTime(parsed)}`;
+              })()}
+            </span>
+          </div>
         </div>
 
         {/* 数据备份入口（0.11.0 批次 4 C06 P1，设计 1.4.5）：打开备份与恢复对话框（默认立即备份路径） */}

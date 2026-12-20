@@ -66,6 +66,7 @@ import { CoreError, SafeFs, ValidationError } from './safe-fs';
 import { FrontmatterCodec } from './frontmatter';
 import type { HistoryService } from './history-service';
 import type { NoteService } from './note-service';
+import type { PrefsService } from './prefs-service';
 
 /** 隔离现场文件名特征（*.corrupt-<时间戳>；枚举时滤除，不读不写不复制） */
 const CORRUPT_MARKER = '.corrupt-';
@@ -144,6 +145,9 @@ export class BackupService {
   private readonly appVersion: string;
   private readonly safeFs: SafeFs;
   private readonly codec: FrontmatterCodec;
+  /** prefs 依赖（0.14.0 批次 3 C58，D3）：备份成功终态 best-effort 记录 lastBackupAt——
+   *  可选注入（未注入静默跳过——测试夹具旧装配兼容）；core 服务间装配零新增 IPC */
+  private readonly prefs: PrefsService | null;
   /** 单任务锁（备份与还原互斥） */
   private busy = false;
   /** 当前运行的取消控制器（cancel() 触发；运行结束置 null——cancel 幂等） */
@@ -156,6 +160,8 @@ export class BackupService {
       history: HistoryService | null;
       appVersion?: string;
       safeFs?: SafeFs;
+      /** prefs 注入（0.14.0 批次 3 C58；缺省未注入时终态记录静默跳过） */
+      prefs?: PrefsService | null;
     }
   ) {
     this.kbRoot = kbRoot;
@@ -164,6 +170,7 @@ export class BackupService {
     this.appVersion = deps.appVersion ?? '';
     this.safeFs = deps.safeFs ?? new SafeFs();
     this.codec = new FrontmatterCodec();
+    this.prefs = deps.prefs ?? null;
   }
 
   // ---- 公开 API ----
@@ -351,6 +358,16 @@ export class BackupService {
         issues: agg.issues
       };
       await this.safeFs.atomicWrite(join(targetDir, BACKUP_MANIFEST_FILE), JSON.stringify(manifest, null, 2));
+      // lastBackupAt 记录（0.14.0 批次 3 C58，D3）：仅备份成功终态（manifest 原子写成功后）——
+      // best-effort（catch 吞错：备份成功不因 prefs 写失败而失败，UNCLEAR-6）；prefs 未注入
+      // 静默跳过（测试夹具旧装配兼容）；取消/任务级失败不达此处（不写 manifest = 忠实口径）
+      if (this.prefs !== null) {
+        try {
+          await this.prefs.setLastBackupAt(new Date().toISOString());
+        } catch {
+          // 静默：记录失败不阻断备份主流程（best-effort 语义）
+        }
+      }
       // P1 自检：重扫产物目录与 manifest 计数/字节比对（仅披露不修正）
       selfCheck = await this.selfCheck(targetDir, manifest, noteCopied + mediaCopied + metaCopied);
     }

@@ -176,6 +176,11 @@ export interface PrefsData {
   /** 最近搜索词（MRU 序，上限 QUERY_HISTORY_MAX=10；0.13.0 批次 5-2 C47 新增，同 v2 版本追加
    *  不再 bump；v2 文件缺字段补默认 []；pushQuery 单一口径——trim/去重/截断/不可变） */
   queries: string[];
+  /** 最近一次成功备份时间（ISO 8601 UTC 字符串；null = 从未备份；0.14.0 批次 3 C58 新增，
+   *  同 v2 版本字段只增不 bump——C46/C47 模式延续；仅备份成功终态写入（取消/失败不记录）；
+   *  core 直调 PrefsService.setLastBackupAt 场景（零新增 IPC）；v2 文件缺字段补默认 null；
+   *  非字符串值 normalize 回落 null（宽松口径——时间串格式不校验，展示层格式化容错） */
+  lastBackupAt: string | null;
 }
 
 /** 应用配置（userData/config.json 持久化结构） */

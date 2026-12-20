@@ -32,7 +32,13 @@ import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
 function emptyPrefs(): PrefsData {
-  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [] };
+  return { version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null };
+}
+
+/** lastBackupAt 字段级 normalize（0.14.0 批次 3 C58，D3）：非字符串值（含意外形态）回落 null
+ *  （宽松口径——时间串格式不校验，展示层格式化容错；backupReminderText 解析失败静默防御同款） */
+function normalizeLastBackupAt(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
 }
 
 /** 字段级 normalize（config normalizeConfig 惯例同款）：tagColors 逐键校验——
@@ -136,7 +142,8 @@ export class PrefsService {
         pins: toStringArray(parsed['pins']),
         recent: toStringArray(parsed['recent']),
         tagColors: {},
-        queries: [] // T05 queries 同版本追加：v1 迁移回落默认 []
+        queries: [], // T05 queries 同版本追加：v1 迁移回落默认 []
+        lastBackupAt: null // 0.14.0 批次 3 C58：v1 迁移回落默认 null（迁移语义零改动——字段补齐）
       };
       // 立即回写 v2（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
@@ -158,7 +165,10 @@ export class PrefsService {
       tagColors: normalizeTagColors(parsed['tagColors']),
       // queries 字段级 normalize（0.13.0 批次 5-2 C47）：pushQuery 同口径（trim/去重/截断）
       //（v2 文件缺字段补默认 []——toStringArray 非数组返回空天然达成）
-      queries: normalizeQueries(parsed['queries'])
+      queries: normalizeQueries(parsed['queries']),
+      // lastBackupAt 字段级 normalize（0.14.0 批次 3 C58）：非字符串回落 null
+      //（v2 文件缺字段补默认 null——undefined 非字符串天然达成）
+      lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt'])
     };
   }
 
@@ -175,7 +185,7 @@ export class PrefsService {
 
   /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries] };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt };
   }
 
   /**
@@ -196,7 +206,7 @@ export class PrefsService {
       const pins = this.data.pins.includes(id)
         ? this.data.pins.filter((p) => p !== id)
         : [...this.data.pins, id];
-      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors, queries: this.data.queries };
+      this.data = { version: PREFS_VERSION, pins, recent: await this.pruneRecent(this.data.recent), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt };
       await this.save();
       return this.getData();
     });
@@ -207,7 +217,7 @@ export class PrefsService {
     assertValidId(id);
     return this.enqueue(async () => {
       const merged = [id, ...this.data.recent.filter((r) => r !== id)].slice(0, RECENT_MAX);
-      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors, queries: this.data.queries };
+      this.data = { version: PREFS_VERSION, pins: this.data.pins, recent: await this.pruneRecent(merged), tagColors: this.data.tagColors, queries: this.data.queries, lastBackupAt: this.data.lastBackupAt };
       await this.save();
       return this.getData();
     });
@@ -262,6 +272,20 @@ export class PrefsService {
     }
     return this.enqueue(async () => {
       this.data = { ...this.data, queries: pushQuery(this.data.queries, trimmed) };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 设置最近备份时间（0.14.0 批次 3 C58，D3）：备份成功终态 best-effort 记录入口——
+   * core 服务间直调场景（BackupService 注入 prefs），零新增 IPC 频道；无校验（宽松写入——
+   * best-effort 语义，展示层格式化容错）；enqueue 串行 + 原子写既有纪律 → 返回 PrefsData 全量。
+   * null 允许（语义保留位——当前仅成功终态写 ISO 串；调用方失败不记录即不调用本方法）。
+   */
+  async setLastBackupAt(iso: string | null): Promise<PrefsData> {
+    return this.enqueue(async () => {
+      this.data = { ...this.data, lastBackupAt: iso };
       await this.save();
       return this.getData();
     });

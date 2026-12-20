@@ -264,6 +264,11 @@ export interface AppState {
   /** 最近搜索词（MRU 序，上限 QUERY_HISTORY_MAX；prefs.json queries 切片——refreshNotes
    *  prefsGet 联动搭车（零新增拉取路径）；SearchBar 聚焦空查询「最近搜索」下拉消费） */
   recentQueries: string[];
+  // ---- 备份状态（0.14.0 批次 3 C58）----
+  /** 最近一次成功备份时间（ISO 8601 UTC；null = 从未备份；prefs.json lastBackupAt 切片——
+   *  refreshNotes prefsGet 联动搭车（零新增拉取路径，C46/C47 同款）；SettingsDialog「最近备份」行
+   *  与 App.tsx bootstrap 启动轻提示消费；备份终态 BackupDialog refreshNotes 搭车即刷（P1 同会话即时） */
+  lastBackupAt: string | null;
 }
 
 const initialState: AppState = {
@@ -343,7 +348,8 @@ const initialState: AppState = {
   recentIds: [],
   tagColors: {},
   tagColorPickerTag: null,
-  recentQueries: []
+  recentQueries: [],
+  lastBackupAt: null
 };
 
 type Listener = () => void;
@@ -445,9 +451,11 @@ export async function refreshNotes(): Promise<void> {
   // 置顶与最近联动（设计 1.8.3）：末尾顺带拉取 prefs——watcher 刷新/删除/批量终态/设置变更
   // 全走此路径，置顶组与最近分区实时一致（含剪枝跟随）；失败静默保持现状不清空
   // （仿 syncOverview 静默先例，不落状态栏）。0.13.0 批次 5-2 C46：tagColors 切片同一切片搭车
-  //（零新增拉取路径——颜色随 prefs 实时一致，点色即显免重启）
+  //（零新增拉取路径——颜色随 prefs 实时一致，点色即显免重启）。
+  // 0.14.0 批次 3 C58：lastBackupAt 切片同一切片搭车（备份终态 BackupDialog refreshNotes 调用
+  // 即刷「最近备份」行——P1 同会话即时达成，零新机制）
   void kb.prefsGet()
-    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries }))
+    .then((data) => store.set({ pinnedIds: data.pins, recentIds: data.recent, tagColors: data.tagColors, recentQueries: data.queries, lastBackupAt: data.lastBackupAt }))
     .catch(() => undefined);
 }
 

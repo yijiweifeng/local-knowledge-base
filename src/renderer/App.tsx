@@ -21,6 +21,7 @@ import {
 import type { ShortcutContext } from './lib/shortcuts';
 import { shortcutRegistry } from './lib/shortcut-table';
 import { gateSiyuan } from './lib/siyuan-gate';
+import { backupReminderText } from './lib/backup-status';
 import { Sidebar } from './components/Sidebar';
 import { ItemList } from './components/ItemList';
 import { ViewerEditor } from './components/ViewerEditor';
@@ -65,6 +66,19 @@ async function bootstrap(): Promise<void> {
   ]);
   store.set({ config, tags, mcpStatus, syncOverview: overview, pinnedIds: prefs.pins, recentIds: prefs.recent, ready: true });
   await refreshNotes();
+  // 备份轻提示（0.14.0 批次 3 C58，设计 1.6.2/D3）：每次启动至多一次（bootstrap 单次执行天然
+  // 达成）；非模态状态栏轻提示不弹窗不打断；lastBackupAt 读本次拉取 prefs 并 ?? null 防御
+  //（降级兜底对象缺该字段——tagColors/queries 同款既有缺失，§1.1-⑯）；判定异常 try/catch 静默
+  // 不影响既有启动链路
+  try {
+    const lastBackupAt = (prefs as { lastBackupAt?: string | null }).lastBackupAt ?? null;
+    const reminder = backupReminderText(lastBackupAt, new Date());
+    if (reminder !== null) {
+      store.set({ statusMessage: { kind: 'info', text: reminder } });
+    }
+  } catch {
+    // 静默：轻提示失败不影响启动链路
+  }
 }
 
 /** 同步阶段中文名 */

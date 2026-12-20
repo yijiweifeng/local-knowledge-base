@@ -88,8 +88,9 @@ export async function createTestEnv(): Promise<TestEnv> {
   const prefs = new PrefsService(root);
   await prefs.load();
   // 一键全库备份装配（0.11.0 C06；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/history 注入，
-  // appVersion 以测试值替代 app.getVersion()）
-  const backup = new BackupService(root, { notes, history, appVersion: 'test', safeFs });
+  // appVersion 以测试值替代 app.getVersion()）；0.14.0 批次 3 C58：prefs 注入同步（成功终态
+  // lastBackupAt 记录编排可测——与 createCoreServices 装配同源纪律）
+  const backup = new BackupService(root, { notes, history, appVersion: 'test', safeFs, prefs });
   // 导入生态装配（0.11.0 C10；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/media/codec 注入）
   const importer = new ImportService(root, { notes, media, codec: new FrontmatterCodec() });
   // 标签治理装配（0.12.0 批次 5-1 C40；与 main/ipc-handlers 的 createCoreServices 装配同源——notes/codec 注入）

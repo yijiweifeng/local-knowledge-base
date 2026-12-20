@@ -159,8 +159,10 @@ export async function createCoreServices(
   const prefs = new PrefsService(kbRoot);
   await prefs.load();
   // 一键全库备份（0.11.0 批次 4 C06）：notes/history 注入（还原写库仅经既有公共路径）；
-  // appVersion 以 app.getVersion() 注入（Electron 能力留 main 层，core 不 import electron）
-  const backup = new BackupService(kbRoot, { notes, history, appVersion: app.getVersion() });
+  // appVersion 以 app.getVersion() 注入（Electron 能力留 main 层，core 不 import electron）；
+  // 0.14.0 批次 3 C58：prefs 注入（备份成功终态 best-effort 记录 lastBackupAt——core 服务间
+  // 装配零新增 IPC；prefs 先于 backup 创建，注入序天然成立）
+  const backup = new BackupService(kbRoot, { notes, history, appVersion: app.getVersion(), prefs });
   // 导入生态（0.11.0 批次 4 C10）：notes/media/codec 注入（导入落盘仅经既有公共路径，纯新增零合并）
   const importService = new ImportService(kbRoot, { notes, media, codec: new FrontmatterCodec() });
   // 标签治理（0.12.0 批次 5-1 C40）：notes/codec 注入（写库仅经 NoteService 既有 update 公共路径，零新写路径）

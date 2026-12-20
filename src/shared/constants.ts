@@ -135,6 +135,10 @@ export const RECENT_MAX = 20;
 /** 最近搜索词上限（0.13.0 批次 5-2 C47；prefs queries 截断口径——pushQuery 纯函数与
  *  PrefsService.recordQuery 服务端强制同款单一来源） */
 export const QUERY_HISTORY_MAX = 10;
+/** 备份提醒阈值（0.14.0 批次 3 C58，设计 1.6.2/D3）：lastBackupAt 距今足 24 小时天数差
+ *  超过本阈值 → 启动状态栏轻提示「距上次备份已 {n} 天」；常量单一来源（backup-status 纯函数消费；
+ *  可调性列 P2 观察——OQ6①） */
+export const BACKUP_REMIND_DAYS = 30;
 
 // ---- 本地版本历史（0.10.0 批次 3 C05）----
 /** 快照目录名（位于 .kbmeta/ 下，随知识库走；写权限归 HistoryService 独占，bulk 经注入方法间接写入） */

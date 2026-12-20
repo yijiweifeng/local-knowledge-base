@@ -14,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import type { BackupProgressEvent, BackupRunResult, RestorePreview, RestoreResult } from '../../shared/types';
 import { KbError, kb } from '../api/kb';
-import { closeBackupDialog, run, store, useApp } from '../state/store';
+import { closeBackupDialog, refreshNotes, run, store, useApp } from '../state/store';
 
 /** 还原确认框文案（PRD 定稿逐项明示——设计 1.4.2 步骤 2） */
 const RESTORE_CONFIRM_TEXT = [
@@ -69,8 +69,11 @@ export function BackupDialog(): JSX.Element {
         setProgress(event);
         return;
       }
-      // 终态：释放任务锁、落终态结果
+      // 终态：释放任务锁、落终态结果；0.14.0 批次 3 C58（设计 1.6.2）：备份成功/失败/取消终态
+      // 均搭车 refreshNotes——prefsGet 联动即刷 lastBackupAt 切片（设置面板「最近备份」行同会话
+      // 即时，P1 达成零新机制；fire-and-forget 静默失败先例同款）
       store.set({ backupRunning: false });
+      void refreshNotes();
       setProgress(null);
       if (event.result !== undefined) {
         const result = event.result;
