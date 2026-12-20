@@ -2740,3 +2740,12 @@ audio {
 .kb-zoomable-img {
   cursor: zoom-in;
 }
+
+/* ---- 字数与阅读时长（0.12.0 批次 5-1 C35，设计 1.6；全部消费 token，禁新增字面量） ----
+   viewer-meta 行尾混排项（viewer-time 同族视觉）；暗色经颜色 token 自动适配。 */
+
+.viewer-words {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}

@@ -22,6 +22,7 @@ import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
 import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type HeadingInfo } from '../lib/headings';
 import { buildLinkGraph, KBNOTE_SCHEME, resolveNoteHref, transformWikiLinks } from '../lib/wiki-links';
 import { HOVER_DELAY_MS, extractPreviewText } from '../lib/preview-text';
+import { countWords } from '../lib/word-count';
 import { MarkdownEditor } from './MarkdownEditor';
 import { OutlinePanel } from './OutlinePanel';
 import { LinkPanel } from './LinkPanel';
@@ -108,6 +109,9 @@ export function ViewerEditor(): JSX.Element {
   const body = selected?.body ?? '';
   /** 标题提取（watcher 正文变化 → selected 更新 → useMemo 重算，大纲实时跟随） */
   const headings = useMemo<HeadingInfo[]>(() => (selected === null ? [] : extractHeadings(selected.body)), [selected]);
+  /** 字数与阅读时长（0.12.0 批次 5-1 C35，设计 1.6）：数据源 = 内存 body，零 IPC；
+   *  watcher 改正文实时跟随；chars=0 整段隐藏；编辑态不渲染 meta 行天然不显示 */
+  const wc = useMemo(() => countWords(body), [body]);
 
   // ---- 双向链接（0.10.0 批次 3 C01，设计 1.4.2）----
   const notes = useApp((s) => s.notes);
@@ -340,6 +344,11 @@ export function ViewerEditor(): JSX.Element {
             </>
           )}
           <span className="viewer-time">更新于 {meta.updatedAt.slice(0, 19).replace('T', ' ')}（UTC）</span>
+          {/* 字数与阅读时长（0.12.0 批次 5-1 C35，设计 1.6）：行尾追加（viewer-time 之后）；
+              n=0 整段隐藏；文案定稿「约 {n} 字 · 阅读约 {m} 分钟」；千分位 P1 不做（UNCLEAR-12） */}
+          {wc.chars > 0 && (
+            <span className="viewer-words">约 {wc.chars} 字 · 阅读约 {wc.minutes} 分钟</span>
+          )}
         </div>
 
         {isLink && meta.url && (
