@@ -14,6 +14,7 @@ import type { Note } from '../../shared/types';
 import { scanWikiTitleRefs } from '../../shared/wiki-refs';
 import { kb } from '../api/kb';
 import { buildDropInsertMessage, buildOversizeMessage, extractMedia, MEDIA_DRAG_MAX_BYTES } from '../lib/drop-media';
+import { buildSelectionLinkPaste } from '../lib/paste-link';
 import { commitDraft, run, store, useApp } from '../state/store';
 
 /** 依据 MIME 推断扩展名 */
@@ -230,7 +231,28 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
             if (groups.images.length + groups.videos.length + groups.audios.length > 0) {
               e.preventDefault();
               void run(async () => { await handleDroppedMedia(files); });
+              return;
             }
+            // C78 选区 URL 粘贴链接化（0.16.0 批次 5 T03，设计 D3——媒体分支先行零回归后追加）：
+            // 四条件全满足 → preventDefault + 替换选区为 [sel](url) + 光标落链接后
+            // （insertAtCursor L66-81 同族手法：setBody + rAF 焦点归还 + setSelectionRange）；
+            // null → 零干预（默认粘贴行为现状）。零写零 IPC 零文案（保存由用户决策既有通道）。
+            const el = bodyRef.current;
+            if (el === null) return;
+            const link = buildSelectionLinkPaste(
+              el.value.slice(el.selectionStart, el.selectionEnd),
+              e.clipboardData?.getData('text') ?? ''
+            );
+            if (link === null) return;
+            e.preventDefault();
+            const start = el.selectionStart;
+            const end = el.selectionEnd;
+            setBody(body.slice(0, start) + link + body.slice(end));
+            requestAnimationFrame(() => {
+              el.focus();
+              const pos = start + link.length;
+              el.setSelectionRange(pos, pos);
+            });
           }}
           placeholder="Markdown 正文…（Ctrl+S 保存）"
           spellCheck={false}
