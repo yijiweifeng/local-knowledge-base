@@ -1,0 +1,1204 @@
+{
+  "round": "iter-2 QA rig 门禁轮",
+  "date": "2026-12-25T13:29:41.794Z",
+  "meta": {
+    "port": 9225,
+    "userData": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter2\\userdata",
+    "rigDir": "C:/Users/87110/AppData/Local/Temp/kb-rig-et23-iter2",
+    "t0": 1798205382247,
+    "rigPid": 19412
+  },
+  "attribution": {
+    "cdpMarker": "et23-iter2-19412",
+    "windowTitle": "本地知识库",
+    "statusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter2\\vault",
+    "vaultExpected": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter2\\vault",
+    "windowTitleOk": true,
+    "statusPathOk": true
+  },
+  "userInstancesPre": [
+    2964,
+    6168,
+    15096,
+    20436,
+    24784,
+    28460
+  ],
+  "configSha": {
+    "pre": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "post": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "match": true
+  },
+  "sixCombinations": [
+    {
+      "theme": "light",
+      "fontSize": "compact",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2\\shots\\reader-light-compact.png",
+      "dataTheme": "light",
+      "dataFontSize": "compact",
+      "computed": {
+        "body": {
+          "fontSize": 14,
+          "lineHeight": 25.2
+        },
+        "h1": {
+          "fontSize": 23.1,
+          "lineHeight": 32.34,
+          "fontWeight": 650,
+          "letterSpacing": -0.23,
+          "marginTop": 0,
+          "marginBottom": 13.86
+        },
+        "h2": {
+          "fontSize": 18.9,
+          "paddingBottom": 5.67,
+          "borderBottomWidth": 1
+        },
+        "h3": {
+          "fontSize": 16.1
+        },
+        "h4": {
+          "fontSize": 14
+        },
+        "h5": {
+          "fontSize": 14
+        },
+        "h6": {
+          "fontSize": 14
+        },
+        "p": {
+          "marginTop": 11.2,
+          "marginBottom": 11.2,
+          "lineHeight": 25.2
+        },
+        "ul": {
+          "marginTop": 9.8,
+          "paddingLeft": 21
+        },
+        "li": {
+          "marginTop": 3.5
+        },
+        "pre": {
+          "fontSize": 13,
+          "lineHeight": 21.45,
+          "marginTop": 13,
+          "paddingTop": 14,
+          "paddingLeft": 16
+        },
+        "inlineCode": {
+          "fontSize": 12.25,
+          "paddingTop": 2,
+          "paddingLeft": 6
+        },
+        "preCode": {
+          "fontSize": 13
+        },
+        "table": {
+          "fontSize": 13.5,
+          "marginTop": 13.5
+        },
+        "th": {
+          "fontWeight": 600,
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "td": {
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "blockquote": {
+          "marginTop": 14,
+          "paddingTop": 10,
+          "paddingLeft": 16,
+          "borderLeftWidth": 3
+        },
+        "hr": {
+          "marginTop": 28,
+          "borderTopWidth": 1
+        },
+        "img": {
+          "maxWidth": 100,
+          "borderRadius": 10
+        },
+        "imgFallback": {
+          "fontSize": 13,
+          "paddingTop": 12,
+          "paddingLeft": 16
+        },
+        "link": {
+          "color": "rgb(15, 118, 110)"
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650,
+          "letterSpacing": -0.33,
+          "lineHeight": 29.7
+        },
+        "strong": {
+          "fontWeight": 700
+        },
+        "em": {
+          "fontWeight": 400
+        }
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 23.1,
+        "nominalViewerTitle": 22,
+        "nominalH1": 23.1,
+        "inversion": true,
+        "deltaPx": 1.1
+      },
+      "theoryCheck": {
+        "body.fontSize": "MATCH",
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h2.paddingBottom": "MATCH",
+        "h2.borderBottomWidth": "MATCH",
+        "h3.fontSize": "MATCH",
+        "h4.fontSize": "MATCH",
+        "h5.fontSize": "MATCH",
+        "h6.fontSize": "MATCH",
+        "p.marginTop": "MATCH",
+        "p.marginBottom": "MATCH",
+        "p.lineHeight": "MATCH",
+        "ul.marginTop": "MATCH",
+        "ul.paddingLeft": "MATCH",
+        "li.marginTop": "MATCH",
+        "pre.fontSize": "MATCH",
+        "pre.lineHeight": "MATCH",
+        "pre.marginTop": "MATCH",
+        "pre.paddingTop": "MATCH",
+        "pre.paddingLeft": "MATCH",
+        "inlineCode.fontSize": "MATCH",
+        "inlineCode.paddingTop": "MATCH",
+        "inlineCode.paddingLeft": "MATCH",
+        "preCode.fontSize": "MATCH",
+        "table.fontSize": "MATCH",
+        "table.marginTop": "MATCH",
+        "th.fontWeight": "MATCH",
+        "th.paddingTop": "MATCH",
+        "th.paddingLeft": "MATCH",
+        "td.paddingTop": "MATCH",
+        "td.paddingLeft": "MATCH",
+        "blockquote.marginTop": "MATCH",
+        "blockquote.paddingTop": "MATCH",
+        "blockquote.paddingLeft": "MATCH",
+        "blockquote.borderLeftWidth": "MATCH",
+        "hr.marginTop": "MATCH",
+        "hr.borderTopWidth": "MATCH",
+        "imgFallback.fontSize": "MATCH",
+        "imgFallback.paddingTop": "MATCH",
+        "imgFallback.paddingLeft": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "videoFace": {
+        "videoEls": 1,
+        "mediaWrapped": 6
+      },
+      "radioOk": {
+        "theme": true,
+        "fontSize": true
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": []
+    },
+    {
+      "theme": "light",
+      "fontSize": "medium",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2\\shots\\reader-light-medium.png",
+      "dataTheme": "light",
+      "dataFontSize": "medium",
+      "computed": {
+        "body": {
+          "fontSize": 15,
+          "lineHeight": 27
+        },
+        "h1": {
+          "fontSize": 24.75,
+          "lineHeight": 34.65,
+          "fontWeight": 650,
+          "letterSpacing": -0.25,
+          "marginTop": 0,
+          "marginBottom": 14.85
+        },
+        "h2": {
+          "fontSize": 20.25,
+          "paddingBottom": 6.08,
+          "borderBottomWidth": 1
+        },
+        "h3": {
+          "fontSize": 17.25
+        },
+        "h4": {
+          "fontSize": 15
+        },
+        "h5": {
+          "fontSize": 15
+        },
+        "h6": {
+          "fontSize": 15
+        },
+        "p": {
+          "marginTop": 12,
+          "marginBottom": 12,
+          "lineHeight": 27
+        },
+        "ul": {
+          "marginTop": 10.5,
+          "paddingLeft": 22.5
+        },
+        "li": {
+          "marginTop": 3.75
+        },
+        "pre": {
+          "fontSize": 13,
+          "lineHeight": 21.45,
+          "marginTop": 13,
+          "paddingTop": 14,
+          "paddingLeft": 16
+        },
+        "inlineCode": {
+          "fontSize": 13.13,
+          "paddingTop": 2,
+          "paddingLeft": 6
+        },
+        "preCode": {
+          "fontSize": 13
+        },
+        "table": {
+          "fontSize": 13.5,
+          "marginTop": 13.5
+        },
+        "th": {
+          "fontWeight": 600,
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "td": {
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "blockquote": {
+          "marginTop": 15,
+          "paddingTop": 10,
+          "paddingLeft": 16,
+          "borderLeftWidth": 3
+        },
+        "hr": {
+          "marginTop": 30,
+          "borderTopWidth": 1
+        },
+        "img": {
+          "maxWidth": 100,
+          "borderRadius": 10
+        },
+        "imgFallback": {
+          "fontSize": 13,
+          "paddingTop": 12,
+          "paddingLeft": 16
+        },
+        "link": {
+          "color": "rgb(15, 118, 110)"
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650,
+          "letterSpacing": -0.33,
+          "lineHeight": 29.7
+        },
+        "strong": {
+          "fontWeight": 700
+        },
+        "em": {
+          "fontWeight": 400
+        }
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 24.75,
+        "nominalViewerTitle": 22,
+        "nominalH1": 24.75,
+        "inversion": true,
+        "deltaPx": 2.75
+      },
+      "theoryCheck": {
+        "body.fontSize": "MATCH",
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h2.paddingBottom": "MATCH",
+        "h2.borderBottomWidth": "MATCH",
+        "h3.fontSize": "MATCH",
+        "h4.fontSize": "MATCH",
+        "h5.fontSize": "MATCH",
+        "h6.fontSize": "MATCH",
+        "p.marginTop": "MATCH",
+        "p.marginBottom": "MATCH",
+        "p.lineHeight": "MATCH",
+        "ul.marginTop": "MATCH",
+        "ul.paddingLeft": "MATCH",
+        "li.marginTop": "MATCH",
+        "pre.fontSize": "MATCH",
+        "pre.lineHeight": "MATCH",
+        "pre.marginTop": "MATCH",
+        "pre.paddingTop": "MATCH",
+        "pre.paddingLeft": "MATCH",
+        "inlineCode.fontSize": "MATCH",
+        "inlineCode.paddingTop": "MATCH",
+        "inlineCode.paddingLeft": "MATCH",
+        "preCode.fontSize": "MATCH",
+        "table.fontSize": "MATCH",
+        "table.marginTop": "MATCH",
+        "th.fontWeight": "MATCH",
+        "th.paddingTop": "MATCH",
+        "th.paddingLeft": "MATCH",
+        "td.paddingTop": "MATCH",
+        "td.paddingLeft": "MATCH",
+        "blockquote.marginTop": "MATCH",
+        "blockquote.paddingTop": "MATCH",
+        "blockquote.paddingLeft": "MATCH",
+        "blockquote.borderLeftWidth": "MATCH",
+        "hr.marginTop": "MATCH",
+        "hr.borderTopWidth": "MATCH",
+        "imgFallback.fontSize": "MATCH",
+        "imgFallback.paddingTop": "MATCH",
+        "imgFallback.paddingLeft": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "videoFace": {
+        "videoEls": 1,
+        "mediaWrapped": 6
+      },
+      "radioOk": {
+        "theme": true,
+        "fontSize": true
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": []
+    },
+    {
+      "theme": "light",
+      "fontSize": "large",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2\\shots\\reader-light-large.png",
+      "dataTheme": "light",
+      "dataFontSize": "large",
+      "computed": {
+        "body": {
+          "fontSize": 16,
+          "lineHeight": 28.8
+        },
+        "h1": {
+          "fontSize": 26.4,
+          "lineHeight": 36.96,
+          "fontWeight": 650,
+          "letterSpacing": -0.26,
+          "marginTop": 0,
+          "marginBottom": 15.84
+        },
+        "h2": {
+          "fontSize": 21.6,
+          "paddingBottom": 6.48,
+          "borderBottomWidth": 1
+        },
+        "h3": {
+          "fontSize": 18.4
+        },
+        "h4": {
+          "fontSize": 16
+        },
+        "h5": {
+          "fontSize": 16
+        },
+        "h6": {
+          "fontSize": 16
+        },
+        "p": {
+          "marginTop": 12.8,
+          "marginBottom": 12.8,
+          "lineHeight": 28.8
+        },
+        "ul": {
+          "marginTop": 11.2,
+          "paddingLeft": 24
+        },
+        "li": {
+          "marginTop": 4
+        },
+        "pre": {
+          "fontSize": 13,
+          "lineHeight": 21.45,
+          "marginTop": 13,
+          "paddingTop": 14,
+          "paddingLeft": 16
+        },
+        "inlineCode": {
+          "fontSize": 14,
+          "paddingTop": 2,
+          "paddingLeft": 6
+        },
+        "preCode": {
+          "fontSize": 13
+        },
+        "table": {
+          "fontSize": 13.5,
+          "marginTop": 13.5
+        },
+        "th": {
+          "fontWeight": 600,
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "td": {
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "blockquote": {
+          "marginTop": 16,
+          "paddingTop": 10,
+          "paddingLeft": 16,
+          "borderLeftWidth": 3
+        },
+        "hr": {
+          "marginTop": 32,
+          "borderTopWidth": 1
+        },
+        "img": {
+          "maxWidth": 100,
+          "borderRadius": 10
+        },
+        "imgFallback": {
+          "fontSize": 13,
+          "paddingTop": 12,
+          "paddingLeft": 16
+        },
+        "link": {
+          "color": "rgb(15, 118, 110)"
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650,
+          "letterSpacing": -0.33,
+          "lineHeight": 29.7
+        },
+        "strong": {
+          "fontWeight": 700
+        },
+        "em": {
+          "fontWeight": 400
+        }
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 26.4,
+        "nominalViewerTitle": 22,
+        "nominalH1": 26.4,
+        "inversion": true,
+        "deltaPx": 4.4
+      },
+      "theoryCheck": {
+        "body.fontSize": "MATCH",
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h2.paddingBottom": "MATCH",
+        "h2.borderBottomWidth": "MATCH",
+        "h3.fontSize": "MATCH",
+        "h4.fontSize": "MATCH",
+        "h5.fontSize": "MATCH",
+        "h6.fontSize": "MATCH",
+        "p.marginTop": "MATCH",
+        "p.marginBottom": "MATCH",
+        "p.lineHeight": "MATCH",
+        "ul.marginTop": "MATCH",
+        "ul.paddingLeft": "MATCH",
+        "li.marginTop": "MATCH",
+        "pre.fontSize": "MATCH",
+        "pre.lineHeight": "MATCH",
+        "pre.marginTop": "MATCH",
+        "pre.paddingTop": "MATCH",
+        "pre.paddingLeft": "MATCH",
+        "inlineCode.fontSize": "MATCH",
+        "inlineCode.paddingTop": "MATCH",
+        "inlineCode.paddingLeft": "MATCH",
+        "preCode.fontSize": "MATCH",
+        "table.fontSize": "MATCH",
+        "table.marginTop": "MATCH",
+        "th.fontWeight": "MATCH",
+        "th.paddingTop": "MATCH",
+        "th.paddingLeft": "MATCH",
+        "td.paddingTop": "MATCH",
+        "td.paddingLeft": "MATCH",
+        "blockquote.marginTop": "MATCH",
+        "blockquote.paddingTop": "MATCH",
+        "blockquote.paddingLeft": "MATCH",
+        "blockquote.borderLeftWidth": "MATCH",
+        "hr.marginTop": "MATCH",
+        "hr.borderTopWidth": "MATCH",
+        "imgFallback.fontSize": "MATCH",
+        "imgFallback.paddingTop": "MATCH",
+        "imgFallback.paddingLeft": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "videoFace": {
+        "videoEls": 1,
+        "mediaWrapped": 6
+      },
+      "radioOk": {
+        "theme": true,
+        "fontSize": true
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": []
+    },
+    {
+      "theme": "dark",
+      "fontSize": "compact",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2\\shots\\reader-dark-compact.png",
+      "dataTheme": "dark",
+      "dataFontSize": "compact",
+      "computed": {
+        "body": {
+          "fontSize": 14,
+          "lineHeight": 25.2
+        },
+        "h1": {
+          "fontSize": 23.1,
+          "lineHeight": 32.34,
+          "fontWeight": 650,
+          "letterSpacing": -0.23,
+          "marginTop": 0,
+          "marginBottom": 13.86
+        },
+        "h2": {
+          "fontSize": 18.9,
+          "paddingBottom": 5.67,
+          "borderBottomWidth": 1
+        },
+        "h3": {
+          "fontSize": 16.1
+        },
+        "h4": {
+          "fontSize": 14
+        },
+        "h5": {
+          "fontSize": 14
+        },
+        "h6": {
+          "fontSize": 14
+        },
+        "p": {
+          "marginTop": 11.2,
+          "marginBottom": 11.2,
+          "lineHeight": 25.2
+        },
+        "ul": {
+          "marginTop": 9.8,
+          "paddingLeft": 21
+        },
+        "li": {
+          "marginTop": 3.5
+        },
+        "pre": {
+          "fontSize": 13,
+          "lineHeight": 21.45,
+          "marginTop": 13,
+          "paddingTop": 14,
+          "paddingLeft": 16
+        },
+        "inlineCode": {
+          "fontSize": 12.25,
+          "paddingTop": 2,
+          "paddingLeft": 6
+        },
+        "preCode": {
+          "fontSize": 13
+        },
+        "table": {
+          "fontSize": 13.5,
+          "marginTop": 13.5
+        },
+        "th": {
+          "fontWeight": 600,
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "td": {
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "blockquote": {
+          "marginTop": 14,
+          "paddingTop": 10,
+          "paddingLeft": 16,
+          "borderLeftWidth": 3
+        },
+        "hr": {
+          "marginTop": 28,
+          "borderTopWidth": 1
+        },
+        "img": {
+          "maxWidth": 100,
+          "borderRadius": 10
+        },
+        "imgFallback": {
+          "fontSize": 13,
+          "paddingTop": 12,
+          "paddingLeft": 16
+        },
+        "link": {
+          "color": "rgb(94, 234, 212)"
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650,
+          "letterSpacing": -0.33,
+          "lineHeight": 29.7
+        },
+        "strong": {
+          "fontWeight": 700
+        },
+        "em": {
+          "fontWeight": 400
+        }
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 23.1,
+        "nominalViewerTitle": 22,
+        "nominalH1": 23.1,
+        "inversion": true,
+        "deltaPx": 1.1
+      },
+      "theoryCheck": {
+        "body.fontSize": "MATCH",
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h2.paddingBottom": "MATCH",
+        "h2.borderBottomWidth": "MATCH",
+        "h3.fontSize": "MATCH",
+        "h4.fontSize": "MATCH",
+        "h5.fontSize": "MATCH",
+        "h6.fontSize": "MATCH",
+        "p.marginTop": "MATCH",
+        "p.marginBottom": "MATCH",
+        "p.lineHeight": "MATCH",
+        "ul.marginTop": "MATCH",
+        "ul.paddingLeft": "MATCH",
+        "li.marginTop": "MATCH",
+        "pre.fontSize": "MATCH",
+        "pre.lineHeight": "MATCH",
+        "pre.marginTop": "MATCH",
+        "pre.paddingTop": "MATCH",
+        "pre.paddingLeft": "MATCH",
+        "inlineCode.fontSize": "MATCH",
+        "inlineCode.paddingTop": "MATCH",
+        "inlineCode.paddingLeft": "MATCH",
+        "preCode.fontSize": "MATCH",
+        "table.fontSize": "MATCH",
+        "table.marginTop": "MATCH",
+        "th.fontWeight": "MATCH",
+        "th.paddingTop": "MATCH",
+        "th.paddingLeft": "MATCH",
+        "td.paddingTop": "MATCH",
+        "td.paddingLeft": "MATCH",
+        "blockquote.marginTop": "MATCH",
+        "blockquote.paddingTop": "MATCH",
+        "blockquote.paddingLeft": "MATCH",
+        "blockquote.borderLeftWidth": "MATCH",
+        "hr.marginTop": "MATCH",
+        "hr.borderTopWidth": "MATCH",
+        "imgFallback.fontSize": "MATCH",
+        "imgFallback.paddingTop": "MATCH",
+        "imgFallback.paddingLeft": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "videoFace": {
+        "videoEls": 1,
+        "mediaWrapped": 6
+      },
+      "radioOk": {
+        "theme": true,
+        "fontSize": true
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": []
+    },
+    {
+      "theme": "dark",
+      "fontSize": "medium",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2\\shots\\reader-dark-medium.png",
+      "dataTheme": "dark",
+      "dataFontSize": "medium",
+      "computed": {
+        "body": {
+          "fontSize": 15,
+          "lineHeight": 27
+        },
+        "h1": {
+          "fontSize": 24.75,
+          "lineHeight": 34.65,
+          "fontWeight": 650,
+          "letterSpacing": -0.25,
+          "marginTop": 0,
+          "marginBottom": 14.85
+        },
+        "h2": {
+          "fontSize": 20.25,
+          "paddingBottom": 6.08,
+          "borderBottomWidth": 1
+        },
+        "h3": {
+          "fontSize": 17.25
+        },
+        "h4": {
+          "fontSize": 15
+        },
+        "h5": {
+          "fontSize": 15
+        },
+        "h6": {
+          "fontSize": 15
+        },
+        "p": {
+          "marginTop": 12,
+          "marginBottom": 12,
+          "lineHeight": 27
+        },
+        "ul": {
+          "marginTop": 10.5,
+          "paddingLeft": 22.5
+        },
+        "li": {
+          "marginTop": 3.75
+        },
+        "pre": {
+          "fontSize": 13,
+          "lineHeight": 21.45,
+          "marginTop": 13,
+          "paddingTop": 14,
+          "paddingLeft": 16
+        },
+        "inlineCode": {
+          "fontSize": 13.13,
+          "paddingTop": 2,
+          "paddingLeft": 6
+        },
+        "preCode": {
+          "fontSize": 13
+        },
+        "table": {
+          "fontSize": 13.5,
+          "marginTop": 13.5
+        },
+        "th": {
+          "fontWeight": 600,
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "td": {
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "blockquote": {
+          "marginTop": 15,
+          "paddingTop": 10,
+          "paddingLeft": 16,
+          "borderLeftWidth": 3
+        },
+        "hr": {
+          "marginTop": 30,
+          "borderTopWidth": 1
+        },
+        "img": {
+          "maxWidth": 100,
+          "borderRadius": 10
+        },
+        "imgFallback": {
+          "fontSize": 13,
+          "paddingTop": 12,
+          "paddingLeft": 16
+        },
+        "link": {
+          "color": "rgb(94, 234, 212)"
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650,
+          "letterSpacing": -0.33,
+          "lineHeight": 29.7
+        },
+        "strong": {
+          "fontWeight": 700
+        },
+        "em": {
+          "fontWeight": 400
+        }
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 24.75,
+        "nominalViewerTitle": 22,
+        "nominalH1": 24.75,
+        "inversion": true,
+        "deltaPx": 2.75
+      },
+      "theoryCheck": {
+        "body.fontSize": "MATCH",
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h2.paddingBottom": "MATCH",
+        "h2.borderBottomWidth": "MATCH",
+        "h3.fontSize": "MATCH",
+        "h4.fontSize": "MATCH",
+        "h5.fontSize": "MATCH",
+        "h6.fontSize": "MATCH",
+        "p.marginTop": "MATCH",
+        "p.marginBottom": "MATCH",
+        "p.lineHeight": "MATCH",
+        "ul.marginTop": "MATCH",
+        "ul.paddingLeft": "MATCH",
+        "li.marginTop": "MATCH",
+        "pre.fontSize": "MATCH",
+        "pre.lineHeight": "MATCH",
+        "pre.marginTop": "MATCH",
+        "pre.paddingTop": "MATCH",
+        "pre.paddingLeft": "MATCH",
+        "inlineCode.fontSize": "MATCH",
+        "inlineCode.paddingTop": "MATCH",
+        "inlineCode.paddingLeft": "MATCH",
+        "preCode.fontSize": "MATCH",
+        "table.fontSize": "MATCH",
+        "table.marginTop": "MATCH",
+        "th.fontWeight": "MATCH",
+        "th.paddingTop": "MATCH",
+        "th.paddingLeft": "MATCH",
+        "td.paddingTop": "MATCH",
+        "td.paddingLeft": "MATCH",
+        "blockquote.marginTop": "MATCH",
+        "blockquote.paddingTop": "MATCH",
+        "blockquote.paddingLeft": "MATCH",
+        "blockquote.borderLeftWidth": "MATCH",
+        "hr.marginTop": "MATCH",
+        "hr.borderTopWidth": "MATCH",
+        "imgFallback.fontSize": "MATCH",
+        "imgFallback.paddingTop": "MATCH",
+        "imgFallback.paddingLeft": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "videoFace": {
+        "videoEls": 1,
+        "mediaWrapped": 6
+      },
+      "radioOk": {
+        "theme": true,
+        "fontSize": true
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": []
+    },
+    {
+      "theme": "dark",
+      "fontSize": "large",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2\\shots\\reader-dark-large.png",
+      "dataTheme": "dark",
+      "dataFontSize": "large",
+      "computed": {
+        "body": {
+          "fontSize": 16,
+          "lineHeight": 28.8
+        },
+        "h1": {
+          "fontSize": 26.4,
+          "lineHeight": 36.96,
+          "fontWeight": 650,
+          "letterSpacing": -0.26,
+          "marginTop": 0,
+          "marginBottom": 15.84
+        },
+        "h2": {
+          "fontSize": 21.6,
+          "paddingBottom": 6.48,
+          "borderBottomWidth": 1
+        },
+        "h3": {
+          "fontSize": 18.4
+        },
+        "h4": {
+          "fontSize": 16
+        },
+        "h5": {
+          "fontSize": 16
+        },
+        "h6": {
+          "fontSize": 16
+        },
+        "p": {
+          "marginTop": 12.8,
+          "marginBottom": 12.8,
+          "lineHeight": 28.8
+        },
+        "ul": {
+          "marginTop": 11.2,
+          "paddingLeft": 24
+        },
+        "li": {
+          "marginTop": 4
+        },
+        "pre": {
+          "fontSize": 13,
+          "lineHeight": 21.45,
+          "marginTop": 13,
+          "paddingTop": 14,
+          "paddingLeft": 16
+        },
+        "inlineCode": {
+          "fontSize": 14,
+          "paddingTop": 2,
+          "paddingLeft": 6
+        },
+        "preCode": {
+          "fontSize": 13
+        },
+        "table": {
+          "fontSize": 13.5,
+          "marginTop": 13.5
+        },
+        "th": {
+          "fontWeight": 600,
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "td": {
+          "paddingTop": 7,
+          "paddingLeft": 12
+        },
+        "blockquote": {
+          "marginTop": 16,
+          "paddingTop": 10,
+          "paddingLeft": 16,
+          "borderLeftWidth": 3
+        },
+        "hr": {
+          "marginTop": 32,
+          "borderTopWidth": 1
+        },
+        "img": {
+          "maxWidth": 100,
+          "borderRadius": 10
+        },
+        "imgFallback": {
+          "fontSize": 13,
+          "paddingTop": 12,
+          "paddingLeft": 16
+        },
+        "link": {
+          "color": "rgb(94, 234, 212)"
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650,
+          "letterSpacing": -0.33,
+          "lineHeight": 29.7
+        },
+        "strong": {
+          "fontWeight": 700
+        },
+        "em": {
+          "fontWeight": 400
+        }
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 26.4,
+        "nominalViewerTitle": 22,
+        "nominalH1": 26.4,
+        "inversion": true,
+        "deltaPx": 4.4
+      },
+      "theoryCheck": {
+        "body.fontSize": "MATCH",
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h2.paddingBottom": "MATCH",
+        "h2.borderBottomWidth": "MATCH",
+        "h3.fontSize": "MATCH",
+        "h4.fontSize": "MATCH",
+        "h5.fontSize": "MATCH",
+        "h6.fontSize": "MATCH",
+        "p.marginTop": "MATCH",
+        "p.marginBottom": "MATCH",
+        "p.lineHeight": "MATCH",
+        "ul.marginTop": "MATCH",
+        "ul.paddingLeft": "MATCH",
+        "li.marginTop": "MATCH",
+        "pre.fontSize": "MATCH",
+        "pre.lineHeight": "MATCH",
+        "pre.marginTop": "MATCH",
+        "pre.paddingTop": "MATCH",
+        "pre.paddingLeft": "MATCH",
+        "inlineCode.fontSize": "MATCH",
+        "inlineCode.paddingTop": "MATCH",
+        "inlineCode.paddingLeft": "MATCH",
+        "preCode.fontSize": "MATCH",
+        "table.fontSize": "MATCH",
+        "table.marginTop": "MATCH",
+        "th.fontWeight": "MATCH",
+        "th.paddingTop": "MATCH",
+        "th.paddingLeft": "MATCH",
+        "td.paddingTop": "MATCH",
+        "td.paddingLeft": "MATCH",
+        "blockquote.marginTop": "MATCH",
+        "blockquote.paddingTop": "MATCH",
+        "blockquote.paddingLeft": "MATCH",
+        "blockquote.borderLeftWidth": "MATCH",
+        "hr.marginTop": "MATCH",
+        "hr.borderTopWidth": "MATCH",
+        "imgFallback.fontSize": "MATCH",
+        "imgFallback.paddingTop": "MATCH",
+        "imgFallback.paddingLeft": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "videoFace": {
+        "videoEls": 1,
+        "mediaWrapped": 6
+      },
+      "radioOk": {
+        "theme": true,
+        "fontSize": true
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": []
+    }
+  ],
+  "b1Finding": {
+    "measured": [
+      {
+        "theme": "light",
+        "size": "compact",
+        "vt": 22,
+        "h1": 23.1,
+        "inversion": true,
+        "delta": 1.1
+      },
+      {
+        "theme": "light",
+        "size": "medium",
+        "vt": 22,
+        "h1": 24.75,
+        "inversion": true,
+        "delta": 2.75
+      },
+      {
+        "theme": "light",
+        "size": "large",
+        "vt": 22,
+        "h1": 26.4,
+        "inversion": true,
+        "delta": 4.4
+      },
+      {
+        "theme": "dark",
+        "size": "compact",
+        "vt": 22,
+        "h1": 23.1,
+        "inversion": true,
+        "delta": 1.1
+      },
+      {
+        "theme": "dark",
+        "size": "medium",
+        "vt": 22,
+        "h1": 24.75,
+        "inversion": true,
+        "delta": 2.75
+      },
+      {
+        "theme": "dark",
+        "size": "large",
+        "vt": 22,
+        "h1": 26.4,
+        "inversion": true,
+        "delta": 4.4
+      }
+    ],
+    "nominalConfirmed": true,
+    "inversionAllTiers": true
+  },
+  "obs1": {
+    "steps": {
+      "openPinNote": "OK",
+      "pinClicked": "OK",
+      "pinActivated": true,
+      "paletteOpened": true,
+      "actionFound": true,
+      "stateAfterUnpin": {
+        "pinnedBtn": false,
+        "btnTitle": "将当前笔记置顶"
+      },
+      "paletteClosed": true,
+      "returnLongSample": true
+    },
+    "reached": true
+  },
+  "dualRoot": {
+    "sinceTs": "2026-12-25T13:29:37.247Z",
+    "roots": {
+      "E:/tool/zsk": {
+        "total": 77,
+        "hits": [],
+        "kbmetaFiles": 0,
+        "kbmetaHits": 0
+      },
+      "E:/workspace/笔记本知识库/知识库数据": {
+        "total": 148,
+        "hits": [],
+        "kbmetaFiles": 69,
+        "kbmetaHits": 1
+      }
+    },
+    "zeroTouchPass": true
+  },
+  "residue": {
+    "electronRemaining": 0,
+    "userPidsPost": [
+      2964,
+      6168,
+      15096,
+      20436,
+      24784,
+      28460
+    ],
+    "userPreSetIntact": true
+  },
+  "advisory": {},
+  "blocked": []
+}

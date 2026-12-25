@@ -1,0 +1,814 @@
+{
+  "meta": {
+    "startedAt": "2026-12-25T12:27:48.171Z",
+    "rigPort": 9223,
+    "mockPort": 9321,
+    "userPidsPre": [
+      6168,
+      2964,
+      20436,
+      15096,
+      24784
+    ],
+    "fullWalkStartedAt": "2026-12-25T12:47:41.157Z",
+    "mock": {
+      "port": 9321,
+      "ready": true,
+      "source": "reused-existing",
+      "mp4Bytes": 51798424
+    },
+    "phase_P0-mock_status": "ok",
+    "phase_P1-launch_status": "ok",
+    "phase_P2-outline_status": "error",
+    "phase_P2-outline_error": "大纲面板未开启——诊断落 face2.panelOutlineOpen",
+    "phase_P2-history_status": "error",
+    "phase_P2-history_error": "历史面板未开启——诊断落 face2.panelHistoryOpen",
+    "phase_P3-tabbar_status": "ok",
+    "phase_P3-chips_status": "ok",
+    "phase_P3-bulk_status": "ok",
+    "phase_P3-obs1_status": "ok",
+    "phase_P3-obs1_error": "evalJS 异常：{\"exceptionId\":4,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":40,\"scriptId\":\"58\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: Cannot read properties of null (reading 'focus')\\n    at <anonymous>:1:41\",\"objectId\":\"3690782474333077393.1.8\"}}",
+    "phase_P4-video_status": "error",
+    "phase_P4-video_error": "Cannot set properties of undefined (setting 'iter11')",
+    "phase_P5-dark_status": "ok",
+    "phase_P5-dark_error": "解析未完成/保存钮未使能——诊断落 face4.videoParseDiag",
+    "phase_P6-960_status": "ok",
+    "phase_P6-960_error": "evalJS 异常：{\"exceptionId\":5,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":50,\"scriptId\":\"22\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: Cannot read properties of undefined (reading 'focus')\\n    at <anonymous>:1:51\",\"objectId\":\"3690782474333077393.1.10\"}}",
+    "phase_P7-system_status": "ok",
+    "phase_P8-teardown_status": "ok",
+    "phase_P8-npmtest_status": "ok",
+    "phase_P3-chips_error": "evalJS 异常：{\"exceptionId\":3,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":119,\"scriptId\":\"40\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: height is not defined\\n    at <anonymous>:1:120\\n    at <anonymous>:1:130\",\"objectId\":\"3690782474333077393.1",
+    "scriptVersion": "v6-history",
+    "fullWalkV5StartedAt": "2026-12-25T12:53:25.452Z",
+    "mockV5": {
+      "port": 9321,
+      "ready": true,
+      "source": "reused-existing",
+      "mp4Bytes": 51798424
+    },
+    "v5_P1-launch_status": "ok",
+    "v5_P2-statuslink-ring_status": "ok",
+    "v5_P3-outline_status": "ok",
+    "v5_P4-history_status": "error",
+    "v5_P4-history_error": "evalJS 异常：{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":46,\"scriptId\":\"54\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: Cannot read properties of undefined (reading 'focus')\\n    at <anonymous>:1:47\",\"objectId\":\"2148569511878130246.1.2\"}}",
+    "v5_P5-video_status": "ok",
+    "v5_P6-dark_status": "ok",
+    "v5_P7-advisory_status": "ok",
+    "v5_P8-960_status": "ok",
+    "v5_P9-teardown_status": "ok",
+    "v5_P9-npmtest_status": "ok",
+    "fullWalkV6StartedAt": "2026-12-25T12:59:01.557Z",
+    "v6_P1-launch_status": "ok",
+    "v6_P2-history-1280_status": "ok",
+    "v6_P3-history-dark_status": "ok",
+    "v6_P4-history-960_status": "ok",
+    "v6_P5-teardown_status": "ok",
+    "v6_P5-npmtest_status": "ok"
+  },
+  "launch": {
+    "rigPid": 876,
+    "launchedAt": "2026-12-25T12:47:41.157Z",
+    "walkALaunchedAt": "2026-12-25T12:42:52.819Z",
+    "coexistenceWithUserInstances": true,
+    "scriptVersion": "v4",
+    "cdpReady": true,
+    "processAlive": true,
+    "mainWindowTitle": "本地知识库",
+    "titleMatch": true,
+    "netstatOwners": [
+      "876"
+    ],
+    "netstatPidMatch": true,
+    "cdpMarker": "et23-iter1-v4-876",
+    "appReady": true,
+    "statusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault",
+    "expectedVault": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault",
+    "kbRootIsolationMatch": true,
+    "v5RigPid": 21876,
+    "v5MainWindowTitle": "本地知识库",
+    "v5TitleMatch": true,
+    "v5CdpMarker": "et23-iter1-v5-21876",
+    "v5AppReady": true,
+    "v5StatusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault",
+    "v5ExpectedVault": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault",
+    "v5KbRootIsolationMatch": true,
+    "v6RigPid": 20580,
+    "v6MainWindowTitle": "本地知识库",
+    "v6TitleMatch": true,
+    "v6CdpMarker": "et23-iter1-v6-20580",
+    "v6AppReady": true,
+    "v6StatusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault",
+    "v6KbRootIsolationMatch": true
+  },
+  "face1": {
+    "w1280": {
+      "statusLink": {
+        "tabReach": {
+          "reached": true,
+          "presses": 27
+        },
+        "enter": {
+          "bool": true
+        },
+        "enterMouseEquivalence": {
+          "bool": true
+        },
+        "space": {
+          "bool": true
+        }
+      },
+      "videoText": {
+        "tabReach": {
+          "reached": true,
+          "presses": 1
+        },
+        "enter": {
+          "bool": true,
+          "mouseEquivalence": true
+        },
+        "space": {
+          "bool": true
+        }
+      },
+      "statusLinkRing": {
+        "reached": true,
+        "presses": 38
+      },
+      "outline": {
+        "itemCount": 6,
+        "focusIndex": 3,
+        "tabReach": {
+          "reached": true,
+          "presses": 1
+        },
+        "targetItem": {
+          "index": 3,
+          "text": "第二节子节 索引结构"
+        },
+        "enter": {
+          "bool": true,
+          "landingHeading": "第二节子节 索引结构"
+        },
+        "enterMouseEquivalence": {
+          "bool": true,
+          "mouseLanding": "第二节子节 索引结构"
+        },
+        "space": {
+          "bool": true,
+          "landingHeading": "第二节子节 索引结构"
+        }
+      },
+      "videoTextRing": {
+        "reached": true,
+        "presses": 54
+      },
+      "history": {
+        "entryCount": 3,
+        "focusIndex": 1,
+        "tabReach": {
+          "reached": true,
+          "presses": 2
+        },
+        "enter": {
+          "bool": true,
+          "activeIndex": 1,
+          "previewText": "历史走查\n版本二：新增走查段落。\n第二段内容。"
+        },
+        "enterMouseEquivalence": {
+          "bool": true,
+          "activeIndex": 1,
+          "previewText": "历史走查\n版本二：新增走查段落。\n第二段内容。"
+        },
+        "space": {
+          "bool": true,
+          "activeIndex": 2,
+          "previewText": "历史走查\n版本一：初始正文，快照载体。",
+          "equivalence": "Space 激活聚焦项（activeIndex===focusIndex）+ 预览切换（!==Enter 态预览）——行为等价实证"
+        }
+      }
+    },
+    "w960": {
+      "viewport": {
+        "w": 944,
+        "h": 801
+      },
+      "topbarSaveResourceState": "unmounted",
+      "statusLink": {
+        "tabReach": {
+          "reached": true,
+          "presses": 1
+        },
+        "enter": {
+          "bool": true
+        },
+        "space": {
+          "bool": true
+        }
+      },
+      "videoText": {
+        "tabReach": {
+          "reached": true,
+          "presses": 59
+        },
+        "enter": {
+          "bool": true
+        },
+        "space": {
+          "bool": true
+        },
+        "paletteEntry": true
+      },
+      "outline": {
+        "itemCount": 6,
+        "focusIndex": 3,
+        "tabReach": {
+          "reached": true,
+          "presses": 1
+        },
+        "enter": {
+          "bool": true,
+          "landing": "第二节子节 索引结构"
+        },
+        "space": {
+          "bool": true,
+          "landing": "第二节子节 索引结构"
+        }
+      },
+      "history": {
+        "entryCount": 3,
+        "focusIndex": 1,
+        "tabReach": {
+          "reached": true,
+          "presses": 46
+        },
+        "enter": {
+          "bool": true,
+          "activeIndex": 1
+        },
+        "space": {
+          "bool": true,
+          "activeIndex": 2
+        }
+      }
+    },
+    "current": "W9-static-glyph-scan",
+    "W2-outline_error": "evalJS 异常：{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":85,\"scriptId\":\"17\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: el.click is not a function\\n    at <anonymous>:1:86\\n    at <anonymous>:1:110\",\"objectId\":\"515091985861334748",
+    "W3-history_error": "evalJS 异常：{\"exceptionId\":2,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":85,\"scriptId\":\"18\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: el.click is not a function\\n    at <anonymous>:1:86\\n    at <anonymous>:1:110\",\"objectId\":\"515091985861334748",
+    "W8-obs1_error": "evalJS 异常：{\"exceptionId\":3,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":85,\"scriptId\":\"53\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: el.click is not a function\\n    at <anonymous>:1:86\\n    at <anonymous>:1:110\",\"objectId\":\"515091985861334748"
+  },
+  "face2": {
+    "shots": [
+      "w0-launch-verify-1280-light-default.png",
+      "face2-ring-statuslink-light.png",
+      "face3-search-clear.png",
+      "face3-search-recent.png",
+      "face3-search-chip.png",
+      "face3-bulk-chip.png",
+      "face3-tabbar-close.png",
+      "w0-launch-verify-1280-light-full.png",
+      "face2-ring-outline-dark.png",
+      "face2-ring-history-dark.png",
+      "face2-ring-statuslink-dark.png",
+      "face2-ring-videotask-light.png",
+      "face2-ring-videotask-dark.png",
+      "face1-960-overview.png",
+      "face2-ring-outline-light.png",
+      "face2-ring-history-light.png"
+    ],
+    "themeLight": "light",
+    "themeDark": "dark",
+    "systemState": {
+      "dataTheme": "dark",
+      "osPrefersDark": true
+    },
+    "rows_sel-大纲走查": 8,
+    "selected_大纲走查": false,
+    "panelOutlineOpen": {
+      "opened": false,
+      "diag": {
+        "btnTitleExists": false,
+        "actionTitles": [
+          null,
+          "进入焦点模式（Ctrl/Cmd+E）",
+          "将当前笔记置顶",
+          "展开更多操作"
+        ],
+        "headingCount": 6,
+        "viewerTitle": "大纲走查笔记"
+      }
+    },
+    "rows_sel-历史走查": 8,
+    "selected_历史走查": true,
+    "panelHistoryOpen": {
+      "opened": false,
+      "diag": {
+        "btnTitleExists": false,
+        "actionTitles": [
+          null,
+          "进入焦点模式（Ctrl/Cmd+E）",
+          "将当前笔记置顶",
+          "展开更多操作"
+        ],
+        "headingCount": 1,
+        "viewerTitle": "历史走查笔记"
+      }
+    },
+    "rows_tabbar": 8,
+    "rows_chips": 8,
+    "rows_bulk": 8,
+    "rows_obs1": 8,
+    "rows_sel-置顶走查": 8,
+    "selected_置顶走查": false,
+    "rows_video": 8,
+    "rows_dark-outline": 8,
+    "panelOutlineOpenDark": {
+      "opened": false,
+      "diag": {
+        "btnTitleExists": false,
+        "actionTitles": [
+          null,
+          "进入焦点模式（Ctrl/Cmd+E）",
+          "将当前笔记置顶",
+          "展开更多操作"
+        ],
+        "headingCount": 1,
+        "viewerTitle": "历史走查笔记"
+      }
+    },
+    "face_dark-outline_error": "大纲面板未开启",
+    "rows_dark-history": 8,
+    "panelHistoryOpenDark": {
+      "opened": false,
+      "diag": {
+        "btnTitleExists": false,
+        "actionTitles": [
+          null,
+          "进入焦点模式（Ctrl/Cmd+E）",
+          "将当前笔记置顶",
+          "展开更多操作"
+        ],
+        "headingCount": 1,
+        "viewerTitle": "历史走查笔记"
+      }
+    },
+    "face_dark-history_error": "历史面板未开启",
+    "videoTaskRestartedForDarkShot": true,
+    "rows_960-outline": 8,
+    "face_960-outline_error": "大纲面板未开启",
+    "rows_960-history": 8,
+    "face_960-history_error": "历史面板未开启",
+    "themeLightV5": "light",
+    "v5_rows_sel-大纲走查": 8,
+    "v5_selected_大纲走查": true,
+    "panelOutlineOpenV5": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "v5_rows_sel-历史走查": 8,
+    "v5_selected_历史走查": true,
+    "panelHistoryOpenV5": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "v5_rows_video": 8,
+    "themeDarkV5": "dark",
+    "v5_rows_dark-outline": 9,
+    "panelOutlineOpenDarkV5": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "v5_rows_dark-history": 9,
+    "panelHistoryOpenDarkV5": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "themeLightBackV5": "light",
+    "v5_rows_960-outline": 8,
+    "panelOutlineOpen960V5": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "v5_rows_960-history": 8,
+    "panelHistoryOpen960V5": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "v5_face_960-history_error": "evalJS 异常：{\"exceptionId\":2,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":46,\"scriptId\":\"54\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: Cannot read properties of undefined (reading 'foc",
+    "themeLightV6": "light",
+    "v6_rows_sel-历史走查": 8,
+    "v6_selected_历史走查": true,
+    "panelHistoryOpen1280V6": {
+      "opened": true,
+      "via": "overflow-menu"
+    },
+    "historyItemsLoaded1280V6": true,
+    "themeDarkV6": "dark",
+    "panelHistoryOpendarkV6": {
+      "opened": true,
+      "via": "already-open"
+    },
+    "themeLightBackV6": "light",
+    "panelHistoryOpen960V6": {
+      "opened": true,
+      "via": "already-open"
+    },
+    "historyItemsLoadeddarkV6": true,
+    "ringHistoryDarkV6": {
+      "outlineWidth": "2px",
+      "outlineOffset": "2px",
+      "focusVisible": true,
+      "accent": "#2dd4bf",
+      "measuredIsFocused": true
+    },
+    "historyItemsLoaded960V6": true
+  },
+  "face3": {
+    "site1": {
+      "searchClearRect": {
+        "x": 466,
+        "y": 14.5,
+        "w": 22,
+        "h": 22,
+        "top": 14.5,
+        "right": 488,
+        "bottom": 36.5,
+        "left": 466
+      },
+      "display": "flex"
+    },
+    "site4Recent": {
+      "recentXCount": 1
+    },
+    "site2": {
+      "chipAppeared": true,
+      "chipUsed": "近 7 天",
+      "chipCount": 1,
+      "chipXCount": 1,
+      "chipXDisplay": "flex",
+      "chipLineHeight": "20px",
+      "chipRowLineHeight": "22.4px",
+      "chipLabel": "近 7 天"
+    },
+    "site3": {
+      "chipAppeared": true,
+      "tagChipCount": 5,
+      "bulkChipRemoveCount": 1
+    },
+    "site5Tabbar": {
+      "closeBtnExists": 2,
+      "tabReach": {
+        "reached": true,
+        "presses": 32
+      }
+    },
+    "staticScan": {
+      "xCharCounts": {
+        "SearchBar.tsx": {
+          "raw": 0,
+          "stripped": 0
+        },
+        "TagBatchDialog.tsx": {
+          "raw": 0,
+          "stripped": 0
+        },
+        "OutlinePanel.tsx": {
+          "raw": 0,
+          "stripped": 0
+        },
+        "HistoryPanel.tsx": {
+          "raw": 0,
+          "stripped": 0
+        },
+        "StatusBar.tsx": {
+          "raw": 0,
+          "stripped": 0
+        },
+        "TabBar.tsx": {
+          "raw": 0,
+          "stripped": 0
+        }
+      },
+      "mediaPlayerExemptCount": 8,
+      "threeSitesZero": true
+    },
+    "filterDiag": [
+      "图文",
+      "链接",
+      "视频",
+      "音乐",
+      "参考",
+      "工作",
+      "项目",
+      "学习",
+      "不限",
+      "今天",
+      "近 7 天",
+      "近 30 天",
+      "自定义",
+      "全部",
+      "含媒体",
+      "不含媒体"
+    ],
+    "bulkDiag0": "OK",
+    "bulkDiag1": 8,
+    "bulkDiag2": "列表日历数据库周度回顾复习视图共 8 条排序:更新时间创建时间标题已选 2 条全选清空退出批量管理置顶图文置顶走查笔记O",
+    "bulkDiag3": [
+      "添加标签 · 已选 2 篇"
+    ],
+    "chipUsed": "近 7 天",
+    "bulkBtnClass": null,
+    "bulkDiagAddTag": "OK"
+  },
+  "face4": {
+    "ringStatusLink": {
+      "outlineWidth": "2px",
+      "outlineOffset": "2px",
+      "barGap": "14px"
+    },
+    "tagChipBaseline": {
+      "chipTop": 549,
+      "chipH": 20,
+      "removeTop": 500,
+      "iconTop": 500,
+      "iconH": 16,
+      "verticalAlign": "baseline",
+      "chipLineHeight": "20px"
+    },
+    "videoUrlInputValue": "http://127.0.0.1:9321/page.html",
+    "videoParseDiag": {
+      "urlValue": "http://127.0.0.1:9321/page.html",
+      "parseBtnText": "解析",
+      "parseBtnDisabled": false,
+      "parseError": null,
+      "dialogText": "保存资源来源本地视频文件链接一键下载资源格式视频（存为视频条目）音乐（存为音乐条目）视频链接 *解析解析后可预览视频信息与内容简介；首次下载会自动获取开源下载引擎（yt-dlp + ffmpeg，约 100MB），之后离线可用。归属笔记新建视频条目挂到已有笔记条目标题 *标签保存关闭"
+    },
+    "parseClickAttempt1": "OK",
+    "videoUnreachable": false,
+    "ringStatusLinkV5": {
+      "outlineWidth": "2px",
+      "outlineOffset": "2px",
+      "focusVisible": true,
+      "accent": "#0d9488"
+    },
+    "ringOutlineV5": {
+      "outlineWidth": "2px",
+      "outlineOffset": "2px",
+      "focusVisible": true,
+      "accent": "#0d9488"
+    },
+    "v5_parseClickAttempt1": "OK",
+    "ringVideoTaskV5": {
+      "outlineWidth": "2px",
+      "outlineOffset": "2px",
+      "focusVisible": true,
+      "accent": "#0d9488"
+    },
+    "ringHistoryV6": {
+      "rectsBefore": [
+        110,
+        164
+      ],
+      "rectsAfter": [
+        110,
+        164
+      ],
+      "layoutUnaffected": true,
+      "rowGap": 0,
+      "ringExtension": 4,
+      "focusRing": {
+        "outlineWidth": "2px",
+        "outlineOffset": "2px",
+        "focusVisible": true,
+        "accent": "#0d9488",
+        "measuredIsFocused": true
+      }
+    }
+  },
+  "face5": {
+    "titleVerbatim": {
+      "statusLinkTitle": "查看键盘快捷键（? 键）",
+      "statusLinkMatch": true
+    },
+    "titleVerbatimVideo": {
+      "viewTitle": "查看下载进度",
+      "cancelTitle": "取消当前下载任务",
+      "cancelLabel": "取消",
+      "statusText": "下载中 · 开始下载视频…",
+      "constMatch": true
+    },
+    "videoOuterHotzone": {
+      "probe": {
+        "x": 920.796875,
+        "y": 772.5,
+        "hit": "status-item status-video-task",
+        "inOuter": true
+      },
+      "dialogOpened": true
+    },
+    "collapseStopProp": {
+      "scrollBefore": 0,
+      "scrollAfter": 0,
+      "bool": true
+    },
+    "outlinePaddingHotzone": {
+      "probe": {
+        "x": 1015,
+        "y": 222.1796875,
+        "hit": "outline-item",
+        "inRow": true
+      },
+      "scrollAfter": 1437,
+      "bool": true
+    },
+    "titleVerbatimVideoV5": {
+      "viewTitle": "查看下载进度",
+      "cancelTitle": "取消当前下载任务",
+      "cancelLabel": "取消",
+      "statusText": "下载中 · 开始下载视频…",
+      "constMatch": true
+    },
+    "videoOuterHotzoneV5": {
+      "probe": {
+        "x": 920.796875,
+        "y": 772.5,
+        "hit": "status-item status-video-task",
+        "inOuter": true
+      },
+      "dialogOpened": true
+    },
+    "cancelStopProp": {
+      "preCancel": true,
+      "dialogOpenedByCancelClick": false,
+      "cancelFired": true,
+      "bool": true
+    }
+  },
+  "closing": {
+    "configShaP1Start": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configShaBefore": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configShaAfterPreKill": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configMatchVsAPre": true,
+    "configMatchVsP1Start": true,
+    "killTree": "killed",
+    "residue": {
+      "localKnowledgeBasePids": [
+        6168,
+        2964,
+        20436,
+        15096,
+        24784,
+        28460
+      ],
+      "electronPids": [],
+      "userPreSetIntact": true,
+      "finalRemainingDevResidue": 0,
+      "userSpawnObserved": [
+        28460
+      ]
+    },
+    "dualRoot": {
+      "windowStart": "2026-12-25T12:40:52.819Z",
+      "zskRootHits": [],
+      "contentFaceHits": [],
+      "kbmetaExemptHits": 1,
+      "kbmetaExemptSample": [
+        {
+          "path": "E:\\workspace\\笔记本知识库\\知识库数据\\.kbmeta\\prefs.json",
+          "mtime": "2026-12-25T12:47:01.629Z"
+        }
+      ],
+      "verdict": "zero-touch-pass"
+    },
+    "npmTest": {
+      "exit": 0,
+      "testFiles": "Test Files \u001b[22m \u001b[1m\u001b[32m136 passed\u001b[39m\u001b[22m\u001b[90m (136)\u001b[39m",
+      "tests": "Tests \u001b[22m \u001b[1m\u001b[32m2320 passed\u001b[39m\u001b[22m\u001b[90m (2320)\u001b[39m",
+      "tail": "[2m Test Files \u001b[22m \u001b[1m\u001b[32m136 passed\u001b[39m\u001b[22m\u001b[90m (136)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2320 passed\u001b[39m\u001b[22m\u001b[90m (2320)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:49:16\n\u001b[2m   Duration \u001b[22m 13.81s\u001b[2m (transform 9.97s, setup 0ms, collect 27.32s, tests 44.45s, environment 22ms, prepare 14.86s)\u001b[22m\n\n"
+    },
+    "configShaV5Start": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configShaV5AfterPreKill": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configMatchVsV5Start": true,
+    "killTreeV5": "killed",
+    "residueV5": {
+      "localKnowledgeBasePids": [
+        6168,
+        2964,
+        20436,
+        15096,
+        24784,
+        28460
+      ],
+      "electronPids": [],
+      "userPreSetIntact": true,
+      "finalRemainingDevResidue": 0,
+      "userSpawnObserved": [
+        28460
+      ]
+    },
+    "dualRootV5": {
+      "windowStart": "2026-12-25T12:45:41.157Z",
+      "zskRootHits": [],
+      "contentFaceHits": [],
+      "kbmetaExemptHits": 1,
+      "kbmetaExemptSample": [
+        {
+          "path": "E:\\workspace\\笔记本知识库\\知识库数据\\.kbmeta\\prefs.json",
+          "mtime": "2026-12-25T12:47:01.629Z"
+        }
+      ],
+      "verdict": "zero-touch-pass"
+    },
+    "npmTestV5": {
+      "exit": 0,
+      "testFiles": "Test Files \u001b[22m \u001b[1m\u001b[32m136 passed\u001b[39m\u001b[22m\u001b[90m (136)\u001b[39m",
+      "tests": "Tests \u001b[22m \u001b[1m\u001b[32m2320 passed\u001b[39m\u001b[22m\u001b[90m (2320)\u001b[39m",
+      "tail": "2m Test Files \u001b[22m \u001b[1m\u001b[32m136 passed\u001b[39m\u001b[22m\u001b[90m (136)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2320 passed\u001b[39m\u001b[22m\u001b[90m (2320)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:54:18\n\u001b[2m   Duration \u001b[22m 15.27s\u001b[2m (transform 13.80s, setup 0ms, collect 31.32s, tests 50.95s, environment 20ms, prepare 16.02s)\u001b[22m\n\n"
+    },
+    "configShaV6Start": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configShaV6AfterPreKill": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "configMatchVsV6Start": true,
+    "killTreeV6": "killed",
+    "residueV6": {
+      "localKnowledgeBasePids": [
+        6168,
+        2964,
+        20436,
+        15096,
+        24784,
+        28460
+      ],
+      "electronPids": [],
+      "userPreSetIntact": true,
+      "finalRemainingDevResidue": 0,
+      "userSpawnObserved": [
+        28460
+      ]
+    },
+    "dualRootV6": {
+      "windowStart": "2026-12-25T12:57:01.557Z",
+      "zskRootHits": [],
+      "contentFaceHits": [],
+      "kbmetaExemptHits": 0,
+      "kbmetaExemptSample": [],
+      "verdict": "zero-touch-pass"
+    },
+    "npmTestV6": {
+      "exit": 0,
+      "testFiles": "Test Files \u001b[22m \u001b[1m\u001b[32m136 passed\u001b[39m\u001b[22m\u001b[90m (136)\u001b[39m",
+      "tests": "Tests \u001b[22m \u001b[1m\u001b[32m2320 passed\u001b[39m\u001b[22m\u001b[90m (2320)\u001b[39m",
+      "tail": "[39m\u001b[22m\u001b[90m (136)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2320 passed\u001b[39m\u001b[22m\u001b[90m (2320)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:59:23\n\u001b[2m   Duration \u001b[22m 14.80s\u001b[2m (transform 11.53s, setup 0ms, collect 28.57s, tests 50.19s, environment 24ms, prepare 14.96s)\u001b[22m\n\n"
+    }
+  },
+  "diag": {
+    "statusText": "8 条笔记C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault尚未备份知识库，可在设置中「备份」。快捷键MCP 未运行",
+    "rowCount": 8,
+    "firstRowTitle": "图文置顶走查笔记",
+    "tabBarExists": false,
+    "dataTheme": "dark",
+    "inner": {
+      "w": 1264,
+      "h": 801
+    },
+    "afterSelect": {
+      "tabBarExists": true,
+      "tabItems": 2
+    }
+  },
+  "obs1": {
+    "pinBtnActivated": true,
+    "paletteOpened": true,
+    "paletteActionFound": true,
+    "stateAfterUnpin": {
+      "pinnedBtn": false,
+      "unpinnedBtn": true
+    },
+    "reached": true
+  },
+  "advisory": {
+    "iter11": {
+      "pre": {
+        "taskAlive": true
+      },
+      "post": {
+        "dialogOpen": false,
+        "cancelBtnDisabled": null,
+        "taskAlive": false,
+        "statusHasCancelled": true
+      },
+      "dialogOpened": false,
+      "cancelFired": true,
+      "coexistence": false,
+      "conclusion": "不实证双触发——仅取消触发（取消钮为包裹层 span 兄弟节点——包裹层 onKeyDown 不在其祖先链，DOM 拓扑 + 注入实测双通道印证 stopPropagation 生效）"
+    },
+    "taskRestartedForCancelTest": true
+  },
+  "diagV5": {
+    "statusText": "8 条笔记C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter1\\vault尚未备份知识库，可在设置中「备份」。快捷键MCP 未运行",
+    "rowCount": 8,
+    "dataTheme": "light",
+    "inner": {
+      "w": 1264,
+      "h": 801
+    }
+  }
+}

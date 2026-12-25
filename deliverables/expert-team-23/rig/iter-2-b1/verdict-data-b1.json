@@ -1,0 +1,389 @@
+{
+  "round": "iter-2 B1 微迭代施工轮——改后标定（[H-1] 三步标定第三步）",
+  "date": "2026-12-25T13:38:05.011Z",
+  "meta": {
+    "port": 9226,
+    "userData": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter2b1\\userdata",
+    "rigDir": "C:/Users/87110/AppData/Local/Temp/kb-rig-et23-iter2b1",
+    "expectH1": {
+      "compact": 20.3,
+      "medium": 21.75,
+      "large": 23.2
+    },
+    "tol": 0.05,
+    "t0": 1798205885869,
+    "rigPid": 31724
+  },
+  "attribution": {
+    "cdpMarker": "et23-iter2b1-31724",
+    "windowTitle": "本地知识库",
+    "statusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter2b1\\vault",
+    "vaultExpected": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter2b1\\vault",
+    "windowTitleOk": true,
+    "statusPathOk": true
+  },
+  "userInstancesPre": [
+    2964,
+    6168,
+    15096,
+    20436,
+    24784,
+    28460
+  ],
+  "electronResiduePre": [],
+  "configSha": {
+    "pre": "cca09a0478a8280baa393fa112c6af51163b00810352527725518a461f1a2b9a",
+    "post": "cca09a0478a8280baa393fa112c6af51163b00810352527725518a461f1a2b9a",
+    "match": true
+  },
+  "tiers": [
+    {
+      "size": "compact",
+      "dataTheme": "light",
+      "dataFontSize": "compact",
+      "computed": {
+        "h1": {
+          "fontSize": 20.3,
+          "lineHeight": 28.42,
+          "marginTop": 0,
+          "marginBottom": 12.18,
+          "fontWeight": 650
+        },
+        "h2": {
+          "fontSize": 18.9
+        },
+        "h3": {
+          "fontSize": 16.1
+        },
+        "body": {
+          "fontSize": 14
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650
+        }
+      },
+      "theory": {
+        "h1": {
+          "fontSize": "20.3px",
+          "lineHeight": "28.42px",
+          "marginTop": "0px",
+          "marginBottom": "12.18px",
+          "fontWeight": "650"
+        },
+        "h2": {
+          "fontSize": "18.9px"
+        },
+        "h3": {
+          "fontSize": "16.1px"
+        },
+        "body": {
+          "fontSize": "14px"
+        },
+        "viewerTitle": {
+          "fontSize": "22px",
+          "fontWeight": "650"
+        }
+      },
+      "theoryCheck": {
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h3.fontSize": "MATCH",
+        "body.fontSize": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 20.3,
+        "expectH1": 20.3,
+        "nominalOk": true,
+        "inversionResolved": true,
+        "deltaPx": -1.7
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": [],
+      "radioOk": {
+        "fontSize": true
+      }
+    },
+    {
+      "size": "medium",
+      "dataTheme": "light",
+      "dataFontSize": "medium",
+      "computed": {
+        "h1": {
+          "fontSize": 21.75,
+          "lineHeight": 30.45,
+          "marginTop": 0,
+          "marginBottom": 13.05,
+          "fontWeight": 650
+        },
+        "h2": {
+          "fontSize": 20.25
+        },
+        "h3": {
+          "fontSize": 17.25
+        },
+        "body": {
+          "fontSize": 15
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650
+        }
+      },
+      "theory": {
+        "h1": {
+          "fontSize": "21.75px",
+          "lineHeight": "30.45px",
+          "marginTop": "0px",
+          "marginBottom": "13.05px",
+          "fontWeight": "650"
+        },
+        "h2": {
+          "fontSize": "20.25px"
+        },
+        "h3": {
+          "fontSize": "17.25px"
+        },
+        "body": {
+          "fontSize": "15px"
+        },
+        "viewerTitle": {
+          "fontSize": "22px",
+          "fontWeight": "650"
+        }
+      },
+      "theoryCheck": {
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h3.fontSize": "MATCH",
+        "body.fontSize": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 21.75,
+        "expectH1": 21.75,
+        "nominalOk": true,
+        "inversionResolved": true,
+        "deltaPx": -0.25
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": [],
+      "radioOk": {
+        "fontSize": true
+      },
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2-b1\\shots\\b1-light-medium.png"
+    },
+    {
+      "size": "large",
+      "dataTheme": "light",
+      "dataFontSize": "large",
+      "computed": {
+        "h1": {
+          "fontSize": 23.2,
+          "lineHeight": 32.48,
+          "marginTop": 0,
+          "marginBottom": 13.92,
+          "fontWeight": 650
+        },
+        "h2": {
+          "fontSize": 21.6
+        },
+        "h3": {
+          "fontSize": 18.4
+        },
+        "body": {
+          "fontSize": 16
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650
+        }
+      },
+      "theory": {
+        "h1": {
+          "fontSize": "23.2px",
+          "lineHeight": "32.48px",
+          "marginTop": "0px",
+          "marginBottom": "13.92px",
+          "fontWeight": "650"
+        },
+        "h2": {
+          "fontSize": "21.6px"
+        },
+        "h3": {
+          "fontSize": "18.4px"
+        },
+        "body": {
+          "fontSize": "16px"
+        },
+        "viewerTitle": {
+          "fontSize": "22px",
+          "fontWeight": "650"
+        }
+      },
+      "theoryCheck": {
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h3.fontSize": "MATCH",
+        "body.fontSize": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 23.2,
+        "expectH1": 23.2,
+        "nominalOk": true,
+        "inversionResolved": false,
+        "deltaPx": 1.2
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": [],
+      "radioOk": {
+        "fontSize": true
+      }
+    },
+    {
+      "size": "medium",
+      "dataTheme": "dark",
+      "dataFontSize": "medium",
+      "computed": {
+        "h1": {
+          "fontSize": 21.75,
+          "lineHeight": 30.45,
+          "marginTop": 0,
+          "marginBottom": 13.05,
+          "fontWeight": 650
+        },
+        "h2": {
+          "fontSize": 20.25
+        },
+        "h3": {
+          "fontSize": 17.25
+        },
+        "body": {
+          "fontSize": 15
+        },
+        "viewerTitle": {
+          "fontSize": 22,
+          "fontWeight": 650
+        }
+      },
+      "theory": {
+        "h1": {
+          "fontSize": "21.75px",
+          "lineHeight": "30.45px",
+          "marginTop": "0px",
+          "marginBottom": "13.05px",
+          "fontWeight": "650"
+        },
+        "h2": {
+          "fontSize": "20.25px"
+        },
+        "h3": {
+          "fontSize": "17.25px"
+        },
+        "body": {
+          "fontSize": "15px"
+        },
+        "viewerTitle": {
+          "fontSize": "22px",
+          "fontWeight": "650"
+        }
+      },
+      "theoryCheck": {
+        "h1.fontSize": "MATCH",
+        "h1.lineHeight": "MATCH",
+        "h1.marginTop": "MATCH",
+        "h1.marginBottom": "MATCH",
+        "h1.fontWeight": "MATCH",
+        "h2.fontSize": "MATCH",
+        "h3.fontSize": "MATCH",
+        "body.fontSize": "MATCH",
+        "viewerTitle.fontSize": "MATCH",
+        "viewerTitle.fontWeight": "MATCH"
+      },
+      "b1": {
+        "viewerTitlePx": 22,
+        "h1Px": 21.75,
+        "expectH1": 21.75,
+        "nominalOk": true,
+        "inversionResolved": true,
+        "deltaPx": -0.25
+      },
+      "theoryDriftCount": 0,
+      "theoryDriftKeys": [],
+      "label": "dark/medium（正交旁证）",
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-2-b1\\shots\\b1-dark-medium.png"
+    }
+  ],
+  "darkOrthogonality": {
+    "darkH1": 21.75,
+    "lightH1": 21.75,
+    "equal": true,
+    "darkDataTheme": "dark",
+    "darkDataFontSize": "medium"
+  },
+  "summary": {
+    "nominalConfirmedB1": true,
+    "inversionResolved": {
+      "compact": true,
+      "medium": true,
+      "large": false
+    },
+    "inversionResolvedCompactDefault": true,
+    "largeResidualPx": 1.2,
+    "largeResidualRegistered": "大档残余 1.2px 按 audit-iter2.md §三登记卡在册——零越权补偿（编排者裁定）",
+    "adjacentZeroTouch": true,
+    "theoryDriftTotal": 0,
+    "viewerTitleConstant22": true
+  },
+  "residue": {
+    "electronRemaining": 0,
+    "userPidsPost": [
+      2964,
+      6168,
+      15096,
+      20436,
+      24784,
+      28460
+    ],
+    "userPreSetIntact": true
+  },
+  "blocked": [],
+  "dualRoot": {
+    "sinceTs": "2026-12-25T13:38:00.869Z",
+    "roots": {
+      "E:/tool/zsk": {
+        "total": 77,
+        "hits": [],
+        "kbmetaFiles": 0,
+        "kbmetaHits": 0
+      },
+      "E:/workspace/笔记本知识库/知识库数据": {
+        "total": 148,
+        "hits": [],
+        "kbmetaFiles": 69,
+        "kbmetaHits": 1
+      }
+    },
+    "zeroTouchPass": true
+  }
+}

@@ -1,0 +1,829 @@
+{
+  "round": "iter-3 QA rig 门禁轮（GUI 实证面）",
+  "date": "2026-12-25T14:03:37.330Z",
+  "meta": {
+    "port": 9227,
+    "userData": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter3\\userdata",
+    "rigDir": "C:/Users/87110/AppData/Local/Temp/kb-rig-et23-iter3",
+    "windowStartMs": 1798207080000,
+    "windowStartIso": "2026-12-25T13:58:00.000Z",
+    "electronPre": 0,
+    "t0": 1798207418324,
+    "rigPid": 14716,
+    "animDomainEnabled": true
+  },
+  "attribution": {
+    "cdpMarker": "et23-iter3-14716",
+    "windowTitle": "本地知识库",
+    "statusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter3\\vault",
+    "vaultExpected": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-et23-iter3\\vault",
+    "windowTitleOk": true,
+    "statusPathOk": true
+  },
+  "userInstancesPre": [
+    2964,
+    6168,
+    15096,
+    20436,
+    24784,
+    28460
+  ],
+  "configSha": {
+    "pre": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "post": "422c3e7be85af8555eb40d9140ec469e5b935d772d57a878a55f11237401308e",
+    "match": true
+  },
+  "timing": {
+    "faces": [
+      {
+        "theme": "light",
+        "modalEntry": {
+          "mask": {
+            "animationName": "kb-fade-in",
+            "animationDuration": "0.15s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "none"
+          },
+          "panel": {
+            "animationName": "kb-rise-in",
+            "animationDuration": "0.25s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "matrix(1, 0, 0, 1, 0, 0)"
+          },
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-modal-entry-light.png",
+          "animEventsDuringOpen": [
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": "kb-rise-in",
+              "duration": null
+            },
+            {
+              "name": "kb-fade-in",
+              "duration": null
+            }
+          ],
+          "theory": {
+            "mask": "kb-fade-in 0.15s ease-out both（:1630）",
+            "panel": "kb-rise-in 0.25s ease-out both（:1643）"
+          }
+        },
+        "panelEntry": {
+          "panel": {
+            "animationName": "kb-rise-sm-in",
+            "animationDuration": "0.25s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "matrix(1, 0, 0, 1, 0, 0)"
+          },
+          "overflowMenuSample": null,
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-panel-entry-light.png",
+          "animEventsDuringOpen": [
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": "border-right-color",
+              "duration": null
+            },
+            {
+              "name": "border-top-color",
+              "duration": null
+            },
+            {
+              "name": "border-bottom-color",
+              "duration": null
+            },
+            {
+              "name": "border-left-color",
+              "duration": null
+            },
+            {
+              "name": "kb-rise-sm-in",
+              "duration": null
+            }
+          ],
+          "theory": "kb-rise-sm-in 0.25s ease-out both（:2446——4px 位移次级档）；overflow-menu :5491 同族"
+        },
+        "chipFadeIn": {
+          "chip": {
+            "animationName": "kb-fade-in",
+            "animationDuration": "0.15s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "none"
+          },
+          "filterPanelSample": {
+            "animationName": "kb-rise-sm-in",
+            "animationDuration": "0.15s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "matrix(1, 0, 0, 1, 0, 0)"
+          },
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-chip-fadein-light.png",
+          "animEventsDuringOpen": [
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": "kb-fade-in",
+              "duration": null
+            },
+            {
+              "name": "border-right-color",
+              "duration": null
+            },
+            {
+              "name": "border-top-color",
+              "duration": null
+            },
+            {
+              "name": "background-color",
+              "duration": null
+            },
+            {
+              "name": "color",
+              "duration": null
+            },
+            {
+              "name": "border-bottom-color",
+              "duration": null
+            },
+            {
+              "name": "border-left-color",
+              "duration": null
+            },
+            {
+              "name": "kb-rise-sm-in",
+              "duration": null
+            },
+            {
+              "name": "kb-fade-in",
+              "duration": null
+            }
+          ],
+          "theory": "search-chip kb-fade-in 0.15s ease-out both（:3112）；filter-panel kb-rise-sm-in fast 档（:3157）"
+        },
+        "hoverTransition": {
+          "transition": {
+            "transitionProperty": "background-color, color, border-color, box-shadow, transform",
+            "transitionDuration": "0.15s, 0.15s, 0.15s, 0.15s, 0.15s",
+            "transitionTimingFunction": "ease, ease, ease, ease, cubic-bezier(0.16, 1, 0.3, 1)"
+          },
+          "bgBefore": "rgb(231, 246, 244)",
+          "bgMid": "rgb(231, 246, 244)",
+          "bgAfter": "rgb(231, 246, 244)",
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-hover-light.png",
+          "midDiffersFromSettled": false,
+          "theory": "过渡族六选择器 :445-450——五属性 0.15s；四属性 ease-standard + transform 项 ease-out（:451-452）"
+        },
+        "pressScale": {
+          "pressedSample": {
+            "transform": "matrix(0.98, 0, 0, 0.98, 0, 0)",
+            "matchesActive": true
+          },
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-press-light.png",
+          "releaseOutsideNoClick": true,
+          "expectTransform": "matrix(0.98, 0, 0, 0.98, 0, 0)——scale(var(--motion-scale-press) 0.98)（:238/:476）"
+        }
+      },
+      {
+        "theme": "dark",
+        "modalEntry": {
+          "mask": {
+            "animationName": "kb-fade-in",
+            "animationDuration": "0.15s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "none"
+          },
+          "panel": {
+            "animationName": "kb-rise-in",
+            "animationDuration": "0.25s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "matrix(1, 0, 0, 1, 0, 0)"
+          },
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-modal-entry-dark.png",
+          "animEventsDuringOpen": [
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": "kb-fade-in",
+              "duration": null
+            },
+            {
+              "name": "kb-rise-in",
+              "duration": null
+            }
+          ],
+          "theory": {
+            "mask": "kb-fade-in 0.15s ease-out both（:1630）",
+            "panel": "kb-rise-in 0.25s ease-out both（:1643）"
+          }
+        },
+        "panelEntry": {
+          "panel": {
+            "animationName": "kb-rise-sm-in",
+            "animationDuration": "0.25s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "matrix(1, 0, 0, 1, 0, 0)"
+          },
+          "overflowMenuSample": null,
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-panel-entry-dark.png",
+          "animEventsDuringOpen": [
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": "border-right-color",
+              "duration": null
+            },
+            {
+              "name": "border-top-color",
+              "duration": null
+            },
+            {
+              "name": "border-bottom-color",
+              "duration": null
+            },
+            {
+              "name": "border-left-color",
+              "duration": null
+            },
+            {
+              "name": "kb-rise-sm-in",
+              "duration": null
+            }
+          ],
+          "theory": "kb-rise-sm-in 0.25s ease-out both（:2446——4px 位移次级档）；overflow-menu :5491 同族"
+        },
+        "chipFadeIn": {
+          "chip": {
+            "animationName": "kb-fade-in",
+            "animationDuration": "0.15s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "none"
+          },
+          "filterPanelSample": {
+            "animationName": "kb-rise-sm-in",
+            "animationDuration": "0.15s",
+            "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "animationFillMode": "both",
+            "transitionProperty": "all",
+            "transitionDuration": "0s",
+            "transitionTimingFunction": "ease",
+            "transform": "matrix(1, 0, 0, 1, 0, 0)"
+          },
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-chip-fadein-dark.png",
+          "animEventsDuringOpen": [
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": null,
+              "duration": null
+            },
+            {
+              "name": "border-right-color",
+              "duration": null
+            },
+            {
+              "name": "border-top-color",
+              "duration": null
+            },
+            {
+              "name": "background-color",
+              "duration": null
+            },
+            {
+              "name": "color",
+              "duration": null
+            },
+            {
+              "name": "border-bottom-color",
+              "duration": null
+            },
+            {
+              "name": "border-left-color",
+              "duration": null
+            },
+            {
+              "name": "kb-fade-in",
+              "duration": null
+            },
+            {
+              "name": "kb-rise-sm-in",
+              "duration": null
+            },
+            {
+              "name": "kb-fade-in",
+              "duration": null
+            }
+          ],
+          "theory": "search-chip kb-fade-in 0.15s ease-out both（:3112）；filter-panel kb-rise-sm-in fast 档（:3157）"
+        },
+        "hoverTransition": {
+          "transition": {
+            "transitionProperty": "background-color, color, border-color, box-shadow, transform",
+            "transitionDuration": "0.15s, 0.15s, 0.15s, 0.15s, 0.15s",
+            "transitionTimingFunction": "ease, ease, ease, ease, cubic-bezier(0.16, 1, 0.3, 1)"
+          },
+          "bgBefore": "rgb(18, 53, 47)",
+          "bgMid": "rgb(18, 53, 47)",
+          "bgAfter": "rgb(18, 53, 47)",
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-hover-dark.png",
+          "midDiffersFromSettled": false,
+          "theory": "过渡族六选择器 :445-450——五属性 0.15s；四属性 ease-standard + transform 项 ease-out（:451-452）"
+        },
+        "pressScale": {
+          "pressedSample": {
+            "transform": "matrix(0.98, 0, 0, 0.98, 0, 0)",
+            "matchesActive": true
+          },
+          "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-press-dark.png",
+          "releaseOutsideNoClick": true,
+          "expectTransform": "matrix(0.98, 0, 0, 0.98, 0, 0)——scale(var(--motion-scale-press) 0.98)（:238/:476）"
+        }
+      }
+    ],
+    "widthPasses": [
+      {
+        "pass": "default",
+        "innerWidth": 1264,
+        "innerHeight": 801
+      },
+      {
+        "pass": "1280-tier",
+        "override": "1264x801",
+        "innerWidth": 1264,
+        "innerHeight": 801
+      },
+      {
+        "pass": "960-tier",
+        "override": "960x700",
+        "innerWidth": 960,
+        "innerHeight": 700
+      },
+      {
+        "pass": "cleared",
+        "innerWidth": 1264,
+        "innerHeight": 801
+      }
+    ],
+    "systemState": {
+      "radioLabels": [
+        "浅色",
+        "深色",
+        "跟随系统"
+      ],
+      "clickResult": "CLICKED",
+      "dataThemeAfterSystem": "dark"
+    },
+    "modalAt960": {
+      "mask": {
+        "animationName": "kb-fade-in",
+        "animationDuration": "0.15s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "panel": {
+        "animationName": "kb-rise-in",
+        "animationDuration": "0.25s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "matrix(1, 0, 0, 1, 0, 0)"
+      },
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\timing-modal-entry-960-light.png",
+      "innerWidth": 960
+    }
+  },
+  "ledgerGui": {
+    "shortcutHelp": {
+      "mask": {
+        "animationName": "kb-fade-in",
+        "animationDuration": "0.15s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "panel": {
+        "animationName": "kb-rise-in",
+        "animationDuration": "0.25s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "matrix(1, 0, 0, 1, 0, 0)"
+      },
+      "maskClassHasMulti": true
+    },
+    "commandPalette": {
+      "mask": {
+        "animationName": "kb-fade-in",
+        "animationDuration": "0.15s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "panel": {
+        "animationName": "none",
+        "animationDuration": "0s",
+        "animationTimingFunction": "ease",
+        "animationFillMode": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      }
+    },
+    "quickSwitcher": {
+      "mask": {
+        "animationName": "kb-fade-in",
+        "animationDuration": "0.15s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "panel": {
+        "animationName": "none",
+        "animationDuration": "0s",
+        "animationTimingFunction": "ease",
+        "animationFillMode": "none",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      }
+    }
+  },
+  "reducedMotion": {
+    "emulatedMedia": "reduce",
+    "matchMediaMatches": true,
+    "cssFace": {
+      "mask": {
+        "animationName": "none",
+        "animationDuration": "0s",
+        "animationTimingFunction": "ease",
+        "animationFillMode": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "panel": {
+        "animationName": "none",
+        "animationDuration": "0s",
+        "animationTimingFunction": "ease",
+        "animationFillMode": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "btn": {
+        "animationName": "none",
+        "animationDuration": "0s",
+        "animationTimingFunction": "ease",
+        "animationFillMode": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "listItem": {
+        "animationName": "none",
+        "animationDuration": "0s",
+        "animationTimingFunction": "ease",
+        "animationFillMode": "none",
+        "transitionProperty": "none",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      }
+    },
+    "cssFaceScreenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\reduced-motion-modal.png",
+    "jumpReduce": {
+      "label": "reduce",
+      "t0": 0,
+      "t40": 1169,
+      "t600": 1169,
+      "settled": true,
+      "instantLike": true
+    },
+    "matchMediaAfterNoPref": false,
+    "jumpNoPref": {
+      "label": "no-preference",
+      "t0": 0,
+      "t40": 9,
+      "t600": 1169,
+      "settled": true,
+      "instantLike": false
+    },
+    "emulationCleared": true,
+    "honestBoundary": "CDP Emulation.setEmulatedMedia 仿真态承载——非系统级「显示动画」真实开关切换；matchMedia 匹配态实证在仿真态下成立，系统态切换面属 OS 级操作未在本轮执行（登记边界）",
+    "outlinePanelClosed": "OK"
+  },
+  "obs1": {
+    "steps": {
+      "openPinNote": "OK",
+      "pinClicked": "OK",
+      "pinActivated": true,
+      "paletteOpened": true,
+      "actionFound": true,
+      "stateAfterUnpin": {
+        "pinnedBtn": false,
+        "btnTitle": "将当前笔记置顶"
+      },
+      "paletteClosed": true,
+      "returnLongSample": true
+    },
+    "reached": true
+  },
+  "unsavedDialogFace": {
+    "steps": {
+      "openNoteA": "OK",
+      "editClicked": "OK",
+      "editor": "OK",
+      "clickNoteC": "OK",
+      "dialogOpened": true,
+      "maskSample": {
+        "animationName": "kb-fade-in",
+        "animationDuration": "0.15s",
+        "animationTimingFunction": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "animationFillMode": "both",
+        "transitionProperty": "all",
+        "transitionDuration": "0s",
+        "transitionTimingFunction": "ease",
+        "transform": "none"
+      },
+      "maskHasOnClickAttr": false,
+      "stillOpenAfterMaskClick": true,
+      "screenshot": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-23\\rig\\iter-3\\shots\\unsaved-dialog-mask-noclose.png",
+      "cancelClicked": "OK",
+      "dialogClosedAfterCancel": true
+    }
+  },
+  "dualRoot": {
+    "sinceTs": "2026-12-25T13:58:00.000Z",
+    "roots": {
+      "E:/tool/zsk": {
+        "total": 77,
+        "hits": [],
+        "kbmetaFiles": 0,
+        "kbmetaHits": 0
+      },
+      "E:/workspace/笔记本知识库/知识库数据": {
+        "total": 148,
+        "hits": [],
+        "kbmetaFiles": 67,
+        "kbmetaHits": 1
+      }
+    },
+    "zeroTouchPass": true
+  },
+  "residue": {
+    "electronRemaining": 0,
+    "userPidsPost": [
+      2964,
+      6168,
+      15096,
+      20436,
+      24784,
+      28460
+    ],
+    "userPreSetIntact": true,
+    "finalRemaining": 0
+  },
+  "blocked": [],
+  "advisory": {},
+  "userInstancesPreMatch": true,
+  "hoverRecheck": {
+    "note": "面 D 补充复核——非激活行 hover 背景差量（主走查采样行 = 激活行 active 背景优先差量不显）",
+    "targetRow": {
+      "x": 369.5,
+      "y": 302.671875,
+      "isActive": false,
+      "title": "图文置顶走查笔记"
+    },
+    "dataTheme": "dark",
+    "bgBefore": "rgba(0, 0, 0, 0)",
+    "bgMid": "rgba(27, 35, 43, 0.686)",
+    "bgAfter": "rgb(27, 35, 43)",
+    "midDiffersFromBase": true,
+    "settledDiffersFromBase": true,
+    "screenshot": "E:/workspace/商城/knowledge-base/deliverables/expert-team-23/rig/iter-3/shots/timing-hover-recheck.png"
+  }
+}
