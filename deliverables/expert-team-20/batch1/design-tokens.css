@@ -1,0 +1,30 @@
+/* ============================================================================
+   design-tokens.css — LocalKnowledgeBase expert-team-20 批 1（v0.17.0）图标尺寸 token 增补
+   设计师：颜好看 ｜ 日期：2026-12-23 ｜ 配套快照：batch1/design-tokens.json
+   上游依据：spec.md §4 ADR-002（图标模块）+ §8 设计 Token（必增项）；uiux.md §3.3/§4.6
+   ----------------------------------------------------------------------------
+   【插入位置】src/renderer/styles/global.css「设计 token 分区」内部：
+   推荐并入既有 :root 块尾部（--motion-scale-press: 0.98; 之后、分区闭括号之前），
+   即「布局与动效」同族区之后追加。若前端选择以独立 :root 块追加在分区内
+   （「token 分区结束」标记之前），tokens.test ①②⑥ 同样通过（分区内 px 字面量
+   合法、必备名单不强制、值保护断言不涉及本三枚）——两种落位等价，优先前者（分区整洁）。
+   【增补程序】C18 分区增补程序先例（global.css L173-175 注释口径）：
+   - token 分区内新增天然合法，不强制列入 tokens.test 必备名单（名单是最小集）；
+   - 结构类尺寸 token 暗色豁免：尺寸与主题无关，--motion-*/--layout-* 同族先例，
+     [data-theme="dark"] 覆盖分区零改动（暗色分区 L284-288 豁免登记注释追加一行登记）；
+   - 非颜色类 token 不入 COLOR_TOKENS 名单（tokens.test C14 名单只治理颜色 token，零改动）；
+   - 既有 token 零改动：tokens.test 断言②值保护（--accent #0d9488 等钉死）不动。
+   【配套暗色分区注释追加（一行，随本批落地）】在 global.css L284-288 豁免登记注释中
+   追加：--icon-size-* 家族（结构类尺寸，与主题无关，C110 批 1）。
+   ============================================================================ */
+
+:root {
+  /* —— 图标尺寸三档（v0.17.0 批 1 C110；ADR-002 Icon 组件消费入口）——
+     16px 行内（列表行标、文内控件）/ 20px 按钮内（阅读区动作行「图标+文字」、工具条）
+     / 24px 独立（EmptyState 52px 容器内 glyph、独立图标按钮）。
+     描边 1.5、viewBox 24、fill none、stroke currentColor、round cap/join 为 Icon
+     组件内部常量，不入 token（防过度 token 化，tokens.test 断言⑥豁免清单口径）。 */
+  --icon-size-sm: 16px;
+  --icon-size-md: 20px;
+  --icon-size-lg: 24px;
+}

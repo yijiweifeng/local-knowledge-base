@@ -1,0 +1,162 @@
+{
+ "zsk": [
+  {
+   "path": "E:\\tool\\zsk\\data",
+   "size": 0,
+   "mtimeMs": 1797138838685,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase",
+   "size": 0,
+   "mtimeMs": 1797775718624,
+   "dir": true
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\chrome_100_percent.pak",
+   "size": 151599,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\chrome_200_percent.pak",
+   "size": 228644,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\d3dcompiler_47.dll",
+   "size": 4916728,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\ffmpeg.dll",
+   "size": 2927616,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\icudtl.dat",
+   "size": 10468208,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\libEGL.dll",
+   "size": 493056,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\libGLESv2.dll",
+   "size": 8417792,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\LICENSE.electron.txt",
+   "size": 1096,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\LICENSES.chromium.html",
+   "size": 9170910,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\locales",
+   "size": 0,
+   "mtimeMs": 1797775718518,
+   "dir": true
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\LocalKnowledgeBase.exe",
+   "size": 188784128,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\resources",
+   "size": 0,
+   "mtimeMs": 1797775718558,
+   "dir": true
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\resources.pak",
+   "size": 5756465,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\snapshot_blob.bin",
+   "size": 316538,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\Uninstall LocalKnowledgeBase.exe",
+   "size": 167304,
+   "mtimeMs": 1797775374000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\v8_context_snapshot.bin",
+   "size": 687473,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\vk_swiftshader_icd.json",
+   "size": 106,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\vk_swiftshader.dll",
+   "size": 5533184,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  },
+  {
+   "path": "E:\\tool\\zsk\\LocalKnowledgeBase\\vulkan-1.dll",
+   "size": 894976,
+   "mtimeMs": 1797775372000,
+   "dir": false
+  }
+ ],
+ "zskData": [
+  {
+   "path": "E:\\tool\\zsk\\data\\.kbmeta",
+   "size": 0,
+   "mtimeMs": 1798087528378,
+   "dir": true
+  },
+  {
+   "path": "E:\\tool\\zsk\\data\\.trash",
+   "size": 0,
+   "mtimeMs": 1798087190855,
+   "dir": true
+  },
+  {
+   "path": "E:\\tool\\zsk\\data\\media",
+   "size": 0,
+   "mtimeMs": 1796958514687,
+   "dir": true
+  },
+  {
+   "path": "E:\\tool\\zsk\\data\\notes",
+   "size": 0,
+   "mtimeMs": 1798087190855,
+   "dir": true
+  }
+ ],
+ "realConfig": {
+  "path": "C:/Users/87110/AppData/Roaming/local-knowledge-base/config.json",
+  "sha256": "78ffffc99d7123249be96074a1b64c74f6f5429a1d0a675f7d9d3ead0cd906cd",
+  "size": 816,
+  "mtimeMs": 1798092071177
+ }
+}

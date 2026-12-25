@@ -1,0 +1,9 @@
+{
+  "comparedAt": "2026-12-23T22:44:04.513Z",
+  "method": "node fs readdirSync/statSync/readFileSync 只读采样（零写入零内容读取——笔记仅计数与 mtime，不读正文）；compare=前后 JSON 逐字段全等判定（diffs 空集 = 全等）",
+  "equal": true,
+  "diffs": [],
+  "configSha256Baseline": "6EF0B0EC73FC6E9A…（批 1 事件取证→批 2 rig 前/后→编排者复核→批 3 打包轮第五点同值在册；本轮=第六点复核）",
+  "configSha256Before": "6EF0B0EC73FC6E9AFC22DC6874CFD00604A685BF5D59B87B4F1BA2666C184BA6",
+  "configSha256After": "6EF0B0EC73FC6E9AFC22DC6874CFD00604A685BF5D59B87B4F1BA2666C184BA6"
+}

@@ -1,0 +1,427 @@
+{
+ "session": "session1b-walk",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 15328,
+   "userData": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\userdata",
+   "port": 9224,
+   "staleId": "451af311-6ec1-15e5-61f7-d35c57aea6e1"
+  },
+  {
+   "name": "S0-config-state",
+   "density": "compact",
+   "theme": "light",
+   "carriedFromSession1PartialS13": true
+  },
+  {
+   "name": "s1b-01-modf-global-searchbar.png"
+  },
+  {
+   "name": "S17a-modf-global",
+   "cls": "search-input",
+   "tag": "INPUT",
+   "isGlobalSearch": true,
+   "searchKbdHint": "Ctrl F",
+   "semantics": "无选中态分支 → searchFocusTick → SearchBar 聚焦（shortcut-table :347 双分支面②）"
+  },
+  {
+   "name": "s1b-02-quick-capture.png"
+  },
+  {
+   "name": "S17b-modj-capture",
+   "overlayPresent": true,
+   "inputFocused": true,
+   "activeCls": "quick-capture-input",
+   "inputVisible": true
+  },
+  {
+   "name": "S17b-esc-close",
+   "overlayGone": true,
+   "closeChannel": "注册表 closeTopLayer captureOverlay 层（禁自建监听约定）"
+  },
+  {
+   "name": "S13-row-height-calibration",
+   "rows": [
+    {
+     "density": "compact",
+     "radio": "clicked-compact",
+     "densityAttr": "compact",
+     "rowCount": 17,
+     "rowHeightsFirst8": [
+      57.2,
+      57.2,
+      59.6,
+      57.2,
+      59.6,
+      59.6,
+      57.2,
+      59.6
+     ],
+     "withSnippetH": null,
+     "withoutSnippetH": 57.2,
+     "snippetHiddenCount": 17
+    },
+    {
+     "density": "standard",
+     "radio": "clicked-standard",
+     "densityAttr": "standard",
+     "rowCount": 12,
+     "rowHeightsFirst8": [
+      104.4,
+      104.4,
+      106.8,
+      85.8,
+      106.8,
+      106.8,
+      104.4,
+      88.2
+     ],
+     "withSnippetH": 104.4,
+     "withoutSnippetH": null,
+     "snippetHiddenCount": 0
+    },
+    {
+     "density": "loose",
+     "radio": "clicked-loose",
+     "densityAttr": "loose",
+     "rowCount": 12,
+     "rowHeightsFirst8": [
+      112.4,
+      112.4,
+      114.8,
+      93.8,
+      114.8,
+      114.8,
+      112.4,
+      96.2
+     ],
+     "withSnippetH": 112.4,
+     "withoutSnippetH": null,
+     "snippetHiddenCount": 0
+    }
+   ],
+   "constants": {
+    "COMPACT": 64,
+    "STANDARD": 108,
+    "LOOSE": 116,
+    "PIN_TITLE": 26
+   },
+   "deviationPct": {
+    "compact": -10.6,
+    "standard": -3.3,
+    "loose": -3.1
+   },
+   "withinPlusMinus20": true
+  },
+  {
+   "name": "s1b-03-row-loose.png"
+  },
+  {
+   "name": "s1b-03b-pin-section.png"
+  },
+  {
+   "name": "S13b-pin-title",
+   "constant": 26,
+   "deviationPct": null
+  },
+  {
+   "name": "S13b-unpin-restore",
+   "pinSectionGone": false
+  },
+  {
+   "name": "S13c-segments-1280",
+   "segCount": 5,
+   "labels": [
+    "列表",
+    "日历",
+    "数据库",
+    "周度回顾",
+    "复习视图"
+   ],
+   "switchW": 266,
+   "switchH": 28,
+   "segWidths": [
+    40,
+    40,
+    52,
+    64,
+    64
+   ],
+   "singleLine": true,
+   "topTops": [
+    88
+   ],
+   "parentCls": "list-header list-header-bulk",
+   "parentW": 328
+  },
+  {
+   "name": "s1b-04-narrow-960-header-statusbar.png"
+  },
+  {
+   "name": "S13c-segments-960",
+   "segCount": 5,
+   "labels": [
+    "列表",
+    "日历",
+    "数据库",
+    "周度回顾",
+    "复习视图"
+   ],
+   "switchW": 266,
+   "switchH": 28,
+   "segWidths": [
+    40,
+    40,
+    52,
+    64,
+    64
+   ],
+   "singleLine": true,
+   "topTops": [
+    88
+   ],
+   "parentCls": "list-header list-header-bulk",
+   "parentW": 328
+  },
+  {
+   "name": "S13c-statusbar-960-widths",
+   "barW": 960,
+   "barH": 30,
+   "clientW": 960,
+   "scrollW": 960,
+   "items": [
+    {
+     "text": "24 条笔记",
+     "w": 52
+    },
+    {
+     "text": "C:\\Users\\87110\\AppData\\L",
+     "w": 314
+    },
+    {
+     "text": "今日 5 卡待复习",
+     "w": 85
+    },
+    {
+     "text": "快捷键",
+     "w": 36
+    },
+    {
+     "text": "MCP 未运行",
+     "w": 78
+    }
+   ],
+   "itemsSumW": 565,
+   "fitsNoOverflow": true,
+   "pageOverflowX": false
+  },
+  {
+   "name": "s1b-05-c121-100k.png"
+  },
+  {
+   "name": "S14-c121-100k-browser",
+   "clicked": "clicked",
+   "firstPaintMs": 0,
+   "sampleCount": 1200,
+   "downsampled": [
+    {
+     "t": 0,
+     "txtLen": 249
+    },
+    {
+     "t": 835,
+     "txtLen": 63930
+    },
+    {
+     "t": 1753,
+     "txtLen": 102346
+    },
+    {
+     "t": 2359,
+     "txtLen": 102346
+    },
+    {
+     "t": 2965,
+     "txtLen": 102346
+    },
+    {
+     "t": 3571,
+     "txtLen": 102346
+    },
+    {
+     "t": 4176,
+     "txtLen": 102346
+    },
+    {
+     "t": 4782,
+     "txtLen": 102346
+    },
+    {
+     "t": 5389,
+     "txtLen": 102346
+    },
+    {
+     "t": 5996,
+     "txtLen": 102346
+    },
+    {
+     "t": 6601,
+     "txtLen": 102346
+    },
+    {
+     "t": 7207,
+     "txtLen": 102346
+    }
+   ],
+   "lastSample": {
+    "t": 7808,
+    "txtLen": 102346
+   },
+   "stableMs": 1308,
+   "finalTxtLen": 102346,
+   "viewerTextSnippet": "十万字长文走查笔记\n历史\n相关\nAI\n快照\n焦点\n导出\n导出 PDF\n复制正文\n在文件夹中显示\n复制",
+   "scrollBefore": {
+    "top": 0,
+    "h": 92528
+   },
+   "scrollerCls": "viewer",
+   "afterScroll": {
+    "top": 91809,
+    "h": 92528
+   }
+  },
+  {
+   "name": "s1b-06-viewer-actions.png"
+  },
+  {
+   "name": "S15-viewer-actions",
+   "count": 17,
+   "labels": [
+    "显示版本历史面板",
+    "显示相关笔记面板",
+    "显示 AI 问答面板",
+    "手动保存当前版本快照",
+    "进入焦点模式（Ctrl/Cmd+",
+    "导出当前笔记为自包含 HTML（",
+    "将当前笔记导出为 PDF 文件",
+    "复制正文",
+    "在系统文件管理器中定位当前笔记文",
+    "复制当前笔记的绝对路径到剪贴板",
+    "编辑",
+    "显示属性分区",
+    "将当前笔记复制为新笔记（标题自动",
+    "锁定笔记，防止误改",
+    "加密笔记——整篇密文存储",
+    "删除",
+    "将当前笔记置顶"
+   ],
+   "rowW": 633,
+   "rowH": 108,
+   "btnSumW": 1276.5625
+  },
+  {
+   "name": "s1b-07-notekey-dialog-encrypt.png"
+  },
+  {
+   "name": "S15b-notekey-dialog",
+   "encClick": "clicked:加密笔记——整篇密文存储",
+   "modalPresent": true,
+   "title": "加密笔记",
+   "hints": [
+    "整篇笔记将被加密为密文存储。",
+    "密钥丢失将无法恢复此笔记。",
+    "加密笔记将排除出思源同步范围；密文对外部工具与 MCP 不可读。"
+   ],
+   "pwInputIds": [
+    "note-key-pass-input",
+    "note-key-confirm-input"
+   ],
+   "submitDisabledEmpty": true
+  },
+  {
+   "name": "s1b-08-notekey-busy.png"
+  },
+  {
+   "name": "s1b-09-after-encrypt-badge.png"
+  },
+  {
+   "name": "S15c-encrypt-flow",
+   "mismatchDisabled": true,
+   "enabledNow": {
+    "disabled": false,
+    "text": "加密"
+   },
+   "busy1": {
+    "text": null,
+    "disabled": null,
+    "passDisabled": null
+   },
+   "badgeEncCount": 2,
+   "badgeText": "已加密",
+   "rowTitleText": "图文已加密加密笔记",
+   "dialogClosed": true,
+   "statusMsg": "已加密，已排除出思源同步范围"
+  },
+  {
+   "name": "S15d-encrypt-stale-ERROR",
+   "error": "evalJS 异常：{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":2,\"columnNumber\":40,\"scriptId\":\"44\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: encClick is not defined\\n    at <anonymous>:3:41\\n    at <anonymous>:6:9\",\"objectId\":\"-620513095427"
+  },
+  {
+   "name": "S16-index-stale-gui-ERROR",
+   "error": "evalJS 异常：{\"exceptionId\":2,\"text\":\"Uncaught (in promise) TypeError: hits.map is not a function\",\"lineNumber\":0,\"columnNumber\":0,\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: hits.map is not a function\\n    at <anonymous>:1:77\",\"objectId\":\"-620513095"
+  },
+  {
+   "name": "s1b-12-split-panes.png"
+  },
+  {
+   "name": "S18-split",
+   "before": {
+    "title": "恢复单栏布局",
+    "pressed": "true"
+   },
+   "panesPresent": false,
+   "ratio": null,
+   "viewerCount": 1,
+   "btnTitle": "显示分屏布局（双栏）",
+   "pressed": "false",
+   "paneBRegistration": "paneBNoteId 用户手势面 = 扩展面登记（tab-state.ts :281-287 零独立 paneB 选择器 UI 口径；App :456 守卫 null → 单 pane 退化）——本轮双 pane 验证面 = 容器/ratio/钮态三件"
+  },
+  {
+   "name": "S18b-open-miss",
+   "title": "索引",
+   "result": "missing"
+  },
+  {
+   "name": "s1b-13-tabbar-overflow.png"
+  },
+  {
+   "name": "S18b-tabbar-overflow",
+   "tabCount": 6,
+   "titles": [
+    "置顶走查笔记",
+    "待办走查笔记",
+    "加密笔记",
+    "复习卡笔记 1",
+    "本周活动笔记 3",
+    "性能架构笔记 9"
+   ],
+   "scrollW": 616,
+   "clientW": 340,
+   "overflowScroll": true,
+   "singleRowH": 34,
+   "splitAtTail": 266,
+   "closeBtns": 6,
+   "overflowModeRuling": "§5.4 主承载裁定 = 单行水平滚动（容量算式 ≈2.3 枚 → 3 枚起溢出常态）；wrapped/下拉/pin 三式否决论证在册"
+  },
+  {
+   "name": "restore-density",
+   "finalDensity": "standard"
+  }
+ ],
+ "startedAt": "2026-12-25T03:04:51.980Z",
+ "cdpConnected": true,
+ "finishedAt": "2026-12-25T03:05:33.861Z",
+ "kill": "killed",
+ "residue": 0
+}

@@ -1,0 +1,141 @@
+{
+  "at": "2026-12-24T02:28:07.125Z",
+  "C96.menu_opens_on_selection": {
+    "result": "PASS",
+    "detail": {
+      "selText": "选区夹具",
+      "st": {
+        "menu": true,
+        "custom": false,
+        "items": [
+          "摘要",
+          "扩写",
+          "翻译",
+          "自定义指令…"
+        ],
+        "activeIsCustom": false,
+        "activeTag": "DIV.selection-ai selection-ai--viewer selection-ai--menu",
+        "selLen": 4
+      }
+    }
+  },
+  "C96.menu_four_items": {
+    "result": "PASS",
+    "detail": {
+      "items": [
+        "摘要",
+        "扩写",
+        "翻译",
+        "自定义指令…"
+      ]
+    }
+  },
+  "P1-1.mouse.custom_phase_menu_stays_open": {
+    "result": "PASS",
+    "detail": {
+      "st": {
+        "menu": true,
+        "custom": true,
+        "items": [],
+        "activeIsCustom": true,
+        "activeTag": "INPUT.editor-input selection-ai-custom",
+        "selLen": 0,
+        "inputValue": ""
+      }
+    }
+  },
+  "P1-1.mouse.custom_input_present": {
+    "result": "PASS",
+    "detail": {
+      "st": {
+        "menu": true,
+        "custom": true,
+        "items": [],
+        "activeIsCustom": true,
+        "activeTag": "INPUT.editor-input selection-ai-custom",
+        "selLen": 0,
+        "inputValue": ""
+      }
+    }
+  },
+  "P1-1.mouse.input_holds_focus": {
+    "result": "PASS",
+    "detail": {
+      "activeTag": "INPUT.editor-input selection-ai-custom"
+    }
+  },
+  "P1-1.selLen_disclosure": {
+    "selLenWhileInputFocused": 0,
+    "note": "custom 输入框持焦=文档选区上下文被输入面接管（getSelection 读输入框空选区）——iter-1g 根因分析在册；焦点保持守卫跳过自关（menu 存续即守卫生效证据）；selectionText 由触发态快照承载（fireSelectionAsk 载荷 current.selectionText）"
+  },
+  "P1-1.mouse.typed_menu_still_open": {
+    "result": "PASS",
+    "detail": {
+      "st": {
+        "menu": true,
+        "custom": true,
+        "items": [],
+        "activeIsCustom": true,
+        "activeTag": "INPUT.editor-input selection-ai-custom",
+        "selLen": 0,
+        "inputValue": "测试指令输入 rig2026"
+      }
+    }
+  },
+  "P1-1.esc_custom_returns_to_menu": {
+    "result": "PASS",
+    "detail": {
+      "menu": true,
+      "custom": false
+    }
+  },
+  "P1-1.esc_menu_closes": {
+    "result": "PASS",
+    "detail": {
+      "menu": false
+    }
+  },
+  "P1-1.keyboard.menu_reopens": {
+    "result": "PASS",
+    "detail": {
+      "menu": true
+    }
+  },
+  "P1-1.keyboard.custom_phase_open": {
+    "result": "PASS",
+    "detail": {
+      "st": {
+        "menu": true,
+        "custom": true,
+        "items": [],
+        "activeIsCustom": true,
+        "activeTag": "INPUT.editor-input selection-ai-custom",
+        "selLen": 0,
+        "inputValue": ""
+      }
+    }
+  },
+  "P1-1.keyboard.input_holds_focus": {
+    "result": "PASS",
+    "detail": {
+      "activeTag": "INPUT.editor-input selection-ai-custom"
+    }
+  },
+  "P1-1.keyboard.typed_menu_still_open": {
+    "result": "PASS",
+    "detail": {
+      "st": {
+        "menu": true,
+        "custom": true,
+        "items": [],
+        "activeIsCustom": true,
+        "activeTag": "INPUT.editor-input selection-ai-custom",
+        "selLen": 0,
+        "inputValue": "键盘路径输入"
+      }
+    }
+  },
+  "__summary": {
+    "fails": 0
+  }
+}

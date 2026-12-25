@@ -1,0 +1,37 @@
+{
+  "count": 8,
+  "shots": [
+    {
+      "name": "c-list-light-1280.png",
+      "bytes": 177762
+    },
+    {
+      "name": "c-palette-light-1280.png",
+      "bytes": 177762
+    },
+    {
+      "name": "c-list-dark-1280.png",
+      "bytes": 110466
+    },
+    {
+      "name": "c-overview-dark-1280.png",
+      "bytes": 110466
+    },
+    {
+      "name": "c-overview-light-1280.png",
+      "bytes": 111103
+    },
+    {
+      "name": "c-list-1024.png",
+      "bytes": 84068
+    },
+    {
+      "name": "c-overview-1280x720.png",
+      "bytes": 98803
+    },
+    {
+      "name": "c85-960-visual.png",
+      "bytes": 66816
+    }
+  ]
+}

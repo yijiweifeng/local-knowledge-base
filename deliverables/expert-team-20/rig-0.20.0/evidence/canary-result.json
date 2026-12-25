@@ -1,0 +1,46 @@
+{
+  "at": "2026-12-24T02:34:22.843Z",
+  "canaryA": {
+    "userDataDir": "C:/Users/87110/AppData/Local/Temp/kb-rig-0.20.0/userdata",
+    "markersExpected": [
+      "blob_storage",
+      "Cache",
+      "Code Cache",
+      "DawnGraphiteCache",
+      "DawnWebGPUCache",
+      "DevToolsActivePort",
+      "GPUCache",
+      "Network",
+      "Shared Dictionary"
+    ],
+    "foundMarkers": [
+      "blob_storage",
+      "Cache",
+      "Code Cache",
+      "DawnGraphiteCache",
+      "DawnWebGPUCache",
+      "DevToolsActivePort",
+      "GPUCache",
+      "Network",
+      "Shared Dictionary"
+    ],
+    "configSha256": "e44262eee47652d173ae20b52f155af50d83af17418e034c9904c37e42daca28",
+    "method": "node fs readdirSync marker enumeration (rig-0.19.0 canary A carry-over)"
+  },
+  "canaryB": {
+    "seedTitleHits": 6,
+    "seedTotal": 6,
+    "hits": [
+      "Rig 检索夹具",
+      "Rig 闪卡夹具",
+      "Rig 周度夹具·周一",
+      "Rig 治理夹具·记号笔记",
+      "Rig 加密夹具·待加密笔记",
+      "Rig 选区夹具·自定义指令"
+    ],
+    "statusPath": "C:/Users/87110/AppData/Local/Temp/kb-rig-0.20.0/vault",
+    "statusBar": "10 条笔记 | C:/Users/87110/AppData/Local/Temp/kb-rig-0.20.0/vault | MCP 未运行",
+    "method": "CDP Runtime.evaluate DOM innerText probe (session-1 live)"
+  },
+  "note": "--user-data-dir flag direct (env-var isolation ineffective lesson carry-over); vault = Temp seed (real vault zero-load)"
+}

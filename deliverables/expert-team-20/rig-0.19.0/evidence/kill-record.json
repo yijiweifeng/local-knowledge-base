@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-23T22:47:00Z（清理时点本地 06:47 前后）",
+  "method": "PID-scoped taskkill /PID <pid> /T /F 树杀（严禁 /IM 按镜像名杀——批 1 在册纪律）；cleanup 复查 tasklist + netstat :9223",
+  "sessions": [
+    {
+      "session": 1,
+      "mainPid": 4336,
+      "children": [2624, 9788, 10480],
+      "launchFlags": "--user-data-dir=Temp\\kb-rig-0.19.0\\userdata --remote-debugging-port=9223",
+      "killed": "taskkill /PID 4336 /T /F（ compositor 停帧诊断轮后 --disable-gpu 重启前树杀）",
+      "note": "首启 CDP 可达 559ms；子进程 PID 由 Win32_Process 父拓扑实读"
+    },
+    {
+      "session": 2,
+      "mainPid": 22368,
+      "children": [19984, 21608, 24088],
+      "launchFlags": "--user-data-dir=Temp\\kb-rig-0.19.0\\userdata --remote-debugging-port=9223 --disable-gpu（软件合成 harness 对策——诚实披露）",
+      "killed": "taskkill /PID 22368 /T /F（终止 19984/21608/24088/22368 四进程）",
+      "note": "收集窗 per-window renderer 进程 9624 随窗 destroy 自然退出（s06 拓扑实证外部父进程恰 1=单主进程）"
+    }
+  ],
+  "residueProcesses": 0,
+  "port9223Listening": false,
+  "mockServers": "回环 127.0.0.1:19323（mock-ai）/ 19324（mock-clip）node 进程随后端任务停止终止——零外网面全程仅回环",
+  "zeroSecondInstance": "外部父进程恰 1（单主进程）+ 全子进程父指向主进程——second-instance 锁语义成立（c102-evidence.json sameProcess 拓扑）",
+  "tempRigDeletion": "见 walkthrough-report.md §5（截图与证据先落 deliverables 后删除；删后 if exist=DELETED）"
+}

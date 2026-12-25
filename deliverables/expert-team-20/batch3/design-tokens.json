@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "project": "LocalKnowledgeBase",
+    "round": "expert-team-20",
+    "batch": "batch-3",
+    "version": "v0.19.0",
+    "date": "2026-12-24",
+    "designer": "颜好看（UI/UX 设计师）",
+    "scope": "增补判定记录快照：批 3（C94 MCP 写权限行 / C95 AI 问答面板 / C96 选区处理 / C109 剪藏对话框 / C102 托盘+收集小窗）design token 增补 = 零增补（判定 + 族映射）；既有 token 零改动；本文件零 token 声明（配套 design-tokens.css 零 :root 声明）",
+    "sourceOfTruth": "src/renderer/styles/global.css「设计 token 分区」为唯一真相源；本文件为设计侧机器可读快照（design-commands extract/document 惯例，batch1/design-tokens.json 格式先例承用）——批 3 零增补声明，本文件仅记录判定与族映射，前端勿 import 本文件替代 global.css",
+    "cssArtifact": "deliverables/expert-team-20/batch3/design-tokens.css",
+    "upstream": [
+      "deliverables/expert-team-20/docs/spec.md §8 设计 Token（色彩纪律/AI 面板禁紫青与 sparkle/条件项/动效/密度/暗色）",
+      "deliverables/expert-team-20/docs/uiux.md §3.3 Token 增补建议分级 + §3.4 AI 面板特别条款",
+      "deliverables/expert-team-20/batch2/DESIGN.md §0.1 零增补判定先例 + 附录 C-14 结构值零 token 化口径",
+      "deliverables/expert-team-20/batch3/DESIGN.md §0.1（本批判定正文）+ §2.8/§3.8/§4.6/§5.6 逐特性 token 映射"
+    ]
+  },
+  "augmentation": [],
+  "determination": {
+    "verdict": "zero-augmentation",
+    "color": "批 3 五屏全部消费既有 token 族（bg-alt/surface/text 三档/accent 族/accent-strong 内链语汇/accent-softer 浅染族/form-hint-error/组头弱化四 token/mask/ring）——零新颜色 token；COLOR_TOKENS 名单零改动；暗色覆盖分区零改动（暗值全既有自动适配）",
+    "layout": "AI 面板宽 = 240px 同槽位族复用 --layout-outline-width（link-panel global.css L2553 / related-panel L3704 同槽先例，「同槽位」纪律自证；960px 容纳算式 420 ≥ 240+24 在位）；剪藏对话框 = modal-wide 620px 既有类（global.css L1580-1582，SettingsDialog.tsx:403 先例）；收集小窗 bounds = 主进程结构常量（窗口几何从未入 CSS token——主窗 960×600 下限 main/index.ts:279-280 同族）",
+    "conditionalInfo": "--info 色族不触发（uiux §3.3 触发条件「需要第三信息色且复用不可达」）：AI 来源引用链接 = accent-strong 下划线内链语汇可达（uiux §3.4「若复用可达则不增」——wiki-link 内链同族先例）；批 2 日历今天标记已消耗 accent 浅染族",
+    "structuralValues": "流式光标宽度 / 结果卡摘录 max-height / 结果卡与选区菜单 max-width / 小窗 bounds（主进程常量）/ 面板回答字号档（font-size-body 既有档引用）= 一次性结构值或既有档位——tokens.test 断言⑥豁免清单哲学（width/height 不在 ④ 间距刻度断言治理面；sync-dot 8px / 看板列宽 240px 批 2 先例同口径）；登记见 DESIGN.md 附录 C-20",
+    "conclusion": "批 3 design-tokens 增补 = 零（判定即增补决议记录）；batch1/design-tokens.css/json（图标尺寸三档）与 global.css token 分区维持不变；tokens.test 13 例零弱化；本快照文件按任务书要求以判定记录形态产出（批 2 仅 DESIGN §0.1 文字决议无快照文件——批 3 补机器可读快照为形态延展，判定实质不变）"
+  },
+  "familyMapping": {
+    "aiPanel_C95": {
+      "surfaces": "surface（面板底）/ bg-alt（用户消息泡——次级表面分层 uiux §3.2）/ border + border-strong（发丝边框）/ radius-lg + radius-sm / shadow-lg / --mask 无关（非模态）",
+      "text": "text + text-dim + text-faint（字阶三档）/ 组头弱化四 token（micro/600/text-faint/0.08em——related-panel-title 同配方）/ font-size-body（回答档——阅读链 15px 为阅读列专属不延用）",
+      "accent": "accent（流式光标静态块 + 按钮激活态族 btn-panel-active）/ accent-strong（来源链接下划线内链语汇——wiki-link 同族）/ accent-softer（键盘当前项高亮——related-item-active 同族交互瞬态零常驻配额）",
+      "state": "form-hint-error（错误三分类 + 空结果）/ 轻文本族（思考态/已停止——loading ≠ empty）/ EmptyState 族（引导态与会话空——glyph 色 = 容器 --text-dim 口径 EmptyState.tsx:8-9）",
+      "layout": "--layout-outline-width（240px 同槽位族复用）/ --space 刻度 / kb-rise-sm-in 入场（base 档既有）",
+      "newTokens": "零"
+    },
+    "selectionSurface_C96": {
+      "surfaces": "面板族配方（surface + 1px border + radius-lg + shadow-lg + z-45——SlashMenu/link-panel 同配方）/ bg-alt（摘录块 + 高亮浅染族底）",
+      "text": "template-item 族（菜单行）/ text 字阶 / micro 组头四 token（结果卡头）/ caption（理由类微行同族）",
+      "accent": "accent-softer（菜单键盘高亮——SlashMenu 高亮同族瞬态）/ btn-primary 仅确认框 [替换选区]（renameConfirm「btn-primary 右置」先例核算）",
+      "state": "form-hint-error（错误/空结果/定位失败）/ 轻文本族（思考态）/ editor-input（自定义指令输入 + 摘录块内文本）",
+      "layout": "菜单/卡 max-width 收敛（结构字面量 ⑥豁免）/ 摘录 max 2 行 clamp / --space 刻度",
+      "newTokens": "零"
+    },
+    "clipDialog_C109": {
+      "surfaces": "modal-mask + modal + modal-wide（620px 既有类）+ modal-title + modal-actions / markdown-body 渲染族（正文预览——C86/C87 同栈零新渲染栈）",
+      "text": "form-row + form-label + form-hint + form-hint-error / text 字阶 / font-size-micro（来源行/媒体提示行）",
+      "accent": "btn-primary 仅 [保存为笔记]（modal 族惯例——LinkCollector 保存钮同核算）",
+      "state": "轻文本族（引导/抓取中——loading ≠ empty）/ 降级卡 = alert-triangle 前缀（既有图标名）+ form-hint-error 族",
+      "layout": "--layout-modal-width 族（modal-wide 620px）/ modal max-height 86vh 既有 / --space 刻度 / kb-fade-in + kb-rise-in 入场（modal 家族既有自动覆盖）",
+      "newTokens": "零"
+    },
+    "captureWindow_C102": {
+      "surfaces": "quick-capture 族视觉语言（surface + 1px border + radius-lg + shadow-lg——QuickCaptureOverlay global.css L3523-3553 同族）/ editor-input 族（textarea）",
+      "text": "text 字阶三档 / text-faint（默认提示 micro）/ text-dim（Ctrl+Enter 提示 micro）",
+      "accent": "btn-primary 仅 [收集]（独立窗口面独立配额 1 处——窗口即唯一焦点面）",
+      "state": "form-hint-error（失败近场——输入保留）/ role=status aria-live 播报（文本通道）",
+      "layout": "窗口 bounds = 主进程结构常量（420×320 默认 / 340×240 最小——非 CSS token）/ 单列布局 --space 刻度 / 零动效（窗口面 OS 行为）",
+      "theme": "config.theme.mode → data-theme 同源实时（明暗双底与主窗零漂移——global.css 暗色分区既有覆盖自动适配）",
+      "newTokens": "零"
+    },
+    "settingsRows_C94_C95": {
+      "surfaces": "form-row + form-label + checkbox-label + form-hint（+ form-hint-error）/ editor-input（ai 四行输入）/ settings-divider + sidebar-title（分区头——「AI 问答」分区既有分区头族）",
+      "text": "form-hint 披露行族（EARS 披露句载体）/ placeholder 脱敏态（siyuan-token 先例——「已保存（不回显）· 输入新值可替换」/「未填写」）",
+      "accent": "零（checkbox 原生控件形态；分区头文本）",
+      "state": "busy 禁用态 opacity 0.45 既有（.btn:disabled 同族口径）",
+      "newTokens": "零"
+    }
+  },
+  "discipline": {
+    "augmentationProcedure": "C18 分区增补程序先例（global.css L173-175 注释口径）承用在册——本批零新增，程序零触发；后续批若触发：token 分区内新增天然合法 + 颜色类须同步 COLOR_TOKENS 名单 + 暗色分区对应校",
+    "valueProtection": "既有 token 零改动：tokens.test 断言②值保护（--bg #f5f6f8 / --accent #0d9488 / --accent-strong #0f766e / --radius 10px / --radius-sm 8px / --radius-pill 999px / --font-mono Consolas 钉死）不动；批 3 只判定零增补，不改一枚",
+    "colorTokensList": "COLOR_TOKENS 名单零改动（批 3 零新颜色 token——暗色覆盖完整性防漏调校机制零触发；暗色分区豁免登记注释零增量）",
+    "darkExemption": "零新结构 token → 暗色豁免登记（global.css L296-299 注释族）零增量；收集小窗主题经 data-theme 同源既有覆盖机制",
+    "notTokenized": "批 3 结构值清单见 determination.structuralValues——防过度 token 化（批 1 图标渲染参数不入 token + 批 2 C-14 结构值零 token 化同哲学）；「零消费位 = dead token」防制：升级路径类事项（C-1 宽度变体 / C-6 披露形态升级 / C-21 frameless 圆角）决策在册不预增 token",
+    "zeroNewDependency": "批 3 全部视觉面为既有 token/类族消费 + 1 枚图标 path 常量 vendoring 登记建议（message-square——Tabler MIT / Lucide ISC，代码级资产非 npm 依赖，零新增依赖红线不破；登记建议归编排者授权流程，施工面归迭代）"
+  }
+}

@@ -1,0 +1,99 @@
+{
+ "session": "session2c2-decrypt-clean",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 18368,
+   "port": 9230
+  },
+  {
+   "name": "s2c2-01-unlock-dialog.png"
+  },
+  {
+   "name": "C-1-unlock-dialog-dump",
+   "modalPresent": true,
+   "title": "笔记已加密",
+   "hints": [
+    "笔记已加密——输入密钥解锁（本会话有效）",
+    "加密笔记将排除出思源同步范围；密文对外部工具与 MCP 不可读。",
+    "密钥仅用于本次会话解密，不写入磁盘；应用重启后需重新输入。"
+   ],
+   "hintCount": 3,
+   "inputs": [
+    "note-key-secret-input"
+   ],
+   "submitDisabledEmpty": true,
+   "btnText": "解锁"
+  },
+  {
+   "name": "s2c2-02-wrong-pass.png"
+  },
+  {
+   "name": "C-2-wrong-pass",
+   "errorText": "密钥不正确，请重新输入。",
+   "dialogStill": true
+  },
+  {
+   "name": "s2c2-03-unlocked.png"
+  },
+  {
+   "name": "C-3-unlock-ok",
+   "dialogClosed": true,
+   "viewerHasBody": true,
+   "actionBtnCount": 18,
+   "metaBadgeEnc": true,
+   "metaDecryptBtn": true
+  },
+  {
+   "name": "s2c2-04-decrypt-dialog.png"
+  },
+  {
+   "name": "C-4-decrypt-dialog",
+   "clicked": "clicked",
+   "modalPresent": true,
+   "title": "解密笔记",
+   "hints": [
+    "解密后笔记将以明文保存。"
+   ],
+   "hintCount": 1,
+   "inputs": [
+    "note-key-secret-input"
+   ],
+   "submitDisabledEmpty": true,
+   "btnText": "解密"
+  },
+  {
+   "name": "C-4b-decrypt-after",
+   "badgeEncCount": 1,
+   "dialogClosed": true,
+   "statusMsg": "已解密，笔记恢复为明文存储"
+  },
+  {
+   "name": "C-5-decrypt-loop",
+   "log": [
+    {
+     "iter": 0,
+     "badgeBefore": 1,
+     "clicked": "clicked",
+     "mTitle": "笔记已加密",
+     "hasDec": "clicked"
+    },
+    {
+     "iter": 1,
+     "badgeCount": 0,
+     "done": true
+    }
+   ],
+   "finalBadgeCount": 0
+  },
+  {
+   "name": "C-6-unpin-retry",
+   "clicked": "clicked",
+   "pinSectionGone": false,
+   "windowMs": 4500
+  }
+ ],
+ "startedAt": "2026-12-25T03:10:23.693Z",
+ "finishedAt": "2026-12-25T03:10:47.414Z",
+ "residue": 0
+}

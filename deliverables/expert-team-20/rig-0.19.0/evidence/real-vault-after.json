@@ -1,0 +1,80 @@
+{
+  "sampledAt": "2026-12-23T22:44:04.440Z",
+  "mode": "after",
+  "method": "node fs readdirSync/statSync/readFileSync 只读采样（零写入零内容读取——笔记仅计数与 mtime，不读正文）",
+  "paths": {
+    "vault": "E:\\tool\\zsk\\data",
+    "zskTop": "E:\\tool\\zsk",
+    "config": "C:\\Users\\87110\\AppData\\Roaming\\local-knowledge-base\\config.json"
+  },
+  "vault": {
+    "sampledAt": "2026-12-23T22:44:04.441Z",
+    "root": "E:\\tool\\zsk\\data",
+    "notesCount": 49,
+    "latest10": [
+      {
+        "name": "58dac141-cdea-45ca-b0a2-cf872bd92921.md",
+        "mtimeMs": 1797983511721.365
+      },
+      {
+        "name": "373dda46-e711-4144-90c7-834db9bfddaa.md",
+        "mtimeMs": 1797945312050.5264
+      },
+      {
+        "name": "bf9c8a05-564e-4922-a8dd-ca6606d09271.md",
+        "mtimeMs": 1797944711159.026
+      },
+      {
+        "name": "ee607c79-f5c4-4dc7-b4b6-5d6674332849.md",
+        "mtimeMs": 1797943868093.6882
+      },
+      {
+        "name": "266bd269-94b6-453f-986e-0ba8886c4d7b.md",
+        "mtimeMs": 1797942147422.522
+      },
+      {
+        "name": "3da780cb-62fa-4436-ba10-c0f257628a79.md",
+        "mtimeMs": 1797941318438.8335
+      },
+      {
+        "name": "2dbfd700-9865-4cb1-a3f0-ffc1b451bbc0.md",
+        "mtimeMs": 1797940908645.8726
+      },
+      {
+        "name": "bef1511c-b3da-4a89-8183-6edc3698303c.md",
+        "mtimeMs": 1797916126105.155
+      },
+      {
+        "name": "b1e099b4-1046-4e55-8346-b8c6c2e67307.md",
+        "mtimeMs": 1797915908215.1362
+      },
+      {
+        "name": "b8de8018-9f2d-4bc2-a06f-b8f67dca6c22.md",
+        "mtimeMs": 1797897876937.773
+      }
+    ],
+    "topStructMtimeMs": {
+      ".kbmeta": 1798039183854.4143,
+      ".trash": 1797772153263.9807,
+      "media": 1796958514687.2117,
+      "notes": 1797983511722.3628
+    },
+    "kbmetaChildrenCount": 3
+  },
+  "zskTop": [
+    {
+      "name": "data",
+      "mtimeMs": 1797138838685.48
+    },
+    {
+      "name": "LocalKnowledgeBase",
+      "mtimeMs": 1797775718624.067
+    }
+  ],
+  "config": {
+    "path": "C:\\Users\\87110\\AppData\\Roaming\\local-knowledge-base\\config.json",
+    "sha256": "6EF0B0EC73FC6E9AFC22DC6874CFD00604A685BF5D59B87B4F1BA2666C184BA6",
+    "sizeBytes": 819,
+    "mtimeMs": 1797984058156.1128
+  }
+}

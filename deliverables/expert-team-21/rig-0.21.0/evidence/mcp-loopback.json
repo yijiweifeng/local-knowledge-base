@@ -1,0 +1,60 @@
+{
+ "session": "mcp-loopback",
+ "steps": [
+  {
+   "name": "tools-list",
+   "count": 18,
+   "baseline": 18,
+   "zeroIncrement": true,
+   "names": [
+    "delete_note",
+    "get_backlinks",
+    "get_forwardlinks",
+    "get_note",
+    "get_related",
+    "get_summaries",
+    "get_vault_stats",
+    "list_due_cards",
+    "list_notes",
+    "list_tags",
+    "list_todos",
+    "list_trash",
+    "random_note",
+    "rename_tag",
+    "restore_note",
+    "save_note",
+    "search_knowledge",
+    "update_note"
+   ]
+  },
+  {
+   "name": "list-due-cards",
+   "isError": false,
+   "textHead": "{\n  \"due\": [\n    {\n      \"cardId\": \"0108b20f-3cc6-4d6b-9009-9b84dcba1c07#1\",\n      \"noteId\": \"0108b20f-3cc6-4d6b-9009-9b84dcba1c07\",\n      \"ordinal\": 1,\n      \"nextDue\": \"2026-12-25\",\n      \"interval\": 0,\n      \"repetitions\": 0,\n      \"lapses\": 0,\n      \"noteTitle\": \"复习卡笔记 3\",\n      \"questionExcerpt\": \"问题面乙3：间隔重复的核心原理是什么？\"\n    },\n    {\n      \"cardId\": \"c48caf5f-1a19-1d9d-5197-53d6164152f6#0\",\n    "
+  },
+  {
+   "name": "get-vault-stats",
+   "isError": false,
+   "textHead": "{\n  \"noteCount\": 24,\n  \"trashCount\": 0,\n  \"tagCount\": 6,\n  \"byType\": {\n    \"note\": 24,\n    \"link\": 0,\n    \"video\": 0,\n    \"music\": 0\n  },\n  \"media\": {\n    \"images\": 0,\n    \"videos\": 0,\n    \"audio\": 0,\n    \"total\": 0\n  },\n  \"generatedAt\": \"2026-12-25T03:13:34.460Z\"\n}"
+  },
+  {
+   "name": "tools-list-nowrite",
+   "count": 18,
+   "listStable": true,
+   "writeToolsStillListed": true
+  },
+  {
+   "name": "write-denied",
+   "isError": true,
+   "text": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。",
+   "matchesFinalCopy": true
+  },
+  {
+   "name": "write-denied-2",
+   "isError": true,
+   "matchesFinalCopy": true
+  }
+ ],
+ "startedAt": "2026-12-25T03:13:34.282Z",
+ "finishedAt": "2026-12-25T03:13:34.616Z"
+}

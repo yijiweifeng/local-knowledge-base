@@ -1,0 +1,72 @@
+{
+  "diag0": {
+    "dialog": false,
+    "editing": false,
+    "segs": [
+      {
+        "t": "列表",
+        "active": true
+      },
+      {
+        "t": "日历",
+        "active": false
+      },
+      {
+        "t": "数据库",
+        "active": false
+      }
+    ]
+  },
+  "diag1": {
+    "calendarActive": true,
+    "segs": [
+      {
+        "t": "列表",
+        "active": false
+      },
+      {
+        "t": "日历",
+        "active": true
+      },
+      {
+        "t": "数据库",
+        "active": false
+      }
+    ]
+  },
+  "clickRes": {
+    "found": true
+  },
+  "prefsBefore": {
+    "version": 3,
+    "pins": [],
+    "recent": [
+      "e4862b38-813d-4e86-82c1-6680b257ef30",
+      "3576c73a-2b82-4f3b-bf29-f8bba3ba8f0d",
+      "c3812f4f-1419-4c0e-a3cd-966f1a47a97f",
+      "db8784e6-571e-4b6b-8b74-534e58d723e3",
+      "b78b1ab8-fd56-46e5-8e84-db82302d4ee4",
+      "525bf34d-51cc-4048-b52c-e487e08601b8",
+      "b467aa3d-d0a4-41f3-997b-d4afb465c170"
+    ],
+    "tagColors": {},
+    "queries": [],
+    "lastBackupAt": null,
+    "locks": [],
+    "mediaPositions": {},
+    "mediaVolume": 1,
+    "viewState": {
+      "viewMode": "calendar",
+      "dbSubView": "table"
+    }
+  },
+  "oldPidGone": true,
+  "afterRestart": {
+    "calendarRestored": true,
+    "segActive": "日历",
+    "seedVaultIsolated": true,
+    "dayHeader": "12月24日 · 19 篇",
+    "theme": "light"
+  },
+  "newPid": 22412
+}

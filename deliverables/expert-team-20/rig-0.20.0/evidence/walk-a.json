@@ -1,0 +1,177 @@
+{
+  "at": "2026-12-24T02:24:55.137Z",
+  "palette.opens_ctrl_k": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C101.palette_hit_周度回顾": {
+    "result": "PASS",
+    "detail": {
+      "rows": [
+        "周度回顾",
+        "图文Rig 周度夹具·周三2026-12-22 08:00",
+        "图文Rig 周度夹具·周一2026-12-22 08:00"
+      ]
+    }
+  },
+  "C101.palette_row_clicked": {
+    "result": "PASS",
+    "detail": {
+      "clickedRow": "周度回顾"
+    }
+  },
+  "C101.module_state_weekly_no_seg_active": {
+    "result": "PASS",
+    "detail": {
+      "segs": [
+        {
+          "label": "列表",
+          "active": false
+        },
+        {
+          "label": "日历",
+          "active": false
+        },
+        {
+          "label": "数据库",
+          "active": false
+        }
+      ]
+    }
+  },
+  "C101_prefs_persistence_gap_disclosed": {
+    "onDiskViewMode": "list",
+    "note": "iter-3 披露：normalizeViewMode 白名单 {list,calendar,database}——weekly/review 周态跨重启不持久（施工轮深化归登记）；模块态经分段控件无激活项观测"
+  },
+  "C101.prefs_fallback_list_as_disclosed": {
+    "result": "PASS",
+    "detail": {
+      "viewState": {
+        "viewMode": "list",
+        "dbSubView": "table"
+      }
+    }
+  },
+  "C101.weekly_list_fallback_renders": {
+    "result": "PASS",
+    "detail": {
+      "note": "WeeklyView 组件=施工轮承载；列表回落渲染在位（视觉不变性契约）"
+    }
+  },
+  "C101.back_to_list_seg_active": {
+    "result": "PASS",
+    "detail": {
+      "segs": [
+        {
+          "label": "列表",
+          "active": true
+        },
+        {
+          "label": "日历",
+          "active": false
+        },
+        {
+          "label": "数据库",
+          "active": false
+        }
+      ]
+    }
+  },
+  "C105.palette_hit_复习视图": {
+    "result": "PASS",
+    "detail": {
+      "rows": [
+        "随机回顾",
+        "复习视图"
+      ]
+    }
+  },
+  "C105.palette_row_clicked": {
+    "result": "PASS",
+    "detail": {
+      "clickedRow": "复习视图"
+    }
+  },
+  "C105.module_state_review_no_seg_active": {
+    "result": "PASS",
+    "detail": {
+      "segs": [
+        {
+          "label": "列表",
+          "active": false
+        },
+        {
+          "label": "日历",
+          "active": false
+        },
+        {
+          "label": "数据库",
+          "active": false
+        }
+      ]
+    }
+  },
+  "C105.srs_due_2_cards": {
+    "result": "PASS",
+    "detail": {
+      "total": 2,
+      "dues": [
+        "aaaaaaaa-0000-4000-8000-000000000001#0",
+        "aaaaaaaa-0000-4000-8000-000000000001#1"
+      ]
+    }
+  },
+  "C105.srs_due_sorted": {
+    "result": "PASS",
+    "detail": {
+      "dues": [
+        "2026-12-20",
+        "2026-12-24"
+      ]
+    }
+  },
+  "C105.srs_due_excerpt": {
+    "result": "PASS",
+    "detail": {
+      "ex": "什么是 SM-2 简化调度的 EF 先行序？"
+    }
+  },
+  "C105_grade_result": {
+    "cardId": "aaaaaaaa-0000-4000-8000-000000000001#0",
+    "nextDue": "2027-01-09",
+    "interval": 16,
+    "repetitions": 3,
+    "dueRemaining": 1
+  },
+  "C105.srs_grade_good_rep3_int16_due2027": {
+    "result": "PASS",
+    "detail": {
+      "grade": {
+        "cardId": "aaaaaaaa-0000-4000-8000-000000000001#0",
+        "nextDue": "2027-01-09",
+        "interval": 16,
+        "repetitions": 3,
+        "dueRemaining": 1
+      }
+    }
+  },
+  "C105.srs_grade_dueRemaining_1": {
+    "result": "PASS",
+    "detail": {
+      "dueRemaining": 1
+    }
+  },
+  "C105.srs_sidecar_persisted": {
+    "result": "PASS",
+    "detail": {
+      "c0": {
+        "rep": 3,
+        "int": 16,
+        "due": "2027-01-09"
+      }
+    }
+  },
+  "__summary": {
+    "fails": 0
+  }
+}

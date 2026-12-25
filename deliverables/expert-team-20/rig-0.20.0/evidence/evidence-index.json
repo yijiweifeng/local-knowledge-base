@@ -1,0 +1,387 @@
+{
+  "at": "2026-12-24T02:36:20.957Z",
+  "method": "node createHash sha256 逐份落盘后实算（哈希+路径+方法三要素纪律——批 2 证据卫生缺口登记承用；PNG 截图亦入索引）",
+  "dir": "E:/workspace/商城/knowledge-base/deliverables/expert-team-20/rig-0.20.0/evidence",
+  "counts": {
+    "evidenceJson": 17,
+    "screenshotPng": 30
+  },
+  "files": [
+    {
+      "file": "node-verify.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\node-verify.json",
+      "sha256": "7317922FF72B39C835FD9338AC8E933DFC6285374DFE2D9A001B4C46695E01CC",
+      "sizeBytes": 4523,
+      "kind": "evidence-json",
+      "method": "tsx 直跑仓库源纯函数 37 断言（C105 EF 先行序轨迹 1→6→17→49 / C106 哨兵+三分类 / C100 窗口守恒+分片零丢失 / C99 reducer clamp / C101 周窗 / P2-1 / P2-4）"
+    },
+    {
+      "file": "source-verify.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\source-verify.json",
+      "sha256": "30721B08A1663F3A697E71F337FB7E71C83724D0F55BDC988492FA04FA1D44ED",
+      "sizeBytes": 1669,
+      "kind": "evidence-json",
+      "method": "node fs 正则源码级核验 39 项（治理修复 P1-1/P2-1/P2-3/P2-4 + C99/C100/C105/C106 契约钉 + MCP 18 工具计数）"
+    },
+    {
+      "file": "c100-perf.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\c100-perf.json",
+      "sha256": "A41A96324731E5FBBA3B26E70122BAECAE95E911B6481A48BEA9F636947C12FE",
+      "sizeBytes": 595,
+      "kind": "evidence-json",
+      "method": "SearchService reindexAll 冷构建 + search() warm ×5 查询 Date.now 实测（10k 库；max 233ms < 1s 验收线）"
+    },
+    {
+      "file": "c100-perf-gui.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\c100-perf-gui.json",
+      "sha256": "6F361168F8349DF887406E6A4796FDD2817FA2AFCE6070BD72602075888C8B97",
+      "sizeBytes": 523,
+      "kind": "evidence-json",
+      "method": "session-2 打包应用 CDP：10k 行全量 DOM 渲染计时（窗口化延期基线 8652ms）+ GUI 检索冷/暖延迟"
+    },
+    {
+      "file": "mcp-e2e.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\mcp-e2e.json",
+      "sha256": "25CD84D751E1180878A4CE6A65142A5FEA8CDA1623A55BB6F1067487AA91302A",
+      "sizeBytes": 6158,
+      "kind": "evidence-json",
+      "method": "@modelcontextprotocol/sdk 1.32.2 Client + StdioClientTransport → 打包产物 bin.js stdio 回环三相位（写开三工具 / --no-write-tools 五写 isError / MCP 写→main 侧读一致）"
+    },
+    {
+      "file": "walk-a.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\walk-a.json",
+      "sha256": "EE5DEC0C12D28CFB388F41CF95D791AD7E62613393F7725AFF94798CC1CF79BD",
+      "sizeBytes": 3723,
+      "kind": "evidence-json",
+      "method": "CDP 驱动：palette 行点击（view.weekly/view.review）+ 分段控件模块态探针 + window.kb srsDue/srsGrade 拆包 + srs.json 盘读"
+    },
+    {
+      "file": "walk-b.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\walk-b.json",
+      "sha256": "38F6C8A6A209DC5FE2CBD96D978A53C783742B92F1E6343B0FF612ABEC915CE4",
+      "sizeBytes": 3448,
+      "kind": "evidence-json",
+      "method": "CDP 驱动 + note:encrypt/note:decrypt IPC + 哨兵盘读 + 占位标题 + 透明解密 + app-spawned MCP http 19325 StreamableHTTP 客户端加密边界 + overlayOpen 21 运行时探针"
+    },
+    {
+      "file": "walk-c.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\walk-c.json",
+      "sha256": "A6D4E73DEF6B04F0430008497790277881AA35D4CACC8ED10997453B2CA67AD3",
+      "sizeBytes": 3350,
+      "kind": "evidence-json",
+      "method": "CDP 驱动：程序化 Range 选区 + 自定义指令双路径（鼠标点击/键盘 roving+Enter）焦点保持守卫探针 + phase-aware Esc"
+    },
+    {
+      "file": "walk-d.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\walk-d.json",
+      "sha256": "D54C3A07907BC02ED67CDB961501F96570DA3F465A574154A8DCC87C219AF3A3",
+      "sizeBytes": 2997,
+      "kind": "evidence-json",
+      "method": "CDP 驱动：设置对话框分区头计数（8 含 MCP 长显示名）+ MCP 行探针 + UI 写权限开关 busy-aware 轮询拒写/恢复回环"
+    },
+    {
+      "file": "walk-e.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\walk-e.json",
+      "sha256": "D97173B25F70033295C81000B22940A44ED7C43D5AB10BFB9EA028296E655D04",
+      "sizeBytes": 2804,
+      "kind": "evidence-json",
+      "method": "CDP 驱动 + WScript.Shell SendKeys ^%j 次级窗 CDP 多 target + vault 收件箱盘读 + P2-3 title 探针 + P2-4 snippet 探针"
+    },
+    {
+      "file": "walk-f.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\walk-f.json",
+      "sha256": "8B2F3F32EE6470796BDFB0C05952160EBBB0DDBAAF6474EBBB016FC72E1FA29F",
+      "sizeBytes": 1362,
+      "kind": "evidence-json",
+      "method": "CDP 驱动：theme radio 暗/恢复 + Emulation 960×600 + palette 空查询行计数 + overlayOpen 回归（clip 阻断 palette）"
+    },
+    {
+      "file": "canary-result.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\canary-result.json",
+      "sha256": "24E9392524871223E51EC84E9FFF10BCEF2E25D7C466854E38AA230F2511C874",
+      "sizeBytes": 1453,
+      "kind": "evidence-json",
+      "method": "node fs userData 标记枚举 9/9 + CDP DOM innerText 种子标题命中 6/6 + 状态栏 vault 路径回显"
+    },
+    {
+      "file": "real-vault-before.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\real-vault-before.json",
+      "sha256": "783C62B79B3D68BF54F8E05DD24ABF76F128E5F4C0E39C19B6BFFF6AB4879239",
+      "sizeBytes": 1434,
+      "kind": "evidence-json",
+      "method": "node fs readdirSync/statSync/readFileSync 只读采样（真实库 E:\\tool\\zsk\\data + 真实 config SHA256）"
+    },
+    {
+      "file": "real-vault-after.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\real-vault-after.json",
+      "sha256": "7EA77767D19324A5FE31CB9EAE294FC994201C2F3EBFD5CD8D9EB41A9720D84E",
+      "sizeBytes": 1434,
+      "kind": "evidence-json",
+      "method": "同上（走查后复采）"
+    },
+    {
+      "file": "forensic-compare.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\forensic-compare.json",
+      "sha256": "5EC3BB29C3798ADD52FE2CE765312AE429E06EB56788573FAA43AD69C4A5364D",
+      "sizeBytes": 359,
+      "kind": "evidence-json",
+      "method": "前后 JSON 逐字段全等判定（diffs 空集=全等；config SHA256+size/mtime 含）"
+    },
+    {
+      "file": "kill-record.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\kill-record.json",
+      "sha256": "3929041178F0EE2C617188402F4D3DE4D67F724DB99DED5BE26CA15836F337F7",
+      "sizeBytes": 940,
+      "kind": "evidence-json",
+      "method": "PID-scoped taskkill 树杀（零 /IM）+ tasklist/netstat 复查 residue=0"
+    },
+    {
+      "file": "perf-vault-ids.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\evidence\\perf-vault-ids.json",
+      "sha256": "7F9160F7641A19850AA9DBB746BBC452EC2FF45A236337582D2DD85D71DC4737",
+      "sizeBytes": 121,
+      "kind": "evidence-json",
+      "method": "种子生成工具面（crypto.randomUUID ×10000 性能库）"
+    },
+    {
+      "file": "c-overview-dark-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c-overview-dark-1280.png",
+      "sha256": "4A6B9B80466F36E5AACF32AD12865FCF805B1E634B6AF2A30B3FE4741739134B",
+      "sizeBytes": 101168,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c-overview-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c-overview-light-1280.png",
+      "sha256": "D5593FDB70E42C9E8C2BC000845C88008EAF3A5137C656718E41D0C1809B0B92",
+      "sizeBytes": 88226,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c-regression-960-light.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c-regression-960-light.png",
+      "sha256": "5E26804A5C483A0AACE4554D4B5CE33AFFBAF37084521C00E9F28397752A8236",
+      "sizeBytes": 107534,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c-regression-palette-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c-regression-palette-light-1280.png",
+      "sha256": "9C52A9394EC35B8462F1D4FB55E9F525DD2BA89E1883017FB95CD3E4BA55A499",
+      "sizeBytes": 204264,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c-regression-snippet-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c-regression-snippet-light-1280.png",
+      "sha256": "1560628FF0C415B1CC2704BB28FB421AD187AC8774476127973627931EF66D9C",
+      "sizeBytes": 91967,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c100-perf-list-10k-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c100-perf-list-10k-light-1280.png",
+      "sha256": "C8FAA3AF641F9E2DC1ED504A389EF6E90305ECC2BF26CA93E38B86C61C796D7A",
+      "sizeBytes": 106471,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c101-palette-hit-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c101-palette-hit-light-1280.png",
+      "sha256": "2AD6503AE69B719E2DE45041C8454420C2DF74AFC8609291B683199510E50182",
+      "sizeBytes": 157983,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c101-weekly-list-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c101-weekly-list-light-1280.png",
+      "sha256": "04AC0496F4E4B746F8080FAFF17E808B1A78DC78951EFEECAD0A13491D0EDCD5",
+      "sizeBytes": 104317,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c102-mainwindow-reflow-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c102-mainwindow-reflow-light-1280.png",
+      "sha256": "13E15A505D7E546197A9C23CED48BDF769C8E0192A34F42A76390118D6C958DC",
+      "sizeBytes": 92620,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c102-window-light.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c102-window-light.png",
+      "sha256": "8877E8A6D05CDF39199FE1D6A581BE7D369B9CEF47641BC389E63B263181009B",
+      "sizeBytes": 5622,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c105-review-list-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c105-review-list-light-1280.png",
+      "sha256": "72A66567DBBED845362C890221ABE3F2ACD0A2FB0D79DFFE591923B61C4DE083",
+      "sizeBytes": 102498,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c106-decrypted-list-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c106-decrypted-list-light-1280.png",
+      "sha256": "D8A9EFE6DA43F80AED6562960BB860DF8F478110D0DF0A0953CF14BDE5D6E70E",
+      "sizeBytes": 135537,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c106-encrypted-list-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c106-encrypted-list-light-1280.png",
+      "sha256": "06991A136D99A1DA2B51A51DC65BA83572F737DDE83AF51B5F8C263C8A74913B",
+      "sizeBytes": 120532,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c106-overlayopen-blocked-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c106-overlayopen-blocked-light-1280.png",
+      "sha256": "D8A9EFE6DA43F80AED6562960BB860DF8F478110D0DF0A0953CF14BDE5D6E70E",
+      "sizeBytes": 135537,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c106-palette-hit-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c106-palette-hit-light-1280.png",
+      "sha256": "7D6AA2C004E42FA6BCB2832FEC3E01F1F2064F4421FFF2FF17DCDEC89636F44C",
+      "sizeBytes": 199550,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c106-plain-viewer-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c106-plain-viewer-light-1280.png",
+      "sha256": "D8A9EFE6DA43F80AED6562960BB860DF8F478110D0DF0A0953CF14BDE5D6E70E",
+      "sizeBytes": 135537,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c106-unlocked-viewer-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c106-unlocked-viewer-light-1280.png",
+      "sha256": "F4D27E097092AE02054C2D66C472498B404A65648F02A670257D624696AA01D5",
+      "sizeBytes": 133188,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c109-input-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c109-input-light-1280.png",
+      "sha256": "A1D72413D90791165865A36A9E40CE2A6BE562D98957396F0133A8C1D6064C16",
+      "sizeBytes": 206534,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c109-linkcollector-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c109-linkcollector-light-1280.png",
+      "sha256": "D560F9C29DEBD9F81A9549AC21AA8C9477AB8246DF4D15F6C8AD295E2882EEAB",
+      "sizeBytes": 198405,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c94-mcp-running-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c94-mcp-running-light-1280.png",
+      "sha256": "DC456B4762CC10118772B501E69DC4CC7AFA216FF75BD0A832F6AB3A74474238",
+      "sizeBytes": 179913,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c94-search-mcp-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c94-search-mcp-light-1280.png",
+      "sha256": "CDB9D9049F0A721B8DBB5BD11A2130A9A3F785AE259CF36A4936C8AAA780731F",
+      "sizeBytes": 181132,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c94-settings-dark-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c94-settings-dark-1280.png",
+      "sha256": "2F82C5BA5401DB35CB5C10D6B8DA4A9033AC872CE3D6CA1D0E26B0EF22FAFE87",
+      "sizeBytes": 140471,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c94-settings-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c94-settings-light-1280.png",
+      "sha256": "E6F1745AF0C38E33D9E63859534BDE3002DB563020720168445F5071BF085190",
+      "sizeBytes": 179428,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c94-settings-mcp-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c94-settings-mcp-light-1280.png",
+      "sha256": "1FB2C38E64574A4D2852243621D0F1CD93C387C45D895BBF5587254C16E02F06",
+      "sizeBytes": 188321,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c94-writeperm-off-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c94-writeperm-off-light-1280.png",
+      "sha256": "ED9A90C334ECE6FAB31D598956C90620299C129B13BFE64C8C504A8CD677C3C9",
+      "sizeBytes": 180637,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c95-guide-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c95-guide-light-1280.png",
+      "sha256": "95DB1905C2E5CA59D9382691F31DCA7A32ECEB1C114F6246046FD9EF5C23191B",
+      "sizeBytes": 153434,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c96-custom-focus-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c96-custom-focus-light-1280.png",
+      "sha256": "8D5F65AA830DECD0F2AA2F71D000D938174DE6D374DBB3F7DF2D8C4DC700E17A",
+      "sizeBytes": 147100,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c96-custom-keyboard-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c96-custom-keyboard-light-1280.png",
+      "sha256": "8D5F65AA830DECD0F2AA2F71D000D938174DE6D374DBB3F7DF2D8C4DC700E17A",
+      "sizeBytes": 147100,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c96-custom-typed-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c96-custom-typed-light-1280.png",
+      "sha256": "41191BBE8AA5439751E6005FA0B186BC476AFA192588B330251C2096AC76179D",
+      "sizeBytes": 146725,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    },
+    {
+      "file": "c96-menu-light-1280.png",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.20.0\\c96-menu-light-1280.png",
+      "sha256": "EBE1E024FDDD317FDF62C03360B9263AC334F1B6CA1F9665C782BF9015DE0CDC",
+      "sizeBytes": 153150,
+      "kind": "screenshot-png",
+      "method": "CDP Page.captureScreenshot format=png fromSurface=false（窗口 visibilityState=hidden 环境怪癖对策——rig-0.19.0 §0.4 披露族承用）"
+    }
+  ]
+}

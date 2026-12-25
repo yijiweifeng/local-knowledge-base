@@ -1,0 +1,13 @@
+{
+  "equal": true,
+  "notesCountBefore": 49,
+  "notesCountAfter": 49,
+  "newestMtimeBefore": "2026-12-22T23:51:51.721Z",
+  "newestMtimeAfter": "2026-12-22T23:51:51.721Z",
+  "configShaBefore": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6",
+  "configShaAfter": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6",
+  "kbmetaBefore": 3,
+  "kbmetaAfter": 3,
+  "diffs": [],
+  "declaration": "真实库 E:\\tool\\zsk\\data 前后抽样全等：notes 计数/最新 mtime 集/顶层结构 mtime/.kbmeta 子数/真实 config SHA256 与 mtime 全部一致——零触达成立。"
+}

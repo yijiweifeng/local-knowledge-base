@@ -1,0 +1,56 @@
+{
+  "at": "2026-12-23T22:41:33.889Z",
+  "method": "node harness s06c（CDP captureScreenshot 口径——front-top2 min-restore 可见性重置后；替换 s06b OS 截图空内容面）",
+  "probes": {
+    "collectedRestate": {
+      "status": "已收集",
+      "cleared": true
+    },
+    "reopenClean": true,
+    "inboxLines": [
+      "- 09:00 既有捕获行（种子预置）",
+      "- 09:05 第二条既有行（种子预置）",
+      "- 06:30 Rig 走查捕获·Ctrl+Alt+J 验证条目",
+      "- 06:34 Rig 走查视觉补证条目",
+      "- 06:37 Rig 走查视觉补证条目",
+      "- 06:41 Rig 走查视觉补证条目"
+    ]
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-window-light.png",
+      "bytes": 6900,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-typed-light.png",
+      "bytes": 7344,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-collected-light.png",
+      "bytes": 4868,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-typed-esc-test.png",
+      "bytes": 6960,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-reopen-clean-light.png",
+      "bytes": 6900,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-toggle-show-light.png",
+      "bytes": 6900,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-window-dark.png",
+      "bytes": 6908,
+      "healed": false
+    }
+  ]
+}

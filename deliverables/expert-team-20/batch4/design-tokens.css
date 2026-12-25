@@ -1,0 +1,71 @@
+/* ============================================================================
+   design-tokens.css — LocalKnowledgeBase expert-team-20 批 4（v0.20.0）
+   design token 增补判定记录（设计师：颜好看 ｜ 日期：2026-12-24 ｜
+   配套快照：batch4/design-tokens.json）
+   上游依据：spec.md §8 设计 Token（SRS 三态色 --ok/--warn/--danger 锁定映射）；
+   uiux.md §3.3/§3.4；batch2/DESIGN.md §0.1 与 batch3/DESIGN.md §0.1 零增补先例；
+   batch4/DESIGN.md §0.1（判定正文）+ 附录 C-20（结构值清单）
+   ----------------------------------------------------------------------------
+   【判定结论：零增补——本文件零 :root 声明，无任何 token 落盘】
+   批 4 五特性（C100 大库性能虚拟滚动/分片渲染 / C99 多标签页与分屏 /
+   C101 周度回顾视图 / C105 闪卡与间隔重复 / C106 笔记加密单篇级）
+   全部消费 global.css「设计 token 分区」既有 token 族：
+   - C100：零新表面——list-item 行族（L916-991）+ data-density 三档 +
+     markdown-body 渲染族 + --scrollbar-thumb 细滚动条族（L353）；
+   - C99：list-view-switch-seg.active 中性强调配方（L3926-3930——零 accent
+     消耗，批 2「radio-group 中性态惯例 + accent 配额保护」先例承用）/
+     surface-bg-alt 窗格两态表面分层 / border-strong divider /
+     visibility 占位 hover 浮现（L2911 先例）/ Icon x currentColor 既有族；
+   - C101：db-board-card 同配方卡片族（L4257 surface/border/radius-sm）/
+     micro 组头弱化四 token（L2305-2310）/ font-size-xl 数字既有字阶 /
+     --space-lg 网格 gap / EmptyState calendar-days glyph 既有名复用（四计数
+     全零判据——D9 承接）；
+   - C105：surface 卡容器 + radius-lg + --space-4xl padding + shadow-sm /
+     btn-sm 中性评分族 / SRS 三态色点 --ok/--warn/--danger 直接映射
+     （spec §8 锁定 + uiux §3.4「不新造色」——色点 ≤8px sync-dot 结构值
+     先例 + 文本双通道 L94-97）/ status-item 常驻指示位既有族；
+   - C106：.badge-encrypted 新类 = --badge-lock 底（L73-75 C55 配方）+
+     --text-dim fg——类名单源防「已锁定/已加密」双状态 P3-2 分支断言混淆，
+     色值全既有 token 引用零新色值 / modal 480px 家族 / editor-input
+     password 族（siyuan-token 同配方 SettingsDialog.tsx:666-688）；
+   - 图标面：批 4 零新增名（x/check-square/calendar-days 三枚既有名复用——
+     icon-paths 30 名名单维持；uiux §4.10 每批约 5 枚预算零增量达标）。
+   【判定要点（详见 design-tokens.json determination/familyMapping）】
+   1. 零新颜色 token：COLOR_TOKENS 名单零改动；暗色覆盖分区零改动（暗值全
+      既有自动适配）；暗色豁免登记注释（global.css L296-301）零增量；
+      C105 三态色点暗底提亮档（L235-249）与 C106 badge 暗值（L261-262）
+      既有对应校自动覆盖。
+   2. --info 条件项不触发（uiux §3.3「需要第三信息色且复用不可达」）：
+      SRS 三态 = --ok/--warn/--danger 直接映射（spec §8 锁定逐字）。
+   3. 结构值零 token 化（tokens.test 断言⑥豁免清单哲学；批 2 C-14/批 3
+      C-20 同口径）：标签条高（btn-sm 自然行高）/标签 max-width/divider
+      1px/卡 min-height/评分行 gap/色点 8px = 一次性结构值——width/height
+      不在 ④ 间距刻度断言治理面；清单登记 DESIGN.md 附录 C-20。
+   4. 防过度 token 化 + 防死 token：升级路径类事项（C105 独立队列页 /
+      C106 会话标题缓存 / C99 拖拽分屏与比例拖拽 / C102 hide 变体）决策
+      在册（DESIGN.md 附录 C）不预增 token。
+   5. tokens.test 13 例零弱化：断言②值保护（--accent #0d9488 等钉死）不动；
+      批 4 只判定零增补，不改一枚。
+   6. 登记制口径（批 4 若施工期触发新 token）：token 分区内新增天然合法
+      （C18 程序先例 L174-176）+ 颜色类同步 COLOR_TOKENS 名单 + 暗色分区
+      对应校 + 登记（理由 + 明暗双档值）——DESIGN.md §0 硬边界第 3 条。
+   【存储面登记（非 CSS token 面——prefs/侧车）】
+   viewState.split 新键 {enabled?, ratio?}（PREFS_VERSION 3→4 字段级
+   normalize 读齐迁移 + 迁移四件套，C46/C85 先例 + 架构师线 §2.4 键设计
+   承接；零键增量旧文件回落 enabled:false/ratio:0.5；降级面诚实登记——
+   旧版读 v4 隔离空档批 2 先例口径）；viewState.viewMode 值域扩展
+   'weekly'/'review'（键形状不变零 bump——'review' 值随 C105 落位裁定
+   生效）；.kbmeta/srs.json（SRS_VERSION=1 服务独占写 + 原子写 +
+   损坏隔离——spec §6 纪律；ordinal cardId 面——架构师 §4.2 承接）。
+   【插入位置】不适用（零声明零落盘）——global.css token 分区（L11-303）
+   维持现状；批 4 新增 CSS 分区（标签条/分屏窗格/周度计数卡/复习会话面/
+   加密徽标与浮层类）由施工面按 DESIGN.md §9 提示词追加于批 3 分区之后
+   （global.css L4503-4978 批 3 分区续篇），全 var() 引用、分区外零字面量
+   （tokens.test ①）。
+   【配套登记】批 4 图标增量 = 零枚（DESIGN.md §6.4 字形盘点自证：
+   x/check-square/calendar-days 既有名复用）；零新增 npm 依赖（C106 node:crypto
+   = Electron 内置能力，spec §4 技术架构锁定面）。
+   ============================================================================ */
+
+/* 零增补——本文件无 token 声明。判定记录与族映射见 design-tokens.json
+   与 DESIGN.md §0.1。global.css「设计 token 分区」为唯一真相源，维持现状。 */

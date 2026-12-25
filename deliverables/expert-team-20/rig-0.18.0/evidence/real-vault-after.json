@@ -1,0 +1,205 @@
+{
+  "label": "after",
+  "sampledAt": "2026-12-23T18:50:00.461Z",
+  "realVault": "E:/tool/zsk/data",
+  "notes": {
+    "count": 49,
+    "newest": [
+      {
+        "name": "58dac141-cdea-45ca-b0a2-cf872bd92921.md",
+        "mtime": "2026-12-22T23:51:51.721Z",
+        "mtimeMs": 1797983511721.365,
+        "size": 737
+      },
+      {
+        "name": "373dda46-e711-4144-90c7-834db9bfddaa.md",
+        "mtime": "2026-12-22T13:15:12.051Z",
+        "mtimeMs": 1797945312050.5264,
+        "size": 856
+      },
+      {
+        "name": "bf9c8a05-564e-4922-a8dd-ca6606d09271.md",
+        "mtime": "2026-12-22T13:05:11.159Z",
+        "mtimeMs": 1797944711159.026,
+        "size": 1047
+      },
+      {
+        "name": "ee607c79-f5c4-4dc7-b4b6-5d6674332849.md",
+        "mtime": "2026-12-22T12:51:08.094Z",
+        "mtimeMs": 1797943868093.6882,
+        "size": 1130
+      },
+      {
+        "name": "266bd269-94b6-453f-986e-0ba8886c4d7b.md",
+        "mtime": "2026-12-22T12:22:27.423Z",
+        "mtimeMs": 1797942147422.522,
+        "size": 1991
+      },
+      {
+        "name": "3da780cb-62fa-4436-ba10-c0f257628a79.md",
+        "mtime": "2026-12-22T12:08:38.439Z",
+        "mtimeMs": 1797941318438.8335,
+        "size": 1954
+      },
+      {
+        "name": "2dbfd700-9865-4cb1-a3f0-ffc1b451bbc0.md",
+        "mtime": "2026-12-22T12:01:48.646Z",
+        "mtimeMs": 1797940908645.8726,
+        "size": 867
+      },
+      {
+        "name": "bef1511c-b3da-4a89-8183-6edc3698303c.md",
+        "mtime": "2026-12-22T05:08:46.105Z",
+        "mtimeMs": 1797916126105.155,
+        "size": 1037
+      },
+      {
+        "name": "b1e099b4-1046-4e55-8346-b8c6c2e67307.md",
+        "mtime": "2026-12-22T05:05:08.215Z",
+        "mtimeMs": 1797915908215.1362,
+        "size": 850
+      },
+      {
+        "name": "b8de8018-9f2d-4bc2-a06f-b8f67dca6c22.md",
+        "mtime": "2026-12-22T00:04:36.938Z",
+        "mtimeMs": 1797897876937.773,
+        "size": 879
+      }
+    ]
+  },
+  "vaultTopLevels": [
+    {
+      "name": ".kbmeta",
+      "dir": true,
+      "mtime": "2026-12-23T15:19:43.854Z"
+    },
+    {
+      "name": ".trash",
+      "dir": true,
+      "mtime": "2026-12-20T13:09:13.264Z"
+    },
+    {
+      "name": "media",
+      "dir": true,
+      "mtime": "2026-12-11T03:08:34.687Z"
+    },
+    {
+      "name": "notes",
+      "dir": true,
+      "mtime": "2026-12-22T23:51:51.722Z"
+    }
+  ],
+  "kbmetaChildCount": 3,
+  "zskTopLevel": [
+    {
+      "name": "data",
+      "dir": false,
+      "link": true
+    },
+    {
+      "name": "LocalKnowledgeBase",
+      "dir": true,
+      "link": false
+    }
+  ],
+  "realConfig": {
+    "path": "C:\\Users\\87110\\AppData\\Roaming\\local-knowledge-base\\config.json",
+    "exists": true,
+    "sha256": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6",
+    "stat": {
+      "mtimeMs": 1797984058156.1128,
+      "mtime": "2026-12-23T00:00:58.156Z",
+      "size": 819
+    }
+  },
+  "realAppDataListing": [
+    {
+      "name": "blob_storage",
+      "dir": true
+    },
+    {
+      "name": "Cache",
+      "dir": true
+    },
+    {
+      "name": "Code Cache",
+      "dir": true
+    },
+    {
+      "name": "config.json",
+      "dir": false
+    },
+    {
+      "name": "config.json.bak",
+      "dir": false
+    },
+    {
+      "name": "DawnGraphiteCache",
+      "dir": true
+    },
+    {
+      "name": "DawnWebGPUCache",
+      "dir": true
+    },
+    {
+      "name": "DevToolsActivePort",
+      "dir": false
+    },
+    {
+      "name": "engines",
+      "dir": true
+    },
+    {
+      "name": "GPUCache",
+      "dir": true
+    },
+    {
+      "name": "index",
+      "dir": true
+    },
+    {
+      "name": "kb",
+      "dir": true
+    },
+    {
+      "name": "Local State",
+      "dir": false
+    },
+    {
+      "name": "Local Storage",
+      "dir": true
+    },
+    {
+      "name": "Network",
+      "dir": true
+    },
+    {
+      "name": "Preferences",
+      "dir": false
+    },
+    {
+      "name": "Session Storage",
+      "dir": true
+    },
+    {
+      "name": "Shared Dictionary",
+      "dir": true
+    },
+    {
+      "name": "SharedStorage",
+      "dir": false
+    },
+    {
+      "name": "SharedStorage-wal",
+      "dir": false
+    },
+    {
+      "name": "shared_proto_db",
+      "dir": true
+    },
+    {
+      "name": "VideoDecodeStats",
+      "dir": true
+    }
+  ]
+}

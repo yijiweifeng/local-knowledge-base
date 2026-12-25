@@ -1,0 +1,31 @@
+ 驱动器 C 中的卷没有标签。
+ 卷的序列号是 6818-2669
+
+ C:\Users\87110\AppData\Roaming\local-knowledge-base 的目录
+
+2026/12/23  23:03    <DIR>          .
+2026/12/23  16:14    <DIR>          ..
+2026/12/23  23:02    <DIR>          blob_storage
+2026/12/21  23:28    <DIR>          Cache
+2026/12/21  23:28    <DIR>          Code Cache
+2026/12/23  08:00               819 config.json
+2026/12/21  23:29               820 config.json.bak
+2026/12/21  23:28    <DIR>          DawnGraphiteCache
+2026/12/21  23:28    <DIR>          DawnWebGPUCache
+2026/12/23  23:02                59 DevToolsActivePort
+2026/12/22  07:46    <DIR>          engines
+2026/12/21  23:28    <DIR>          GPUCache
+2026/12/23  07:51    <DIR>          index
+2026/12/21  23:28    <DIR>          kb
+2026/12/21  23:28               434 Local State
+2026/12/21  23:28    <DIR>          Local Storage
+2026/12/22  12:29    <DIR>          Network
+2026/12/23  23:02                57 Preferences
+2026/12/21  23:29    <DIR>          Session Storage
+2026/12/21  23:28    <DIR>          Shared Dictionary
+2026/12/22  07:41             4,096 SharedStorage
+2026/12/22  07:41                 0 SharedStorage-wal
+2026/12/22  20:46    <DIR>          shared_proto_db
+2026/12/22  20:46    <DIR>          VideoDecodeStats
+               7 个文件          6,285 字节
+              17 个目录 914,528,997,376 可用字节

@@ -1,0 +1,154 @@
+{
+ "session": "session2bc-encrypt-chain-fix",
+ "steps": [
+  {
+   "name": "s2b-01-encTarget-encrypted.png"
+  },
+  {
+   "name": "2b-1-encrypt-encTarget",
+   "encClick": "clicked",
+   "badgeEncCount": 2,
+   "dialogClosed": true,
+   "statusMsg": "已加密，已排除出思源同步范围"
+  },
+  {
+   "name": "s2b-02-stale-encrypted.png"
+  },
+  {
+   "name": "2b-2-encrypt-stale",
+   "encClick": "clicked",
+   "badgeEncCount": 3,
+   "dialogClosed": true,
+   "statusMsg": "已加密，已排除出思源同步范围"
+  },
+  {
+   "name": "2b-3-unpin-restore",
+   "pinBeforeH": 25.6,
+   "rowsDump": [
+    "取消置顶当前笔记"
+   ],
+   "clicked": "clicked",
+   "pinSectionGone": false
+  },
+  {
+   "name": "s2b-03-split-on.png"
+  },
+  {
+   "name": "2b-4-split-on-measure",
+   "entryState": {
+    "btnTitle": "恢复单栏布局",
+    "pressed": "true",
+    "panesPresent": true,
+    "ratio": "0.5",
+    "viewerCount": 1
+   },
+   "onState": {
+    "btnTitle": "恢复单栏布局",
+    "pressed": "true",
+    "panesPresent": true,
+    "ratio": "0.5",
+    "viewerCount": 1
+   },
+   "paneBRegistration": "paneBNoteId 用户手势面=扩展面登记（tab-state :289 零独立 paneB 选择器 UI）；双 pane 容器/ratio/钮态三件为本轮验证面"
+  },
+  {
+   "name": "instanceA-end",
+   "kill": "killed",
+   "residue": 0
+  },
+  {
+   "name": "s2c-01-unlock-dialog.png"
+  },
+  {
+   "name": "2c-1-unlock-auto",
+   "modalPresent": false,
+   "title": null,
+   "hints": [],
+   "inputIds": [],
+   "submitDisabledEmpty": null,
+   "semantics": "unlock 对话框 = 锁定态全承载（R10 热区保护：ViewerEditor 零新锁定占位渲染）"
+  },
+  {
+   "name": "s2c-02-wrong-pass-error.png"
+  },
+  {
+   "name": "2c-2-wrong-pass",
+   "errorText": null,
+   "dialogStill": false
+  },
+  {
+   "name": "s2c-03-unlocked-readable.png"
+  },
+  {
+   "name": "2c-3-unlock-ok",
+   "dialogClosed": true,
+   "viewerBodyHasPlaintext": false,
+   "actionBtnCount": 0,
+   "metaBadgeEnc": false,
+   "metaDecryptBtn": false,
+   "statusMsg": null
+  },
+  {
+   "name": "2c-4-decrypt-ERROR",
+   "error": "evalJS 异常：{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":3,\"columnNumber\":19,\"scriptId\":\"17\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: clickRes is not defined\\n    at <anonymous>:4:20\\n    at <anonymous>:5:11\",\"objectId\":\"-85178650920"
+  },
+  {
+   "name": "s2c-06-gui-stale-search.png"
+  },
+  {
+   "name": "2c-5-index-stale-gui",
+   "staleId": "451af311-6ec1-15e5-61f7-d35c57aea6e1",
+   "ipcFragmentQuery": {
+    "ok": true,
+    "count": 1,
+    "ids": [
+     "451af311-6ec1-15e5-61f7-d35c57aea6e1"
+    ],
+    "snippets": [
+     "# 陈旧窗口实证 甲午机密数据片段——此为索引陈旧窗口实证专用明文特征词族。机密片段甲午。正文其余为常规内容：部库仲还构栏。知识库数据。版…"
+    ]
+   },
+   "ipcTitleQuery": {
+    "ok": true,
+    "count": 1,
+    "ids": [
+     "451af311-6ec1-15e5-61f7-d35c57aea6e1"
+    ]
+   },
+   "guiRows": {
+    "hitCount": 1,
+    "titles": [
+     "加密笔记"
+    ],
+    "rowTextHasFragment": true,
+    "badgeEncInHits": false
+   },
+   "leakIpc": true,
+   "leakGui": true,
+   "verdict": "GUI_LEAK_CONFIRMED",
+   "note": "陈旧笔记已加密（2b-2）后立即搜索——GUI 面残留判定（core 级 = rig-forensic-stale.ts leakConfirmed true）"
+  },
+  {
+   "name": "2c-6-decrypt-stale-ERROR",
+   "error": "evalJS 异常：{\"exceptionId\":2,\"text\":\"Uncaught\",\"lineNumber\":2,\"columnNumber\":19,\"scriptId\":\"25\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: loc is not defined\\n    at <anonymous>:3:20\\n    at <anonymous>:5:11\",\"objectId\":\"-8517865092060699"
+  },
+  {
+   "name": "instanceB-end",
+   "kill": "killed",
+   "residue": 0
+  }
+ ],
+ "startedAt": "2026-12-25T03:09:13.756Z",
+ "instanceA": {
+  "pid": 24356,
+  "port": 9226
+ },
+ "finishedA": "2026-12-25T03:09:32.433Z",
+ "residueA": 0,
+ "instanceB": {
+  "pid": 25092,
+  "port": 9227
+ },
+ "finishedB": "2026-12-25T03:09:51.763Z",
+ "residueB": 0
+}

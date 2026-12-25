@@ -1,0 +1,56 @@
+{
+ "noteId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+ "title": "陈旧窗口实证笔记",
+ "fragment": "甲午机密数据片段XYZW",
+ "uuidValid": true,
+ "baseline": {
+  "fragmentHits": 1,
+  "hitIds": [
+   "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  ],
+  "snippetHasFragment": true
+ },
+ "encryptWrite": {
+  "sentinelWritten": true,
+  "isEncryptedFile": true,
+  "notifyIndexCalled": false
+ },
+ "afterEncrypt": {
+  "fragmentHits": 1,
+  "fragmentHitIds": [
+   "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  ],
+  "fragmentHitSnippets": [
+   "实证 # 陈旧窗口实证笔记 甲午机密数据片段XYZW——索引陈旧窗口实证专用明文特征词族。正文常规内容：知识库数据系统索"
+  ],
+  "plaintextLeak": true,
+  "titleHits": 1,
+  "listAllPlaceholder": {
+   "title": "加密笔记",
+   "bodyEmpty": true,
+   "encrypted": true
+  },
+  "cipherParseFullBehavior": "threw: front-matter 缺少 id"
+ },
+ "decryptWrite": {
+  "roundTripIdentity": true,
+  "notifyIndexCalled": false
+ },
+ "afterDecrypt": {
+  "fragmentHits": 1,
+  "plaintextRestored": true,
+  "hitIds": [
+   "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  ]
+ },
+ "afterReindexAll": {
+  "fragmentHits": 1,
+  "ids": [
+   "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  ]
+ },
+ "verdict": {
+  "leakConfirmed": true,
+  "selfHealOnDecrypt": true
+ }
+}

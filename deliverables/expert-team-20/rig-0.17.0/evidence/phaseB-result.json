@@ -1,0 +1,121 @@
+{
+  "shots": [
+    "c110-actions-light-1280.png",
+    "c110-history-empty-light-1280.png",
+    "c83-attrs-rows-light-1280.png",
+    "c83-attrs-error-light-1280.png",
+    "c83-attrs-empty-light-1280.png",
+    "c88-related-full-light-1280.png",
+    "c88-related-empty-light-1280.png",
+    "c92-list-cards-light-1280.png",
+    "c92-summary-auto-light-1280.png",
+    "c92-summary-manual-light-1280.png",
+    "c92-summary-degraded-light-1280.png",
+    "c91-backup-default-light-1280.png",
+    "c91-backup-enabled-light-1280.png",
+    "c91-retention-error-light-1280.png",
+    "c110-actions-dark-1280.png",
+    "c110-history-empty-dark-1280.png",
+    "c83-attrs-rows-dark-1280.png",
+    "c83-attrs-empty-dark-1280.png",
+    "c88-related-full-dark-1280.png",
+    "c88-related-empty-dark-1280.png",
+    "c92-list-cards-dark-1280.png",
+    "c92-summary-auto-dark-1280.png",
+    "c92-summary-degraded-dark-1280.png",
+    "c91-backup-enabled-dark-1280.png",
+    "c92-list-compact-light-1280.png",
+    "c-narrow-list-light-960.png",
+    "c110-actions-960.png",
+    "c83-attrs-960.png",
+    "c88-related-960.png",
+    "c91-backup-960.png"
+  ],
+  "checks": {
+    "summaryCacheCount": 12,
+    "autoBadgeInList": true,
+    "crosshairVisible": true,
+    "actionBtnCountLight": 18,
+    "attrRows": 5,
+    "attrErrorShown": "属性名只能使用小写字母、数字与连字符",
+    "attrsEmpty": {
+      "title": "暂无自定义属性",
+      "desc": "自定义属性会写入笔记头部（front-matter），键序稳定",
+      "hasAddBtn": true,
+      "glyph": "svg"
+    },
+    "relatedLoadingCaptured": false,
+    "relatedItemsLight": [
+      {
+        "title": "互链笔记B",
+        "reason": "共标签 rig 走查 · 共链 1 · 正文词重叠 13 词"
+      },
+      {
+        "title": "公共目标笔记",
+        "reason": "共标签 rig · 正文词重叠 6 词"
+      },
+      {
+        "title": "弱关联笔记",
+        "reason": "正文词重叠 8 词 · 关联较弱"
+      },
+      {
+        "title": "待办清单笔记",
+        "reason": "正文词重叠 7 词 · 关联较弱"
+      },
+      {
+        "title": "属性演示笔记",
+        "reason": "正文词重叠 2 词 · 关联较弱"
+      },
+      {
+        "title": "空笔记降级",
+        "reason": "正文词重叠 1 词 · 关联较弱"
+      },
+      {
+        "title": "纯媒体笔记",
+        "reason": "正文词重叠 1 词 · 关联较弱"
+      },
+      {
+        "title": "手动摘要笔记",
+        "reason": "正文词重叠 1 词 · 关联较弱"
+      }
+    ],
+    "escFocusReturn": {
+      "panelGone": true,
+      "activeText": "相关",
+      "activeClass": "btn btn-icon",
+      "activeTag": "BUTTON"
+    },
+    "degradedText": "无文本内容",
+    "retentionError": null,
+    "themeDark": "dark",
+    "themeBackLight": "light",
+    "compactHidden": {
+      "snippetVisible": false,
+      "tagVisible": false,
+      "density": "compact"
+    },
+    "viewport960": {
+      "w": 960,
+      "h": 600
+    },
+    "actionBtnCount960": 17,
+    "actionWrap960": {
+      "rows": 6,
+      "count": 17
+    },
+    "attrRow960": {
+      "rowH": 74,
+      "fieldsH": 74,
+      "rowW": 329
+    },
+    "relatedPanel960": {
+      "left": 708,
+      "right": 948,
+      "width": 240,
+      "vw": 960,
+      "overflow": false
+    },
+    "emojiScanMainView": [],
+    "todoGlyphSourceEvidence": "ItemList.tsx:464 todo-check {todo.checked ? U+2611 : U+2610}（批 2 豁免登记面）"
+  }
+}

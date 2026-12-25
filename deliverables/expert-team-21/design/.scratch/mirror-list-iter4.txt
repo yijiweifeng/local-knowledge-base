@@ -1,0 +1,10 @@
+src/renderer/App.tsx
+src/renderer/components/ViewerEditor.tsx
+src/renderer/lib/__tests__/bulk-pdf-plan.test.ts
+src/renderer/lib/__tests__/kbd-hints.test.ts
+src/renderer/lib/commands.ts
+src/renderer/lib/tab-state.ts
+src/renderer/lib/view-state.ts
+src/renderer/state/store.ts
+src/renderer/styles/global.css
+src/shared/__tests__/batch5-contract-guards.test.ts

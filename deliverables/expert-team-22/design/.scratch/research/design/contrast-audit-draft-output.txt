@@ -1,0 +1,31 @@
+浅色 | --text #24292f on --surface #ffffff | 14.65:1 | AA-normal PASS
+浅色 | --text #24292f on --bg #f5f6f8 | 13.55:1 | AA-normal PASS
+浅色 | --text-dim #667085 on --surface #ffffff | 4.97:1 | AA-normal PASS
+浅色 | --text-dim #667085 on --bg #f5f6f8 | 4.60:1 | AA-normal PASS
+浅色 | --text-faint #98a2b3 on --surface #ffffff | 2.58:1 | FAIL (<3:1)
+浅色 | --text-faint #98a2b3 on --bg #f5f6f8 | 2.38:1 | FAIL (<3:1)
+浅色 | --accent #0d9488 on --surface #ffffff | 3.74:1 | AA-large only (3:1)
+浅色 | --accent-strong #0f766e on --surface #ffffff | 5.47:1 | AA-normal PASS
+浅色 | badge-note fg --accent-strong #0f766e on #e6f6f3 | 4.91:1 | AA-normal PASS
+浅色 | badge-link fg #0b6bcb on #e3f1fd | 4.59:1 | AA-normal PASS
+浅色 | badge-video fg #b45309 on #fdf0d5 | 4.45:1 | AA-large only (3:1)
+浅色 | badge-music fg #be185d on #fde8f0 | 5.17:1 | AA-normal PASS
+浅色 | badge-lock fg --text-dim #667085 on #e7ebf0 | 4.15:1 | AA-large only (3:1)
+浅色 | --on-accent #fff on --accent #0d9488 (btn-primary) | 3.74:1 | AA-large only (3:1)
+浅色 | --warn-fg #92600a on --warn-bg #fdf6e8 | 5.01:1 | AA-normal PASS
+浅色 | --mark-text #6b4e00 on --mark #ffe9a8 | 6.44:1 | AA-normal PASS
+深色 | --text #e4e9ee on --surface #161c22 | 14.05:1 | AA-normal PASS
+深色 | --text #e4e9ee on --bg #0f1418 | 15.16:1 | AA-normal PASS
+深色 | --text-dim #a3adb8 on --surface #161c22 | 7.54:1 | AA-normal PASS
+深色 | --text-dim #a3adb8 on --bg #0f1418 | 8.14:1 | AA-normal PASS
+深色 | --text-faint #717d89 on --surface #161c22 | 4.08:1 | AA-large only (3:1)
+深色 | --text-faint #717d89 on --bg #0f1418 | 4.41:1 | AA-large only (3:1)
+深色 | --accent #2dd4bf on --surface #161c22 | 9.22:1 | AA-normal PASS
+深色 | --on-accent #062a25 on --accent #2dd4bf | 8.26:1 | AA-normal PASS
+深色 | badge-note fg --accent-strong(dark) #5eead4 on #12352f | 9.01:1 | AA-normal PASS
+深色 | badge-link fg #7cc0f7 on #0f2a44 | 7.48:1 | AA-normal PASS
+深色 | badge-video fg #fbbf24 on #32270d | 8.79:1 | AA-normal PASS
+深色 | badge-music fg #f7a8c9 on #3a1530 | 8.57:1 | AA-normal PASS
+深色 | badge-lock fg --text-dim(dark) #a3adb8 on #2c343d | 5.54:1 | AA-normal PASS
+深色 | --warn-fg(dark) #fcd34d on --warn-bg(dark) #32270d | 10.17:1 | AA-normal PASS
+深色 | --mark-text(dark) #ffe9a8 on --mark(dark) #57450b | 7.73:1 | AA-normal PASS

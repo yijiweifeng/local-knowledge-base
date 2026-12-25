@@ -1,0 +1,17 @@
+{
+ "session": "session4b-listall-reprobe",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 21248,
+   "port": 9232
+  },
+  {
+   "name": "R-0-bar-ready",
+   "msFromLaunchApprox": 266
+  }
+ ],
+ "startedAt": "2026-12-25T03:13:14.162Z",
+ "fatal": "CDP Runtime.evaluate 超时（30s）",
+ "residue": 0
+}

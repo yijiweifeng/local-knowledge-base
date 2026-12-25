@@ -1,0 +1,26 @@
+{
+  "pidsKilled": [
+    {
+      "pid": 22412,
+      "killed": true
+    }
+  ],
+  "residue": {
+    "tasklistRaw": [
+      "��Ϣ: û�����е�����ƥ��ָ����׼��"
+    ],
+    "localKnowledgeBaseRunning": false
+  },
+  "portCheck": {
+    "port": 9223,
+    "netstatRaw": [
+      "TCP    127.0.0.1:9223         127.0.0.1:53145        TIME_WAIT       0\r",
+      "  TCP    127.0.0.1:9223         127.0.0.1:53194        TIME_WAIT       0\r",
+      "  TCP    127.0.0.1:9223         127.0.0.1:53231        TIME_WAIT       0\r",
+      "  TCP    127.0.0.1:9223         127.0.0.1:53240        TIME_WAIT       0\r",
+      "  TCP    127.0.0.1:9223         127.0.0.1:53268        TIME_WAIT       0\r"
+    ],
+    "listening": false
+  },
+  "at": "2026-12-23T18:49:58.191Z"
+}

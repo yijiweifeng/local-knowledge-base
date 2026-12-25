@@ -1,0 +1,47 @@
+{
+ "session": "session4-perf-vault",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 26356,
+   "port": 9229
+  },
+  {
+   "name": "S4-0-cold-start",
+   "launchToCdpMs": 378,
+   "cdpToStatusBarMs": 290,
+   "totalMs": 668
+  },
+  {
+   "name": "S4-1-listall-timing-ERROR",
+   "error": "CDP Runtime.evaluate 超时（30s）"
+  },
+  {
+   "name": "s4-01-perf-list.png"
+  },
+  {
+   "name": "S4-2-virtual-window",
+   "domRowCount": 12,
+   "scrollH": 1080112,
+   "clientH": 719,
+   "statusCount": [
+    "10000 条笔记"
+   ]
+  },
+  {
+   "name": "S4-3-search-timing-ERROR",
+   "error": "CDP Runtime.evaluate 超时（30s）"
+  },
+  {
+   "name": "S4-4-scroll-jank",
+   "frameCount": 137,
+   "medianMs": 15.9,
+   "p95Ms": 16.2,
+   "maxMs": 20.1,
+   "over50msCount": 0
+  }
+ ],
+ "startedAt": "2026-12-25T03:12:00.545Z",
+ "finishedAt": "2026-12-25T03:13:05.431Z",
+ "residue": 0
+}

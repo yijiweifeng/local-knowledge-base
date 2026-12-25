@@ -1,0 +1,9 @@
+src/renderer/components/ItemList.tsx
+src/renderer/components/ViewerEditor.tsx
+src/renderer/components/__tests__/item-list-lock-badge.test.ts
+src/renderer/components/__tests__/item-list-search.test.ts
+src/renderer/lib/__tests__/bulk-pdf-plan.test.ts
+src/renderer/lib/__tests__/virtual-list.test.ts
+src/renderer/lib/viewer-chunk.ts
+src/shared/__tests__/batch5-contract-guards.test.ts
+src/shared/constants.ts

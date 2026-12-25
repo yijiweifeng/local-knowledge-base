@@ -1,0 +1,121 @@
+/* ============================================================================
+   design-tokens.css — LocalKnowledgeBase expert-team-22（Phase 2 设计细化 · 设计师线）
+   token append 候选草案（设计师：颜好看 ｜ 日期：2026-12-25 ｜ 配套快照：design/design-tokens.json）
+   上游依据：spec.md §8 设计 Token（锁定面——范围门禁句「Phase 2 细化件以本章为约束面，
+   不得超出本章范围」）；uiux.md §4.1/§5（O-1/O-2/O-3/O-4）/§6.1-6.4；contract-design.md
+   §6（D6/D7 技术面事实）/§7（elevation 规则表技术复核）；DESIGN.md §2（本轮终裁正文）
+   ----------------------------------------------------------------------------
+   【性质声明】本文件 = 未来 append 草案形态——零落盘：前端不 import 本文件；global.css
+   「设计 token 分区」（:11-303）为唯一真相源维持现状；施工侧按 DESIGN.md §6 五迭代提示词
+   执行 append（分区归属 = contract-design §1.2 OD-2 分区归属表；token 分区独占写面归 iter-2）。
+   【硬纪律（spec §8 锁定面逐字承用）】零 hex 色值字面量——色值一律 token 变量名指称 +
+   实测比值数值；零紫粉渐变（--brand-gradient teal 族组装型零触碰）；新增项全落 token 分区内
+   （append-only）；字体栈/数值/时长/距离可字面；tokens 13 例零弱化只增不改。
+   ----------------------------------------------------------------------------
+
+   【草案件一：--font-body（O-4——本轮唯一新增 token，spec §8 明定授权）】
+   形态（未来 append 至 global.css token 分区，字体族邻位建议 :143 --font-mono 后，或分区尾
+   ——具体插入点施工侧裁定；分区归属 = iter-2 独占写面）：
+
+     --font-body: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+
+   值 = global.css:331 既有栈逐字（零视觉变化——消费面迁移 var 引用受控登记）。
+   义务注记（五项）：
+   1. COLOR_TOKENS 名单零入册——非颜色族（:143 --font-mono 头注豁免族先例同谱）。
+   2. 暗色覆盖豁免登记——主题无关结构族（:201-302 暗色分区零动作）。
+   3. 消费面 :331 迁移 var(--font-body) 引用——受控登记零视觉变化（iter-2 受控批次面）。
+   4. --font-display 不增设——单字族纪律（产品界面面；design-commands Product 寄存器
+      「字体一族往往够用」[I-2]；登记理由防后人疑问，uiux §6.2-1 承用）。
+   5. 字号阶梯 10 档+reader 三档零触碰（spec §8 硬纪律——本 token 仅字体栈族非字阶族）。
+
+   【草案件二：elevation 使用规则注释族（O-1——零新 token，注释落盘形态）】
+   形态：未来 append 至 token 分区 :127-131 阴影五枚邻接（注释族——「何时用哪枚」规则表，
+   uiux §6.4-2 草案终稿化；DESIGN.md §2.1 五档全量）：
+   - 档 1 常驻控制面（按钮族等常驻控件）= --shadow-sm（.btn :565 模板；消费 :462/:1324/
+     :3032/:3274——sm 现状 5 枚）。
+   - 档 2 卡片/静态容器 = 发丝优先零默认影（1px var(--border)；weekly-card :5032-5035/
+     db-board-card :4257 同配方——Hairline First [I-2]）。
+   - 档 3 菜单类轻量浮层（锚定下拉/溢出容器/最近搜索类）= --shadow-md + 1px var(--border)
+     （U03 OverflowMenu = 首消费者；search-recent-drop :2894-2907 同形先例）。
+   - 档 4 对话框/遮罩族/重浮层 = --shadow-lg + modal-mask（.modal :1575/:1553；lg 现状 18 枚）。
+   - 档 5 列表选中态 = inset 内环零影（.list-item.active inset accent-ring :928-931 先例）。
+   - 辨析登记：--ring = 状态环非高度档（:131 定义；消费 7 枚全焦点面专用）；--shadow-xs =
+     媒体框轻影唯一消费（img :1305）。内环 inset 与外环 --ring 语义分立。
+   - 分歧登记（诚实披露）：规则草案「浮层候选 md+1px border」vs 现状浮层消费 lg 18 枚
+     （md 现状仅 2 枚悬浮条族 :1385/:2062）——终稿「浮层」拆两档表述（档 3 菜单类 md+border /
+     档 4 对话框重浮层 lg+mask）：新规则约束新面，存量 lg 18 枚零翻案零重排（读多改少）。
+   - 暗色豁免登记承用：--shadow-* 家族暗底阴影感知弱沿用不覆盖（:296-297）；--ring/
+     --brand-gradient var 组装自动随——elevation token 暗色面零动作。
+   - box-shadow 零色值字面量守护面：tokens.test:187-195——五 token 消费面全 var 引用合规。
+
+   【候选件三：focus-ring（O-2——零新增终裁 + 候选形态登记）】
+   终裁 = 零新增 --focus-ring token（DESIGN.md §2.2 理由四条）：
+   1. 双轨现状语义清晰——outline 环（全局 :focus-visible :382-385，2px accent outline +
+      2px offset）与 ring 影+底边三件（输入面 :510-514 surface 底+accent 边+ring 影）分工明确。
+   2. --ring 语义单一（唯一语义 = 焦点态环；消费 7 枚全焦点面）——无别名必要。
+   3. 特定面强化 4 处归册即可（tag-color-btn :786/list-sort-select :3202-3206/viewer-find-
+      input :3300/tab-bar-close :5295 focus-within 链达）——审计台账归册面零新增。
+   4. 防死 token 纪律（et-20 batch3「零消费位 = dead token」先例承用）。
+   候选形态登记（未来触发面预案——U07 动效面/焦点族独立演化时）：--focus-ring 语义别名
+   （值复指 --ring 组装式——零新 hex）；义务面 = 非颜色族 COLOR_TOKENS 零入册（--font-mono
+   :143 豁免族先例）+ 暗色覆盖豁免登记（var 组装自动随）。本轮零施工。
+
+   【映射件四：D6 btn-primary 消费面改引映射（设计终裁——零新 token 零值移动）】
+   三态级联改引（DESIGN.md §2.3 终稿；施工行位 global.css 按钮小节 :593-606——归属新项 A
+   编排者裁定，设计侧倾向 iter-2 同批）：
+   - base :594-595 background/border-color：var(--accent) 改引 var(--accent-strong)
+   - hover :600-601 background：var(--accent-strong) 改引 var(--accent-deep)
+     （阶梯重裁——base 改引后与 hover 现值同色碰撞规避；hover 升一档，三档 accent 全用尽
+     零新增色阶；编排者转接事实 1 纳入，contract-design §6.1 实读 :600）
+   - active :604-606：零改动（var(--accent-deep) 已在位；按压差异化由 :417-419 .btn:active
+     scale(var(--motion-scale-press)) 既有 transform 通道承载——色通道两档+形通道一档复合）
+   - color：var(--on-accent) 零触碰（dark 侧 :218 头注「on-accent 亮主色按钮上深字保对比」语义承用）
+   实测依据 [D-11]（design/.scratch/contrast-d6-d7.mjs 当日跑）：
+   - light：base 白字对 --accent-strong 底 5.47 PASS（AA-normal 4.5 线）；hover 对
+     --accent-deep 7.61 PASS；基线 --accent 3.74 仅 AA-large = 修正动因。
+   - dark：base 10.39 PASS（--accent-strong 暗值为亮档+--on-accent 暗值深字——亮底深字面）；
+     hover 6.18 PASS；基线 8.26。
+   - 边框非文字面：light 5.47/7.61 实测、dark 约 11.4/6.8 手算估算——均高于 3:1 非文字最低线
+     （判读登记：dark 手算估算面 rig 实测复核义务在册）。
+   同色集中披露：.btn-restore :631 已消费 --accent-strong（文字色角色）——改引后主按钮底
+   与次按钮文字共用色面（角色不同零碰撞，contract-design §6.1 披露面）。
+   守护：等值红线 :166-175 accent 族值钉零触（零值移动仅改引用——tokens 13 例零弱化自证）；
+   tsx 面零改动（20 文件 34 处 className 不变——contract-design §6.1 机械计数）。
+
+   【建议件五：D7 text-faint 治理终裁值建议（b2——零新 token，义务零触发）】
+   终裁 = b2 采纳（消费面上调 --text-dim），b1 否决（DESIGN.md §2.4 终稿；Phase 1「倾向 b1」
+   修订披露在册——当时未做混合区间测算，Phase 2 实测驱动修正）：
+   - b1 否决实测（faint 至 dim 混合区间 t 值测算 [D-11]）：light 侧全 t 至少一底不达 4.5
+     （t=0.9 surface 4.63/bg 4.28、t=0.95 4.77/4.41、t=1.0 = dim 重复零语义增量）；dark 侧
+     t=0.5 已 5.64/6.08 达标——单 token 双主题值域矛盾（light 需近 dim/dark 中间值语义分裂）
+     + 三重义务冗余（:root+暗色覆盖+名单+1 行四同步点零语义净增）。
+   - b2 采纳实测：--text-dim 既有值 light 4.97/4.60 双底 PASS、dark 7.54/8.14 富余；
+     faint 基线 light 2.58/2.38（全 token 集最低面）/dark 4.08/4.41（仅 AA-large）。
+   - 分层执行判据（消费面 91 处——grep -c var(--text-faint) 机械计数；族分类承
+     contract-design §6.2）：A 层上调 = 组头/节头微标签族+时间戳/计数族+提示文本族+空态
+     描述族（唯一载体可读元信息面）；B 层豁免 = placeholder（瞬态输入可供性）/.kbd 键帽面
+     （:4993——双通道面+R8 案 B 词族零漂移优先）/状态点（mcp-dot.off :1829/sync-dot :1872
+     ——background 非文字面，U02 台账复核确唯一载体则升 A）；归册待裁两面（弱化/非活动族+
+     操作钮面）设计侧倾向豁免，U02 台账逐处裁定。
+   - 层级语义补偿（b2 代价）：字号通道（micro 11/caption 12 vs body 13-14 既有阶梯零触碰）
+     + 字重通道（500/600 既有三档）——色彩档退化两阶由字阶字重补偿（登记披露）。
+   - 义务零触发注记：b2 零新 token → COLOR_TOKENS 名单零改动/暗色覆盖分区零同步/等值红线
+     :166-175 零触（text-faint/text-dim 值不在钉名单——contract-design §6.3）；执行 = 受控
+     修正批次（排期编排者裁定——iter-2 只读审计纪律不破）。
+
+   ----------------------------------------------------------------------------
+   【义务汇总登记（本轮 token 面全量）】
+   - 新增 token 计数 = 1（--font-body 草案——非颜色族；COLOR_TOKENS/暗色覆盖义务零触发）。
+   - D6 = 零新 token（消费面改引映射——值零移动）；D7 = 零新 token（b2 终裁义务零触发）；
+     elevation = 零新 token（注释族）；focus-ring = 零新增（候选登记预案）。
+   - 紫粉渐变零触碰；动效零新 token（spec §8 锁定——OverflowMenu 入场引既有 kb-rise-sm-in
+     :414+--duration-base/--ease-out，DESIGN.md §3.4）；reduced-motion 全局归零对新面自动
+     生效（:397-402 零逐组件处理）。
+   - 范围门禁自证：本文件五件全落 spec §8 明定面（--font-body/elevation 注释族/focus-ring
+     候选/D6-D7 终裁）——零越界增补；超出 spec §2/§7 清单面项零施工建议（OD-22-P1 store.ts
+     归属 = 设计面登记非 token 面，DESIGN.md §7 在册）。
+   ============================================================================ */
+
+/* 草案声明以头注承载（零 :root 落盘——本文件非前端 import 面）。施工承载面 = 未来
+   global.css token 分区（iter-2 独占写）与各迭代追加分区（DESIGN.md §6 提示词归属面）；
+   结构化义务清单见 design/design-tokens.json（配套快照）。 */

@@ -1,0 +1,40 @@
+{
+  "kbRoot": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.18.0\\vault",
+  "mediaLayout": "fixed",
+  "mcp": {
+    "transport": "stdio",
+    "port": 37321,
+    "autoStart": false
+  },
+  "siyuan": {
+    "baseUrl": "",
+    "token": "",
+    "autoPush": false,
+    "thresholds": {
+      "largeUpdateCount": 30,
+      "largeCreateCount": 100,
+      "batchDeleteCount": 10,
+      "batchDeleteRatio": 0.5
+    },
+    "connection": {
+      "testedFp": "",
+      "version": "",
+      "notebookCount": 0,
+      "readonly": false,
+      "testedAt": ""
+    }
+  },
+  "shortcuts": {
+    "enabled": true
+  },
+  "reading": {
+    "fontSize": "medium"
+  },
+  "theme": {
+    "mode": "light"
+  },
+  "list": {
+    "sort": "updated",
+    "density": "standard"
+  }
+}

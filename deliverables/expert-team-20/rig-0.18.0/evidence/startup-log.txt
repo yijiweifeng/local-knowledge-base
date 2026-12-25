@@ -1,0 +1,21 @@
+rig-0.18.0 启动日志关键行（launch.mjs stdout 摘录；载体 release/win-unpacked/LocalKnowledgeBase.exe）
+==================================================================================================
+[launch] pre-launch userData listing: ["config.json"]
+[launch] exe: E:\workspace\商城\knowledge-base\release\win-unpacked\LocalKnowledgeBase.exe exists= true
+[launch] spawning with args: ["--user-data-dir=C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.18.0\\userdata","--remote-debugging-port=9223","--disable-features=CalculateNativeWinOcclusion","--disable-backgrounding-occluded-windows"]
+[launch] spawned pid= 24344 t+ 1542 ms
+[launch] CDP page ws url: ws://127.0.0.1:9223/devtools/page/7DC98A60D5C6DDF8C875E20090A73B5E t+ 1876 ms
+[launch] Canary A (userData Chromium markers): ["blob_storage","Cache","Code Cache","DawnGraphiteCache","DawnWebGPUCache","DevToolsActivePort","GPUCache","Network","Shared Dictionary"] canaryA= true
+[launch] Canary B (seed titles in DOM): ["数据库夹具·甲","查询块夹具","块引用夹具","通用夹具1"] canaryB= true
+[launch] real config sha256 (should equal baseline 6ef0b0ec...): 6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6
+[launch] runtime.json written. ok= true (canaryA= true canaryB= true )
+[launch] CANARY PASSED. app running pid= 24344
+
+会话进程谱系（PID-scoped 纪律；严禁 /IM 全名杀）：
+  session-1 pid 24344（首启，金丝雀双验过）→ restart.mjs taskkill /PID 24344 /T /F
+  session-2 pid 12948（restart 首跑，viewState 未切成功）→ restart2.mjs taskkill /PID 12948 /T /F
+  session-3 pid 22412（restart2 重启，viewState=calendar 恢复验证）→ cleanup.mjs taskkill /PID 22412 /T /F
+  cleanup 复查：tasklist IMAGENAME=LocalKnowledgeBase.exe → 无进程（residue=false）；netstat :9223 → 无 LISTENING（portListening=false）
+
+隔离配置（evidence/isolated-config.json）：kbRoot=Temp 种子库；mcp.autoStart=false（状态栏「MCP 未运行」佐证）；theme.mode=light 初值。
+种子库（evidence/seed-manifest.json）：16 笔记（note13/video1/music1/link1）+2 自定义模板；走查中追加 1 待办夹具笔记（todo 框图标核验）=17。

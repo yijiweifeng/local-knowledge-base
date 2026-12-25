@@ -1,0 +1,234 @@
+{
+  "at": "2026-12-24T02:19:22.744Z",
+  "P1.tools.list.count_18": {
+    "result": "PASS",
+    "detail": {
+      "count": 18
+    }
+  },
+  "P1.tools.list.includes_list_due_cards": {
+    "result": "PASS",
+    "detail": {
+      "names": "search_knowledge|get_note|list_notes|list_tags|list_todos|list_trash|get_backlinks|get_forwardlinks|random_note|get_related|get_summaries|get_vault_stats|list_due_cards|save_note|update_note|delete_note|rename_tag|restore_note"
+    }
+  },
+  "P1.tools.list.write5_present": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P1.list_due_cards.not_error": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P1.list_due_cards.total_2": {
+    "result": "PASS",
+    "detail": {
+      "total": 2,
+      "due": [
+        "aaaaaaaa-0000-4000-8000-000000000001#0",
+        "aaaaaaaa-0000-4000-8000-000000000001#1"
+      ]
+    }
+  },
+  "P1.list_due_cards.overdue_plus_today": {
+    "result": "PASS",
+    "detail": {
+      "dueIds": [
+        "aaaaaaaa-0000-4000-8000-000000000001#0",
+        "aaaaaaaa-0000-4000-8000-000000000001#1"
+      ]
+    }
+  },
+  "P1.list_due_cards.sorted_due_asc": {
+    "result": "PASS",
+    "detail": {
+      "dues": [
+        "2026-12-20",
+        "2026-12-24"
+      ]
+    }
+  },
+  "P1.list_due_cards.future_excluded": {
+    "result": "PASS",
+    "detail": {
+      "dueIds": [
+        "aaaaaaaa-0000-4000-8000-000000000001#0",
+        "aaaaaaaa-0000-4000-8000-000000000001#1"
+      ]
+    }
+  },
+  "P1.list_due_cards.excerpt_join": {
+    "result": "PASS",
+    "detail": {
+      "ex": "什么是 SM-2 简化调度的 EF 先行序？"
+    }
+  },
+  "P1.list_due_cards.cardId_shape": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P1.search_knowledge.hit_1": {
+    "result": "PASS",
+    "detail": {
+      "total": 1,
+      "hits": [
+        "eeeeeeee-0000-4000-8000-000000000001"
+      ]
+    }
+  },
+  "P1.get_note.title": {
+    "result": "PASS",
+    "detail": {
+      "title": "Rig 检索夹具·知识库走查",
+      "keys": [
+        "id",
+        "type",
+        "title",
+        "tags",
+        "createdAt",
+        "updatedAt",
+        "relativePath",
+        "body",
+        "siyuan"
+      ]
+    }
+  },
+  "P1.get_note.body_has_token": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P1.get_note.relativePath": {
+    "result": "PASS",
+    "detail": {
+      "rp": "notes/eeeeeeee-0000-4000-8000-000000000001.md"
+    }
+  },
+  "P1.dual_end_main_write_mcp_read": {
+    "result": "PASS",
+    "detail": {
+      "mcpTitle": "Rig 检索夹具·知识库走查"
+    }
+  },
+  "phase1_serverStderr": "",
+  "P2.tools.list.stable_18": {
+    "result": "PASS",
+    "detail": {
+      "count": 18
+    }
+  },
+  "P2.write_deny.all_five_isError": {
+    "result": "PASS",
+    "detail": {
+      "save_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "update_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "delete_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "rename_tag": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "restore_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      }
+    }
+  },
+  "P2.write_deny.disclosure_message": {
+    "result": "PASS",
+    "detail": {
+      "msg": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+    }
+  },
+  "P2.read_tools_unaffected": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P2.zero_write_invariant": {
+    "result": "PASS",
+    "detail": {
+      "before": 4,
+      "after": 4
+    }
+  },
+  "phase2": {
+    "denyChecks": {
+      "save_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "update_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "delete_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "rename_tag": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      },
+      "restore_note": {
+        "isError": true,
+        "message": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+      }
+    },
+    "stderr": ""
+  },
+  "P3.save_note.ok": {
+    "result": "PASS",
+    "detail": {
+      "keys": [
+        "id",
+        "title",
+        "relativePath",
+        "createdAt"
+      ],
+      "id": "96792dfc-fba6-475f-88dd-b5944120692f"
+    }
+  },
+  "P3.main_side_sees_file": {
+    "result": "PASS",
+    "detail": {
+      "file": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.20.0\\vault\\notes\\96792dfc-fba6-475f-88dd-b5944120692f.md"
+    }
+  },
+  "P3.main_side_title_consistent": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P3.main_side_body_consistent": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P3.update_note.main_side_consistent": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P3.delete_note.main_side_consistent": {
+    "result": "PASS",
+    "detail": {
+      "goneFromNotes": true
+    }
+  },
+  "P3.restore_note.main_side_consistent": {
+    "result": "PASS",
+    "detail": {
+      "restored": true
+    }
+  },
+  "phase3_serverStderr": "",
+  "__summary": {
+    "checks": 27,
+    "fails": 0,
+    "method": "@modelcontextprotocol/sdk 1.32.2 Client（schema-based request API）+ StdioClientTransport → 打包产物 bin.js（win-unpacked/resources/mcp）stdio 回环；vault=金丝雀种子库；零外网零端口监听；客户端名 rig-0.20.0-walkthrough-client"
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "C105.sm2.good.interval_traj_1_6_17_49": {
+    "result": "PASS",
+    "detail": {
+      "traj": [
+        1,
+        6,
+        17,
+        49,
+        147,
+        441
+      ]
+    }
+  },
+  "C105.sm2.good.ef_cap_3.0": {
+    "result": "PASS",
+    "detail": {
+      "ef": [
+        2.6,
+        2.7,
+        2.8,
+        2.9,
+        3,
+        3
+      ]
+    }
+  },
+  "C105.sm2.hard.ef_minus_0.14": {
+    "result": "PASS",
+    "detail": {
+      "ef": 2.36
+    }
+  },
+  "C105.sm2.hard.ef_floor_1.3": {
+    "result": "PASS",
+    "detail": {
+      "ef": 1.3
+    }
+  },
+  "C105.sm2.again.lapse": {
+    "result": "PASS",
+    "detail": {
+      "rep": 0,
+      "int": 1,
+      "lapses": 2,
+      "ef": 2.6
+    }
+  },
+  "C105.filterDue.excludes_future_sorted": {
+    "result": "PASS",
+    "detail": {
+      "due": [
+        "n2#0",
+        "n1#0"
+      ]
+    }
+  },
+  "C105.filterDue.limit": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C105.parse.two_segment": {
+    "result": "PASS",
+    "detail": {
+      "m0": {
+        "ordinal": 0,
+        "question": "Q1",
+        "answer": "A1",
+        "raw": "Q1\n---\nA1"
+      }
+    }
+  },
+  "C105.parse.empty_skip_ordinal": {
+    "result": "PASS",
+    "detail": {
+      "len": 2
+    }
+  },
+  "C106.sentinel.first_line": {
+    "result": "PASS",
+    "detail": {
+      "line0": "%%kb-enc:v1%%"
+    }
+  },
+  "C106.sentinel.payload_base64": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106.isEncryptedFile.true": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106.isEncryptedFile.plaintext_false": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106.no_plaintext_leak": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106.roundtrip_identity": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106.salt_iv_random": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106.err.wrong_passphrase": {
+    "result": "PASS",
+    "detail": {
+      "kind": "wrong-passphrase"
+    }
+  },
+  "C106.err.corrupt": {
+    "result": "PASS",
+    "detail": {
+      "kind": "corrupt"
+    }
+  },
+  "C106.err.unsupported_version": {
+    "result": "PASS",
+    "detail": {
+      "kind": "unsupported-version"
+    }
+  },
+  "C100.window.first_screen": {
+    "result": "PASS",
+    "detail": {
+      "w": {
+        "start": 0,
+        "end": 15,
+        "padTop": 0,
+        "padBottom": 399400
+      }
+    }
+  },
+  "C100.window.height_conservation": {
+    "result": "PASS",
+    "detail": {
+      "total": 400000
+    }
+  },
+  "C100.window.scroll_mid_padTop": {
+    "result": "PASS",
+    "detail": {
+      "start": 3995,
+      "padTop": 159800
+    }
+  },
+  "C100.window.bounded_visible": {
+    "result": "PASS",
+    "detail": {
+      "span": 15,
+      "bound": 20
+    }
+  },
+  "C100.chunk.produces": {
+    "result": "PASS",
+    "detail": {
+      "n": 20
+    }
+  },
+  "C100.chunk.zero_loss": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C100.chunk.fence_atomic": {
+    "result": "PASS",
+    "detail": {
+      "fchunks": [
+        "```js\ncode line1\ncode line2\n```",
+        "text after"
+      ]
+    }
+  },
+  "C99.openTab.idempotent_unique": {
+    "result": "PASS",
+    "detail": {
+      "tabs": [
+        "noteA",
+        "noteB"
+      ]
+    }
+  },
+  "C99.setSplit.clamp_high_0.8": {
+    "result": "PASS",
+    "detail": {
+      "split": {
+        "enabled": true,
+        "ratio": 0.8
+      }
+    }
+  },
+  "C99.setSplit.clamp_low_0.2": {
+    "result": "PASS",
+    "detail": {
+      "ratio": 0.2
+    }
+  },
+  "C99.setSplit.bad_ratio_fallback_0.5": {
+    "result": "PASS",
+    "detail": {
+      "ratio": 0.5
+    }
+  },
+  "C101.weekRange.monday_anchor": {
+    "result": "PASS",
+    "detail": {
+      "start": "Mon Dec 21 2026",
+      "end": "Mon Dec 28 2026"
+    }
+  },
+  "C101.countWeeklyActivity.this_week_2": {
+    "result": "PASS",
+    "detail": {
+      "cnt": {
+        "created": 2,
+        "updated": 2
+      }
+    }
+  },
+  "C101.countWeeklyActivity.empty_safe": {
+    "result": "PASS",
+    "detail": {
+      "cntEmpty": {
+        "created": 0,
+        "updated": 0
+      }
+    }
+  },
+  "P2-4.heading.stripped": {
+    "result": "PASS",
+    "detail": {
+      "s": "\"治理面夹具·记号笔记\\n正文\""
+    }
+  },
+  "P2-4.heading.h2": {
+    "result": "PASS",
+    "detail": {
+      "s": "\"二级标题\\n文本 粗体 代码\""
+    }
+  },
+  "P2-1.sectionMatchKey.strips_paren": {
+    "result": "PASS",
+    "detail": {
+      "r": "MCP 服务"
+    }
+  },
+  "P2-1.sectionMatchKey.idempotent": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "__summary": {
+    "total": 36,
+    "fails": 0
+  }
+}

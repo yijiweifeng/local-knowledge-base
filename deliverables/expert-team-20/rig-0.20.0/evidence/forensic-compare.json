@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-24T02:34:22.848Z",
+  "equal": true,
+  "diffs": [],
+  "method": "before/after JSON field-wise equality (diffs empty = equal); config SHA256 + size/mtime included",
+  "configShaBefore": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6",
+  "configShaAfter": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6"
+}

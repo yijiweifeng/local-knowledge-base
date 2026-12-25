@@ -1,0 +1,22 @@
+{
+  "regression-palette-light": {
+    "open": false
+  },
+  "regression-search": {
+    "hasSearch": true,
+    "placeholder": "全文检索（中文/英文，多词为且关系）…"
+  },
+  "regression-list-dark": {
+    "theme": "dark",
+    "items": 18
+  },
+  "regression-icons": {
+    "svgCount": 1,
+    "hasTodoCheckboxGlyph": false
+  },
+  "visual-1024-list": {
+    "vw": 1024,
+    "vh": 600,
+    "listOverflow": false
+  }
+}

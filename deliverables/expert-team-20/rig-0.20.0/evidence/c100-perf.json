@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-24T02:15:53.992Z",
+  "vault": "C:/Users/87110/AppData/Local/Temp/kb-rig-0.20.0/perf-vault",
+  "noteCount": 10000,
+  "listAllMs": 840,
+  "indexBuildMs_cold": 1052,
+  "searchWarmMs": [
+    233,
+    229,
+    219,
+    210,
+    217
+  ],
+  "searchMaxMs": 233,
+  "searchAvgMs": 221.6,
+  "searchUnder1s": true,
+  "hitCounts": {
+    "知识库": 50,
+    "性能": 50,
+    "检索": 50,
+    "perfprobe5000": 1,
+    "知识库 性能 走查": 50
+  },
+  "method": "SearchService.reindexAll (cold build) + search() warm × 5 queries; Date.now ms; 127.0.0.1 zero-network (pure fs/memory)"
+}

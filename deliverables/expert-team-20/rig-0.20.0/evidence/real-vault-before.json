@@ -1,0 +1,54 @@
+{
+  "sampledAt": "2026-12-24T02:23:16.418Z",
+  "noteCount": 49,
+  "latest10Mtime": [
+    "58dac141-cdea-45ca-b0a2-cf872bd92921.md@1797983511721.365",
+    "373dda46-e711-4144-90c7-834db9bfddaa.md@1797945312050.5264",
+    "bf9c8a05-564e-4922-a8dd-ca6606d09271.md@1797944711159.026",
+    "ee607c79-f5c4-4dc7-b4b6-5d6674332849.md@1797943868093.6882",
+    "266bd269-94b6-453f-986e-0ba8886c4d7b.md@1797942147422.522",
+    "3da780cb-62fa-4436-ba10-c0f257628a79.md@1797941318438.8335",
+    "2dbfd700-9865-4cb1-a3f0-ffc1b451bbc0.md@1797940908645.8726",
+    "bef1511c-b3da-4a89-8183-6edc3698303c.md@1797916126105.155",
+    "b1e099b4-1046-4e55-8346-b8c6c2e67307.md@1797915908215.1362",
+    "b8de8018-9f2d-4bc2-a06f-b8f67dca6c22.md@1797897876937.773"
+  ],
+  "topStruct": [
+    {
+      "d": ".kbmeta",
+      "size": 0,
+      "mtimeMs": 1798039183854.4143
+    },
+    {
+      "d": ".trash",
+      "size": 0,
+      "mtimeMs": 1797772153263.9807
+    },
+    {
+      "d": "media",
+      "size": 0,
+      "mtimeMs": 1796958514687.2117
+    },
+    {
+      "d": "notes",
+      "size": 0,
+      "mtimeMs": 1797983511722.3628
+    }
+  ],
+  "kbmetaChildren": 3,
+  "zskTop": [
+    {
+      "name": "data",
+      "dir": false
+    },
+    {
+      "name": "LocalKnowledgeBase",
+      "dir": true
+    }
+  ],
+  "configSha256": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6",
+  "configStat": {
+    "size": 819,
+    "mtimeMs": 1797984058156.1128
+  }
+}

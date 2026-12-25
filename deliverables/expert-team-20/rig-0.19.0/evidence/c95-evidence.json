@@ -1,0 +1,194 @@
+{
+  "at": "2026-12-23T22:18:00.258Z",
+  "method": "node harness s03-c95.mjs（CDP 驱动 + DOM 探针 + 截图 + fs 密文取证；行定位重试 + 复选框强制态）",
+  "probes": {
+    "viewerSelected": true,
+    "aiEnableReset": "already",
+    "aiBtnHasSvg": false,
+    "guidePanel": {
+      "panelPresent": true,
+      "role": "region",
+      "ariaLabel": "AI 问答",
+      "title": "AI 问答",
+      "emptyTitle": true,
+      "emptyDescHas": true,
+      "glyphSvg": true,
+      "inputHidden": true,
+      "openSettingsBtn": true
+    },
+    "settingsOpen": true,
+    "aiSection": {
+      "sectionTitle": "AI 问答（可选 · 你配置的端点）",
+      "enabledHint": "启用后，问答内容将发送至你配置的端点——这是应用唯一的主动对外通道，仅在你主动提问时发生。默认关闭，随时可关。",
+      "keyPlaceholderBefore": "未填写",
+      "keyHint": "密钥经系统安全存储加密后仅保存于本机；界面永不回显；绝不进入知识库目录、备份与同步。"
+    },
+    "settingsSearch": {
+      "rowCountAll": 32,
+      "rowCountAfterClear": 32,
+      "sectionTitlesAll": [
+        "外观",
+        "阅读",
+        "通用",
+        "思源笔记同步",
+        "AI 问答（可选 · 你配置的端点）",
+        "存储体检",
+        "备份"
+      ],
+      "searchResults": {
+        "写权限": {
+          "visibleRows": 1,
+          "labels": [
+            "写权限"
+          ],
+          "empty": false
+        },
+        "AI": {
+          "visibleRows": 4,
+          "labels": [
+            "启用 AI 问答",
+            "端点地址",
+            "模型名称",
+            "API 密钥"
+          ],
+          "empty": false
+        },
+        "端点": {
+          "visibleRows": 1,
+          "labels": [
+            "端点地址"
+          ],
+          "empty": false
+        },
+        "权限": {
+          "visibleRows": 1,
+          "labels": [
+            "写权限"
+          ],
+          "empty": false
+        }
+      }
+    },
+    "mcpWriteRow": {
+      "labelText": "写权限",
+      "checkboxText": "允许外部客户端写入知识库",
+      "checked": true,
+      "hint": "关闭后外部客户端仅可读取；写入请求将被 MCP 端拒绝并披露。只读工具（含本批新增的关联/摘要/库统计）不受影响。"
+    },
+    "settingsReopenEvents": 0,
+    "aiEnableToggle": "toggled-fail",
+    "keyPlaceholderAfter": "已保存（不回显）· 输入新值可替换",
+    "aiSecretEnc": {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\userdata\\ai-secret.enc",
+      "exists": true,
+      "method": "node fs readFileSync 二进制读取 + utf8 明文残留判别 + sha256",
+      "sizeBytes": 48,
+      "first16Hex": "763130d4a512537010cab1d3f9a0d1da",
+      "containsPlaintextKey": false,
+      "utf8DecodableFully": false,
+      "binaryNotUtf8": true,
+      "sha256": "BB72721C107A50AE60417DECA08476BC9AA611DECB95A7F51809D2C79E18921E"
+    },
+    "emptySession": {
+      "emptyTitle": true,
+      "emptyDesc": true,
+      "disclosure": "问题与检索到的库内片段将发送至 http://127.0.0.1:19323",
+      "inputPresent": true,
+      "sendDisabledEmpty": true
+    },
+    "errorState": {
+      "errorText": "请求失败：端点不可达",
+      "retryBtn": true,
+      "statusbarHas": true,
+      "userBubbleKept": "MCP 写权限如何配置？"
+    },
+    "streamingState": {
+      "cursorPresent": true,
+      "stopBtn": true,
+      "partialLen": 66
+    },
+    "doneState": {
+      "sourcesTitle": "库内来源 · 1",
+      "sourceTitles": [
+        "MCP 权限治理夹具"
+      ],
+      "saveNoteBtn": true,
+      "answerSnippet": "根据库内检索结果，MCP 写权限在「设置 → MCP 服务 → 写权限」中配置。- 勾选「允许外部客户端写入知识库」时外"
+    },
+    "stoppedState": {
+      "stoppedText": "已停止生成",
+      "keptLen": 149,
+      "sendRestored": true
+    },
+    "mutex": {
+      "relatedOpenBefore": true,
+      "relatedOpenAfterAi": false,
+      "aiOpenAfter": true,
+      "aiPanelWidth": 240
+    },
+    "themeDark": "dark",
+    "themeBackLight": "light"
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-guide-light-1280.png",
+      "bytes": 197684,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-settings-ai-light-1280.png",
+      "bytes": 237004,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c94-search-writeperm-light-1280.png",
+      "bytes": 274348,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c94-search-ai-light-1280.png",
+      "bytes": 254756,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c94-mcp-write-light-1280.png",
+      "bytes": 252788,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-empty-session-light-1280.png",
+      "bytes": 203992,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-error-light-1280.png",
+      "bytes": 204688,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-streaming-light-1280.png",
+      "bytes": 227908,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-done-light-1280.png",
+      "bytes": 248028,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-stopped-light-1280.png",
+      "bytes": 258372,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-mutex-light-1280.png",
+      "bytes": 257608,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-done-dark-1280.png",
+      "bytes": 253756,
+      "healed": false
+    }
+  ]
+}

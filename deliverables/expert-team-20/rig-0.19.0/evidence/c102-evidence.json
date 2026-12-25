@@ -1,0 +1,160 @@
+{
+  "at": "2026-12-23T22:30:12.191Z",
+  "method": "node harness s06-c102.mjs（WScript.Shell SendKeys OS 级合成键入 + CDP 多 target 枚举 + vault 实读 + 进程计数）",
+  "probes": {
+    "processCountBefore": 4,
+    "captureWindowTriggered": true,
+    "captureTargetUrl": "sar/out/renderer/index.html?mode=capture",
+    "windowState": {
+      "textareaFocused": true,
+      "placeholder": "想到什么，随手记下…",
+      "defaultStatus": "收集内容将追加到收件箱笔记",
+      "statusRole": "status",
+      "statusAriaLive": "polite",
+      "buttonCount": 0,
+      "actionRowPresent": false,
+      "ctrlEnterHintPresent": false,
+      "title": "本地知识库"
+    },
+    "afterEnter": {
+      "status": "已收集",
+      "statusError": false,
+      "textareaCleared": true,
+      "focusKept": true
+    },
+    "inboxReflow": {
+      "method": "node fs readFileSync 种子 vault 收件箱实读",
+      "lineCount": 11,
+      "lastLine": "- 06:30 Rig 走查捕获·Ctrl+Alt+J 验证条目",
+      "formatMatch": true,
+      "textMatch": true,
+      "existingKept": true
+    },
+    "mainWindowReflow": true,
+    "processCountAfterCapture": 5,
+    "sameProcess": {
+      "countBefore": 4,
+      "countWithCaptureWindow": 5,
+      "topology": [
+        [
+          22368,
+          9992
+        ],
+        [
+          19984,
+          22368
+        ],
+        [
+          21608,
+          22368
+        ],
+        [
+          24088,
+          22368
+        ],
+        [
+          9624,
+          22368
+        ]
+      ],
+      "externalParentProcesses": 1,
+      "mainPid": 22368,
+      "interpretation": "进程计数 +1 = 收集窗 per-window renderer（Electron 架构——每 BrowserWindow 一 renderer 进程）；零第二实例判据 = 外部父进程恰 1（单主进程）+ 全部子进程父指向主进程——second-instance 锁语义成立；计数全等判据在 per-window renderer 架构下不成立，诚实登记口径修正"
+    },
+    "escDestroy": {
+      "wsDisconnectOnClose": true,
+      "targetGone": true,
+      "reopened": true,
+      "reopenClean": true
+    },
+    "toggleHide": {
+      "hiddenShotTaken": false,
+      "note": "隐藏态视觉未捕获：窗口 hide 后不在桌面面（OS 截图无对象）且 CDP 渲染面 hidden 停帧（截图挂起）——双口径物理限制诚实登记；切换显隐语义以「隐藏后重显截图成功＋焦点态」实证"
+    },
+    "toggleShowAgain": {
+      "targetPresent": true,
+      "textareaEmpty": true
+    },
+    "processCountFinal": 4,
+    "d2Verification": {
+      "menuItems": {
+        "impl": "打开收集窗/显示主窗口/(分隔)/退出＝三项＋分隔（tray-window.ts L66-71 源码级）",
+        "design": "显示主窗口/快速收集/打开收件箱/(分隔)/退出＝四项（DESIGN §5.1）",
+        "verdict": "分歧在册——三项实现无「打开收件箱」项；归批 4 收敛轮登记面"
+      },
+      "escSemantics": {
+        "impl": "Esc=window.close()→destroy 未提交输入即弃（CaptureWindow.tsx L39-48 + tray-window closed 清理）；运行时实证：弃输入后重开净态",
+        "design": "Esc=hide 保留输入（DESIGN §5.3）",
+        "verdict": "分歧在册——destroy 弃语义已运行时实证（会话态边界诚实登记）"
+      },
+      "enterSemantics": {
+        "impl": "Enter=提交＋Shift+Enter 换行（CaptureWindow.tsx L69-74）；运行时实证：Enter 触发提交「已收集」",
+        "design": "Enter=换行／Ctrl+Enter=收集（DESIGN §5.3）",
+        "verdict": "分歧在册——Enter 提交语义已运行时实证"
+      },
+      "windowParams": {
+        "impl": "skipTaskbar:true＋resizable:false＋frame:true＋420×320 居中＋无 alwaysOnTop＋无 min（tray-window.ts L144-159 源码级）",
+        "design": "alwaysOnTop＋min 340×240＋resizable:true＋skipTaskbar:false（DESIGN §5.2）",
+        "verdict": "分歧在册——结构参数按 system-design/任务书权威执行；置顶态运行时核验=CDP 只辖渲染面诚实登记"
+      },
+      "structureMinimal": {
+        "impl": "收集窗仅 textarea＋状态行（无动作行/收集按钮/Ctrl+Enter 提示微行——运行时探针 buttonCount=0 佐证）",
+        "design": "DESIGN §5.2 动作行（提示微行＋收集 btn-primary）",
+        "verdict": "分歧在册——Enter 提交裁定面的结构收敛；登记归批 4"
+      },
+      "trayIcon": {
+        "impl": "vendored PNG base64 双档 16/32（tray-icon.ts 27 行源码级）＋#0d9488=--accent 同源",
+        "design": "DESIGN §5.1「既有构建资源」与实读冲突——system-design §5.2 实读裁定优先（iter-5 披露）",
+        "verdict": "源码级登记＋资产视觉走查见 c102-tray-icon-16/32.png"
+      },
+      "d1Disclosure": {
+        "impl": "Tray 构造失败降级=console.error 启动日志面（tray-window.ts L75）＋快捷键占用双披露（L82/L91）",
+        "design": "DESIGN §5.1 主窗状态栏一次性 info",
+        "verdict": "D1 裁定收敛在册（零新频道硬约束下结构性不可达）——源码级登记"
+      }
+    }
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-window-light.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-typed-light.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-collected-light.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-mainwindow-reflow-light-1280.png",
+      "bytes": 166372,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-typed-esc-test.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-reopen-clean-light.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-toggle-show-light.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "at": "2026-12-24T02:30:18.774Z",
+  "settings.opens": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P2-1.header_count_8": {
+    "result": "PASS",
+    "detail": {
+      "count": 8,
+      "headers": [
+        "外观",
+        "阅读",
+        "通用",
+        "思源笔记同步",
+        "MCP 服务（供 AI 客户端读写本知识库）",
+        "AI 问答（可选 · 你配置的端点）",
+        "存储体检",
+        "备份"
+      ]
+    }
+  },
+  "P2-1.mcp_header_rendered": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "P2-1.structural_note": "源码十分区中「知识库与媒体」「客户端接入」二分素无分区头（C81 初始设计族——iter-5g 结构读法登记：修复轮/批 4+ 候选）；运行时 8 头=修复前 7（MCP 长显示名严格相等失配不渲染）→ 修复后全渲染",
+  "C94.writeperm_reset_on": {
+    "result": "PASS",
+    "detail": {
+      "writePermChecked": true
+    }
+  },
+  "C94.transport_http_selected": {
+    "result": "PASS",
+    "detail": {
+      "radios": [
+        {
+          "label": "stdio",
+          "checked": false
+        },
+        {
+          "label": "Streamable HTTP",
+          "checked": true
+        }
+      ]
+    }
+  },
+  "C94.port_19325": {
+    "result": "PASS",
+    "detail": {
+      "portValue": "19325"
+    }
+  },
+  "C94.autostart_off": {
+    "result": "PASS",
+    "detail": {
+      "autostartChecked": false
+    }
+  },
+  "C94.status_not_running": {
+    "result": "PASS",
+    "detail": {
+      "statusText": "状态未运行启动"
+    }
+  },
+  "C94.search_mcp_rows_filtered": {
+    "result": "PASS",
+    "detail": {
+      "searchState": {
+        "rows": 5,
+        "headers": [
+          "MCP 服务（供 AI 客户端读写本知识库）"
+        ]
+      }
+    }
+  },
+  "C94.ui_start_mcp_running": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C94.status_running_http": {
+    "result": "PASS",
+    "detail": {
+      "statusRunning": "状态运行中（http :19325）停止"
+    }
+  },
+  "C94.write_allowed_save_ok": {
+    "result": "PASS",
+    "detail": {
+      "text": "{\n  \"id\": \"b416320f-774d-413b-879c-619ea35cecaf\",\n"
+    }
+  },
+  "C94_toggle_off_poll": {
+    "attempt": 0,
+    "denyText": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+  },
+  "C94.ui_toggle_write_deny_isError": {
+    "result": "PASS",
+    "detail": {
+      "attempt": 0,
+      "denyText": "写权限已关闭：该工具需要写入权限，请在 设置 → MCP 服务 中开启。"
+    }
+  },
+  "C94.ui_toggle_read_unaffected": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C94_toggle_on_poll": {
+    "attempt": 0,
+    "cleanup": true
+  },
+  "C94.ui_toggle_write_restored": {
+    "result": "PASS",
+    "detail": {
+      "attempt": 0,
+      "cleanup": true
+    }
+  },
+  "C94.cleanup_probe_note": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "settings.closes_on_esc": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "__summary": {
+    "fails": 0
+  }
+}

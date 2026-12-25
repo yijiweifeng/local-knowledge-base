@@ -1,0 +1,218 @@
+{
+ "session": "session2-encrypt-chain",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 26284,
+   "port": 9225,
+   "staleId": "451af311-6ec1-15e5-61f7-d35c57aea6e1",
+   "entryState": "encTarget=encrypted(1b), stale=plaintext, pinned=置顶走查笔记, split=off, density=standard"
+  },
+  {
+   "name": "S2-0-entry-state",
+   "rowCount": 12,
+   "badgeEncCount": 1,
+   "badgeRowTitles": [
+    "图文已加密加密笔记"
+   ],
+   "pinTitle": {
+    "h": 25.6,
+    "text": "置顶"
+   },
+   "splitTitle": null,
+   "splitPressed": null,
+   "pinTitleDeviationPct": -1.5,
+   "pinTitleConstant": 26
+  },
+  {
+   "name": "S2-1-unlock-auto-ERROR",
+   "error": "evalJS 异常：{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":2,\"columnNumber\":17,\"scriptId\":\"12\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: clicked is not defined\\n    at <anonymous>:3:18\\n    at <anonymous>:9:9\",\"objectId\":\"22515355933201"
+  },
+  {
+   "name": "s2-02-wrong-pass-error.png"
+  },
+  {
+   "name": "S2-2-wrong-pass",
+   "disabled": false,
+   "text": "解锁",
+   "errorText": "密钥不正确，请重新输入。",
+   "dialogStill": true,
+   "inputRetained": 14,
+   "expectedFamily": "密钥不正确，请重新输入。（classifyKeyError wrong-passphrase 近场文案）"
+  },
+  {
+   "name": "s2-03-unlocked-readable.png"
+  },
+  {
+   "name": "S2-3-unlock-ok",
+   "dialogClosed": true,
+   "viewerBodyHasPlaintext": false,
+   "viewerSnippet": "十万字长文走查笔记\n历史\n相关\nAI\n快照\n焦点\n导出\n导出 PDF\n复制正文\n在文件夹中显示\n复制路径\n编辑\n属性\n创",
+   "actionBtnCount": 17,
+   "actionLabelsTail": [
+    "锁定笔记，防止误改",
+    "解除加密，笔记恢复为明文存储",
+    "删除",
+    "将当前笔记置顶"
+   ],
+   "metaBadgeEnc": true,
+   "metaDecryptBtn": true,
+   "statusMsg": null,
+   "row17to18Registration": "iter-1 ITERATION-NOTES :27/:48——JSX 静态计数 pre 17 → post 18（实跑 DOM 计数对照）"
+  },
+  {
+   "name": "S2-4-decrypt-ERROR",
+   "error": "evalJS 异常：{\"exceptionId\":2,\"text\":\"Uncaught\",\"lineNumber\":2,\"columnNumber\":17,\"scriptId\":\"20\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: clickRes is not defined\\n    at <anonymous>:3:18\\n    at <anonymous>:7:9\",\"objectId\":\"2251535593320"
+  },
+  {
+   "name": "s2-06-stale-encrypted.png"
+  },
+  {
+   "name": "S2-5-encrypt-stale",
+   "clicked": "missing",
+   "encClick": "missing",
+   "preSubmit": {
+    "disabled": false,
+    "text": "解密"
+   },
+   "busy": {
+    "text": "解密",
+    "disabled": false,
+    "passDisabled": null
+   },
+   "badgeEncCount": 1,
+   "dialogClosed": false,
+   "statusMsg": null,
+   "staleRowNow": false
+  },
+  {
+   "name": "s2-07-gui-stale-search.png"
+  },
+  {
+   "name": "S2-6-index-stale-gui",
+   "staleId": "451af311-6ec1-15e5-61f7-d35c57aea6e1",
+   "ipcFragmentQuery": {
+    "ok": true,
+    "error": null,
+    "count": 1,
+    "ids": [
+     "451af311-6ec1-15e5-61f7-d35c57aea6e1"
+    ],
+    "snippets": [
+     "# 陈旧窗口实证 甲午机密数据片段——此为索引陈旧窗口实证专用明文特征词族。机密片段甲午。正文其余为常规内容：部库仲还构栏。知识库数据。版…"
+    ]
+   },
+   "ipcTitleQuery": {
+    "ok": true,
+    "count": 1,
+    "ids": [
+     "451af311-6ec1-15e5-61f7-d35c57aea6e1"
+    ],
+    "snippets": [
+     "# 陈旧窗口实证 甲午机密数据片段——此为索引陈旧窗口实证专用明文特征词族。机密片段甲午。正文其余为常规内容：部库仲还构栏…"
+    ]
+   },
+   "guiRows": {
+    "hitCount": 1,
+    "titles": [
+     "陈旧窗口实证笔记"
+    ],
+    "rowTextHasFragment": true,
+    "badgeEncInHits": false
+   },
+   "leakIpc": true,
+   "leakGui": true,
+   "verdict": "GUI_LEAK_CONFIRMED",
+   "note": "加密后未经 reindex 的搜索残留——GUI 面（core 级确定性实证 = rig-forensic-stale.ts：leakConfirmed true / selfHealOnDecrypt true / 密文 parseFull 抛「front-matter 缺少 id」）"
+  },
+  {
+   "name": "S2-7-unpin-restore",
+   "rowsDump": [
+    {
+     "title": "置顶当前笔记",
+     "kbd": null
+    }
+   ],
+   "clicked": "missing",
+   "pinSectionGone": false
+  },
+  {
+   "name": "s2-08-split-on.png"
+  },
+  {
+   "name": "S2-8-split-on",
+   "before": {
+    "title": "恢复单栏布局",
+    "pressed": "true"
+   },
+   "on": {
+    "panesPresent": false,
+    "ratio": null,
+    "viewerCount": 1,
+    "title": "显示分屏布局（双栏）",
+    "pressed": "false"
+   },
+   "offRestored": {
+    "title": "恢复单栏布局",
+    "pressed": "true"
+   },
+   "persistenceNote": "1b S18 before 态 = pressed true 承继会话 1 末态 → split 跨重启持久装载实证（iter-4 AC「ratio 持久→重启装载」rig 面）"
+  },
+  {
+   "name": "s2-09-op5-palette-encrypt.png"
+  },
+  {
+   "name": "S2-9-op5-palette-encrypt",
+   "sel": "clicked",
+   "rowsDump": [
+    {
+     "title": "加密笔记",
+     "kbd": null
+    },
+    {
+     "title": "加密笔记",
+     "kbd": null
+    }
+   ],
+   "dlgOpen": {
+    "title": "加密笔记",
+    "mode": "open"
+   },
+   "busy60ms": {
+    "text": null,
+    "disabled": null
+   },
+   "badgeEncCount": 2,
+   "dialogClosed": true,
+   "statusMsg": "已加密，已排除出思源同步范围",
+   "counts": {
+    "clicks": 1,
+    "combos": 1,
+    "chars": 28,
+    "enters": 2
+   },
+   "elapsedMs": 5536,
+   "caliber": "键击/点击分列（test-plan §7.3 测量法）；载体现有明文笔记（避免新建路径变量——新建面归会话 3 功能地图）"
+  },
+  {
+   "name": "s2-10-carrier-restored.png"
+  },
+  {
+   "name": "S2-9b-restore-carrier",
+   "found": "current-selection",
+   "st": {
+    "decryptBtnPresent": true,
+    "bodySnippet": "加密笔记\n历史\n相关\nAI\n快照\n焦点\n导出\n导出 PDF\n复制正文\n在文件夹中显示\n复制路径\n编辑"
+   },
+   "badgeEncCount": 1,
+   "dialogClosed": true,
+   "carrierRowRestored": true,
+   "expect": "badge 余 1（陈旧笔记保持加密——S2-6 证据面保留）+ 载行标题复原"
+  }
+ ],
+ "startedAt": "2026-12-25T03:07:33.318Z",
+ "cdpConnected": true,
+ "finishedAt": "2026-12-25T03:08:01.387Z",
+ "kill": "killed",
+ "residue": 0
+}

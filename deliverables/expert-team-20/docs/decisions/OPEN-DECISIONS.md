@@ -1,0 +1,20 @@
+# OPEN-DECISIONS 登记册 — expert-team-20
+
+> 铁律：只追加 + 就地关闭（OPEN → RESOLVED，补 Resolution 字段）；每次 Phase 开始时把未决项复现到工作上下文最前面。
+> 代理裁定口径：用户未响应确认交互时，编排者按成员建议代理裁定并标注「待用户复核」，用户可随时否决（否决=打回修正）。先例：第一轮「OQ 主理人代理裁定（待用户复核）」。
+
+| Date | Source | Open Item | Related Constraints | Current Leaning | Blocked By | Resolves When | Status |
+|---|---|---|---|---|---|---|---|
+| 2026-12-23 | Phase 1 PRD §13 OQ1 | C110 图标治理：独立治理迭代 vs 并入批 1 特性位 | 20 特性额度完整性；P0-1 存量欠账须清偿 | 并入批 1；迁移拆分按 uiux §4.7（批 1 动作行+空态域先行清零，批 2 长尾搭载） | ~~用户确认~~ | 代理裁定完毕 | OPEN（代理裁定·待用户复核） |
+| 2026-12-23 | Phase 1 PRD §13 OQ2 | C84 数据库轻量视图与第一轮「完整块数据库」排除项的范围差异 | 第一轮排除理由「与纯 Markdown 哲学冲突」；本候选=只读投影+C83 属性行内编辑 | 按收窄范围推进（投影视图，不做对象模型/关系/汇总/自动化） | ~~用户确认~~ | 代理裁定完毕 | OPEN（代理裁定·待用户复核） |
+| 2026-12-23 | Phase 1 PRD §13 OQ3 | C86 块级引用语法口径 | notes/*.md 思源兼容红线；第一轮 C01 同类先例 | 自定 [[note#anchor]] 语法 + 思源侧退化纯文本（优雅降级披露） | ~~用户裁定~~ | 代理裁定完毕 | OPEN（代理裁定·待用户复核） |
+| 2026-12-23 | Phase 1 PRD §13 OQ4 | C95 AI 密钥存储与披露交互 | 密钥只存 userData、绝不入 .kbmeta；架构师 §5 注明「须用户复核」 | Electron safeStorage（内置加密零依赖）+ 默认关闭 + 发送前披露 | ~~用户裁定~~ | 代理裁定完毕 | OPEN（代理裁定·待用户复核） |
+| 2026-12-23 | Phase 1 PRD §13 OQ5 | C105 闪卡标记载体与进度存储 | front-matter 变更档须架构师复核（OQ7）；.kbmeta 三重隔离 | 正文标记 + .kbmeta/srs.json 进度（单机自洽，思源侧退化披露） | ~~用户裁定~~ | 代理裁定完毕 | OPEN（代理裁定·待用户复核） |
+| 2026-12-23 | Phase 1 PRD §13 OQ6 | C106 加密笔记与思源同步/外部工具的不可读张力 | 同步记录完整性；note-service 写路径受保护基线 | 加密笔记排除出思源同步范围 + 锁定时明示披露 | ~~用户裁定~~ | 代理裁定完毕 | OPEN（代理裁定·待用户复核） |
+| 2026-12-23 | Phase 1 PRD §13 OQ7 | C83/C92/C105/C106 front-matter 新键或文件格式变更复核 | FrontmatterCodec 严格校验（frontmatter.ts:56-94）；架构 §3 纪律 | 批 1 复核完成：C83 宽读严写+键序分区通过（思源零副作用证据链：自定义键不入 noteFingerprint 零误推送；INDEX_FILE_VERSION 不动）；C92 侧车裁定通过，front-matter summary 写回红线级否决（summary 参与 noteFingerprint→误推送风暴）；C105/C106 批 4 前复核 | 批 4 复核 | 批 4 启动前 | RESOLVED（Resolution：批 4 复核通过——架构师线 §8.3 实现面核验：C105 正文 ```srs 围栏载体零 front-matter 新键+ C106 零明文 front-matter 键（fm 全数密文内——哨兵行 %%kb-enc:v1%%+base64(salt‖iv‖tag‖ct) 格式）+ noteFingerprint 七字段零变化（:132-143 实读）+ INDEX_FILE_VERSION=1 零触；SRS_VERSION=1 侧车不触 fm；编排者 2026-12-24 批 4 Phase 2 门禁落册，DECISION-LOG 批 4 Phase 2 条目在册） |
+| 2026-12-23 | Phase 1 门禁 | 图标治理点位口径：架构师 11 处 vs 设计师 32 调用点/约 20 枚字符 | C110 验收名单唯一性 | 采用设计师全量清单（uiux §4.1/§4.7）作验收名单 | —（编排者已裁定） | Spec §2/§9 已锁定 | RESOLVED（Resolution：取设计师全量口径，Spec 为准） |
+| 2026-12-23 | Phase 1 门禁 | RICE Reach 口径重定义（单人产品按「日常使用场景覆盖广度」） | pm.md 原义对单人产品无意义 | 批准 PM 重定义（PRD §6.0 已声明） | —（编排者批准） | 代理确认时一并生效 | RESOLVED（Resolution：批准重定义，待用户复核） |
+| 2026-12-23 | Phase 1 门禁 | 批 4 工作量偏重（E 合计 18/24/25/27） | 5 迭代/批节奏；L 级须拆分或降范围 | 接受 PM 缓解：C106 首版仅单篇级、C100 可拆「虚拟滚动先行」 | —（编排者接受） | 代理确认时一并生效 | RESOLVED（Resolution：接受缓解方案，待用户复核） |
+| 2026-12-23 | Phase 1.5 门禁 | 窄窗走查口径差异：PRD「960px」vs 设计师「1024×600/1280×720 双档」 | 源码锚点 main/index.ts:264 最小窗口 960px；Bug #3/#4 教训 | 双口径合一：960px 为硬边界（无竖排/溢出/遮挡），rig 例行走查用 1024×600 与 1280×720 双档截图 | —（编排者裁定） | Spec §10 已锁定 | RESOLVED（Resolution：960 硬边界 + 双档截图） |
+| 2026-12-23 | Phase 3 iter-1 门禁（P0 扫描裁定 advisory） | ItemList 待办框 ☑☐（U+2611/2610）渲染终形态：保持字形字符串 vs 迁 Icon 组件 vs 仅注释面 U+ 记法 | P0-1 主正则命中区（2600-26FF）；§1.6 终表 20 站点外之批 2 登记面；QA icon-governance 豁免登记册机械守纪（19/19 绿）；iter-1 笔记 §5 如实披露零触达；markdown 任务清单语义渲染（内容忠实+aria-hidden 装饰面）倾向维持现状 | 批 2 设计轮裁定=迁移 Icon（check-square/square 预登记名，DESIGN §6 迁移名单）+豁免登记册 8 条目同批退役、扫描区扩展（设计师裁定，编排者 2026-12-23 确认） | 批 2 Phase 3 icon 治理搭载迭代实施 | RESOLVED（Resolution：批 2 迁移 Icon+豁免登记册同批退役；开放项闭环） |
+| 2026-12-24 | 批 2 架构师 §6.3/§8.5 落位建议 | related-notes-service 增量缓存服务缺口（批 1 handler 直调纯函数、冷构建成本 §4.3 承接；批 2 施工序饱和不回填、C84-C108 零消费面） | 批 1 test-plan §7 在册；批 2 架构师披露非阻塞 | 批 3 C94 轮双端同源落位（架构师建议）；C-17 snippet 去记号同载批 3（编排者 2026-12-24 裁定：批 2 序饱和保持范围紧） | 批 3 启动 | RESOLVED（Resolution：批 3 Phase 2 门禁裁定——双层拆分：同源层=shared 纯函数直调落批 3 C94（get_related 消费 buildRelatedIndex/scoreRelated+builtAt 冷构建披露；EARS「shared 纯函数复用」口径，C49/C66 先例证纯函数=同源机制本体）；增量缓存服务不落地（架构师五理由：冷构建=批 1 已裁定承接面/MCP 侧失效无跨进程协议/mtime 检查=逐篇 stat 热点冲突/成本超特性边界/施工序饱和）+升级路径批 4+ 登记；C-17 同载维持=合并治理搭载 iter-3g（与双源漂移 4a 单源化）；编排者 2026-12-24，DECISION-LOG 批 3 Phase 2 门禁条目） |

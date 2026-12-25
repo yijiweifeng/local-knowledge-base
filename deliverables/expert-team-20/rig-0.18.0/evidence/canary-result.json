@@ -1,0 +1,50 @@
+{
+  "pid": 24344,
+  "port": 9223,
+  "wsUrl": "ws://127.0.0.1:9223/devtools/page/7DC98A60D5C6DDF8C875E20090A73B5E",
+  "launchedAt": "2026-12-23T18:44:42.333Z",
+  "tPlusMs": 5907,
+  "userDataDir": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.18.0\\userdata",
+  "preListing": [
+    "config.json"
+  ],
+  "postListing": [
+    "blob_storage",
+    "Cache",
+    "Code Cache",
+    "config.json",
+    "DawnGraphiteCache",
+    "DawnWebGPUCache",
+    "DevToolsActivePort",
+    "GPUCache",
+    "Local Storage",
+    "lockfile",
+    "Network",
+    "Shared Dictionary"
+  ],
+  "canaryA": true,
+  "foundMarkers": [
+    "blob_storage",
+    "Cache",
+    "Code Cache",
+    "DawnGraphiteCache",
+    "DawnWebGPUCache",
+    "DevToolsActivePort",
+    "GPUCache",
+    "Network",
+    "Shared Dictionary"
+  ],
+  "canaryB": true,
+  "canaryBDetail": {
+    "seedTitleHits": [
+      "数据库夹具·甲",
+      "查询块夹具",
+      "块引用夹具",
+      "通用夹具1"
+    ],
+    "bodyLen": 1311,
+    "bodySample": "本地知识库\nCtrl F\n过滤\n新建笔记\n收藏链接\n保存资源\n推送到思源\n从思源拉取\n思源同步：未运行\n设置\n类型\n全部\n16\n图文\n13\n链接\n1\n视频\n1\n音乐\n1\n标签\n不限\n数据库\n走查\n走查命中\n待办\n待办\n0\n回收站\n查看回收站\n删除的笔记移入 .trash/，可一键还原；卸载应用后数据仍存活。\n列表\n日历\n数据库\n共 16 条\n排序:\n更新时间\n创建时间\n标题\n批量管理\n图文\n2026-12-25\n邻日每日笔记夹具——月格明日格圆点可视（若跨月则次月）\n自动生成\n走查\n2026-12-25 04:00\n图文\n2026-12-24\n每日笔记联动测试：今日跳转应打开本篇- 今天有笔记"
+  },
+  "realConfigSha": "6ef0b0ec73fc6e9afc22dc6874cfd00604a685bf5d59b87b4f1ba2666c184ba6",
+  "ok": true
+}

@@ -1,0 +1,80 @@
+{
+  "meta": {
+    "project": "LocalKnowledgeBase",
+    "round": "expert-team-20",
+    "batch": "batch-4",
+    "version": "v0.20.0",
+    "date": "2026-12-24",
+    "designer": "颜好看（UI/UX 设计师）",
+    "scope": "增补判定记录快照：批 4（C100 大库性能虚拟滚动/分片渲染 / C99 多标签页与分屏 / C101 周度回顾视图 / C105 闪卡与间隔重复 / C106 笔记加密单篇级）design token 增补 = 零增补（判定 + 族映射）；既有 token 零改动；本文件零 token 声明（配套 design-tokens.css 零 :root 声明）",
+    "sourceOfTruth": "src/renderer/styles/global.css「设计 token 分区」为唯一真相源；本文件为设计侧机器可读快照（design-commands extract/document 惯例，batch1/design-tokens.json 格式先例 + batch3 判定记录形态承用）——批 4 零增补声明，本文件仅记录判定与族映射，前端勿 import 本文件替代 global.css",
+    "cssArtifact": "deliverables/expert-team-20/batch4/design-tokens.css",
+    "upstream": [
+      "deliverables/expert-team-20/docs/spec.md §8 设计 Token（SRS 三态色 --ok/--warn/--danger 锁定映射 / 色彩纪律 / accent 配额 ≤2 / 暗色 COLOR_TOKENS 纪律）",
+      "deliverables/expert-team-20/docs/uiux.md §3.3 Token 增补建议分级 + §3.4 SRS 三态映射与双通道 + §6.3 动效纪律",
+      "deliverables/expert-team-20/batch2/DESIGN.md §0.1 零增补先例 + 附录 C-14 结构值零 token 化口径",
+      "deliverables/expert-team-20/batch3/DESIGN.md §0.1 零增补判定 + 附录 C-20 结构值清单（批 3 裁定=零增补五屏全消费既有 token 族防死 token——批 4 承用）",
+      "deliverables/expert-team-20/batch4/DESIGN.md §0.1（本批判定正文）+ §1.6/§2.10/§3.8/§4.8/§5.9 逐特性 token 映射 + 附录 C-20/C-21"
+    ]
+  },
+  "augmentation": [],
+  "determination": {
+    "verdict": "zero-augmentation",
+    "color": "批 4 五特性全部消费既有 token 族——C99 标签条/分屏（list-view-switch-seg.active 中性强调配方 global.css L3926-3930 零 accent / surface-bg-alt 窗格两态表面分层 / border-strong divider / text 字阶两档 / bg-hover / --scrollbar-thumb 族）；C101 计数卡（surface/border/radius-sm = db-board-card 同配方 L4257 / micro 组头四 token L2305-2310 / font-size-xl 数字档既有字阶 / --space-lg 网格 gap）；C105 复习面（surface 卡容器 / btn-sm 中性评分族 / --ok/--warn/--danger 三态色点 spec §8 锁定映射 / status-item 既有族）；C106 加密面（.badge-encrypted 新类 = --badge-lock 底 L73-75 + --text-dim fg 既有 token 引用零新色值——类名单源防 P3-2 分支断言混淆 / modal 家族 / editor-input password 族 siyuan-token 同配方）；C100 零新表面零新态——零新颜色 token；COLOR_TOKENS 名单零改动；暗色覆盖分区零改动（暗值全既有自动适配）",
+    "layout": "标签条高 = btn-sm 族自然行高（零固定高 flex 承载）；分屏窗格 = grid 1fr 1fr 等分（结构值）；标签 max-width / divider 1px / 卡 min-height / 会话卡 padding（--space-4xl 既有档）/ 评分行 gap / 色点 ≤8px（sync-dot 结构值先例）= 一次性结构值或既有档位——width/height 不在 tokens.test ④ 间距刻度断言治理面（批 2 C-14/批 3 C-20 同口径）；prefs 字段增补（viewState.split {enabled, ratio} 新键 PREFS_VERSION 3→4——架构师线 §2.4 键设计承接 / viewMode 值域扩展 'weekly'/'review' 零 bump / .kbmeta/srs.json SRS_VERSION=1 独立文件）= 存储面非 CSS token 面（spec §6 存储清单）",
+    "conditionalInfo": "--info 色族不触发（uiux §3.3 触发条件「需要第三信息色且复用不可达」）：SRS 三态 = --ok/--warn/--danger 直接映射（spec §8 锁定 + uiux §3.4「不新造色」逐字）；批 2 日历今天标记已消耗 accent 浅染族；批 3 五屏零触发结论维持。不增",
+    "structuralValues": "批 4 结构值清单（DESIGN.md 附录 C-20）：标签条高（自然）/ 标签 max-width / 关闭钮 hover 面 / divider 1px / 卡 min-height（会话面与计数卡）/ 计数卡网格 gap（--space-lg 既有档）/ 评分行 gap / 会话面卡 padding（--space-4xl 既有档）/ 色点 8px（sync-dot 先例）= 一次性结构值——tokens.test 断言⑥豁免清单哲学；「零消费位 = dead token」防制：升级路径类事项（C105 独立队列页 / C106 会话标题缓存 / C99 拖拽分屏与比例拖拽 / C102 hide 变体）决策在册不预增 token",
+    "conclusion": "批 4 design-tokens 增补 = 零（判定即增补决议记录）；global.css token 分区（L11-303）与图标尺寸三档（--icon-size-sm/md/lg 批 1 必增项）维持不变；tokens.test 13 例零弱化（断言②值保护 --accent #0d9488 等钉死不动）；本快照按任务书要求以判定记录形态产出（批 3 形态承用）——批 4 若施工期发现真需新 token 走登记制（登记 + 理由 + 明暗双档值 + COLOR_TOKENS 名单同步 + 暗色分区对应校，C18 增补程序先例 global.css L174-176），本契约判定 = 零"
+  },
+  "familyMapping": {
+    "listPerformance_C100": {
+      "surfaces": "零新表面——list-item 行族（global.css L916-991）+ data-density 三档（L982-993）+ markdown-body 渲染族全既有；虚拟窗口 spacer 总高 = 结构承载非视觉 token 面",
+      "text": "零改动（行族字阶既有）",
+      "accent": "list-item.active accent-softer 浅染既有核算不变（L927-933）——零新增消耗",
+      "state": "滚动条 --scrollbar-thumb/--scrollbar-thumb-hover 既有族（L353 细滚动条「悬停加深不抢焦点」口径）；零骨架零占位裁定（DESIGN §1.2 附录 C-15）",
+      "layout": "零新 token——窗口计算/分片追加为渲染行为面非视觉参数面",
+      "newTokens": "零"
+    },
+    "tabsSplit_C99": {
+      "surfaces": "标签条容器 surface + border-bottom / 窗格两态 surface（活动）vs bg-alt（非活动）——表面分层三级语汇（uiux §3.2）替代 accent 指示线（配额保护裁定 DESIGN §2.4 附录 C-4）/ divider = border-strong 1px / 卡族语汇零涉入",
+      "text": "text（激活标签 + 600 字重）/ text-dim（非激活标签）/ bg-hover（悬停）/ caption 字号档（标签文本）——list-view-switch-seg 同配方 L3912-3930",
+      "accent": "零新增消耗——标签激活与分屏按钮激活均中性强调配方（list-view-switch-seg.active 先例「radio-group 中性态惯例 + accent 配额保护」批 2 先例逐字承用）；关闭钮 x = Icon currentColor 既有族",
+      "state": "关闭钮 hover 浮现 = visibility 占位零布局抖动手法（global.css L2911-2916 搜索历史单项删除先例）+ 激活标签恒显；溢出 = 单行水平滚动（--scrollbar-thumb 族既有）",
+      "layout": "标签条高 = btn-sm 自然行高（零固定高）/ 标签 max-width 结构值 + ellipsis + min-width:0 / 分屏 grid 1fr 1fr / 960 双栏 210px 容纳算式（DESIGN §2.13）/ prefs viewState.split {enabled, ratio} = 存储面（PREFS_VERSION 3→4——架构师线 §2.4 键设计承接）",
+      "newTokens": "零"
+    },
+    "weeklyReview_C101": {
+      "surfaces": "计数卡 = surface 底 + border + radius-sm + padding var(--space-xl)（db-board-card 同配方 L4257 卡片族零新体系）/ 2×2 grid 结构值 + gap --space-lg 既有档",
+      "text": "标签行 = micro 组头弱化四 token（11px/600/text-faint/0.08em——palette-group-title L2305-2310 先例）/ 数字行 = font-size-xl 16px + 600 + text（数据强调既有字阶零新档）",
+      "accent": "零新增消耗（数据卡中性语言 + [随机回顾] btn 中性 + 分段第四段激活中性）",
+      "state": "零值诚实呈 0（文本通道；部分活动周零项弱化 text-faint 既有）/ 空态 = EmptyState 族（calendar-days glyph lg --text-dim 容器色口径 EmptyState.tsx:8-9——四计数全零判据 DESIGN §7.4-D9 承接；标题「本周还没有动静」+ 两按钮行动引导）/ 队列空池 = 状态栏轻提示既有链",
+      "layout": "340px 列表列 2×2 卡 ≈155px 容纳算式（DESIGN §3.11）/ list-header 单控件（零「共 N 条」零排序零批量——DESIGN §3.1 附录 C-22）",
+      "newTokens": "零"
+    },
+    "reviewSession_C105": {
+      "surfaces": "卡容器 = surface + border + radius-lg + padding var(--space-4xl) + shadow-sm + min-height/max-width 结构值（db-board-card 同谱卡片语汇）/ 会话面 = 阅读区列几何零改动",
+      "text": "组头弱化四 token（表面头）/ micro text-dim（进度微行 + 键盘提示）/ text-faint（翻面提示）/ font-size-xl 600 text（卡题线索档）/ markdown-body 渲染族（背面内容同栈——C86/C87 零新渲染栈口径）",
+      "accent": "零新增消耗——评分三档 btn-sm 中性（等权动作无主次诱导）/ 翻面/退出/重试全中性",
+      "state": "SRS 三态色点 = --ok（掌握）/--warn（即将到期）/--danger（逾期）直接映射（spec §8 锁定 + uiux §3.4「不新造色」逐字）；色点 ≤8px 结构值（sync-dot 先例）+ 文本双通道（global.css L94-97 不靠颜色单通道口径）；错误 = form-hint-error + [重试] btn-sm 内联（RelatedPanel 先例）；进度 = 状态栏 status-item 常驻指示位既有族（视频任务/摘要首算先例——零新 CSS）",
+      "layout": "卡面区 flex:1 居中 / 评分行 flex + 提示微行 / 表面头 flex-wrap / 960 阅读区 420px 卡宽容纳（DESIGN §4.11）",
+      "newTokens": "零"
+    },
+    "encryption_C106": {
+      "surfaces": ".badge-encrypted 新类 = --badge-lock 底（L73-75 C55 配方）+ --text-dim fg——类名单源裁定（不复用 badge-lock 类名防「已锁定/已加密」双状态 P3-2 分支断言混淆——色值全既有 token 引用零新色值）/ modal-mask + modal 480px（--layout-modal-width 既有）+ modal-title + modal-actions / 披露块 = 正文区居中语汇",
+      "text": "form-hint（说明 + 边界披露 micro + 会话披露 micro）/ form-hint-error（失败近场分态）/ text-dim（披露块字色）/ editor-input password（siyuan-token 同配方 SettingsDialog.tsx:666-688）",
+      "accent": "btn-primary 仅 [解锁]/[加密] 右置（modal 族惯例——renameConfirm「btn-primary 右置」先例核算）；徽标/解密/解锁查看全中性",
+      "state": "任务锁 = busy 按钮文案（加密中…/解锁中…/解密中…）+ 遮罩/Esc 不关（exportDialog/clipDialog 锁定族）；Esc = 清空密钥输入 + 关（安全卫生零草稿——DESIGN 附录 C-12 与收集窗草稿连续语义分立裁定）；MCP/同步披露框架文案（施工消费）",
+      "layout": "480px modal 960 容纳既有 / 密钥行 editor-input min-width:0 + 按钮组整块折行（Bug #4 口径）/ 徽标区 viewer-meta flex 既有折行语汇",
+      "newTokens": "零"
+    }
+  },
+  "discipline": {
+    "augmentationProcedure": "C18 分区增补程序先例（global.css L174-176 注释口径）承用在册——本批零新增，程序零触发；批 4 若施工期触发：token 分区内新增天然合法 + 颜色类须同步 COLOR_TOKENS 名单 + 暗色分区对应校 + 登记（理由 + 明暗双档值）——DESIGN.md §0-3 硬边界第 3 条登记制口径",
+    "valueProtection": "既有 token 零改动：tokens.test 断言②值保护（--bg #f5f6f8 / --accent #0d9488 / --accent-strong #0f766e / --radius 10px / --radius-sm 8px / --radius-pill 999px / --font-mono Consolas 钉死）不动；批 4 只判定零增补，不改一枚",
+    "colorTokensList": "COLOR_TOKENS 名单零改动（批 4 零新颜色 token——badge-encrypted 为类名非色值，色值全既有 token 引用；暗色覆盖完整性防漏调校机制零触发；暗色分区豁免登记注释 global.css L296-301 零增量）",
+    "darkExemption": "零新结构 token → 暗色豁免登记零增量；C105 三态色点暗底提亮档（--ok/--warn/--danger 暗值 L235-249 既有）自动适配；C106 badge-encrypted 暗值 --badge-lock #2c343d 系既有对应校（L261-262）",
+    "notTokenized": "批 4 结构值清单见 determination.structuralValues 与 DESIGN.md 附录 C-20——防过度 token 化 + 防死 token（批 1 图标渲染参数不入 token + 批 2 C-14 + 批 3 C-20 同哲学）；升级路径类事项（独立队列页/会话标题缓存/拖拽分屏/hide 变体）决策在册不预增 token",
+    "zeroNewDependency": "批 4 全部视觉面为既有 token/类族消费 + 零图标新增名（x/check-square/calendar-days 三枚既有名复用——icon-paths 30 名名单维持）；零新增 npm 依赖红线全程不破（C106 node:crypto 为 Electron 内置能力——spec §4 技术架构锁定面，非依赖增量）",
+    "prefsSurface": "prefs 字段增补登记（存储面非 token 面——架构师线 system-design §2.4 键设计承接）：viewState.split 新键（{enabled?, ratio?}——enabled 缺省 false = 单 pane 零回归 / ratio 缺省 0.5 clamp [0.2,0.8]（拖拽面 = DESIGN §7.4-D4 分歧登记首版等分）；PREFS_VERSION 3→4 字段级 normalize 读齐迁移 + 迁移四件套（v3 迁移分支先于版本等值判定/quarantine 红线零 corrupt/零键增量不主动补写/best-effort 回写），C46/C85 先例；降级面诚实登记——旧版读 v4 文件隔离空档批 2 先例口径）；viewState.viewMode 值域扩展 'weekly'/'review'（键形状不变零 bump——normalize 校验扩展；'review' 值随 C105 落位裁定生效）；.kbmeta/srs.json（SRS_VERSION=1 服务独占写 + 原子写 + 损坏隔离——spec §6 纪律；ordinal cardId 面——架构师 §4.2 承接；大数据量独立文件不塞 prefs——uiux §5.4 先例）"
+  }
+}

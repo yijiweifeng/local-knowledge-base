@@ -1,0 +1,28 @@
+{
+  "shots": [
+    "c91-retention-error-light-1280.png",
+    "c91-backup-disabled-link-light-1280.png",
+    "c91-backup-disabled-link-dark-1280.png",
+    "c91-retention-error-dark-1280.png"
+  ],
+  "checks_enabledProbe": {
+    "freqDisabled": [
+      false,
+      false
+    ],
+    "retDisabled": false,
+    "dirBtnDisabled": false,
+    "enabledChecked": true
+  },
+  "checks_retentionErrorLight": null,
+  "checks_disabledLinkLight": {
+    "freqDisabled": [
+      true,
+      true
+    ],
+    "retDisabled": true,
+    "dirBtnDisabled": true,
+    "enabledChecked": false
+  },
+  "checks_retentionErrorDark": false
+}

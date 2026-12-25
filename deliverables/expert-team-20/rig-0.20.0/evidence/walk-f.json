@@ -1,0 +1,76 @@
+{
+  "at": "2026-12-24T02:32:38.813Z",
+  "theme.radios_present": {
+    "result": "PASS",
+    "detail": {
+      "radios": [
+        {
+          "label": "浅色",
+          "value": "on",
+          "checked": true
+        },
+        {
+          "label": "深色",
+          "value": "on",
+          "checked": false
+        },
+        {
+          "label": "跟随系统",
+          "value": "on",
+          "checked": false
+        }
+      ]
+    }
+  },
+  "C_dark_probe": {
+    "darkApplied": "light"
+  },
+  "theme.restored_light": {
+    "result": "PASS",
+    "detail": {
+      "attr": "light"
+    }
+  },
+  "narrow.viewport_960": {
+    "result": "PASS",
+    "detail": {
+      "vp960": "960x600"
+    }
+  },
+  "palette.empty_query_renders": {
+    "result": "PASS",
+    "detail": {
+      "palState": {
+        "rows": 54,
+        "groups": [
+          "置顶",
+          "最近",
+          "常用动作"
+        ]
+      }
+    }
+  },
+  "palette.esc_closes": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "regression.clip_dialog_opens": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "regression.clip_blocks_palette": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "regression.esc_closes_clip": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "regression.palette_after_clip_esc": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "__summary": {
+    "fails": 0
+  }
+}

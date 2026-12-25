@@ -1,0 +1,121 @@
+{
+  "at": "2026-12-24T02:31:43.504Z",
+  "P2-4.snippet_heading_stripped": {
+    "result": "PASS",
+    "detail": {
+      "snippet": "治理面夹具·记号笔记 正文含 粗体 与 行内代码 与 链接 记号…"
+    }
+  },
+  "P2-4.snippet_inline_marks_stripped": {
+    "result": "PASS",
+    "detail": {
+      "snippet": "治理面夹具·记号笔记 正文含 粗体 与 行内代码 与 链接 记号…"
+    }
+  },
+  "P2-3.handoff_button_title": {
+    "result": "PASS",
+    "detail": {
+      "title": "以网页正文快照保存为笔记"
+    }
+  },
+  "C109.palette_hit_剪藏快照": {
+    "result": "PASS",
+    "detail": {
+      "rows": [
+        "剪藏快照"
+      ]
+    }
+  },
+  "C109.clip_dialog_opens": {
+    "result": "PASS",
+    "detail": {
+      "clipState": {
+        "modal": true,
+        "hasInput": true,
+        "title": "网页剪藏"
+      }
+    }
+  },
+  "C109.clip_dialog_esc_closes": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C95.palette_hit_AI面板": {
+    "result": "PASS",
+    "detail": {
+      "rows": [
+        "AI 问答面板",
+        "每日笔记",
+        "导入 Markdown",
+        "从模板插入",
+        "快速收集",
+        "折叠全部章节",
+        "切换相关笔记面板",
+        "编辑当前笔记属性",
+        "切换链接面板",
+        "过滤标签：rig"
+      ]
+    }
+  },
+  "C95.ai_panel_guide_state": {
+    "result": "PASS",
+    "detail": {
+      "aiState": {
+        "panel": true,
+        "text": "AI 问答 AI 问答未启用 在设置中启用并配置端点；问答内容将发送至你配置的端点 打开设置"
+      }
+    }
+  },
+  "C95.ai_panel_toggles_closed": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C102.capture_window_appears": {
+    "result": "PASS",
+    "detail": {
+      "before": 0,
+      "url": "file:///E:/workspace/%E5%95%86%E5%9F%8E/knowledge-base/release/win-unpacked/reso"
+    }
+  },
+  "C102.textarea_autofocus": {
+    "result": "PASS",
+    "detail": {
+      "focus": "TEXTAREA.capture-window-input"
+    }
+  },
+  "C102.default_status_line": {
+    "result": "PASS",
+    "detail": {
+      "statusLine": "收集内容将追加到收件箱笔记 · Enter 收集"
+    }
+  },
+  "C102.enter_collects": {
+    "result": "PASS",
+    "detail": {
+      "collected": true
+    }
+  },
+  "C102.inbox_reflow": {
+    "result": "PASS",
+    "detail": {
+      "newNotes": [],
+      "inbox": "ef5af4c5-bdae-47fc-999f-4a343f0dc60f.md",
+      "inboxTail": "- 10:31 Rig 走查捕获·Ctrl+Alt+J 验证条目 | - 10:31 Rig 走查捕获·Ctrl+Alt+J 验证条目"
+    }
+  },
+  "C102.mainwindow_search_hit": {
+    "result": "PASS",
+    "detail": {
+      "hit": true
+    }
+  },
+  "C102.esc_destroys_window": {
+    "result": "PASS",
+    "detail": {
+      "gone": true
+    }
+  },
+  "__summary": {
+    "fails": 0
+  }
+}

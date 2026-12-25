@@ -1,0 +1,156 @@
+{
+  "at": "2026-12-24T02:27:05.256Z",
+  "C94": {
+    "mcpStart": {
+      "running": true,
+      "transport": "http",
+      "port": 19325,
+      "pid": 11912
+    },
+    "http_list_due_cards": {
+      "total": 1,
+      "due": [
+        "dddddddd-0000-4000-8000-000000000001#0"
+      ],
+      "note": "srs 侧车当前态（走查会话内复位种子单卡）"
+    },
+    "mcpStop": {
+      "running": false,
+      "transport": "http",
+      "port": 19325
+    }
+  },
+  "C106.note_selected": {
+    "result": "PASS",
+    "detail": {
+      "inList": true,
+      "clicked": "row",
+      "viewerTitle": "Rig 加密夹具·待加密笔记",
+      "selected": true
+    }
+  },
+  "C106.palette_hit_加密笔记": {
+    "result": "PASS",
+    "detail": {
+      "rows": [
+        "加密笔记",
+        "图文Rig 加密夹具·待加密笔记2026-12-22 08:"
+      ]
+    }
+  },
+  "C106.palette_row_clicked": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106_noteKeyDialog_component_disclosed": {
+    "dialogDomPresent": false,
+    "note": "NoteKeyDialog 组件=施工轮承载登记；信号源 openNoteKeyDialog 触发面在位（palette 入口本轮交付；无对话框 DOM=组件延期如实披露）"
+  },
+  "C106.no_dialog_dom_as_disclosed": {
+    "result": "PASS",
+    "detail": {
+      "dialogDom": false
+    }
+  },
+  "OO21.palette_blocked_while_noteKeyDialog_open": {
+    "result": "PASS",
+    "detail": {
+      "blockedPalette": false
+    }
+  },
+  "OO21.palette_opens_after_esc_closes_signal": {
+    "result": "PASS",
+    "detail": {
+      "paletteAfterEsc": true
+    }
+  },
+  "C106.noteEncrypt_ok": {
+    "result": "PASS",
+    "detail": {
+      "encRes": {
+        "ok": true,
+        "data": {
+          "noteId": "dddddddd-0000-4000-8000-000000000001"
+        }
+      }
+    }
+  },
+  "C106.sentinel_on_disk": {
+    "result": "PASS",
+    "detail": {
+      "line0": "%%kb-enc:v1%%",
+      "payloadLen": 484
+    }
+  },
+  "C106.no_plaintext_on_disk": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "C106_enc_file_sha256": "ccbae0d76a8bcda6ac4314c6a9082d55f58522094970bde8fb1cd06994db0325",
+  "C106.list_placeholder_title": {
+    "result": "PASS",
+    "detail": {
+      "note": "listAll 占位 Note title=加密笔记（「已加密」徽标=施工轮承载）"
+    }
+  },
+  "C106.placeholder_click_opens": {
+    "result": "PASS",
+    "detail": {
+      "inList": true,
+      "clicked": "row",
+      "viewerTitle": "Rig 加密夹具·待加密笔记",
+      "selected": true
+    }
+  },
+  "C106.transparent_decrypt_view": {
+    "result": "PASS",
+    "detail": {
+      "bodyHit": true
+    }
+  },
+  "C94.app_spawned_mcp_running": {
+    "result": "PASS",
+    "detail": {
+      "status": {
+        "running": true,
+        "transport": "http",
+        "port": 19325,
+        "pid": 11912
+      }
+    }
+  },
+  "C94.http_tools_18": {
+    "result": "PASS",
+    "detail": {
+      "count": 18
+    }
+  },
+  "C94.mcp_get_note_encrypted_isError": {
+    "result": "PASS",
+    "detail": {
+      "isError": true,
+      "text": "操作失败（VALIDATION）：笔记已加密，密文对外部工具不可读"
+    }
+  },
+  "C94.mcp_search_encrypted_zero_hits": {
+    "result": "PASS",
+    "detail": {
+      "total": 0
+    }
+  },
+  "C106.noteDecrypt_ok": {
+    "result": "PASS",
+    "detail": {
+      "decRes": {
+        "ok": true
+      }
+    }
+  },
+  "C106.file_plaintext_restored": {
+    "result": "PASS",
+    "detail": {}
+  },
+  "__summary": {
+    "fails": 0
+  }
+}

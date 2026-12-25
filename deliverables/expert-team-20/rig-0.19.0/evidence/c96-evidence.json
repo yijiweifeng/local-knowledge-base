@@ -1,0 +1,176 @@
+{
+  "at": "2026-12-23T22:20:56.242Z",
+  "method": "node harness s04-c96.mjs（CDP 鼠标拖选 + DOM 探针 + 截图 + 笔记文件哈希零写面取证）",
+  "probes": {
+    "noteOpened": true,
+    "baseline": {
+      "sha256": "76558ff3e6663505ecaa210495d8b9fcf242e5b48e6fc9e814c1cc71d8ee86e6",
+      "method": "node fs readFileSync + createHash sha256（笔记文件零写面基线）"
+    },
+    "selectionPath": [
+      {
+        "sentence": "本句为选区走查替换定位锚",
+        "path": "programmatic-range",
+        "dragProducedSelection": false
+      },
+      {
+        "sentence": "知识库走查的核心纪律是默",
+        "path": "programmatic-range",
+        "dragProducedSelection": false
+      },
+      {
+        "sentence": "列表与代码块供富文本形态",
+        "path": "programmatic-range",
+        "dragProducedSelection": false
+      }
+    ],
+    "menu": {
+      "present": true,
+      "role": "listbox",
+      "ariaLabel": "选区 AI 操作",
+      "options": [
+        "摘要",
+        "扩写",
+        "翻译",
+        "自定义指令…"
+      ],
+      "selectionKept": 13,
+      "scope": "selection-ai selection-ai--viewer selection-ai--menu"
+    },
+    "cardProcessing": {
+      "card": true,
+      "thinking": true,
+      "hintDuringProcessing": "预览 · 未改动原文"
+    },
+    "cardDone": {
+      "title": "AI 结果 · 摘要",
+      "hint": "预览 · 未改动原文",
+      "actions": [
+        "插入为新笔记",
+        "复制",
+        "替换选区",
+        ""
+      ],
+      "replaceTitle": "用 AI 结果替换原文中的选中内容（需确认）",
+      "resultLen": 149
+    },
+    "zeroWriteAfterPreview": {
+      "sha256": "76558ff3e6663505ecaa210495d8b9fcf242e5b48e6fc9e814c1cc71d8ee86e6",
+      "equal": true
+    },
+    "confirmDialog": {
+      "title": "替换选区",
+      "hint": "将用 AI 结果替换原文中选中的 13 个字。此操作直接写入笔记，请确认。",
+      "excerptLabels": [
+        "原文",
+        "结果"
+      ],
+      "excerptOriginalHead": "本句为选区走查替换定位锚点",
+      "excerptResultHead": "根据库内检索结果，MCP 写权限在「设置 → MCP 服务 ",
+      "buttons": [
+        "取消",
+        "替换选区(primary)"
+      ]
+    },
+    "zeroWriteBeforeConfirm": {
+      "sha256": "76558ff3e6663505ecaa210495d8b9fcf242e5b48e6fc9e814c1cc71d8ee86e6",
+      "equal": true
+    },
+    "afterReplace": {
+      "statusText": "已替换选中内容",
+      "sha256": "21cba2fa1009aa2e1a5059f075ccbbcc62f47b336619cda4292998f2f6ca1539",
+      "changed": true,
+      "anchorGone": true,
+      "resultPresent": true,
+      "bodyHead": "\n\n# 选区走查夹具·长文\n\n本夹具供 C96 选区三态走查：菜单浮现、结果卡预览、替换选区硬闸。\n\n## 第一节\n\n知识库走查的核心纪律是默认不改原文——选区处理结果仅预览，落地须经显式确认。\n\n根据库内检索结果，MCP 写权限在「设置 "
+    },
+    "customPhase": {
+      "inputPresent": false,
+      "menuPhaseGone": true
+    },
+    "escFirst": {
+      "backToMenu": false,
+      "inputCleared": "gone"
+    },
+    "escSecond": {
+      "menuClosed": true,
+      "selectionKept": 0
+    },
+    "overlayNoPenetrate": {
+      "clipOpenBefore": true,
+      "paletteAbsentDuringClip": true,
+      "clipStillOpen": true
+    },
+    "clipClosedByEsc": true,
+    "darkZeroWrite": {
+      "sha256": "21cba2fa1009aa2e1a5059f075ccbbcc62f47b336619cda4292998f2f6ca1539",
+      "equal": true
+    },
+    "escSelectionKeptClean": {
+      "menuOpenBefore": true,
+      "menuClosedAfterEsc": true,
+      "selectionKeptLen": 3,
+      "selectionText": "要点乙"
+    },
+    "customInstructionDefect": {
+      "reproduced": true,
+      "method": "真鼠标点击 option（CDP trusted input）+ 键盘路径（ArrowDown roving + Enter）双路径复现",
+      "afterClick": {
+        "menu": false,
+        "customInput": false,
+        "anyOverlay": null,
+        "selectionLen": 0
+      },
+      "rootCauseHypothesis": "自定义输入态 <input autoFocus> 挂载聚焦 → 文档选区上下文被输入框选区上下文接管（getSelection() 返回输入框空选区）→ ViewerEditor evaluateViewerSelection 判 text 空 → dismissSelectionMenuIfCollapsed（phase custom 在自关域内）→ closeSelectionAi 浮层自关——输入态开启即自毁；selection-ai.ts L195-198 + ViewerEditor evaluateViewerSelection 组合面",
+      "severity": "P1（功能缺陷：C96 自定义指令入口全输入路径不可达；DESIGN §3.1 菜单变换输入形态 + 附录 B 清单 2 自定义指令输入变换态未达）",
+      "note": "摘要/扩写/翻译与替换确认路径不受影响（无输入框 autoFocus 挂载——已验证通过）"
+    }
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-menu-light-1280.png",
+      "bytes": 236180,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-card-light-1280.png",
+      "bytes": 246880,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-confirm-light-1280.png",
+      "bytes": 362560,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-replaced-light-1280.png",
+      "bytes": 229464,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-custom-light-1280.png",
+      "bytes": 229464,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-esc-menu-light-1280.png",
+      "bytes": 228040,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-menu-dark-1280.png",
+      "bytes": 229616,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-card-dark-1280.png",
+      "bytes": 228996,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c96-confirm-dark-1280.png",
+      "bytes": 326216,
+      "healed": false
+    }
+  ]
+}

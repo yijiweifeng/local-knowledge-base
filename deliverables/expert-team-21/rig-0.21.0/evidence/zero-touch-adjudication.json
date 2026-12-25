@@ -1,0 +1,12 @@
+{
+ "session": "zero-touch-adjudication",
+ "method": "双根深度元数据遍历（E:/tool/zsk + E:/tool/zsk/data junction 直接根承载）；判定面 = 遍历窗内 mtime（任一写入必更新 mtime）——方法学无关的零触达真判定",
+ "cutoffIso": "2026-12-25T02:58:25.151Z",
+ "cutoffSource": "session1-walk.json startedAt - 60s（rig 窗起点）",
+ "entriesWalked": 337,
+ "maxMtimeInVault": "2026-12-24T04:45:28.378Z",
+ "touchedWithinWindow": 0,
+ "verdict": "ZERO_TOUCH_CONFIRMED",
+ "priorDriftAdjudication": "real-vault-after.json 之 DRIFT_DETECTED 为遍历方法学伪影：前置 walk 未跟随 data junction（dir:false 记录）且 LocalKnowledgeBase 子目录遍历深度不一致 → added 集为既有内容面；mtimeDrift 四条为同整数值浮点序列化噪声（1798087528378 vs 1798087528378.0752）——非真实触碰",
+ "startedAt": "2026-12-25T03:15:40.981Z"
+}

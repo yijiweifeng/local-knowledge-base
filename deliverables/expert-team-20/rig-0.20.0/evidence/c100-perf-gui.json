@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-24T02:33:54.298Z",
+  "pid": 3044,
+  "cdpMs": 447,
+  "listRender": {
+    "rowCount": 10000,
+    "renderMs": 8652,
+    "windowing": "DEFERRED（施工轮承载登记——ItemList 窗口化未集成；全量 DOM 渲染基线）"
+  },
+  "statusBar": "10000 条笔记 | C:/Users/87110/AppData/Local/Temp/kb-rig-0.20.0/perf-vault | 尚未备份知识库，可在设置中「备份」。 | 正在生成摘要 2410/10000 | MCP 未运",
+  "searchColdMs": 526,
+  "searchWarmMs": 823,
+  "searchUnder1sWarm": true
+}

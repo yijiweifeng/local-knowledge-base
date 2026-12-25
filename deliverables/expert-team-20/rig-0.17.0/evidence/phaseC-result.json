@@ -1,0 +1,16 @@
+{
+  "stateLight": {
+    "enabled": true,
+    "dirValue": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.17.0\\backup-target",
+    "dirPlaceholder": "未选择",
+    "freqDisabled": [
+      false,
+      false
+    ],
+    "retDisabled": false,
+    "dirBtnDisabled": false,
+    "weeklyChecked": true,
+    "retention": "5"
+  },
+  "W": "1280"
+}

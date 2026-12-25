@@ -1,0 +1,818 @@
+/**
+ * 右栏阅读/编辑区：
+ * - 阅读模式：react-markdown 渲染正文（GFM），图片走 kbmedia:// 协议，视频扩展名转 <video>
+ * - link 类型：突出显示 URL 与摘要，支持一键用系统浏览器打开
+ * - 编辑模式：切换到 MarkdownEditor
+ * - 大纲与折叠（0.9.0 批次 2 C03）：rehypeHeadingAnchors 渲染期注入标题锚点属性；
+ *   折叠 = 整文档渲染 + DOM 级隐藏（useLayoutEffect 确定性重放，设计 1.3-D1 方案 A）；
+ *   大纲面板为 .app-body 内右侧绝对定位悬浮层（不挤压 840px 阅读列）
+ * - 双向链接（0.10.0 批次 3 C01，设计 1.4.2）：fence 感知正文预处理把已解析 wiki 链接
+ *   替换为 kbnote:// 合成 href；a 组件拦截合成 href 与站内 Markdown 链接渲染为可点击内链
+ *   （hover ~400ms 复用 HoverPreviewCard 纯文本摘要）；链接面板与大纲面板三面板互斥
+ *   （setViewerPanel 助手收敛，z-index 45 同族）；全程零写文件零 IPC
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeRaw from 'rehype-raw';
+import { copyNotePath, createNoteFromUnresolved, deleteSelected, duplicateCurrentNote, exportCurrentHtml, exportCurrentPdf, openLightbox, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
+import { rehypeCodeTables } from '../lib/rehype-code-tables';
+import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
+import { computeCollapseSpans, escapeSelectorAttrValue, extractHeadings, type HeadingInfo } from '../lib/headings';
+import { buildLinkGraph, KBNOTE_SCHEME, KBUNRESOLVED_SCHEME, resolveNoteHref, transformWikiLinks } from '../../shared/wiki-links';
+import { splitHitParagraphs } from '../lib/hit-preview';
+import { kbSafeUrlTransform } from '../lib/url-sanitize';
+import { HOVER_DELAY_MS, extractPreviewText } from '../../shared/preview-text';
+import { countWords } from '../lib/word-count';
+import { planTextMatches } from '../lib/viewer-find';
+import { reduceLocateIntent, type LocateIntent } from '../lib/locate-intent';
+import { onToggleAttributesSection, toggleAttributesSection } from '../lib/attributes-toggle';
+import { onRequestRelatedPanelClose, onToggleRelatedPanel } from '../lib/related-panel';
+import { useSummaryViewState } from '../lib/summary-state';
+import { resolveSummaryDisplay, SUMMARY_AUTO_LABEL, SUMMARY_DEGRADED_TEXT } from '../lib/summary-view';
+import { MarkdownEditor } from './MarkdownEditor';
+import { MediaPlayer } from './MediaPlayer';
+import { NoteAttributesSection } from './NoteAttributesSection';
+import { OutlinePanel } from './OutlinePanel';
+import { ViewerFindBar } from './ViewerFindBar';
+import { LinkPanel } from './LinkPanel';
+import { HistoryPanel } from './HistoryPanel';
+import { HitPreviewPanel } from './HitPreviewPanel';
+import { RelatedPanel } from './RelatedPanel';
+import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
+import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
+import type { SyncAssociation } from '../../shared/types';
+
+/** 带兜底的图片：加载失败先带缓存破坏参数重试一次，仍失败显示可见占位（不再无声留白）。
+ *  C34（批次 5-1 T02）：img 点击放大接线——openLightbox(当前渲染 url)（cursor: zoom-in 见
+ *  global.css .kb-zoomable-img）；失败占位分支无 img 元素天然不可点（PRD P1 全覆盖：
+ *  站内媒体与外部 URL 同经本组件）；isMediaSrc/toMediaUrl 字节路径口径零改动。 */
+function MediaImage({ src, alt, loading }: { src: string; alt: string; loading?: 'lazy' | 'eager' }): JSX.Element {
+  const [retried, setRetried] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className="img-fallback" title={src}>
+        图片加载失败：{alt || src}
+      </span>
+    );
+  }
+  const url = retried ? `${src}${src.includes('?') ? '&' : '?'}retry=1` : src;
+  return (
+    <img
+      src={url}
+      alt={alt}
+      loading={loading}
+      className="kb-zoomable-img"
+      onClick={() => openLightbox(url)}
+      onError={() => {
+        if (!retried) setRetried(true);
+        else setFailed(true);
+      }}
+    />
+  );
+}
+
+/** 判断相对路径是否指向媒体文件（media/ 前缀或绝对 file:// 之外的站内路径） */
+function isMediaSrc(src: string): boolean {
+  return src.startsWith('media/') || src.startsWith('./media/');
+}
+
+// ---- 内链悬浮预览定位常量（批次 3 C01；与 ItemList C31 同口径：右侧 +8px、视口上下留 8px、卡宽 320、估算高 160）----
+const LINK_PREVIEW_CARD_WIDTH = 320;
+const LINK_PREVIEW_GAP = 8;
+const LINK_PREVIEW_VIEWPORT_MARGIN = 8;
+const LINK_PREVIEW_EST_HEIGHT = 160;
+
+export function ViewerEditor(): JSX.Element {
+  const selected = useApp((s) => s.selected);
+  const editing = useApp((s) => s.editing);
+  const ready = useApp((s) => s.ready);
+  const pinnedIds = useApp((s) => s.pinnedIds);
+  /** 锁定 id 清单（0.14.0 批次 3 C55）：prefs locks 切片——锁定按钮态与 meta「已锁定」徽标消费 */
+  const locks = useApp((s) => s.locks);
+  /** PDF 导出任务锁（0.14.0 批次 3 C60）：busy 期间「导出 PDF」按钮禁用态（主进程 busy 双保险） */
+  const exportPdfRunning = useApp((s) => s.exportPdfRunning);
+  /** C92 摘要载荷切片（0.17.0 批次 1——lib/summary-state 模块级信号源（store.ts 零触碰
+   *  纪律 C83/C88 先例同族）：详情摘要行消费面——note:read 读侧兜底单条目覆盖较列装载新
+   *  （陈旧摘要零呈报「不得呈陈旧摘要」EARS 口径）；编辑态早退分支天然不渲染摘要行 */
+  const summaryState = useSummaryViewState();
+
+  // 思源关联信息（来源路径与徽标，P1-13/P0-14/P0-19）：选中笔记变化时拉取；
+  // 未同步或拉取失败时为空（不显示来源行），同步完成后列表刷新会带新对象重拉
+  const [association, setAssociation] = useState<SyncAssociation | null>(null);
+  useEffect(() => {
+    if (!selected) {
+      setAssociation(null);
+      return;
+    }
+    let cancelled = false;
+    kb.siyuanGetAssociations([selected.meta.id])
+      .then((map) => {
+        if (!cancelled) setAssociation(map[selected.meta.id] ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setAssociation(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected]);
+
+  // ---- 大纲与折叠（0.9.0 批次 2 C03）----
+  const outlineOpen = useApp((s) => s.outlineOpen);
+  const outlineCollapsed = useApp((s) => s.outlineCollapsed);
+  /** 焦点模式（0.9.0 批次 2 C20）：阅读区焦点按钮状态；编辑态下 header 整体被编辑器替换，按钮天然不可见 */
+  const focusMode = useApp((s) => s.focusMode);
+  /** 阅读区正文容器（折叠 DOM 级隐藏的行走锚点；编辑态/空态不渲染，ref 为 null） */
+  const bodyRef = useRef<HTMLElement | null>(null);
+  const body = selected?.body ?? '';
+  /** 标题提取（watcher 正文变化 → selected 更新 → useMemo 重算，大纲实时跟随） */
+  const headings = useMemo<HeadingInfo[]>(() => (selected === null ? [] : extractHeadings(selected.body)), [selected]);
+  /** 字数与阅读时长（0.12.0 批次 5-1 C35，设计 1.6）：数据源 = 内存 body，零 IPC；
+   *  watcher 改正文实时跟随；chars=0 整段隐藏；编辑态不渲染 meta 行天然不显示 */
+  const wc = useMemo(() => countWords(body), [body]);
+
+  // ---- 双向链接（0.10.0 批次 3 C01，设计 1.4.2）----
+  const notes = useApp((s) => s.notes);
+  const linkPanelOpen = useApp((s) => s.linkPanelOpen);
+  /** 历史面板开关（0.10.0 批次 3 C05，设计 1.5.4；三面板互斥经 setViewerPanel） */
+  const historyOpen = useApp((s) => s.historyOpen);
+  // ---- 命中预览（0.13.0 批次 5-2 C48，设计 1.10.2）----
+  /** 命中预览面板开关（setViewerPanel 互斥组第四成员 'hits'——与大纲/链接/历史同族悬浮） */
+  const hitsOpen = useApp((s) => s.hitsOpen);
+  /** 全局搜索查询词（命中段落提取的查询来源——C38 定位口径同源；空查询无段落产出） */
+  const searchQuery = useApp((s) => s.searchQuery);
+  /** 命中段落列表（splitHitParagraphs 纯函数：标题块边界/空行回落/围栏排除；
+   *  watcher 改 body / 新搜索实时重算——useMemo 依赖 body/searchQuery） */
+  const hitParagraphs = useMemo(() => splitHitParagraphs(body, searchQuery), [body, searchQuery]);
+  /** 引用图（单条目缓存：notes 引用变化才重算——useMemo 与模块级缓存双保险，设计 1.3-D1） */
+  const graph = useMemo(() => buildLinkGraph(notes), [notes]);
+  /** 正文预处理：已解析 wiki 链接替换为 kbnote:// 合成链接（未解析/代码内/![[ 保留字面，视觉零回归） */
+  const renderedBody = useMemo(() => transformWikiLinks(body, graph), [body, graph]);
+  /** 内链 hover 预览（P1）：单计时器 + 组件本地态（瞬态 UI 态不入全局 store——ItemList C31 先例） */
+  const linkHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [linkPreview, setLinkPreview] = useState<HoverPreviewData | null>(null);
+  // 卸载清理：清计时器（ItemList 四件套的卸载点同款；行 leave/点击/滚动清理见阅读态闭包）
+  useEffect(
+    () => () => {
+      if (linkHoverTimer.current !== null) clearTimeout(linkHoverTimer.current);
+    },
+    []
+  );
+
+  // 折叠重放（设计 1.4.4）：每次渲染后确定性重建——第一遍重置全部子元素 display 与
+  // 折叠标识属性（防 React 复用节点残留），第二遍按 computeCollapseSpans 区间兄弟序隐藏。
+  // 依赖含 editing：编辑态切换会重挂载 article，ref 变化不触发 effect，须显式重放。
+  useLayoutEffect(() => {
+    const root = bodyRef.current;
+    if (root === null) return;
+    for (const child of Array.from(root.children)) {
+      const el = child as HTMLElement;
+      el.style.display = '';
+      el.removeAttribute('data-kb-collapsed');
+    }
+    if (outlineCollapsed.length === 0) return;
+    for (const span of computeCollapseSpans(headings, outlineCollapsed)) {
+      const startEl = root.querySelector(`:scope > [data-kb-key="${escapeSelectorAttrValue(span.startKey)}"]`);
+      if (startEl === null) continue; // 提取器保守漏检/标题非直接子元素：no-op（UNCLEAR-1）
+      (startEl as HTMLElement).setAttribute('data-kb-collapsed', '');
+      let node: Element | null = startEl.nextElementSibling;
+      while (node !== null) {
+        // 非标题元素（段落/列表/原始 HTML 块）一并隐藏——属被折叠内容
+        if (span.stopKey !== null && node.matches(`[data-kb-key="${escapeSelectorAttrValue(span.stopKey)}"]`)) break;
+        (node as HTMLElement).style.display = 'none';
+        if (span.stopKey === null) break; // 至文档尾
+        node = node.nextElementSibling;
+      }
+    }
+  }, [body, outlineCollapsed, headings, editing]);
+
+  // 陈旧折叠 key 修剪（设计 1.4.4）：watcher 正文变化后 headings 重算——
+  // 不在现大纲中的 key 从折叠集过滤（「不保留过期折叠锚点」口径；收敛后不再触发 set）
+  useEffect(() => {
+    if (outlineCollapsed.length === 0) return;
+    const valid = new Set(headings.map((h) => h.key));
+    const pruned = outlineCollapsed.filter((k) => valid.has(k));
+    if (pruned.length !== outlineCollapsed.length) store.set({ outlineCollapsed: pruned });
+  }, [headings, outlineCollapsed]);
+
+  // ---- 文内搜索高亮重放（0.12.0 批次 5-1 T05，设计 1.8.3/D2 共享地基——T06/T10 定位复用）----
+  const inNoteFindOpen = useApp((s) => s.inNoteFindOpen);
+  const inNoteFindQuery = useApp((s) => s.inNoteFindQuery);
+  const inNoteFindCurrent = useApp((s) => s.inNoteFindCurrent);
+  /** 大小写敏感/正则开关（0.14.0 批次 3 C54）：planTextMatches options 传参——切换即重算
+   *  （依赖数组扩展，与「查询变化实时重算」链路同构；selectNote/clearSelection/closeInNoteFind 重置） */
+  const inNoteFindCaseSensitive = useApp((s) => s.inNoteFindCaseSensitive);
+  const inNoteFindRegex = useApp((s) => s.inNoteFindRegex);
+  /** 定位意图（批次 5-1 T06，C38：搜索命中行/待办行点击携带；消费 effect 施加定位高亮） */
+  const locateIntent = useApp((s) => s.locateIntent);
+  /** 文内搜索命中总数（本 effect 重放计算；ViewerFindBar 计数区同源消费） */
+  const [findTotal, setFindTotal] = useState(0);
+  /** 滚动/提示触发记忆：文内搜索模式仅 current 引用变化滚动、定位模式仅意图引用变化滚动/提示——
+   *  body 更新重放高亮不重跳不重复提示（UNCLEAR-6/OQ9） */
+  const findScrollRef = useRef<{ open: boolean; current: number; locate: LocateIntent | null }>({
+    open: false,
+    current: -1,
+    locate: null
+  });
+
+  // ---- 属性分区（0.17.0 批次 1 C83；DESIGN §3 阅读区 · 属性分区）----
+  /** 开合态：会话瞬态不落盘（§3.1 uiux 判定表「组件本地 state」档——store.ts 零触碰）；
+   *  命令面板动作 note.attributes 与动作行「属性」按钮双入口共享 lib/attributes-toggle
+   *  信号源（OQ9 双入口原则防行为分叉） */
+  const [attrsOpen, setAttrsOpen] = useState(false);
+  useEffect(() => onToggleAttributesSection(() => setAttrsOpen((open) => !open)), []);
+
+  // ---- 相关面板（0.17.0 批次 1 C88；DESIGN §4 阅读区 · 相关面板）----
+  /** 开合态：会话瞬态不落盘（uiux §5.4 判定表「组件本地 state」档——store.ts 零触碰，C83 先例）；
+   *  互斥组第五成员：开本面板必关其余四（setViewerPanel(null) 既有互斥语义零新逻辑）+ 其余四
+   *  任一打开经布局 effect 反向收起（双向互斥——同槽位 z-45/240px 几何，DESIGN §4.1/
+   *  system-design §4.5 裁定）；命令面板动作 note.related 与动作行「相关」按钮双入口共享
+   *  lib/related-panel 信号源（OQ9 双入口原则防行为分叉） */
+  const [relatedOpen, setRelatedOpen] = useState(false);
+  /** 开合态 ref 镜像（applyRelatedOpen 同步维护——切换判定读点；setState 更新函数内零副作用） */
+  const relatedOpenRef = useRef(false);
+  /** 「相关」按钮 ref——Esc 关闭焦点回还锚点（§4.6 P1 零顺延） */
+  const relatedBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const applyRelatedOpen = (next: boolean): void => {
+    relatedOpenRef.current = next;
+    setRelatedOpen(next);
+  };
+
+  /** 开合切换（双入口共享）：打开先关其余四（setViewerPanel(null)——互斥组语义零新逻辑） */
+  const toggleRelatedPanelLocal = (): void => {
+    const next = !relatedOpenRef.current;
+    if (next) setViewerPanel(null);
+    applyRelatedOpen(next);
+  };
+
+  useEffect(() => onToggleRelatedPanel(toggleRelatedPanelLocal), []);
+
+  // 互斥组双向互斥：其余四面板（store 态）任一打开 → 收起本面板——setViewerPanel 只辖四布尔，
+  // 第五成员本地态经布局 effect 收敛（paint 前收起零重叠帧；store.ts 零触碰口径）
+  useLayoutEffect(() => {
+    if (outlineOpen || linkPanelOpen || historyOpen || hitsOpen) applyRelatedOpen(false);
+  }, [outlineOpen, linkPanelOpen, historyOpen, hitsOpen]);
+
+  // Esc 关闭通道（closeTopLayer relatedPanel 层——DESIGN §4.5 插位；注册即开态）：关闭 +
+  // 焦点回还「相关」按钮（§4.6 P1 零顺延——hitsPreview 历史欠账不由本面板顺延；关闭语义 =
+  // 互斥组「开一必关其余」口径，无执行态 Esc 即关 hitsPreview 同族）
+  useEffect(() => {
+    if (!relatedOpen) return;
+    return onRequestRelatedPanelClose(() => {
+      applyRelatedOpen(false);
+      relatedBtnRef.current?.focus();
+    });
+  }, [relatedOpen]);
+
+  // 两遍确定性重放（折叠重放先例同款模式）：第一遍 unwrap 全部既有 .kb-find-hit span 并对
+  // 受影响父节点 normalize()（恢复 React 渲染原貌）；第二遍 TreeWalker 遍历文本节点 +
+  // planTextMatches 纯函数计划重新包裹。与折叠重放共存：折叠只碰直接子元素 display/data
+  // 属性、高亮只碰文本节点层，互不干扰。编辑态 article 不渲染 → bodyRef null → no-op
+  //（定位仅阅读态发生——effect 显式守卫双保险，D2）。
+  useLayoutEffect(() => {
+    const root = bodyRef.current;
+    if (root === null) return;
+    // ---- 第一遍：unwrap 陈旧高亮 span + normalize 受影响父节点 ----
+    const stale = Array.from(root.querySelectorAll('span.kb-find-hit'));
+    if (stale.length > 0) {
+      const parents = new Set<Node>();
+      for (const span of stale) {
+        const parent = span.parentNode;
+        if (parent === null) continue;
+        parents.add(parent);
+        while (span.firstChild !== null) parent.insertBefore(span.firstChild, span);
+        span.remove();
+      }
+      for (const parent of parents) parent.normalize();
+    }
+    // ---- 第二遍：决议活动计划——文内搜索栏开且查询非空 → 搜索计划（全部弱化 + 第 current 处
+    //      强调）；否则定位意图非空 → 定位计划（全部弱化 + 首个强调，T06/C38）；否则无高亮。
+    //      交接语义：openInNoteFind 已清意图，两计划正常不共存；搜索优先为防御性排列。----
+    const query = inNoteFindQuery.trim();
+    const locate = locateIntent; // 闭包内收窄：locateMode 蕴含非 null，查询词经可选链防御取值
+    const searchMode = inNoteFindOpen && query.length > 0;
+    const locateMode = !searchMode && locate !== null;
+    if (!searchMode && !locateMode) {
+      setFindTotal(0);
+      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent, locate: null };
+      return;
+    }
+    const activeQuery = searchMode ? query : locate?.query ?? '';
+    // C54 options 传参（0.14.0 批次 3 T06）：Aa/.* 开关会话态——定位模式两开关经
+    // selectNote/clearSelection 重置恒 false（结构性口径），三态口径与子串现状同构
+    const findOptions = { caseSensitive: inNoteFindCaseSensitive, regex: inNoteFindRegex };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let tn: Node | null;
+    while ((tn = walker.nextNode()) !== null) textNodes.push(tn as Text);
+    const plans = textNodes.map((n) => planTextMatches(n.nodeValue ?? '', activeQuery, findOptions));
+    const total = plans.reduce((sum, p) => sum + p.length, 0);
+    setFindTotal(total);
+    if (total === 0) {
+      // 零命中降级（T06，OQ9）：正文无命中（仅标题/标签/meta 命中、watcher 后命中消失）→
+      // degrade 清意图，正常打开不定位（现状行为零回归）
+      if (locateMode) store.set({ locateIntent: reduceLocateIntent(locateIntent, 'degrade') });
+      findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent, locate: null };
+      return;
+    }
+    // 强调位：搜索模式 = current 夹取进 [0, total-1]（body 变化后防越界；计数区同口径夹取）；
+    // 定位模式 = targetHitIndex ?? 0 夹取（0.13.0 批次 5-2 C48：命中预览面板点击项定位该段首命中；
+    // 缺省 0 = 既有行为零回归；UNCLEAR-9 口径漂移——DOM 序列含围栏可见文本命中、body 分段排除
+    // 围栏，clamp 就近兜底）
+    const locateTarget = Math.min(Math.max(locate?.targetHitIndex ?? 0, 0), total - 1);
+    const current = searchMode ? Math.min(Math.max(inNoteFindCurrent, 0), total - 1) : locateTarget;
+    // 施加：逐节点区间切分包裹 span（UTF-16 偏移；全部命中弱化底色，强调位主色）
+    let hitIndex = 0;
+    for (let i = 0; i < textNodes.length; i++) {
+      const plan = plans[i];
+      if (plan.length === 0) continue;
+      const node = textNodes[i];
+      const text = node.nodeValue ?? '';
+      const frag = document.createDocumentFragment();
+      let cursor = 0;
+      for (const [start, end] of plan) {
+        if (start > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, start)));
+        const span = document.createElement('span');
+        span.className = hitIndex === current ? 'kb-find-hit kb-find-hit-current' : 'kb-find-hit';
+        span.textContent = text.slice(start, end);
+        frag.appendChild(span);
+        hitIndex += 1;
+        cursor = end;
+      }
+      if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+      node.replaceWith(frag);
+    }
+    // 滚动与 P1 提示触发判定（引用变化口径，UNCLEAR-6/OQ9）：
+    // 搜索模式 = open/current 引用变化；定位模式 = 意图引用变化（body 更新重放不重跳）
+    const prev = findScrollRef.current;
+    const searchChanged = searchMode && (prev.open !== inNoteFindOpen || prev.current !== inNoteFindCurrent);
+    const locateChanged = locateMode && prev.locate !== locateIntent;
+    findScrollRef.current = { open: inNoteFindOpen, current: inNoteFindCurrent, locate: locateIntent };
+    if (searchChanged || locateChanged) {
+      requestAnimationFrame(() => {
+        const el = root.querySelector('.kb-find-hit-current');
+        if (el === null) return;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      });
+    }
+    // 命中预览自动展开一次（0.13.0 批次 5-2 C48，OQ5 采纳）：定位意图新设（引用变化）且搜索
+    // 查询非空且正文有命中段落且当前笔记未自动展开过 → 打开面板并记入去重名单
+    //（同笔记再进入不自动展开——hitPreviewShownIds 跨切换生效；搜索定位未发生 = 永不自动展开）
+    if (locateChanged && searchQuery.trim().length > 0 && hitParagraphs.length > 0 && selected !== null) {
+      const shown = store.getSnapshot().hitPreviewShownIds;
+      if (!shown.includes(selected.meta.id)) {
+        setViewerPanel('hits');
+        store.set({ hitPreviewShownIds: [...shown, selected.meta.id] });
+      }
+    }
+    // P1 多命中轻提示（T06，设计 1.9）：定位意图消费时 total > 1 → 状态栏「正文命中 N 处」
+    //（一次性——意图引用变化触发，重放不重复提示）
+    if (locateChanged && total > 1) {
+      store.set({ statusMessage: { kind: 'info', text: `正文命中 ${total} 处` } });
+    }
+  }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, inNoteFindCaseSensitive, inNoteFindRegex, locateIntent, outlineCollapsed, editing, searchQuery, hitParagraphs, selected]);
+
+  if (!ready) {
+    return (
+      <main className="viewer">
+        <div className="viewer-empty">正在初始化…</div>
+      </main>
+    );
+  }
+  if (!selected) {
+    // ⑦ 阅读区未选择空态（0.11.0 批次 4 C16，设计 1.7.2）：EmptyState 统一形态；
+    // 「正在初始化…」（!ready 分支）保持轻文本原样——loading ≠ empty 语义区分（设计 1.7.3）。
+    // C110（批 1 站点 B8）：glyph = Icon book-open 24px 独立档（原 U+1F4D6 字符形退役）
+    return (
+      <main className="viewer">
+        <EmptyState className="viewer-empty" iconNode={<Icon name="book-open" size="lg" />} title="选择一条笔记" description="从左侧列表选择，或新建笔记" />
+      </main>
+    );
+  }
+
+  const { meta } = selected;
+  const isLink = meta.type === 'link';
+  /** 当前笔记是否已置顶（0.8.0 C25：阅读区置顶按钮状态） */
+  const pinned = pinnedIds.includes(meta.id);
+  /** 当前笔记是否已锁定（0.14.0 批次 3 C55：锁定/解锁按钮态与 meta 徽标——isNoteLocked 同源判定内联） */
+  const locked = locks.includes(meta.id);
+  /** C92 详情摘要行显示形态（0.17.0 批次 1——§5.3 优先表：手动 summary 优先无标注（§5.4
+   *  用户内容自明）→ 自动摘录 + 标注微标 → 降级「无文本内容」（§5.5 空态 text-faint 无标注）
+   *  → 缺失 = 行隐藏（首算窗口期——展示面无加载态「缓存命中即同步读取」§5.5） */
+  const summaryDisplay = resolveSummaryDisplay(meta.summary, summaryState.autoSummaries[meta.id]);
+  /** 当前笔记出链/入链（引用图消费；面板两节与按钮可见性同源，设计 1.4.2/1.4.3） */
+  const outLinks = graph.outBySource.get(meta.id) ?? [];
+  const inLinks = graph.inByTarget.get(meta.id) ?? [];
+  /** 入+出均空不显示「链接」按钮（OQ2 裁定，与大纲「无标题不显示」先例一致） */
+  const hasLinks = outLinks.length > 0 || inLinks.length > 0;
+
+  /** 一键复制当前笔记的 Markdown 正文（阅读态下按钮可见；复制的是内存中当前 body） */
+  const copyBody = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(body);
+      store.set({ statusMessage: { kind: 'info', text: '已复制正文' } });
+    } catch {
+      store.set({ statusMessage: { kind: 'error', text: '复制失败：浏览器剪贴板不可用' } });
+    }
+  };
+
+  // ---- 内链悬浮预览接线（批次 3 C01，设计 1.4.2 P1；ItemList 四件套模式裁剪至阅读区场景）----
+  /** 隐藏卡片 + 清计时器（行 leave / 点击跳转 / 阅读区滚动 / 卸载共用） */
+  const hideLinkPreview = (): void => {
+    if (linkHoverTimer.current !== null) {
+      clearTimeout(linkHoverTimer.current);
+      linkHoverTimer.current = null;
+    }
+    setLinkPreview(null);
+  };
+
+  /** 内链悬停入口：HOVER_DELAY_MS 到期后以目标笔记 extractPreviewText + 事件目标 rect 出卡（纯文本零媒体） */
+  const scheduleLinkPreview = (el: HTMLElement, targetId: string): void => {
+    hideLinkPreview();
+    linkHoverTimer.current = setTimeout(() => {
+      linkHoverTimer.current = null;
+      const target = notes.find((n) => n.meta.id === targetId);
+      if (target === undefined) return; // 陈旧 id（竞态窗口）：不出卡
+      const rect = el.getBoundingClientRect();
+      let left = rect.right + LINK_PREVIEW_GAP;
+      if (window.innerWidth - rect.right < LINK_PREVIEW_CARD_WIDTH + LINK_PREVIEW_GAP * 2) {
+        left = rect.left - LINK_PREVIEW_CARD_WIDTH - LINK_PREVIEW_GAP; // 窄窗翻转（ItemList 同口径）
+      }
+      const top = Math.min(
+        Math.max(rect.top, LINK_PREVIEW_VIEWPORT_MARGIN),
+        Math.max(window.innerHeight - LINK_PREVIEW_EST_HEIGHT - LINK_PREVIEW_VIEWPORT_MARGIN, LINK_PREVIEW_VIEWPORT_MARGIN)
+      );
+      setLinkPreview({
+        title: target.meta.title,
+        type: target.meta.type,
+        updatedAt: target.meta.updatedAt,
+        summary: extractPreviewText(target.body),
+        left,
+        top
+      });
+    }, HOVER_DELAY_MS);
+  };
+
+  /** 可点击内链 span（kbnote:// 与站内 Markdown 两分支共用；点击跳转经 selectNote 单一入口） */
+  const renderWikiLink = (children: ReactNode, targetId: string): JSX.Element => (
+    <span
+      className="wiki-link"
+      title="点击打开链接目标"
+      onMouseEnter={(e) => scheduleLinkPreview(e.currentTarget, targetId)}
+      onMouseLeave={hideLinkPreview}
+      onClick={() => {
+        hideLinkPreview();
+        void run(() => selectNote(targetId));
+      }}
+    >
+      {children}
+    </span>
+  );
+
+  if (editing) {
+    return (
+      <main className="viewer">
+        <MarkdownEditor note={selected} />
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <main className="viewer" onScroll={hideLinkPreview}>
+        <header className="viewer-header">
+          <h2 className="viewer-title">{meta.title}</h2>
+          <div className="viewer-actions">
+            {/* 大纲（0.9.0 C03；C110 批 1 站点 A1）：Icon menu-list 20px 档（原 U+2630 字符形退役）；
+                无标题笔记不显示入口（OQ1 裁定）；激活态主色系（btn-outline-active 随 currentColor）；
+                批次 3 T01 改接 setViewerPanel（三面板互斥：开一个必关其余）；title 状态感知双文案保留 */}
+            {headings.length > 0 && (
+              <button
+                className={`btn btn-icon${outlineOpen ? ' btn-outline-active' : ''}`}
+                title={outlineOpen ? '隐藏大纲面板' : '显示大纲面板'}
+                onClick={() => setViewerPanel(outlineOpen ? null : 'outline')}
+              >
+                <Icon name="menu-list" size="md" />
+                大纲
+              </button>
+            )}
+            {/* 链接（批次 3 C01；C110 批 1 站点 A2）：Icon link 20px 档（原 U+1F517 字符形退役）；
+                入+出均空不显示入口（OQ2 裁定）零改动；激活态主色系（btn-panel-active） */}
+            {hasLinks && (
+              <button
+                className={`btn btn-icon${linkPanelOpen ? ' btn-panel-active' : ''}`}
+                title={linkPanelOpen ? '隐藏链接面板' : '显示链接面板'}
+                onClick={() => setViewerPanel(linkPanelOpen ? null : 'links')}
+              >
+                <Icon name="link" size="md" />
+                链接
+              </button>
+            )}
+            {/* 历史（批次 3 C05；C110 批 1 站点 A3）：Icon history 20px 档（原 U+27F2 字符形退役；
+                与历史面板空态同名两档两用——按钮 20px/空态 24px）；面板开关（三面板互斥）；激活态主色系 */}
+            <button
+              className={`btn btn-icon${historyOpen ? ' btn-panel-active' : ''}`}
+              title={historyOpen ? '隐藏历史面板' : '显示版本历史面板'}
+              onClick={() => setViewerPanel(historyOpen ? null : 'history')}
+            >
+              <Icon name="history" size="md" />
+              历史
+            </button>
+            {/* 命中预览（0.13.0 批次 5-2 C48；C110 批 1 站点 A4）：Icon crosshair 20px 档（原 U+25CE
+                字符形退役）；仅当前笔记有正文命中时渲染（PRD 降级口径——仅标题/标签命中不展示）
+                零改动；面板开关（互斥组第四成员）；激活态主色系 */}
+            {hitParagraphs.length > 0 && (
+              <button
+                className={`btn btn-icon${hitsOpen ? ' btn-panel-active' : ''}`}
+                title={hitsOpen ? '隐藏命中预览面板' : '显示命中预览面板'}
+                onClick={() => setViewerPanel(hitsOpen ? null : 'hits')}
+              >
+                <Icon name="crosshair" size="md" />
+                命中
+              </button>
+            )}
+            {/* 相关（0.17.0 批次 1 C88；DESIGN §4.2）：Icon network 20px 档（批 1 新增图标已预登记
+                常量表——零新增）；位置 = 动作行面板组尾（「命中」之后「快照」之前——面板顺序与
+                互斥组成员顺序一致）；有选中笔记即恒显（OQ2 条件可见性边界裁定：相关是计算结果，
+                计算前可见性未知 → 恒显入口，EmptyState 兜底无结果）；激活态 btn-panel-active
+                （互斥组成员，打开即激活）；title 状态感知双文案；双入口 = 命令面板 note.related
+                同信号源（OQ9）；开合态组件本地瞬态（store.ts 零触碰——C83 先例）；第 18 按钮
+                拥挤度登记（viewer-actions flex-wrap 在位——Bug #3 防御） */}
+            <button
+              ref={relatedBtnRef}
+              className={`btn btn-icon${relatedOpen ? ' btn-panel-active' : ''}`}
+              title={relatedOpen ? '隐藏相关笔记面板' : '显示相关笔记面板'}
+              onClick={toggleRelatedPanelLocal}
+            >
+              <Icon name="network" size="md" />
+              相关
+            </button>
+            {/* 快照（批次 3 C05；C110 批 1 站点 A5）：Icon archive 20px 档（原 U+1F4BE 字符形退役）；
+                纯动作按钮（无常驻激活态）；手动快照恒写（失败经 run 落状态栏口径零改动） */}
+            <button className="btn btn-icon" title="手动保存当前版本快照" onClick={() => void run(saveSnapshot)}>
+              <Icon name="archive" size="md" />
+              快照
+            </button>
+            {/* 焦点（0.9.0 C20；C110 批 1 站点 A6）：Icon expand 20px 档（原 U+26F6 字符形退役）；
+                按钮文字随 focusMode 切换（「焦点」/「退出焦点」）零改动，图标恒 expand 形；
+                激活态主色系（btn-focus-active）；批量任务运行中点击 no-op 静默（动作内守卫） */}
+            <button
+              className={`btn btn-icon${focusMode ? ' btn-focus-active' : ''}`}
+              title={focusMode ? '退出焦点模式（Esc）' : '进入焦点模式（Ctrl/Cmd+E）'}
+              onClick={() => toggleFocusMode()}
+            >
+              <Icon name="expand" size="md" />
+              {focusMode ? '退出焦点' : '焦点'}
+            </button>
+            {/* 导出（C110 批 1 站点 A7）：Icon arrow-up-right 20px 档（原 U+21D7 字符形退役）；
+                与「导出 PDF」纯文本按钮相邻同族；title 保留 */}
+            <button
+              className="btn btn-icon"
+              title="导出当前笔记为自包含 HTML（图片内嵌、离线可开）"
+              onClick={() => void run(exportCurrentHtml)}
+            >
+              <Icon name="arrow-up-right" size="md" />
+              导出
+            </button>
+            {/* 导出 PDF（0.14.0 批次 3 C60，OQ9 双入口之一）：「导出」图标按钮相邻同族 .btn；title 定稿
+                「将当前笔记导出为 PDF 文件」；busy 期间禁用态（exportPdfRunning 任务锁——主进程 busy 双保险）；
+                成功「已导出 PDF」/取消静默/失败经 run 落状态栏中文 */}
+            <button
+              className="btn"
+              title="将当前笔记导出为 PDF 文件"
+              disabled={exportPdfRunning}
+              onClick={() => void run(() => exportCurrentPdf())}
+            >
+              导出 PDF
+            </button>
+            <button className="btn" onClick={() => void copyBody()}>复制正文</button>
+            {/* 在文件夹中显示 / 复制路径（0.13.0 批次 5-2 C52，OQ9 双入口之一）：.btn 家族零新样式；
+                主进程 shell.showItemInFolder / clipboard.writeText；失败经 run 落状态栏简体中文 */}
+            <button className="btn" title="在系统文件管理器中定位当前笔记文件" onClick={() => void run(revealNoteFile)}>在文件夹中显示</button>
+            <button className="btn" title="复制当前笔记的绝对路径到剪贴板" onClick={() => void run(copyNotePath)}>复制路径</button>
+            <button className="btn" onClick={() => startEditing()}>编辑</button>
+            {/* 属性（0.17.0 批次 1 C83；DESIGN §3.1 入口形态裁定）：纯文本按钮（不配图标——批 1
+                图标预算纪律，分区空态 glyph sliders-horizontal 已预登记常量表零新增）；位置
+                「编辑」之后「创建副本」之前（笔记内容/元数据操作相邻）；开合态 = btn-panel-active
+                同族浅染（accent 配方复用零新色值）；双入口 = 命令面板 note.attributes 同信号源
+                （OQ9）；会话态不落盘（§3.1 组件本地 state 档） */}
+            <button
+              className={`btn${attrsOpen ? ' btn-panel-active' : ''}`}
+              title={attrsOpen ? '隐藏属性分区' : '显示属性分区'}
+              onClick={() => toggleAttributesSection()}
+            >
+              属性
+            </button>
+            {/* 创建副本（0.16.0 批次 5 T05，C82——OQ9 双入口之二）：「编辑」之后「锁定」之前
+                （PRD 倾向位）；title 定稿「将当前笔记复制为新笔记（标题自动加「（复制）」）」；
+                第 16 按钮拥挤度如实登记（§1.1-⑬）；失败经 run 落状态栏简体中文 */}
+            <button
+              className="btn"
+              title="将当前笔记复制为新笔记（标题自动加「（复制）」）"
+              onClick={() => void run(duplicateCurrentNote)}
+            >
+              创建副本
+            </button>
+            {/* 锁定/解锁（0.14.0 批次 3 C55，D2）：「编辑」同族 .btn 位（PRD 线框 [编辑][锁定] 相邻）；
+                文案/title 定稿「锁定」/「解锁」+「锁定笔记，防止误改」/「解锁笔记」；字符零资源纯文本形态；
+                失败经 run 落状态栏；锁定态仅存本地 prefs（零笔记写入；阅读不受锁定影响——只拦编辑） */}
+            <button
+              className="btn"
+              title={locked ? '解锁笔记' : '锁定笔记，防止误改'}
+              onClick={() => void run(() => setLock(meta.id, !locked))}
+            >
+              {locked ? '解锁' : '锁定'}
+            </button>
+            <button className="btn btn-danger" onClick={() => void run(() => deleteSelected())}>删除</button>
+            {/* 置顶（0.8.0 C25；C110 批 1 站点 A8）：Icon star 20px 档（原 U+2605 字符形退役）；
+                已置顶加主色态（btn-pin-active）；按钮文字随 pinned 切换（「置顶」/「已置顶」）零改动 */}
+            <button
+              className={`btn btn-icon${pinned ? ' btn-pin-active' : ''}`}
+              title={pinned ? '取消置顶' : '将当前笔记置顶'}
+              onClick={() => void run(() => togglePin(meta.id))}
+            >
+              <Icon name="star" size="md" />
+              {pinned ? '已置顶' : '置顶'}
+            </button>
+          </div>
+        </header>
+
+        {/* 文内搜索栏（0.12.0 批次 5-1 T05，设计 1.8.3）：阅读区顶部下挂轻量条（非模态；
+            sticky 下挂随正文滚动不消失；z-index 45 族与大纲面板同族——global.css 分区） */}
+        {inNoteFindOpen && <ViewerFindBar total={findTotal} />}
+
+        <div className="viewer-meta">
+          <span className={`badge badge-${meta.type}`}>{meta.type}</span>
+          {meta.tags.map((tag) => (
+            <span key={tag} className="tag-chip">{tag}</span>
+          ))}
+          {/* 已同步笔记：来源路径（P1-13）与状态徽标（P0-14 含不完整内容 / P0-19 媒体不完整） */}
+          {association && (
+            <>
+              <span className="badge badge-sync">已同步</span>
+              <span className="viewer-sync-path" title={association.hPath}>来源：{association.hPath}</span>
+              {association.lossy && <span className="badge badge-warn">含不完整内容</span>}
+              {association.mediaIncomplete && <span className="badge badge-warn">媒体不完整</span>}
+            </>
+          )}
+          {/* 已锁定徽标（0.14.0 批次 3 C55，D2）：类型徽标/同步徽标之后渲染（badge badge-lock 同族形态——
+              新 token --badge-lock 弱化样式 + 暗色覆盖 + COLOR_TOKENS 名单；分支来源断言：badge-lock
+              类特征与 badge-{type}/badge-sync/badge-warn 区分，P3-2 纪律）；锁定态仅存本地 prefs */}
+          {locked && <span className="badge badge-lock">已锁定</span>}
+          <span className="viewer-time">更新于 {meta.updatedAt.slice(0, 19).replace('T', ' ')}（UTC）</span>
+          {/* 字数与阅读时长（0.12.0 批次 5-1 C35，设计 1.6）：行尾追加（viewer-time 之后）；
+              n=0 整段隐藏；文案定稿「约 {n} 字 · 阅读约 {m} 分钟」；千分位 P1 不做（UNCLEAR-12） */}
+          {wc.chars > 0 && (
+            <span className="viewer-words">约 {wc.chars} 字 · 阅读约 {wc.minutes} 分钟</span>
+          )}
+        </div>
+
+        {/* C92 详情摘要行（0.17.0 批次 1——DESIGN §5.2 落位：viewer-meta 行之后；§3.2 阅读区
+            纵向终序 meta → 摘要行 → 属性分区 → 正文——摘要行插入后属性分区「链接区后
+            viewer-body 前」现落位天然满足终序，属性分区 JSX 块零移动）：版式 = 标注微标 +
+            摘要文本同排（§5.2——附录 C-3 解释登记）；2 行 clamp 安全阀防算法超长 +
+            min-width:0（§5.6 token：caption-lg/text-dim 既有族零新色值）；纯文本无交互
+            语义（零交互口径 §5 交互要素说明——摘要替换 = 一次性文本更新无过渡防闪烁）；
+            a11y：微标文本通道随摘要行读出（§5.7——屏幕阅读器无语义歧义，紧邻摘要行） */}
+        {summaryDisplay.kind !== 'none' && (
+          <div className="viewer-summary">
+            {summaryDisplay.kind === 'auto' && (
+              <span className="summary-auto-tag">{SUMMARY_AUTO_LABEL}</span>
+            )}
+            <span
+              className={
+                summaryDisplay.kind === 'degraded'
+                  ? 'viewer-summary-text viewer-summary-degraded'
+                  : 'viewer-summary-text'
+              }
+            >
+              {summaryDisplay.kind === 'degraded' ? SUMMARY_DEGRADED_TEXT : summaryDisplay.text}
+            </span>
+          </div>
+        )}
+
+        {isLink && meta.url && (
+          <div className="viewer-link">
+            <a href={meta.url} target="_blank" rel="noreferrer">{meta.url}</a>
+          </div>
+        )}
+        {isLink && meta.favicon && (
+          <img className="viewer-favicon" src={meta.favicon} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        )}
+
+        {/* 属性分区（0.17.0 批次 1 C83；DESIGN §3.2 纵向落位）：viewer-summary（C92——
+            迭代 5 已建成，落位 viewer-meta 后）之后、链接区之后 viewer-body 之前（§3.2 终序
+            meta → 摘要行 → 属性分区 → 正文——非链接笔记天然满足；链接笔记链接区为既有元素
+            不在 §3.2 名单，次序兼容登记迭代 5 笔记）；内嵌折叠（§3.1 非浮层非模态）；
+            Esc 不登记（§3.6 决策——关闭路径 = 按钮再点 / 取消） */}
+        {attrsOpen && <NoteAttributesSection note={selected} onClose={() => setAttrsOpen(false)} />}
+
+        <article className="viewer-body markdown-body" ref={bodyRef}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            // 渲染正文中内嵌的原始 HTML（如 CSDN 文章转换保留的 <font>/<table> 标签）；
+            // 再将 CSDN 的「单单元格伪代码巨表」归一化为代码块，规避其光栅化空白问题；
+            // 最后为 h1–h6 注入 data-kb-key 等锚点属性（0.9.0 C03，大纲跳转与折叠的 DOM 依据）
+            rehypePlugins={[rehypeRaw, rehypeCodeTables, rehypeHeadingAnchors]}
+            // 0.13.0 BugFix：默认消毒剥离 kbnote://、kbunresolved://（白名单仅
+            // http/https/irc/ircs/mailto/xmpp）→ a 组件两分支永不命中、渲染 <a href="">；
+            // 白名单扩展后合成 href 完整到达（相对路径/外链/危险协议口径不变）
+            urlTransform={kbSafeUrlTransform}
+            components={{
+              // 站内媒体：media/ 相对路径 → kbmedia:// 协议；视频/音频扩展名 → <video>/<audio>
+              img: ({ src, alt }) => {
+                const raw = typeof src === 'string' ? src : '';
+                if (!isMediaSrc(raw)) {
+                  return <MediaImage src={raw} alt={alt ?? ''} />;
+                }
+                if (isVideoRelPath(raw)) {
+                  // iter50-post5 媒体播放增强：MediaPlayer 包装（提示续播/倍速/音量记忆/±10s；
+                  // 原生 controls 保留——增强为附加控制条/提示，不替换）
+                  return <MediaPlayer src={toMediaUrl(raw)} relPath={raw} kind="video" />;
+                }
+                if (isAudioRelPath(raw)) {
+                  return <MediaPlayer src={toMediaUrl(raw)} relPath={raw} kind="audio" />;
+                }
+                return <MediaImage src={toMediaUrl(raw)} alt={alt ?? ''} loading="lazy" />;
+              },
+              // 站内视频/音频文件链接同样内联播放；
+              // 批次 3 C01：既有媒体口径之前插入两分支——① kbnote:// 合成内链 ② 站内 Markdown 链接
+              a: ({ href, children }) => {
+                if (href !== undefined && href !== null && href.startsWith(KBNOTE_SCHEME)) {
+                  // ① transformWikiLinks 产物：解码 id，存在 → 可点击内链；陈旧 → 降级字面文本
+                  let id: string | null = null;
+                  try {
+                    id = decodeURIComponent(href.slice(KBNOTE_SCHEME.length));
+                  } catch {
+                    id = null;
+                  }
+                  if (id !== null && graph.noteIds.has(id)) return renderWikiLink(children, id);
+                  return <>{children}</>;
+                }
+                if (href !== undefined && href !== null && href.startsWith(KBUNRESOLVED_SCHEME)) {
+                  // ①b 未解析标记链接（0.13.0 批次 5-2 C45，D2）：解码标题（失败降级字面文本）→
+                  // 未解析 span（弱化色 + 虚线下划线 + cursor pointer + hover 提示定稿）→
+                  // onClick → createNoteFromUnresolved（复检/创建/双文案编排在 store 动作）
+                  let title: string | null = null;
+                  try {
+                    title = decodeURIComponent(href.slice(KBUNRESOLVED_SCHEME.length));
+                  } catch {
+                    title = null;
+                  }
+                  if (title === null || title.length === 0) return <>{children}</>;
+                  const resolvedTitle: string = title; // let → const 固化（闭包收窄安全）
+                  return (
+                    <span
+                      className="wiki-link-unresolved"
+                      title={`创建笔记「${resolvedTitle}」`}
+                      onClick={() => void run(() => createNoteFromUnresolved(resolvedTitle))}
+                    >
+                      {children}
+                    </span>
+                  );
+                }
+                if (href !== undefined && href !== null) {
+                  // ② 站内 Markdown 链接（notes/<id>.md 或 UUID basename）命中 → 可点击内链；
+                  // 外部链接与媒体链接行为完全不变（既有分支原样保留）
+                  const resolved = resolveNoteHref(href, graph);
+                  if (resolved !== null) return renderWikiLink(children, resolved);
+                }
+                if (href && isMediaSrc(href) && isVideoRelPath(href)) {
+                  // iter50-post5 媒体播放增强：媒体链接分支同口径接 MediaPlayer（与扩展名分支一致）
+                  return <MediaPlayer src={toMediaUrl(href)} relPath={href} kind="video" />;
+                }
+                if (href && isMediaSrc(href) && isAudioRelPath(href)) {
+                  return <MediaPlayer src={toMediaUrl(href)} relPath={href} kind="audio" />;
+                }
+                return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+              }
+            }}
+          >
+            {renderedBody}
+          </ReactMarkdown>
+        </article>
+      </main>
+      {/* 大纲悬浮面板：.app-body 内右侧绝对定位（ViewerEditor 是 .app-body 直接子元素）；无标题不渲染（双保险） */}
+      {outlineOpen && headings.length > 0 && <OutlinePanel headings={headings} />}
+      {/* 链接悬浮面板（批次 3 C01）：同形态同 z-index 45 族；三面板互斥经 setViewerPanel（按钮隐藏口径的面板侧空态兜底） */}
+      {linkPanelOpen && <LinkPanel inLinks={inLinks} outLinks={outLinks} />}
+      {/* 历史悬浮面板（批次 3 C05）：同形态同 z-index 45 族；三面板互斥经 setViewerPanel */}
+      {historyOpen && <HistoryPanel noteId={meta.id} />}
+      {/* 命中预览悬浮面板（0.13.0 批次 5-2 C48）：同形态同 z-index 45 族；互斥组第四成员；
+          watcher 命中消失 → hitParagraphs 空 → 条件渲染收起（PRD「命中消失收起」达成） */}
+      {hitsOpen && hitParagraphs.length > 0 && <HitPreviewPanel paragraphs={hitParagraphs} />}
+      {/* 相关笔记悬浮面板（0.17.0 批次 1 C88）：同形态同 z-index 45 族；互斥组第五成员（开一必关
+          其余——setViewerPanel(null) + 反向收起布局 effect）；数据 = note:related 只读信封（五态
+          面板内承接——DESIGN §4.4；键盘全路径 §4.6 roving tabindex/方向键/Enter/Esc 焦点回还） */}
+      {relatedOpen && <RelatedPanel noteId={meta.id} />}
+      {/* 内链 hover 预览卡（P1）：复用 ItemList 同款组件零改动；纯文本零媒体 */}
+      {linkPreview !== null && <HoverPreviewCard data={linkPreview} />}
+    </>
+  );
+}

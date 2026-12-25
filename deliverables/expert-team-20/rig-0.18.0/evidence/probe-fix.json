@@ -1,0 +1,75 @@
+{
+  "keyEvents": [
+    {
+      "key": "k",
+      "ctrl": true,
+      "meta": false,
+      "code": "KeyK"
+    }
+  ],
+  "paletteOpenAfterRaw": true,
+  "palette": {
+    "cls": "command-palette",
+    "rowCount": 40,
+    "hasTemplateInsert": true,
+    "hasViewCalendar": true,
+    "hasViewDatabase": true,
+    "sample": [
+      "图文未命名笔记2026-12-23 18:46",
+      "图文块引用夹具2026-12-23 18:43",
+      "图文块锚目标2026-12-23 18:43",
+      "图文查询块夹具2026-12-23 18:43",
+      "图文走查命中乙2026-12-23 18:43",
+      "新建笔记",
+      "每日笔记",
+      "收藏链接",
+      "保存资源",
+      "显示全部笔记",
+      "进入回收站",
+      "日历视图"
+    ]
+  },
+  "zeroCommit": {
+    "ok": true,
+    "before": "高优先",
+    "idx": 5,
+    "after": {
+      "after": "高优先",
+      "stillEditing": false
+    },
+    "editVal": "高优先"
+  },
+  "escRetest": {
+    "menuAfterSlash": true,
+    "afterEsc": {
+      "menuOpen": true,
+      "taValue": "//路径 E:/tool 测试"
+    },
+    "afterEsc2": {
+      "dialog": false,
+      "taStill": true
+    }
+  },
+  "navIcons": [
+    {
+      "title": "上一月",
+      "hasSvg": true,
+      "text": ""
+    },
+    {
+      "title": "下一月",
+      "hasSvg": true,
+      "text": ""
+    },
+    {
+      "title": null,
+      "hasSvg": false,
+      "text": "今天"
+    }
+  ],
+  "todoView": {
+    "checkCount": 0,
+    "allSvg": true,
+    "sampleHtml": null
+  }
+}

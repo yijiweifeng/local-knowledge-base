@@ -1,0 +1,34 @@
+{
+ "session": "session4c-perf-single-call",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 23928,
+   "port": 9233
+  },
+  {
+   "name": "C-0-bar",
+   "totalMs": 605
+  },
+  {
+   "name": "C-1-boot-rows-ready",
+   "rowsLatencyMs": 13028,
+   "totalMs": 13633
+  },
+  {
+   "name": "C-2-listall-single",
+   "ms": 4768.8,
+   "count": null,
+   "wallMs": 4777
+  },
+  {
+   "name": "C-3-search-single",
+   "ms": 4556.4,
+   "count": 50,
+   "wallMs": 4559
+  }
+ ],
+ "startedAt": "2026-12-25T03:15:49.742Z",
+ "finishedAt": "2026-12-25T03:16:12.712Z",
+ "residue": 0
+}

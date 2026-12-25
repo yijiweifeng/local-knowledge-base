@@ -1,0 +1,47 @@
+/* ============================================================================
+   design-tokens.css — LocalKnowledgeBase expert-team-20 批 3（v0.19.0）
+   design token 增补判定记录（设计师：颜好看 ｜ 日期：2026-12-24 ｜
+   配套快照：batch3/design-tokens.json）
+   上游依据：spec.md §8 设计 Token；uiux.md §3.3/§3.4；batch2/DESIGN.md §0.1
+   零增补判定先例；batch3/DESIGN.md §0.1（判定正文）
+   ----------------------------------------------------------------------------
+   【判定结论：零增补——本文件零 :root 声明，无任何 token 落盘】
+   批 3 五特性（C94 MCP 写权限行 / C95 AI 问答面板 / C96 选区处理 /
+   C109 剪藏对话框 / C102 托盘+收集小窗）全部消费 global.css「设计 token 分区」
+   既有 token 族：
+   - AI 面板：surface/bg-alt/text 三档/accent 族/accent-strong 内链语汇/
+     accent-softer 浅染族/form-hint-error/组头弱化四 token/
+     --layout-outline-width（240px 同槽位——link-panel L2553 / related-panel
+     L3704 先例）；
+   - 选区面：面板族配方（SlashMenu/link-panel 同配方）/template-item 族/
+     bg-alt/editor-input/btn 族；
+   - 剪藏面：modal 家族（modal-wide 620px 既有类 L1580-1582）/form 族/
+     markdown-body 渲染族；
+   - 收集小窗：quick-capture 族（L3523-3553）/editor-input/btn 族；窗口 bounds
+     = 主进程结构常量（窗口几何从未入 CSS token——主窗 960×600 下限
+     main/index.ts:279 同族）；
+   - 设置行：form-row/form-label/checkbox-label/form-hint/editor-input 族。
+   【判定要点（详见 design-tokens.json determination/familyMapping）】
+   1. 零新颜色 token：COLOR_TOKENS 名单零改动；暗色覆盖分区零改动（暗值全
+      既有自动适配）；暗色豁免登记注释（global.css L296-299）零增量。
+   2. --info 条件项不触发（uiux §3.3「需要第三信息色且复用不可达」）：AI 来源
+      引用链接 = accent-strong 下划线内链语汇可达（uiux §3.4「复用可达则不增」）。
+   3. 结构值零 token 化（tokens.test 断言⑥豁免清单哲学；批 2 C-14 同口径）：
+      流式光标宽度/摘录 max-height/菜单与结果卡 max-width/小窗 bounds（主进程）
+      = 一次性结构值——width/height 不在 ④ 间距刻度断言治理面。
+   4. 防过度 token 化 + 防死 token：升级路径类事项（AI 面板宽度变体/披露形态
+      升级/frameless 圆角）决策在册（DESIGN.md 附录 C-1/C-6/C-21）不预增 token。
+   5. tokens.test 13 例零弱化：断言②值保护（--accent #0d9488 等钉死）不动；
+      批 3 只判定零增补，不改一枚。
+   【插入位置】不适用（零声明零落盘）——global.css token 分区维持现状；
+   批 3 新增 CSS 分区（AI 面板/选区浮层族/剪藏/小窗类）由施工面按 DESIGN.md
+   §10 提示词追加于批 2 分区之后（global.css L4464-4502 slash-menu 分区续篇），
+   全 var() 引用、分区外零字面量（tokens.test ①）。
+   【配套登记】批 3 唯一视觉资产增量 = 1 枚图标 path 常量登记建议
+   （message-square——Tabler MIT / Lucide ISC vendoring 三行注释体例；
+   登记建议归编排者授权流程，施工面归迭代，禁自行落入 icon-paths——
+   DESIGN.md §7.1/附录 C-23）。代码级 vendoring 非 npm 依赖，零新增依赖红线不破。
+   ============================================================================ */
+
+/* 零增补——本文件无 token 声明。判定记录与族映射见 design-tokens.json
+   与 DESIGN.md §0.1。global.css「设计 token 分区」为唯一真相源，维持现状。 */

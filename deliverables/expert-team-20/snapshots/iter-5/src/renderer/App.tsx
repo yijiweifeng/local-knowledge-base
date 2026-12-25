@@ -1,0 +1,393 @@
+/**
+ * 应用根组件：三栏布局（侧栏过滤 / 条目列表 / 阅读编辑区）+ 顶栏 + 状态栏。
+ * 启动时加载配置、笔记、标签、MCP 状态与同步总览；订阅同步进度推送。
+ * 顶栏思源入口：「推送到思源」一次点击直达预检（P0-24）、「从思源拉取」打开拉取范围；
+ * 右侧状态点显示上次结果摘要与进行中进度。
+ */
+import { useEffect } from 'react';
+import { kb } from './api/kb';
+import type { SyncOverview, SyncProgress } from '../shared/types';
+import { PREFS_VERSION, SUMMARY_FAIL_MARKER_NOTE, SUMMARY_FAIL_MARKER_VAULT } from '../shared/constants';
+import {
+  createBlankNote,
+  handleBulkProgress,
+  handleVideoProgress,
+  handleWindowCloseRequest,
+  openSyncPanel,
+  refreshNotes,
+  refreshSyncOverview,
+  run,
+  store,
+  useApp
+} from './state/store';
+import type { ShortcutContext } from './lib/shortcuts';
+import { shortcutRegistry } from './lib/shortcut-table';
+import { gateSiyuan } from './lib/siyuan-gate';
+import { autoBackupStatus, backupReminderText } from './lib/backup-status';
+import { Sidebar } from './components/Sidebar';
+import { ItemList } from './components/ItemList';
+import { ViewerEditor } from './components/ViewerEditor';
+import { SearchBar } from './components/SearchBar';
+import { BulkActionBar } from './components/BulkActionBar';
+import { ExportDialog } from './components/ExportDialog';
+import { TagBatchDialog } from './components/TagBatchDialog';
+import { LinkCollector } from './components/LinkCollector';
+import { VideoSaver } from './components/VideoSaver';
+import { SettingsDialog } from './components/SettingsDialog';
+import { SiyuanSyncPanel } from './components/SiyuanSyncPanel';
+import { ShortcutHelpDialog } from './components/ShortcutHelpDialog';
+import { CommandPalette } from './components/CommandPalette';
+import { QuickSwitcher } from './components/QuickSwitcher';
+import { TemplateDialog } from './components/TemplateDialog';
+import { BackupDialog } from './components/BackupDialog';
+import { ImportDialog } from './components/ImportDialog';
+import { ImageLightbox } from './components/ImageLightbox';
+import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
+import { TagManageDialog } from './components/TagManageDialog';
+import { QuickCaptureOverlay } from './components/QuickCaptureOverlay';
+import { RenameConfirmDialog } from './components/RenameConfirmDialog';
+import { MergeConfirmDialog } from './components/MergeConfirmDialog';
+import { StatusBar } from './components/StatusBar';
+
+/** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
+function isInInput(el: Element | null): boolean {
+  if (el === null) return false;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return true;
+  return (el as HTMLElement).isContentEditable === true;
+}
+
+/** 首屏数据加载 */
+async function bootstrap(): Promise<void> {
+  const [config, tags, mcpStatus, overview, prefs] = await Promise.all([
+    kb.getConfig(),
+    kb.listTags(),
+    kb.mcpStatus(),
+    kb.siyuanGetOverview().catch(() => null), // 从未同步过时也返回 null，不阻塞首屏
+    // 置顶与最近（0.8.0 C25）：失败不阻塞首屏（仿 overview 静默先例），空态兜底
+    kb.prefsGet().catch(() => ({ version: PREFS_VERSION, pins: [], recent: [] }))
+  ]);
+  store.set({ config, tags, mcpStatus, syncOverview: overview, pinnedIds: prefs.pins, recentIds: prefs.recent, ready: true });
+  await refreshNotes();
+  // 备份轻提示（0.14.0 批次 3 C58，设计 1.6.2/D3）：每次启动至多一次（bootstrap 单次执行天然
+  // 达成）；非模态状态栏轻提示不弹窗不打断；lastBackupAt 读本次拉取 prefs 并 ?? null 防御
+  //（降级兜底对象缺该字段——tagColors/queries 同款既有缺失，§1.1-⑯）；判定异常 try/catch 静默
+  // 不影响既有启动链路
+  try {
+    const lastBackupAt = (prefs as { lastBackupAt?: string | null }).lastBackupAt ?? null;
+    const reminder = backupReminderText(lastBackupAt, new Date());
+    if (reminder !== null) {
+      store.set({ statusMessage: { kind: 'info', text: reminder } });
+    }
+  } catch {
+    // 静默：轻提示失败不影响启动链路
+  }
+}
+
+/** 同步阶段中文名 */
+const PHASE_TEXT: Record<string, string> = {
+  connect: '连接中',
+  scan: '扫描中',
+  media: '媒体处理',
+  write: '写入中',
+  verify: '校验中',
+  done: '收尾'
+};
+
+/** 顶栏状态入口的展示推导：进行中 > 等待确认 > 常驻提示 > 上次结果 > 空闲 */
+function syncStatusText(overview: SyncOverview | null, progress: SyncProgress | null): { dot: string; text: string; title?: string } {
+  const run = overview?.run ?? null;
+  if (run !== null && (run.state === 'prechecking' || run.state === 'running')) {
+    const text =
+      progress !== null && progress.total > 0
+        ? `${PHASE_TEXT[progress.phase] ?? '进行中'} ${progress.current}/${progress.total}${progress.percent !== null ? ` · ${progress.percent}%` : ''}`
+        : '进行中…';
+    return { dot: 'running', text, title: progress?.message };
+  }
+  if (run?.state === 'waiting-confirm') {
+    return { dot: 'warn', text: '同步等待确认', title: '打开面板查看预览并确认' };
+  }
+  // 自动推送常驻提示（S10/S11）：待手动推送事项持续可见
+  if (overview?.autoPushHint) return { dot: 'warn', text: overview.autoPushHint, title: overview.autoPushHint };
+  if (run !== null && isTerminalState(run.state)) {
+    const c = run.counts;
+    switch (run.state) {
+      case 'completed':
+        return {
+          dot: 'ok',
+          text: `上次同步完成：新增 ${c.added} · 更新 ${c.updated}${c.deleted > 0 ? ` · 删除 ${c.deleted}` : ''}${c.skipped > 0 ? ` · 跳过 ${c.skipped}` : ''}`,
+          title: run.message
+        };
+      case 'failed':
+        return { dot: 'err', text: '上次同步失败', title: run.message };
+      case 'cancelled':
+        return { dot: 'idle', text: '上次同步已取消', title: run.message };
+      case 'interrupted':
+        return { dot: 'err', text: '上次同步被中断，再次同步即续跑', title: run.message };
+      default:
+        return { dot: 'idle', text: '思源同步' };
+    }
+  }
+  return { dot: 'idle', text: '思源同步：未运行' };
+}
+
+function isTerminalState(state: string): boolean {
+  return state === 'completed' || state === 'cancelled' || state === 'failed' || state === 'interrupted';
+}
+
+export default function App(): JSX.Element {
+  const linkCollectorOpen = useApp((s) => s.linkCollectorOpen);
+  const videoSaverOpen = useApp((s) => s.videoSaverOpen);
+  const settingsOpen = useApp((s) => s.settingsOpen);
+  const ready = useApp((s) => s.ready);
+  const config = useApp((s) => s.config);
+  const syncPanelOpen = useApp((s) => s.syncPanelOpen);
+  const syncOverview = useApp((s) => s.syncOverview);
+  const syncProgress = useApp((s) => s.syncProgress);
+  const exportDialogOpen = useApp((s) => s.exportDialogOpen);
+  const tagDialogMode = useApp((s) => s.tagDialogMode);
+  const viewTrash = useApp((s) => s.viewTrash);
+  const shortcutHelpOpen = useApp((s) => s.shortcutHelpOpen);
+  const commandPaletteOpen = useApp((s) => s.commandPaletteOpen);
+  const quickSwitcherOpen = useApp((s) => s.quickSwitcherOpen);
+  const templateDialogOpen = useApp((s) => s.templateDialogOpen);
+  const backupDialogOpen = useApp((s) => s.backupDialogOpen);
+  const importDialogOpen = useApp((s) => s.importDialogOpen);
+  const lightboxSrc = useApp((s) => s.lightboxSrc);
+  const unsavedChangesOpen = useApp((s) => s.unsavedChangesOpen);
+  const tagManageOpen = useApp((s) => s.tagManageOpen);
+  const captureOverlayOpen = useApp((s) => s.captureOverlayOpen); // 快速收集浮层（0.13.0 批次 5-2 C44；非模态不入 overlayOpen）
+  const renameConfirm = useApp((s) => s.renameConfirm);
+  const mergeConfirm = useApp((s) => s.mergeConfirm); // C73 合并确认计划（overlayOpen 第 18 项） // 重命名确认框（0.13.0 批次 5-2 C43；模态入 overlayOpen 名单 16→17）
+  const focusMode = useApp((s) => s.focusMode);
+
+  useEffect(() => {
+    void run(bootstrap);
+  }, []);
+
+  // 根属性接线（0.9.0 批次 2）：阅读字号档位 → document.documentElement 的 data-font-size 属性。
+  // 变更即保存 → store.config 更新 → 属性重设 → CSS 变量链即时生效（C19）；
+  // bootstrap 前缺省 medium 与现状一致（默认档 var 等值链零回归；C14 data-theme 同区组织同惯例）
+  const fontSize = useApp((s) => s.config?.reading?.fontSize);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font-size', fontSize ?? 'medium');
+  }, [fontSize]);
+
+  // 主题接线（0.9.0 批次 2 C14，设计 1.3-D2/1.8.2）：theme.mode → document.documentElement 的
+  // data-theme 属性（恒设置 light/dark 二值——light 无对应覆盖块完全惰性 → 浅色零回归）。
+  // system 态经 matchMedia('(prefers-color-scheme: dark)') 实时监听跟随系统明暗（免重启）；
+  // 挂载点选 html 而非 .app：body 背景/滚动条/原生控件 UA 样式（color-scheme）都挂在根上，
+  // 且与 data-font-size 同一挂载惯例。有效主题 = mode==='dark' || (mode==='system' && mq.matches)。
+  const themeMode = useApp((s) => s.config?.theme?.mode);
+  useEffect(() => {
+    const mode = themeMode ?? 'light';
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = (): void => {
+      const dark = mode === 'dark' || (mode === 'system' && mq.matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    };
+    apply();
+    // 跟随系统实时监听（mode 非 system 时监听器仍在但 apply 幂等无副作用）
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [themeMode]);
+
+  // 全局快捷键接线（C23，T02）：单一 window keydown 监听——
+  // 从 store 快照与 document.activeElement 构造上下文 → registry.match → 命中即 preventDefault + run。
+  // 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定）：Esc 关闭只走注册表分层处理器这一个入口。
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const s = store.getSnapshot();
+      const ctx: ShortcutContext = {
+        enabled: s.config?.shortcuts?.enabled ?? true, // 防御式缺省开（bootstrap 完成前 config=null 按启用处理）
+        overlayOpen:
+          s.renameConfirm !== null ||
+          s.commandPaletteOpen ||
+          s.quickSwitcherOpen ||
+          s.shortcutHelpOpen ||
+          s.settingsOpen ||
+          s.syncPanelOpen ||
+          s.linkCollectorOpen ||
+          s.videoSaverOpen ||
+          s.exportDialogOpen ||
+          s.tagDialogMode !== null ||
+          s.templateDialogOpen ||
+          s.advancedFilterOpen ||
+          s.backupDialogOpen ||
+          s.importDialogOpen ||
+          s.lightboxSrc !== null ||
+          s.unsavedChangesOpen ||
+          s.tagManageOpen ||
+          s.mergeConfirm !== null,
+        inInput: isInInput(document.activeElement)
+      };
+      const def = shortcutRegistry.match(e, ctx);
+      if (def === null) return;
+      e.preventDefault();
+      def.run();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // 知识库目录发生外部变更（如 Agent 经 MCP 写入）时实时刷新列表，无需重启；
+  // C92 摘要失败标记披露（0.17.0 批次 1——零新增频道：main/summary-scheduler 经既有
+  // kb:changed 标记路径发送（system-design §5.4 标记路径语义诚实先例），命中落一次性
+  // statusMessage（StatusBar 5s 自清既有机制——DESIGN §5.5 错误态：单篇失败「摘要生成
+  // 失败」/全库首算中断分类披露两态；展示面降级隐藏不呈半态）；watcher 真实文件路径
+  // 与标记零交集（UUID/notes 前缀形态不命中）——进度与刷新语义零改动
+  useEffect(() => kb.onKbChanged((files) => {
+    if (files.includes(SUMMARY_FAIL_MARKER_NOTE)) {
+      store.set({ statusMessage: { kind: 'error', text: '摘要生成失败' } });
+    } else if (files.includes(SUMMARY_FAIL_MARKER_VAULT)) {
+      store.set({ statusMessage: { kind: 'error', text: '摘要生成失败，将在下次启动时重试' } });
+    }
+    void run(refreshNotes);
+  }), []);
+
+  // C75 退出路径草稿保护（0.16.0 批次 5 T08，设计 D5③）：窗口关闭裁决订阅接线——
+  // 净态即时放行/脏态确认框三意图编排（store handleWindowCloseRequest 单一入口）
+  useEffect(() => kb.onWindowCloseRequest(() => handleWindowCloseRequest()), []);
+
+  // 进入回收站视图时刷新一次回收站列表（修复首开陈旧：启动时 viewTrash=false，
+  // refreshNotes 仅在 viewTrash=true 时加载 trashNotes，切换过去会看到空列表直至
+  // 下一次 watcher 事件；监听视图状态而非按钮点击，覆盖所有进入回收站的路径。
+  // refreshNotes 既有条件分支语义不变，未触碰）
+  useEffect(() => {
+    if (viewTrash) void run(refreshNotes);
+  }, [viewTrash]);
+
+  // 批量操作进度推送 → store（设计 1.3（4）：running 逐条更新进度；
+  // 终态清空选择、记录结果快照、状态栏摘要并主动刷新列表一次，handleBulkProgress 内完成）
+  useEffect(() => kb.onBulkProgress(handleBulkProgress), []);
+
+  // 视频下载进度推送 → 任务态（视频下载后台化 D1）：App 级常驻订阅——onBulkProgress 先例同款，
+  // 存续与对话框开合/笔记切换无关（任务跨视图存活，AC-2/AC-3）；守卫在 handleVideoProgress
+  // （仅任务 running 才写任务态——解析段事件被忽略，弹窗内解析进度仍走 VideoSaver 既有本地订阅）
+  useEffect(() => kb.onVideoProgress(handleVideoProgress), []);
+
+  // 自动备份状态栏镜像（0.17.0 批次 1 C91）：BackupScheduler 的终态/避让/淘汰提示经 backup:progress
+  // 既有推送频道到达——App 级常驻订阅（onBulkProgress/onVideoProgress 同款先例，与 BackupDialog
+  // 开合无关）；autoBackupStatus 纯函数按 message 来源标记判别（「自动备份」前缀纪律——手动备份
+  // 消息与逐条进度零镜像，BackupDialog 自身终态订阅不受影响，双消费方互不干扰）；命中落一次性
+  // statusMessage（StatusBar 5s 自清既有机制，EARS C91「经状态栏披露成败」渲染端点）
+  useEffect(() => kb.onBackupProgress((event) => {
+    const auto = autoBackupStatus(event.message);
+    if (auto !== null) store.set({ statusMessage: auto });
+  }), []);
+
+  // 同步进度推送 → 全局状态（顶栏状态入口与面板共用；节流由主进程侧保证，P0-20）。
+  // 进度事件同时驱动总览节流刷新（至多每秒一次）+ 停流后 800ms 尾刷：
+  // 运行期间顶栏能从总览拿到 running 快照显示进度，运行结束后切到结果文案——
+  // 面板关闭（甚至从未打开）时顶栏也保持反映运行状态与进度。
+  useEffect(() => {
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    let lastRefresh = 0;
+    const off = kb.onSyncProgress((progress) => {
+      store.set({ syncProgress: progress });
+      const now = Date.now();
+      if (now - lastRefresh > 1000) {
+        lastRefresh = now;
+        void run(refreshSyncOverview);
+      }
+      if (trailing !== undefined) clearTimeout(trailing);
+      trailing = setTimeout(() => {
+        void run(refreshSyncOverview);
+      }, 800);
+    });
+    return () => {
+      if (trailing !== undefined) clearTimeout(trailing);
+      off();
+    };
+  }, []);
+
+  /** 思源入口前置门槛：抽取至 lib/siyuan-gate.ts（顶栏按钮与命令面板动作共用，提示文案逐字一致） */
+  const onPushClick = (): void => {
+    if (!gateSiyuan()) return;
+    openSyncPanel('push', true); // 一次点击直达预检（P0-24）
+  };
+
+  const onPullClick = (): void => {
+    if (!gateSiyuan()) return;
+    openSyncPanel('pull'); // 打开拉取范围勾选（P0-15：未勾选不可开始）
+  };
+
+  const status = syncStatusText(syncOverview, syncProgress);
+  const blocked = config?.siyuan === undefined || !config.siyuan.connectionPassed;
+
+  return (
+    // 焦点模式（0.9.0 C20）：根类名 focus-mode 驱动 CSS 隐藏侧栏/列表/批量栏（顶栏/状态栏保留，OQ4 裁定）；
+    // 不重排组件树，阅读区 flex:1 自动占满、840px 居中由既有 .viewer > * max-width 规则天然保持
+    <div className={`app${focusMode ? ' focus-mode' : ''}`}>
+      <header className="topbar">
+        <div className="topbar-brand">本地知识库</div>
+        <SearchBar />
+        <div className="topbar-actions">
+          <button
+            className="btn btn-primary"
+            disabled={!ready}
+            onClick={() => void run(async () => { await createBlankNote(); })}
+          >
+            新建笔记
+          </button>
+          <button className="btn" disabled={!ready} onClick={() => store.set({ linkCollectorOpen: true })}>
+            收藏链接
+          </button>
+          <button className="btn" disabled={!ready} onClick={() => store.set({ videoSaverOpen: true })}>
+            保存资源
+          </button>
+          <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPushClick} title="推送本地改动到思源笔记">
+            推送到思源
+          </button>
+          <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPullClick} title="从思源笔记拉取到本地知识库">
+            从思源拉取
+          </button>
+          <button className="sync-status" onClick={() => openSyncPanel(syncOverview?.run?.direction ?? 'push')} title={status.title ?? '打开同步面板'}>
+            <span className={`sync-dot ${status.dot}`} />
+            <span className="sync-status-text">{status.text}</span>
+          </button>
+          <button className="btn" disabled={!ready} onClick={() => store.set({ settingsOpen: true })}>
+            设置
+          </button>
+        </div>
+      </header>
+
+      <div className="app-body">
+        <Sidebar />
+        <ItemList />
+        <ViewerEditor />
+        <BulkActionBar />
+      </div>
+
+      <StatusBar />
+
+      {linkCollectorOpen && <LinkCollector />}
+      {videoSaverOpen && <VideoSaver />}
+      {settingsOpen && <SettingsDialog />}
+      {syncPanelOpen && <SiyuanSyncPanel />}
+      {exportDialogOpen && <ExportDialog />}
+      {tagDialogMode !== null && <TagBatchDialog />}
+      {shortcutHelpOpen && <ShortcutHelpDialog />}
+      {commandPaletteOpen && <CommandPalette />}
+      {quickSwitcherOpen && <QuickSwitcher />}
+      {templateDialogOpen && <TemplateDialog />}
+      {backupDialogOpen && <BackupDialog />}
+      {importDialogOpen && <ImportDialog />}
+      {/* 图片放大浮层（0.12.0 批次 5-1 C34）：入 overlayOpen 名单与 Esc 层序（importDialog 之后插入） */}
+      {lightboxSrc !== null && <ImageLightbox />}
+      {/* 未保存更改确认框（0.12.0 批次 5-1 C39）：入 overlayOpen 名单与 Esc 层序（inNoteFind 之后插入） */}
+      {unsavedChangesOpen && <UnsavedChangesDialog />}
+      {/* 标签管理对话框（0.12.0 批次 5-1 C40）：入 overlayOpen 名单与 Esc 层序（unsavedChanges 之后插入；任务锁） */}
+      {tagManageOpen && <TagManageDialog />}
+      {/* 快速收集输入浮层（0.13.0 批次 5-2 C44）：非模态不入 overlayOpen（inNoteFind 先例）；
+          Esc 层序 captureOverlay 层（hitsPreview 之后插入——D6/§8 序表） */}
+      {captureOverlayOpen && <QuickCaptureOverlay />}
+      {/* 重命名确认框（0.13.0 批次 5-2 C43）：入 overlayOpen 名单（16→17）与 Esc 层序
+          （tagsManage 之后、焦点模式之前——PRD 明示插入位；任务锁：执行中不关） */}
+      {renameConfirm !== null && <RenameConfirmDialog />}
+      {/* 合并确认对话框（0.16.0 批次 5 T10 C73）：入 overlayOpen 名单（17→18）与 Esc 层序
+          （renameConfirm 之后、tagColorPicker 组末之前——确认框族相邻 D7⑥；任务锁：执行中不关） */}
+      {mergeConfirm !== null && <MergeConfirmDialog />}
+    </div>
+  );
+}

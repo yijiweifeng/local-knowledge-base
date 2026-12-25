@@ -1,0 +1,79 @@
+{
+  "at": "2026-12-23T22:11:03.756Z",
+  "method": "node harness s02-canary.mjs（fs 标记枚举 + CDP DOM 探针 + Page.captureScreenshot）",
+  "canaryA": {
+    "userDataDir": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\userdata",
+    "method": "node fs readdirSync 枚举 --user-data-dir 旗标目录 Chromium 标记落盘",
+    "foundMarkers": [
+      "blob_storage",
+      "Cache",
+      "Code Cache",
+      "DawnGraphiteCache",
+      "DawnWebGPUCache",
+      "DevToolsActivePort",
+      "GPUCache",
+      "Network",
+      "Shared Dictionary"
+    ],
+    "markerCount": 9,
+    "allEntries": [
+      "blob_storage",
+      "Cache",
+      "Code Cache",
+      "config.json",
+      "DawnGraphiteCache",
+      "DawnWebGPUCache",
+      "DevToolsActivePort",
+      "GPUCache",
+      "Local State",
+      "Local Storage",
+      "lockfile",
+      "Network",
+      "Preferences",
+      "Shared Dictionary",
+      "SharedStorage",
+      "SharedStorage-wal"
+    ],
+    "pass": true
+  },
+  "canaryB": {
+    "method": "CDP Runtime.evaluate DOM innerText/querySelector 探针（批 2 金丝雀 B 体例承用）",
+    "seedHitCount": 6,
+    "seedHits": [
+      "选区走查夹具·长文",
+      "治理面夹具·记号笔记",
+      "收件箱",
+      "MCP 权限治理夹具",
+      "剪藏走查夹具·检索面",
+      "每日笔记夹具·回归面"
+    ],
+    "seedTotal": 6,
+    "statusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\vault",
+    "statusPathIsSeedVault": true,
+    "mcpStatusText": "MCP 未运行",
+    "mcpNotRunning": true,
+    "theme": "light",
+    "listItemCount": 6,
+    "captureTargetPresent": false,
+    "pass": true
+  },
+  "targets": [
+    {
+      "type": "page",
+      "url": "file:///E:/workspace/%E5%95%86%E5%9F%8E/knowledge-base/release/win-unpacked/resources/app.asar/out/renderer/index.html"
+    }
+  ],
+  "viewport": {
+    "w": 1264,
+    "h": 801,
+    "ow": 1280,
+    "oh": 840
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-overview-light-1280.png",
+      "bytes": 137220,
+      "nudged": false
+    }
+  ]
+}

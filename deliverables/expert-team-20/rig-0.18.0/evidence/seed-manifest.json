@@ -1,0 +1,168 @@
+{
+  "today": "2026-12-24",
+  "yesterday": "2026-12-23",
+  "tomorrow": "2026-12-25",
+  "builtAt": "2026-12-23T18:43:36.347Z",
+  "notes": [
+    {
+      "key": "cal-today",
+      "id": "10aa86f8-93e9-49a9-adca-9b51e7588816",
+      "title": "2026-12-24",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "10aa86f8-93e9-49a9-adca-9b51e7588816.md"
+    },
+    {
+      "key": "cal-yesterday",
+      "id": "b45b9c45-fad3-42f4-899a-a7ff4d741e21",
+      "title": "2026-12-23",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "b45b9c45-fad3-42f4-899a-a7ff4d741e21.md"
+    },
+    {
+      "key": "cal-tomorrow",
+      "id": "c026854b-a3cc-4f96-86ff-1fb078f6a484",
+      "title": "2026-12-25",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "c026854b-a3cc-4f96-86ff-1fb078f6a484.md"
+    },
+    {
+      "key": "db-a",
+      "id": "e19c3676-f9d5-4225-9bba-ae88a5c453ad",
+      "title": "数据库夹具·甲",
+      "type": "note",
+      "tags": [
+        "数据库"
+      ],
+      "file": "e19c3676-f9d5-4225-9bba-ae88a5c453ad.md"
+    },
+    {
+      "key": "db-b",
+      "id": "f08a6799-7cad-47e2-a4ad-c1ffb5d14aa0",
+      "title": "数据库夹具·乙",
+      "type": "link",
+      "tags": [
+        "数据库"
+      ],
+      "file": "f08a6799-7cad-47e2-a4ad-c1ffb5d14aa0.md"
+    },
+    {
+      "key": "db-c",
+      "id": "33d070bf-050b-441b-8e8a-2aba419b2009",
+      "title": "数据库夹具·丙",
+      "type": "video",
+      "tags": [
+        "数据库"
+      ],
+      "file": "33d070bf-050b-441b-8e8a-2aba419b2009.md"
+    },
+    {
+      "key": "db-d",
+      "id": "81bd44f8-844f-4510-8a59-ef5b124fe2c5",
+      "title": "数据库夹具·丁",
+      "type": "music",
+      "tags": [
+        "数据库"
+      ],
+      "file": "81bd44f8-844f-4510-8a59-ef5b124fe2c5.md"
+    },
+    {
+      "key": "db-e",
+      "id": "860100d7-d437-448f-8ca8-991878e9029f",
+      "title": "数据库夹具·戊",
+      "type": "note",
+      "tags": [
+        "数据库"
+      ],
+      "file": "860100d7-d437-448f-8ca8-991878e9029f.md"
+    },
+    {
+      "key": "query-fixture",
+      "id": "525bf34d-51cc-4048-b52c-e487e08601b8",
+      "title": "查询块夹具",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "525bf34d-51cc-4048-b52c-e487e08601b8.md"
+    },
+    {
+      "key": "hit-1",
+      "id": "6eb664bd-0707-4027-ba7a-03e4bd4f09c1",
+      "title": "走查命中甲",
+      "type": "note",
+      "tags": [
+        "走查命中"
+      ],
+      "file": "6eb664bd-0707-4027-ba7a-03e4bd4f09c1.md"
+    },
+    {
+      "key": "hit-2",
+      "id": "b467aa3d-d0a4-41f3-997b-d4afb465c170",
+      "title": "走查命中乙",
+      "type": "note",
+      "tags": [
+        "走查命中"
+      ],
+      "file": "b467aa3d-d0a4-41f3-997b-d4afb465c170.md"
+    },
+    {
+      "key": "ba-target",
+      "id": "b78b1ab8-fd56-46e5-8e84-db82302d4ee4",
+      "title": "块锚目标",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "b78b1ab8-fd56-46e5-8e84-db82302d4ee4.md"
+    },
+    {
+      "key": "ba-ref",
+      "id": "db8784e6-571e-4b6b-8b74-534e58d723e3",
+      "title": "块引用夹具",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "db8784e6-571e-4b6b-8b74-534e58d723e3.md"
+    },
+    {
+      "key": "gen-1",
+      "id": "8db48dc2-5cda-48b2-9d6d-7c15e4f1b66c",
+      "title": "通用夹具1",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "8db48dc2-5cda-48b2-9d6d-7c15e4f1b66c.md"
+    },
+    {
+      "key": "gen-2",
+      "id": "530b2feb-a1de-4d9b-9531-d5f61114acb3",
+      "title": "通用夹具2",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "530b2feb-a1de-4d9b-9531-d5f61114acb3.md"
+    },
+    {
+      "key": "gen-3",
+      "id": "d1eed7d1-04e1-472f-975d-1357f81416f5",
+      "title": "通用夹具3",
+      "type": "note",
+      "tags": [
+        "走查"
+      ],
+      "file": "d1eed7d1-04e1-472f-975d-1357f81416f5.md"
+    }
+  ]
+}

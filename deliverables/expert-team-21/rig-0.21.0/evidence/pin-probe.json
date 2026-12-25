@@ -1,0 +1,60 @@
+{
+ "session": "pin-probe",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 10352,
+   "port": 9231
+  },
+  {
+   "name": "P-0-entry",
+   "pinTitleCount": 1,
+   "listCount": 1,
+   "splitOn": false,
+   "pinOwners": [
+    "item-list"
+   ],
+   "statusMsg": "尚未备份知识库，可在设置中「备份」。"
+  },
+  {
+   "name": "P-4-database-face",
+   "seg": "clicked",
+   "dbTablePresent": true,
+   "rowCount": 24,
+   "thCount": 5,
+   "subSegs": [
+    "列表",
+    "日历",
+    "数据库",
+    "周度回顾",
+    "复习视图",
+    "表格",
+    "看板"
+   ]
+  },
+  {
+   "name": "P-1-selected",
+   "viewerTitle": "置顶走查笔记历史相关AI快照焦点导出导出 PDF",
+   "metaPinBtn": false
+  },
+  {
+   "name": "P-2-after-enter-1500ms",
+   "pinTitleCount": 0,
+   "listCount": 1,
+   "splitOn": true,
+   "pinOwners": [],
+   "statusMsg": null
+  },
+  {
+   "name": "P-3-still-present-4500ms",
+   "pinTitleCount": 0,
+   "listCount": 1,
+   "splitOn": true,
+   "pinOwners": [],
+   "statusMsg": null
+  }
+ ],
+ "startedAt": "2026-12-25T03:13:46.920Z",
+ "finishedAt": "2026-12-25T03:13:55.417Z",
+ "residue": 0
+}

@@ -1,0 +1,146 @@
+{
+ "session": "session3-empty-vault",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 6696,
+   "port": 9228
+  },
+  {
+   "name": "S3-0-cold-start",
+   "launchToCdpMs": 380,
+   "cdpToStatusBarMs": 198,
+   "totalMs": 578
+  },
+  {
+   "name": "s3-01-cold-empty-list.png"
+  },
+  {
+   "name": "S3-0b-entry",
+   "statusBarItems": [
+    "0 条笔记",
+    "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\vault-empty",
+    "尚未备份知识库，可在设置中「备份」。",
+    "快捷键",
+    "MCP 未运行"
+   ],
+   "listEmptyText": "知识库还是空的新建第一条笔记，或导入已有的 Markdown 文件新建笔记导入 Markdown",
+   "listEmptyButtons": [
+    "新建笔记",
+    "导入 Markdown"
+   ],
+   "searchKbdHint": "Ctrl F",
+   "topBtns": [
+    "过滤",
+    "新建笔记",
+    "收藏链接",
+    "保存资源",
+    "推送到思源",
+    "从思源拉取",
+    "思源同步：未运行",
+    "设置"
+   ]
+  },
+  {
+   "name": "s3-02-weekly-empty.png"
+  },
+  {
+   "name": "S3-0b-weekly-empty",
+   "present": true,
+   "text": "本周还没有动静\n新建一条笔记，或随机回顾已有笔记，让本周的计数动起来\n新建笔记\n随机回顾"
+  },
+  {
+   "name": "s3-03-review-empty.png"
+  },
+  {
+   "name": "S3-0b-review-empty",
+   "present": true,
+   "text": "今天没有要复习的卡片\n在笔记正文中以 srs 围栏块标记卡片，到期后系统会安排复习"
+  },
+  {
+   "name": "S3-0b-calendar",
+   "present": true,
+   "hint": "2026年12月\n今天\n一\n二\n三\n四\n五\n六\n日\n30\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n1\n2\n3\n1"
+  },
+  {
+   "name": "S3-0b-database",
+   "present": false,
+   "text": ""
+  },
+  {
+   "name": "s3-04-after-create.png"
+  },
+  {
+   "name": "S3-1-create-note",
+   "guideDump": {
+    "topNewBtn": true,
+    "emptyActionButtons": [
+     "新建笔记",
+     "导入 Markdown"
+    ]
+   },
+   "editorState": {
+    "editorPresent": true,
+    "cls": "editor",
+    "editing": true
+   },
+   "rowCount": 1,
+   "firstTitle": "图文未命名笔记",
+   "statusMsg": "已保存",
+   "listEmptyGone": true,
+   "counts": {
+    "clicks": 1,
+    "combos": 1,
+    "chars": 30,
+    "saves": 1
+   },
+   "elapsedMs": 2246
+  },
+  {
+   "name": "s3-05-search-hit.png"
+  },
+  {
+   "name": "s3-06-search-zero.png"
+  },
+  {
+   "name": "S3-2-search",
+   "focus": {
+    "cls": "viewer-find-input",
+    "isSearch": false
+   },
+   "hits": {
+    "hitCount": 1,
+    "firstTitle": "图文未命名笔记"
+   },
+   "zero": {
+    "hitCount": 1,
+    "emptyText": "暂无标签"
+   },
+   "counts": {
+    "combos": 1,
+    "chars": 11
+   },
+   "elapsedMs": 3019
+  },
+  {
+   "name": "s3-07-review-via-palette.png"
+  },
+  {
+   "name": "S3-4-review-entry",
+   "palRows": [
+    "复习视图"
+   ],
+   "present": true,
+   "text": "今天没有要复习的卡片\n在笔记正文中以 srs 围栏块标记卡片，到期后系统会安排复习",
+   "counts": {
+    "combos": 1,
+    "chars": 4,
+    "enters": 1
+   },
+   "elapsedMs": 2518
+  }
+ ],
+ "startedAt": "2026-12-25T03:11:17.213Z",
+ "finishedAt": "2026-12-25T03:11:30.837Z",
+ "residue": 0
+}

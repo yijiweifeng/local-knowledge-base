@@ -1,0 +1,391 @@
+{
+ "session": "session1-walk",
+ "steps": [
+  {
+   "name": "launch",
+   "pid": 15852,
+   "userData": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\userdata",
+   "port": 9223
+  },
+  {
+   "name": "S1-canary",
+   "markers": [
+    "blob_storage",
+    "Cache",
+    "Code Cache",
+    "DawnGraphiteCache",
+    "DawnWebGPUCache",
+    "DevToolsActivePort",
+    "GPUCache",
+    "Network",
+    "Shared Dictionary"
+   ],
+   "markerCount": 9,
+   "seedTitles": [
+    [
+     "陈旧窗口实证笔记",
+     false
+    ],
+    [
+     "复习卡笔记 1",
+     true
+    ],
+    [
+     "本周活动笔记 1",
+     true
+    ],
+    [
+     "置顶走查笔记",
+     false
+    ],
+    [
+     "加密走查笔记",
+     false
+    ],
+    [
+     "十万字长文走查笔记",
+     true
+    ]
+   ],
+   "statusPath": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\vault-ui",
+   "statusPathTitle": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\vault-ui",
+   "vaultIsTemp": true,
+   "realVaultTouched": false
+  },
+  {
+   "name": "S1-window",
+   "outer": [
+    1280,
+    840
+   ],
+   "inner": [
+    1264,
+    801
+   ],
+   "dpr": 1
+  },
+  {
+   "name": "s1-01-overview-light-1280.png"
+  },
+  {
+   "name": "s1-02-palette-kbd-badges.png"
+  },
+  {
+   "name": "S2-palette-kbd",
+   "rowCount": 1,
+   "withKbdCount": 1,
+   "sample": [
+    {
+     "title": "新建笔记",
+     "kbd": "Ctrl D"
+    }
+   ],
+   "splitFilterRows": [
+    {
+     "title": "分屏",
+     "kbd": null
+    }
+   ]
+  },
+  {
+   "name": "s1-03-palette-split-nokbd.png"
+  },
+  {
+   "name": "s1-04-shortcut-help-kbd.png"
+  },
+  {
+   "name": "S3-help-dialog",
+   "kbdCount": 9,
+   "kbdSample": [
+    "Ctrl F",
+    "Ctrl O",
+    "Ctrl E",
+    "Ctrl D",
+    "Ctrl J",
+    "Ctrl S"
+   ],
+   "hasDialog": true,
+   "bodyHas": true
+  },
+  {
+   "name": "s1-05-statusbar-shortcut-entry.png"
+  },
+  {
+   "name": "S4-statusbar-link",
+   "items": [
+    "24 条笔记",
+    "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\vault-ui",
+    "尚未备份知识库，可在设置中「备份」。",
+    "今日 6 卡待复习",
+    "快捷键",
+    "MCP 未运行"
+   ],
+   "linkText": "快捷键",
+   "linkTitle": "查看键盘快捷键（? 键）",
+   "barRect": {
+    "w": 1264,
+    "h": 30
+   },
+   "helpOpenedViaLink": true
+  },
+  {
+   "name": "S5-op1-open-note",
+   "found": true,
+   "cls": "palette-input",
+   "switcherRows": 1,
+   "openedTitleSnippet": "置顶走查笔记",
+   "stepRecord": {
+    "keys": "Ctrl+O(1 组合键)",
+    "text": "置顶走查(4 字符)",
+    "enter": "Enter(1)",
+    "totalInputs": 3,
+    "ms": 1725
+   }
+  },
+  {
+   "name": "s1-06-op1-note-opened.png"
+  },
+  {
+   "name": "s1-07-op2-search-hits.png"
+  },
+  {
+   "name": "S6-op2-search",
+   "searchFocus": {
+    "activeCls": "viewer-find-input",
+    "activeTag": "INPUT",
+    "isSearchBox": false
+   },
+   "keys": "Ctrl+F(1) + 索引(2 字符) + Esc(1)",
+   "searchHits": 12,
+   "ms": 1697
+  },
+  {
+   "name": "s1-08-weekly-view-light.png"
+  },
+  {
+   "name": "S7-weekly",
+   "present": true,
+   "cards": [
+    {
+     "label": "本周新增",
+     "value": "0",
+     "rect": {
+      "w": 155,
+      "h": 75
+     }
+    },
+    {
+     "label": "本周编辑",
+     "value": "6",
+     "rect": {
+      "w": 155,
+      "h": 75
+     }
+    },
+    {
+     "label": "最近回顾",
+     "value": "1",
+     "rect": {
+      "w": 155,
+      "h": 116
+     }
+    },
+    {
+     "label": "待办完成",
+     "value": "完成 1 / 总计 3",
+     "rect": {
+      "w": 155,
+      "h": 116
+     }
+    }
+   ],
+   "gridCols": "154.5px 154.5px",
+   "queueText": "随机回顾随机回顾",
+   "gridRect": {
+    "w": 319,
+    "h": 202
+   }
+  },
+  {
+   "name": "S7b-header-segments",
+   "segCount": 3,
+   "segLabels": [
+    "置顶走查笔记",
+    "",
+    "分屏"
+   ],
+   "headerRect": {
+    "w": 90,
+    "h": 22
+   },
+   "wrapLines": 1
+  },
+  {
+   "name": "s1-09-review-card-front.png"
+  },
+  {
+   "name": "S8-review-front",
+   "present": true,
+   "hasCard": true,
+   "headerText": "闪卡复习今日队列 · 0/6退出复习",
+   "progress": "今日队列 · 0/6",
+   "cardText": "复习卡笔记 3问题面甲3：SM-2 调度中 EF 因子的含义是什么？显示答案",
+   "keys": [],
+   "statusDue": [
+    "今日 6 卡待复习"
+   ]
+  },
+  {
+   "name": "s1-10-review-card-back.png"
+  },
+  {
+   "name": "S8b-review-back",
+   "cardText": "复习卡笔记 3问题面甲3：SM-2 调度中 EF 因子的含义是什么？答案面甲3：Easy Factor——初始 2.5，评分<3 时下调，决定后续复习间隔放大系数。忘记模糊掌握快捷键123评分",
+   "hasAnswer": true,
+   "gradeRow": "忘记模糊掌握"
+  },
+  {
+   "name": "s1-11-review-graded-nextdue.png"
+  },
+  {
+   "name": "S8c-review-graded",
+   "cardText": "复习卡笔记 3问题面甲3：SM-2 调度中 EF 因子的含义是什么？答案面甲3：Easy Factor——初始 2.5，评分<3 时下调，决定后续复习间隔放大系数。下次复习：12月26日",
+   "statusMsg": "下次复习：12月26日",
+   "bodyHasNextDue": "下次复习：12月26日",
+   "gradeLatencyMs": 749
+  },
+  {
+   "name": "S8d-review-advance",
+   "progress": "今日队列 · 1/6",
+   "cardText": "复习卡笔记 3问题面乙3：间隔重复的核心原理是什么？显示答案"
+  },
+  {
+   "name": "S8e-review-esc-abort",
+   "reviewGone": true,
+   "viewMode": "list-ish"
+  },
+  {
+   "name": "s1-12-after-review-esc.png"
+  },
+  {
+   "name": "s1-13-tabbar-3tabs.png"
+  },
+  {
+   "name": "S9-tabbar",
+   "present": true,
+   "tabCount": 4,
+   "titles": [
+    "置顶走查笔记",
+    "陈旧窗口实证笔记",
+    "待办走查笔记",
+    "本周活动笔记 2"
+   ],
+   "active": [
+    "false",
+    "false",
+    "false",
+    "true"
+   ],
+   "closeBtns": 4,
+   "barRect": {
+    "w": 340,
+    "h": 34
+   }
+  },
+  {
+   "name": "s1-14-split-enabled.png"
+  },
+  {
+   "name": "S10-split",
+   "splitBtnBefore": {
+    "present": true,
+    "title": "显示分屏布局（双栏）",
+    "pressed": "false",
+    "text": "分屏"
+   },
+   "panesPresent": true,
+   "ratio": "0.5",
+   "viewerCount": 1,
+   "btnTitle": "恢复单栏布局",
+   "pressed": "true"
+  },
+  {
+   "name": "S10b-split-title-toggle",
+   "title": "显示分屏布局（双栏）",
+   "pressed": "false"
+  },
+  {
+   "name": "s1-15-narrow-960-main.png"
+  },
+  {
+   "name": "S11-narrow-960",
+   "innerW": 960,
+   "tabbar": {
+    "w": 340,
+    "scrollW": 462,
+    "overflowScroll": true,
+    "h": 34
+   },
+   "statusbar": {
+    "w": 960,
+    "h": 30,
+    "items": 5
+   },
+   "headerH": 89,
+   "pageOverflowX": false,
+   "bodyScrollW": 960
+  },
+  {
+   "name": "s1-16-narrow-960-palette.png"
+  },
+  {
+   "name": "S11b-palette-960",
+   "w": 558,
+   "overflow": false
+  },
+  {
+   "name": "s1-17-narrow-960-weekly.png"
+  },
+  {
+   "name": "S11c-weekly-960",
+   "gridW": 319,
+   "cardWidths": [
+    155,
+    155,
+    155,
+    155
+   ],
+   "overflowX": false
+  },
+  {
+   "name": "s1-18-narrow-960-review.png"
+  },
+  {
+   "name": "S11d-review-960",
+   "cardW": 319,
+   "keysW": null,
+   "gradeRowW": null,
+   "overflowX": false
+  },
+  {
+   "name": "s1-19-weekly-dark.png"
+  },
+  {
+   "name": "s1-20-review-dark.png"
+  },
+  {
+   "name": "S12-dark-theme",
+   "settingsOpen": true,
+   "themeAttr": "dark",
+   "theme": "dark",
+   "cardBg": "rgb(22, 28, 34)",
+   "cardBorder": "rgb(41, 51, 61)",
+   "restored": "light"
+  }
+ ],
+ "startedAt": "2026-12-25T02:59:25.151Z",
+ "cdpConnected": true,
+ "fatal": "evalJS 异常：{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":3,\"columnNumber\":68,\"scriptId\":\"49\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"ReferenceError\",\"description\":\"ReferenceError: compact is not defined\\n    at <anonymous>:4:69\\n    at <anonymous>:5:9\",\"objectId\":\"3888310076532559998.3.2\"",
+ "kill": "killed",
+ "residue": 0
+}

@@ -1,0 +1,160 @@
+{
+  "at": "2026-12-23T22:24:20.644Z",
+  "method": "node harness s05-c109.mjs（CDP 驱动 + vault 文件实读 + mock 服务器日志对账）",
+  "probes": {
+    "paletteHit": {
+      "rows": [
+        "剪藏快照",
+        "图文剪藏走查夹具·检索面2026-12-24 04:00"
+      ],
+      "count": 2
+    },
+    "dialogInputState": {
+      "title": "网页剪藏",
+      "guideText": true,
+      "disclosureRow": true,
+      "honestyRow": true,
+      "saveDisabledBeforeFetch": true
+    },
+    "previewReady": {
+      "titleValue": "剪藏测试文章·回环图版",
+      "sourceLine": "来源：http://127.0.0.1:19324/article",
+      "mediaHint": "正文含 2 张图片，保存时将本地化到媒体目录。",
+      "previewImgTags": 0,
+      "imgFallbackCount": 2,
+      "imgFallbackText": [
+        "[图片：正常图 · 预览不加载，保存时本地化]",
+        "[图片：坏图 · 预览不加载，保存时本地化]"
+      ],
+      "previewTextHead": "剪藏测试文章·回环图版\n第一段：回环 mock 文章结构——article 语义容器内的正文段落，用于 C109 提取走查。\n\n要点甲：URL 输入与抓取\n要点",
+      "articleRequestsBeforeSave": 1,
+      "imgRequestsDuringPreview": 0
+    },
+    "saveResult": {
+      "statusText": "1 张图片未能本地化，已保留原始链接",
+      "dialogClosed": true
+    },
+    "clipNoteFile": {
+      "method": "node fs readdirSync/readFileSync 种子 vault 实读",
+      "file": "7be10e13-afbc-48c2-871c-e0405e001e50.md",
+      "noteId": "7be10e13-afbc-48c2-871c-e0405e001e50",
+      "metaUrlPresent": true,
+      "typeNote": true,
+      "bodyFirstLine": "> 来源：http://127.0.0.1:19324/article · 剪藏时间：2026-12-23T22:24:26.473Z",
+      "sourceDisclosed": true,
+      "fetchedAtInBody": true,
+      "badImageRemoteKept": true,
+      "mediaFiles": [
+        "7be10e13-afbc-48c2-871c-e0405e001e50-0.png"
+      ],
+      "localizedFile": "7be10e13-afbc-48c2-871c-e0405e001e50-0.png",
+      "bodyLocalPathRewritten": true,
+      "okImageRemoteGone": true
+    },
+    "listRefreshed": true,
+    "degradedCard": {
+      "alertIcon": true,
+      "text": "正文提取失败，将降级为链接收藏：仅保存标题与描述元数据",
+      "buttons": [
+        "保存链接收藏",
+        "重试"
+      ]
+    },
+    "degradedSaved": {
+      "statusText": "正文提取失败，已保存为链接收藏",
+      "dialogClosed": true
+    },
+    "degradedNoteFile": {
+      "method": "node fs 实读",
+      "file": "7937820f-f82d-446a-8a84-fde9fab8881b.md",
+      "bodyHead": [
+        "> 网页剪藏降级笔记：正文提取失败，已保留元数据——可手动编辑补充。",
+        "> 标题：降级测试页·无正文",
+        "> 来源：http://127.0.0.1:19324/empty-page",
+        "> 抓取时间：2026-12-23T22:24:32.051Z"
+      ],
+      "metaLinePresent": true,
+      "sourceLinePresent": true
+    },
+    "errorState": {
+      "text": "抓取失败：网络不可达或请求失败",
+      "retryBtn": true
+    },
+    "escClosesDialog": true,
+    "linkCollector": {
+      "title": "收藏链接",
+      "buttons": [
+        "取消",
+        "剪藏为笔记",
+        "保存(primary)"
+      ],
+      "clipBtnTitle": ""
+    },
+    "handoff": {
+      "collectorClosed": true,
+      "clipDialogOpen": true,
+      "prefilled": "http://127.0.0.1:19324/article",
+      "noAutoFetch": true,
+      "articleRequestsAfterHandoff": 0
+    },
+    "narrow960": {
+      "width": 620,
+      "left": 170,
+      "right": 790,
+      "viewportW": 960,
+      "overflowX": false
+    }
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-palette-hit-light-1280.png",
+      "bytes": 348928,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-input-light-1280.png",
+      "bytes": 334148,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-preview-light-1280.png",
+      "bytes": 282284,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-saved-status-light-1280.png",
+      "bytes": 231060,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-degraded-light-1280.png",
+      "bytes": 251756,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-degraded-saved-light-1280.png",
+      "bytes": 231816,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-error-light-1280.png",
+      "bytes": 337508,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-linkcollector-light-1280.png",
+      "bytes": 312740,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-handoff-light-1280.png",
+      "bytes": 335496,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-960.png",
+      "bytes": 174404,
+      "healed": false
+    }
+  ]
+}

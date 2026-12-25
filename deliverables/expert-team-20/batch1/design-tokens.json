@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "project": "LocalKnowledgeBase",
+    "round": "expert-team-20",
+    "batch": "batch-1",
+    "version": "v0.17.0",
+    "date": "2026-12-23",
+    "designer": "颜好看（UI/UX 设计师）",
+    "scope": "增量增补快照：批 1（C110 图标体系统一）三枚图标尺寸 token；既有 token 零改动",
+    "sourceOfTruth": "插入 src/renderer/styles/global.css「设计 token 分区」后以 global.css 为唯一真相源；本文件为设计侧机器可读快照（design-commands extract/document 惯例），前端勿直接 import 本文件替代 global.css",
+    "cssArtifact": "deliverables/expert-team-20/batch1/design-tokens.css",
+    "upstream": [
+      "deliverables/expert-team-20/docs/spec.md §4 ADR-002（图标模块锁定）+ §8 设计 Token（必增项）",
+      "deliverables/expert-team-20/docs/uiux.md §3.3 Token 增补建议 + §4.6 图标规范草案"
+    ]
+  },
+  "iconSize": {
+    "sm": {
+      "value": "16px",
+      "type": "dimension",
+      "cssVar": "--icon-size-sm",
+      "usage": "行内档：列表行标（置顶星位等）、文内控件",
+      "consumer": "Icon 组件 size=sm 档（批 1 落点：列表置顶行标，见 DESIGN.md §1.3 随行迁移建议）",
+      "darkOverride": false
+    },
+    "md": {
+      "value": "20px",
+      "type": "dimension",
+      "cssVar": "--icon-size-md",
+      "usage": "按钮内档：阅读区动作行「图标+文字」按钮、工具条",
+      "consumer": "Icon 组件 size=md 档（批 1 落点：动作行 8 枚迁移 + C88「相关」新按钮）",
+      "darkOverride": false
+    },
+    "lg": {
+      "value": "24px",
+      "type": "dimension",
+      "cssVar": "--icon-size-lg",
+      "usage": "独立档：EmptyState 52px 容器内 glyph、独立图标按钮",
+      "consumer": "Icon 组件 size=lg 档（批 1 落点：空态 11 处迁移 + C83/C88 新空态 glyph）",
+      "darkOverride": false
+    }
+  },
+  "discipline": {
+    "augmentationProcedure": "C18 分区增补程序先例（global.css L173-175 注释口径）：token 分区内新增天然合法，不强制列入 tokens.test 必备名单（必备名单是最小集，LEGACY_TOKENS + NEW_TOKENS 两清单零改动）",
+    "darkExemption": "结构类尺寸 token 暗色豁免：尺寸与主题无关，与 --motion-*（--duration-fast/--duration-base/--ease-*/--motion-distance-sm/--motion-translate-md/--motion-scale-press）及 --layout-* 同族先例；[data-theme=\"dark\"] 覆盖分区零改动，豁免在暗色分区注释（global.css L284-288 豁免登记）追加登记一行",
+    "colorTokensList": "非颜色类 token 不入 COLOR_TOKENS 名单：该名单只治理颜色 token 的暗色覆盖完整性（tokens.test C14 断言），本批三枚为 dimension 类，名单零改动、防漏调校机制不触发",
+    "valueProtection": "既有 token 零改动：tokens.test 断言②值保护（--bg #f5f6f8 / --accent #0d9488 / --accent-strong #0f766e / --radius 10px / --radius-sm 8px / --radius-pill 999px / --font-mono Consolas 钉死）不动；批 1 只增三枚，不改一枚",
+    "notTokenized": "图标渲染参数（stroke-width 1.5、viewBox 24、fill none、stroke currentColor、round cap/join）为 Icon 组件内部常量，不入 token——防过度 token 化（tokens.test 断言⑥豁免清单哲学：非语义化参数不进 token 体系）；尺寸档位仅三档，禁 18px 等中间档一次性值",
+    "zeroNewDependency": "path 常量 vendoring（MIT 许可图标集 + attribution 注释）为代码级资产，非 npm 依赖，零新增依赖红线不破（spec §4 ADR-002）"
+  }
+}

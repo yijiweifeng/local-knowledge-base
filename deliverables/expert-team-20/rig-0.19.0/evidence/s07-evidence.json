@@ -1,0 +1,173 @@
+{
+  "at": "2026-12-23T22:31:58.145Z",
+  "method": "node harness s07（暗底/窄窗/回归/C94 补证/tray 资产）",
+  "probes": {
+    "themeDark": "dark",
+    "themeBackLight": "light",
+    "actions960": {
+      "buttonCount": 17,
+      "rows": 7,
+      "overflowX": false
+    },
+    "aiPanel960": {
+      "width": 240,
+      "left": 708,
+      "right": 948,
+      "fits": true
+    },
+    "settings960": {
+      "width": 620,
+      "fits": true
+    },
+    "snippetStrip": {
+      "snippet": "# 治理面夹具·记号笔记 本篇供 iter-3g 治理面走查：搜索命中行 snippet 去记号——markdown 记号…",
+      "hasBoldMarks": false,
+      "hasCodeMarks": false,
+      "hasLinkMarks": false,
+      "clean": true
+    },
+    "editState": {
+      "textarea": true,
+      "editing": false
+    },
+    "editExited": {
+      "dialog": false,
+      "editorGone": true
+    },
+    "quickCapture": {
+      "overlay": true,
+      "input": "想到什么，随手记下…",
+      "focused": true
+    },
+    "quickCaptureClosed": true,
+    "paletteEmpty": {
+      "rows": 46,
+      "groups": [
+        "最近图文每日笔记夹具·回",
+        "最近",
+        "常用动作新建笔记每日笔记",
+        "常用动作"
+      ]
+    },
+    "c94SourceLevel": {
+      "mcpTools17": {
+        "method": "源码级登记（src/mcp/tools-read.ts + tools-write.ts name: 钉面实读 grep）",
+        "read12": [
+          "search_knowledge",
+          "get_note",
+          "list_notes",
+          "list_tags",
+          "list_todos",
+          "list_trash",
+          "get_backlinks",
+          "get_forwardlinks",
+          "random_note",
+          "get_related",
+          "get_summaries",
+          "get_vault_stats"
+        ],
+        "write5": [
+          "save_note",
+          "update_note",
+          "delete_note",
+          "rename_tag",
+          "restore_note"
+        ],
+        "new3": [
+          "get_related",
+          "get_summaries",
+          "get_vault_stats"
+        ],
+        "countCheck": "12+5=17（14→17 批 3 增量在册）"
+      },
+      "settingsRows": {
+        "runtimeRowCount": 32,
+        "sourceRows": "SETTINGS_ROWS 32 行（settings-search.ts 实读）",
+        "runtimeSections": 7,
+        "sourceSections": 10,
+        "note": "运行时 .sidebar-title 分区头 7 个（知识库与媒体/客户端接入无分区头设计 + MCP 服务分区头 sectionVisible 严格相等失配不渲染——P2 观察登记）"
+      },
+      "writePermissionRow": "mcp-write-permission 行（写权限/允许外部客户端写入知识库/披露行）运行时+源码双证（s03 探针+SettingsDialog.tsx L925-939）",
+      "statusbarMcp": "MCP 未运行（金丝雀 B——mcp.autoStart=false 佐证）"
+    },
+    "trayIconAssets": {
+      "method": "base64 解码落盘（tray-icon.ts 源常量直携资产）",
+      "standard16": true,
+      "highDpi32": true,
+      "note": "几何像素形（下箭头落入托盘 U 形）#0d9488=--accent 同源；视觉走查见两 PNG"
+    }
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-list-dark-1280.png",
+      "bytes": 226352,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c94-settings-ai-dark-1280.png",
+      "bytes": 255728,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c94-mcp-write-dark-1280.png",
+      "bytes": 255276,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c109-input-dark-1280.png",
+      "bytes": 297744,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-window-dark.png",
+      "bytes": 650,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-regression-960-light.png",
+      "bytes": 147212,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c95-panel-960-light.png",
+      "bytes": 188580,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c94-settings-960-light.png",
+      "bytes": 129844,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-list-1024-light.png",
+      "bytes": 148180,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-overview-1280x720.png",
+      "bytes": 165860,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-regression-snippet-light-1280.png",
+      "bytes": 113948,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-regression-edit-light-1280.png",
+      "bytes": 166552,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-regression-quickcapture-light-1280.png",
+      "bytes": 192036,
+      "healed": false
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c-regression-palette-light-1280.png",
+      "bytes": 257552,
+      "healed": false
+    }
+  ]
+}

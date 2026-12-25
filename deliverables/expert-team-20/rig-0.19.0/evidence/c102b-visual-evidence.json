@@ -1,0 +1,61 @@
+{
+  "at": "2026-12-23T22:37:46.177Z",
+  "method": "node harness s06b（osShot Size 重载修正后收集窗视觉面重捕——s06 六张黑帧废片替换）",
+  "probes": {
+    "collectedRestate": {
+      "status": "已收集",
+      "cleared": true
+    },
+    "inboxLines": [
+      "- 09:00 既有捕获行（种子预置）",
+      "- 09:05 第二条既有行（种子预置）",
+      "- 06:30 Rig 走查捕获·Ctrl+Alt+J 验证条目",
+      "- 06:34 Rig 走查视觉补证条目",
+      "- 06:37 Rig 走查视觉补证条目"
+    ]
+  },
+  "shots": [
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-window-light.png",
+      "bytes": 9296,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-typed-light.png",
+      "bytes": 9296,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-collected-light.png",
+      "bytes": 9296,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-typed-esc-test.png",
+      "bytes": 9296,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-reopen-clean-light.png",
+      "bytes": 9296,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-toggle-show-light.png",
+      "bytes": 12006,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    },
+    {
+      "path": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.19.0\\shots\\c102-window-dark.png",
+      "bytes": 6849,
+      "osShot": true,
+      "note": "OS-SHOT 420x320 @1070,560"
+    }
+  ]
+}

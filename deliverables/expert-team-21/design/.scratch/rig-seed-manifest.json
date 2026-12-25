@@ -1,0 +1,47 @@
+{
+  "seed": 20261225,
+  "rigDir": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0",
+  "generatedAt": "2026-12-25T02:55:07.563Z",
+  "long100kCjk": 100063,
+  "vaultUi": {
+    "noteCount": 24,
+    "ids": {
+      "plain0": "181dc8a8-f0ed-bac2-aee1-5c8dd0cbb92b",
+      "plain1": "bae794a6-76ff-b772-9cb2-7eff4435dd9b",
+      "plain2": "a1af0375-b63e-3a5e-3f13-03a6d22ab8a7",
+      "plain3": "a2345130-b01e-252b-3fca-45d66a32f0c9",
+      "plain4": "46c7e293-0059-246e-d067-f80796cf65ba",
+      "plain5": "455a37f5-4426-e078-1ba2-446a1420e011",
+      "plain6": "3875a1f6-8413-a1ec-7942-309693b41788",
+      "plain7": "a6bf461a-f0ed-9c45-a5ce-0a30f5ab523e",
+      "plain8": "5dee35ba-fbc3-bff0-4787-c23469f79b3d",
+      "plain9": "7dec099d-5f3e-7cf8-5fda-43ce57bdfe91",
+      "plain10": "c283d3c5-0329-1b6a-71dc-07720a2feebc",
+      "plain11": "14c67672-b14a-8928-ce1c-94ff9d15d13a",
+      "stale": "451af311-6ec1-15e5-61f7-d35c57aea6e1",
+      "srs": [
+        "c48caf5f-1a19-1d9d-5197-53d6164152f6",
+        "fa8c3026-992d-069f-52f4-d0a346ca97b9",
+        "0108b20f-3cc6-4d6b-9009-9b84dcba1c07"
+      ],
+      "weekly0": "28980dfa-6560-e147-3f77-2f4316be3626",
+      "weekly1": "421a3a48-f67c-7afd-0f99-d9b2a0725ab0",
+      "weekly2": "d2ba50cd-442e-5245-75a7-0f570af157a7",
+      "weekly3": "0109f130-2dfb-d671-eaaf-a4bf78c3a666",
+      "pinned": "c73ab3dc-1336-532d-abb5-a6b9587c30e3",
+      "long100k": "35fc7bdd-c687-ceb8-da35-36bc57acad9e",
+      "encTarget": "ae42a3e6-0bf6-2990-c1cf-d852e3a34bd8",
+      "todo": "bcbf65ff-a668-f84b-3714-94c33f81b63c"
+    }
+  },
+  "vaultPerf": {
+    "noteCount": 10000,
+    "genMs": 4359
+  },
+  "configs": {
+    "userdata": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\userdata\\config.json",
+    "userdataPerf": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\userdata-perf\\config.json",
+    "userdataEmpty": "C:\\Users\\87110\\AppData\\Local\\Temp\\kb-rig-0.21.0\\userdata-empty\\config.json"
+  },
+  "totalMs": 4404
+}

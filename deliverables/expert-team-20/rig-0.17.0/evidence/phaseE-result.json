@@ -1,0 +1,8 @@
+{
+  "shots": [
+    "c91-retention-error-light-1280.png",
+    "c91-retention-error-dark-1280.png"
+  ],
+  "retentionErrorLight": "保留代数需为 1-99 的整数",
+  "retentionErrorDark": true
+}

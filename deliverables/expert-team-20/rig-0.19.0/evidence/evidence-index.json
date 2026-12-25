@@ -1,0 +1,91 @@
+{
+  "at": "2026-12-23T22:44:41.154Z",
+  "method": "node createHash sha256 逐份落盘后实算（哈希+路径+方法三要素纪律——批 2 证据卫生缺口登记承用）",
+  "dir": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence",
+  "files": [
+    {
+      "file": "c102-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\c102-evidence.json",
+      "sha256": "BB80B72E6D181F6D00FD7C38AFF1BAD41FB65D038DC69487144912BAA7910E03",
+      "sizeBytes": 6559,
+      "method": "node harness s06（WScript.Shell SendKeys + CDP 多 target + vault 实读 + 进程拓扑）"
+    },
+    {
+      "file": "c102b-visual-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\c102b-visual-evidence.json",
+      "sha256": "D13F95764328B52169C5B0AA18E7F1949DB6764956D12C732A3AE6EF2470604B",
+      "sizeBytes": 1971,
+      "method": "node harness s06b（收集窗视觉面 OS 截图轮——后被 s06c CDP 口径替换，留档披露）"
+    },
+    {
+      "file": "c102c-cdp-visual-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\c102c-cdp-visual-evidence.json",
+      "sha256": "B4371973F15F3C55373E5703D40EECD12CC6F6F9FEA30B603A2DE721D37BDF2B",
+      "sizeBytes": 1773,
+      "method": "node harness s06c（收集窗视觉面 CDP 口径终捕——front-top2 min-restore 后 captureScreenshot）"
+    },
+    {
+      "file": "c109-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\c109-evidence.json",
+      "sha256": "11796D27AEF5AA34B3C4ED75F894F0A93EB1B881F717977A2694BD88D580D4FC",
+      "sizeBytes": 5281,
+      "method": "node harness s05（CDP + vault 文件实读 + mock 服务器日志对账）"
+    },
+    {
+      "file": "c95-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\c95-evidence.json",
+      "sha256": "AF4E29E4BBF163C118C1D791E929FAAEAEF02D602ADB394C4ADB1788B7CB0BFB",
+      "sizeBytes": 6197,
+      "method": "node harness s03（CDP 驱动 + DOM 探针 + 截图 + ai-secret.enc fs 密文取证）"
+    },
+    {
+      "file": "c96-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\c96-evidence.json",
+      "sha256": "1EC8FE58128DD82B15E232836FE21C87720DD95AD9C8D6110B8FAC67C95A8322",
+      "sizeBytes": 6293,
+      "method": "node harness s04/s04b（CDP 鼠标/程序化选区 + 哈希零写面 + 截图 + 缺陷双路径复现）"
+    },
+    {
+      "file": "canary-result.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\canary-result.json",
+      "sha256": "1B70C8870B59A65DCB2C6E283FEC169021EFB453695BD9E2A8A8E92151D4BE34",
+      "sizeBytes": 2118,
+      "method": "node fs 标记枚举 + CDP Runtime.evaluate DOM 探针 + Page.captureScreenshot（金丝雀 A/B 双验）"
+    },
+    {
+      "file": "forensic-compare.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\forensic-compare.json",
+      "sha256": "9FA11B71DC65C097DBF60D9978D005CFCE9D9A68923011FF7A74CC0C64E0513A",
+      "sizeBytes": 652,
+      "method": "前后 JSON 逐字段全等判定（diffs 空集=全等）"
+    },
+    {
+      "file": "kill-record.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\kill-record.json",
+      "sha256": "CCE044A34D84778D646ADA6009738E2C4FD61F05370512529EFAA9BA2FF640F2",
+      "sizeBytes": 1648,
+      "method": "PID-scoped taskkill 树杀 + tasklist/netstat 复查（手记体例）"
+    },
+    {
+      "file": "real-vault-after.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\real-vault-after.json",
+      "sha256": "98B6C2E1CF8B083B56FB533E918734E25D32CBE452D615AD502F3C714F009025",
+      "sizeBytes": 2276,
+      "method": "同上（走查后复采）"
+    },
+    {
+      "file": "real-vault-before.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\real-vault-before.json",
+      "sha256": "D4891AD423A0A7605F2ED1C512771C466EA828A3A44A4BB46580893BEC80891F",
+      "sizeBytes": 2277,
+      "method": "node fs readdirSync/statSync/readFileSync 只读采样（真实库 E:\\tool\\zsk\\data + 真实 config SHA256）"
+    },
+    {
+      "file": "s07-evidence.json",
+      "path": "E:\\workspace\\商城\\knowledge-base\\deliverables\\expert-team-20\\rig-0.19.0\\evidence\\s07-evidence.json",
+      "sha256": "891F72806E8678FA78F2C9AB9FD73AE244E4D5DF547C4A25CC17D8F5C9D49223",
+      "sizeBytes": 5404,
+      "method": "node harness s07（暗底/窄窗/回归/C94 补证/tray 资产渲染）"
+    }
+  ]
+}

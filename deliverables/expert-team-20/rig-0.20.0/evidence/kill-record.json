@@ -1,0 +1,37 @@
+{
+  "at": "2026-12-24T02:36:20.625Z",
+  "sessions": [
+    {
+      "pid": 11780,
+      "killed": "tree kill PID-scoped taskkill /T /F (compositor stall session)"
+    },
+    {
+      "pid": 6592,
+      "killed": "tree kill PID-scoped"
+    },
+    {
+      "pid": 19680,
+      "killed": "tree kill PID-scoped taskkill /PID 19680 /T /F (children 24636/19844/23292 terminated)"
+    },
+    {
+      "pid": 25292,
+      "killed": "session-2 perf GUI tree kill"
+    },
+    {
+      "pid": 3044,
+      "killed": "session-2 perf GUI re-run tree kill"
+    },
+    {
+      "pid": 1124,
+      "killed": "theme-probe/dark-redo session tree kill taskkill /PID 1124 /T /F"
+    }
+  ],
+  "residue": {
+    "tasklistLocalKnowledgeBase": 0,
+    "portListening9223": false,
+    "portListening9224": false,
+    "portListening19325": false,
+    "portListening37321": false
+  },
+  "method": "PID-scoped taskkill ONLY (never /IM) + tasklist/netstat re-verify; residue=0"
+}
