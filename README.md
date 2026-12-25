@@ -75,9 +75,22 @@ Claude Desktop / 其他 MCP 客户端配置示例（stdio）：
 | `get_note` | 读 | 按 id 读取笔记全文（Markdown + front-matter） |
 | `list_notes` | 读 | 列出条目（可按类型/标签过滤） |
 | `list_tags` | 读 | 枚举全部标签及计数 |
+| `list_todos` | 读 | 汇总活跃笔记的 GFM 待办项（可按类型/标签过滤；默认仅未完成） |
+| `list_trash` | 读 | 列出回收站笔记摘要（.trash/ 软删除落点，可按类型/标签过滤） |
+| `get_backlinks` | 读 | 查询哪些笔记引用了某篇笔记（去重清单 + 每目标引用次数） |
+| `get_forwardlinks` | 读 | 查询某篇笔记引用了哪些笔记（未解析与歧义链接不建链） |
+| `random_note` | 读 | 从全部活跃笔记中均匀随机抽取一篇完整笔记用于回顾 |
+| `get_related` | 读 | 智能相关笔记（共链/共标签/词面重叠三维共现加权评分 + 可解释理由；builtAt 构建时刻披露） |
+| `get_summaries` | 读 | 批量读取笔记摘要（手动摘要优先；缺省回落摘录式自动摘要——与桌面端同纯函数同源） |
+| `get_vault_stats` | 读 | 库统计（活跃/回收站/标签/四类型分组/媒体分类计数；includeStorage 显式启用附存储字节统计） |
+| `list_due_cards` | 读 | 今日复习队列（SRS 到期卡片——SM-2 简化调度；nextDue ≤ 今日按到期日升序 + limit 截断；卡面摘录 = 正文 ```srs 围栏解析） |
 | `save_note` | 写 | 新增笔记（对话沉淀知识） |
 | `update_note` | 写 | 修改笔记（mtime 乐观锁冲突检测） |
 | `delete_note` | 写 | 删除笔记 |
+| `restore_note` | 写 | 还原回收站笔记（移回 notes/） |
+| `rename_tag` | 写 | 全局重命名标签（to 为既有标签时自动转合并语义；串行 + mtime 乐观锁） |
+
+写权限开关：可在「设置 → MCP 服务」中关闭外部客户端写权限——关闭后写工具调用将被 MCP 端拒绝并披露（只读工具不受影响）；MCP 子进程运行中变更时自动重启即时生效。
 
 所有写入经路径穿越防护与原子写（tmp + rename），与应用端共用同一 `NoteService`，写入后立即进入检索索引。
 

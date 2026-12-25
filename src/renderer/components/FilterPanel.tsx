@@ -1,6 +1,6 @@
 /**
  * C28 高级过滤内联下挂面板（批次 3 T05，设计 1.8.2）：搜索栏下方非模态浮层
- * （绝对定位、z-index 45 族；点击遮罩外不关闭——Esc 与「过滤 ▾」按钮再点关闭）。
+ * （绝对定位、z-index 45 族；点击遮罩外不关闭——Esc 与「过滤」按钮（Icon chevron-down——原 U+25BE 字符形批 2 iter-1g 迁移）再点关闭）。
  * 四维度控件：类型多选（checkbox）/ 标签多选（chip 式已选）/ 时间（radio 预设 +
  * 自定义双日期）/ 媒体（radio 三态）；变更即 setAdvFilter（纯内存即时重算，无防抖）。
  * 与命令面板过滤动作的关系 = 叠加不替代（侧栏 filterType/filterTag 与 filter.* 动作原样保留）。
@@ -8,6 +8,7 @@
 import type { NoteType } from '../../shared/types';
 import { setAdvFilter, useApp } from '../state/store';
 import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
 import type { MediaMode, TimePreset } from '../lib/advanced-filter';
 
 /** 类型多选项（与侧栏 TYPE_ITEMS / 命令面板 TYPE_FILTER_LABELS 同语义同文案） */
@@ -74,8 +75,9 @@ export function FilterPanel(): JSX.Element {
 
       <div className="filter-section">
         <div className="filter-section-title">标签</div>
-        {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮 */}
-        {tags.length === 0 && <EmptyState className="filter-empty" icon="🏷" title="暂无标签" />}
+        {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮；C110 批 1 站点 B10：
+            glyph = Icon tag 24px 独立档（原 U+1F3F7 字符形退役） */}
+        {tags.length === 0 && <EmptyState className="filter-empty" iconNode={<Icon name="tag" size="lg" />} title="暂无标签" />}
         <div className="filter-chips">
           {tags.map((tag) => (
             <button

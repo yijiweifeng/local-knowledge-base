@@ -50,10 +50,10 @@ describe('buildFailReasonLines（失败原因逐条——含笔记标题定位�
   });
 });
 
-describe('命令面板动作表计数（0.16.0 批次 5 T05 受控更新 33→34——C82 note.duplicate 唯一增量）', () => {
-  it('commands.ts 静态动作 id 计数 = 34（C69 批量 PDF 入口为 BulkActionBar 按钮非命令面板 + C82 副本动作——受控更新登记）', async () => {
+describe('命令面板动作表计数（0.21.0 expert-team-21 iter-4 view.split 唯一增量（任务书 D6 独立裁定——受控 44→45 三点套：commands.ts 动作 + 本钉 + kbd-hints 例7 顶格钉同轮登记；不得援引批 4 先例自动放行——architecture §3.3 纪律原文 + system-design §4.6 推荐纳入四理由承接）；0.20.0 批 4 iter-5 C106 受控更新 43→44——note.encrypt 笔记加密动作唯一增量（任务书 D6 裁定顶格预登记 + system-design §5.5 入口面；批 4 预算 44 顶格位）；0.20.0 批 4 iter-4 C105 受控更新 42→43——view.review 复习视图唯一增量（任务书预登记 + system-design §4.5/§6.7 动作表定稿六枚 keywords）；0.20.0 批 4 iter-3 C101 受控更新 41→42——view.weekly 周度回顾视图唯一增量（任务书预登记 + system-design §3.3/§6.7 动作表定稿）；0.19.0 批 3 iter-4 C109 受控更新③ 40→41——clip.open 网页剪藏快照唯一增量（任务书 §5 预登记 + system-design §6.5 动作表定稿）；0.19.0 批 3 C95 受控更新② 39→40——ai.ask AI 问答面板开合唯一增量（任务书 §5② 预授权）；0.18.0 批 2 iter-5 C108 受控更新 38→39——template.insert 模板斜杠插入唯一增量；0.18.0 批 2 C84 受控更新 37→38——view.database 数据库视图唯一增量；0.18.0 批 2 C85 受控更新 36→37——view.calendar 日历视图唯一增量；0.17.0 批 1 C88 受控更新 35→36——note.related 唯一增量；0.17.0 批 1 C83 受控更新 34→35——note.attributes 唯一增量；0.16.0 批次 5 T05 受控更新 33→34——C82 note.duplicate 唯一增量）', () => {
+  it('commands.ts 静态动作 id 计数 = 45（C69 批量 PDF 入口为 BulkActionBar 按钮非命令面板 + C82 副本动作 + C83 属性分区动作 + C88 相关面板动作 + C85 日历视图动作 + C84 数据库视图动作 + C108 模板斜杠插入动作 + C95 AI 问答面板动作 + C109 网页剪藏快照动作 + C101 周度回顾视图动作 + C105 复习视图动作 + C106 笔记加密动作 + C116 分屏布局动作——受控更新登记）', async () => {
     const commandsSrc = await readFile(join(here, '..', 'commands.ts'), 'utf8');
     const ids = commandsSrc.match(/id: '/g) ?? [];
-    expect(ids).toHaveLength(34); // 33→34 受控更新（批次 5 唯一动作增量 = C82 note.duplicate；C73 合并零命令动作维持）
+    expect(ids).toHaveLength(45); // 44→45 受控更新（expert-team-21 iter-4 C116 唯一动作增量 = view.split 分屏布局，任务书 D6 独立裁定 + system-design §4.6 推荐纳入四理由承接；C106/C105/C101/C109/C95/C108/C85/C84/C88/C83/C82 先例同纪律——断言仍为精确计数零弱化）
   });
 });

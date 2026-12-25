@@ -21,10 +21,10 @@ describe('MediaPlayer 原生控制条保留与附加控制（iter50-post5 红线
     expect(playerSrc).toContain('<audio ref={setMediaRef} src={src} controls preload="metadata" {...mediaEvents} />');
   });
 
-  it('附加控制条四件齐：音乐续播提示入条首 + ⏪10s + 倍速 select + 10s⏩（视频续播为媒体中央浮层）', () => {
+  it('附加控制条四件齐：音乐续播提示入条首 + rewind 图标+10s + 倍速 select + 10s+fast-forward 图标（视频续播为媒体中央浮层；批 2 iter-1g icon 迁移——原 U+23EA/U+23E9 字形代理退役）', () => {
     expect(playerSrc).toContain('className="kb-media-bar"');
-    expect(playerSrc).toContain('⏪ 10s');
-    expect(playerSrc).toContain('10s ⏩');
+    expect(playerSrc).toContain('<Icon name="rewind" size="sm" />');
+    expect(playerSrc).toContain('<Icon name="fast-forward" size="sm" />');
     expect(playerSrc).toContain('className="kb-media-speed"');
     expect(playerSrc).toContain('kb-media-resume-overlay'); // 视频浮层形态
   });

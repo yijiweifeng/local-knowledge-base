@@ -3,18 +3,28 @@
  * - 顶部输入框（自动聚焦）+ 分组结果列表；分组显示序：动作 → 视图 → 笔记（组内按分数降序）；
  * - 空查询默认内容「置顶笔记 → 最近笔记 → 常用动作」（空节自动跳过；0.8.0 C25 接入置顶/最近切片）；
  * - 查询非空：笔记按标题、动作按 label+keywords 模糊匹配，跨组合计上限 50 条（按分数取前 50 后按组渲染）；
- * - 键盘：↑↓ 循环移动高亮、Enter/点击行执行（先关面板再 run）；Esc 由全局注册表分层处理
+ * - 键盘：U+2191/U+2193 循环移动高亮、Enter/点击行执行（先关面板再 run）；Esc 由全局注册表分层处理
  *   （共享约定：浮层组件不加本地 window 级 Esc 监听，本组件只处理输入框内方向键/Enter/输入）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { buildCommandActions, type CommandAction } from '../lib/commands';
 import { fuzzyRank } from '../lib/fuzzy';
+// C122 kbd 徽章数据源（0.21.0 expert-team-21 iter-1——actionBindingFor = shortcut-table.ts
+// 同域新导出（system-design §1.7① 落位裁定）；formatCombo = lib/shortcuts 平台判别单点
+// ——零手写键位字符串纪律）
+import { formatCombo } from '../lib/shortcuts';
+import { actionBindingFor } from '../lib/shortcut-table';
 import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
 import { run, selectNote, store, useApp } from '../state/store';
 
 /** 结果上限（跨组合计，设计 1.6.3） */
 const RESULT_LIMIT = 50;
+
+/** 平台判定（与 ShortcutHelpDialog :11/SearchBar 同口径——.kbd 徽章 formatCombo 平台判别
+ *  消费面；Win/Mac 两形产出族） */
+const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgent);
 
 /** 类型徽标文案（与 ItemList TYPE_LABEL 同口径） */
 const TYPE_LABEL: Record<Note['meta']['type'], string> = {
@@ -150,6 +160,10 @@ export function CommandPalette(): JSX.Element {
       action !== null && action.id.startsWith('filter.tag.')
         ? tagColors[action.id.slice('filter.tag.'.length)]
         : undefined;
+    // .kbd 徽章数据（0.21.0 expert-team-21 iter-1 C122——actionBindingFor 四枚映射单点承载；
+    // 有绑定者显徽章/无绑定者零渲染——防通胀纪律①假徽章禁令；QuickSwitcher = 零徽章面诚实
+    // 登记（§2.3② 同谱——笔记条目零键位绑定非缺失））
+    const binding = action !== null ? actionBindingFor(action.id) : null;
     return (
       <button
         key={en.key}
@@ -169,6 +183,10 @@ export function CommandPalette(): JSX.Element {
               <span className={`tag-color-dot tag-color-${tagDotKey}`} aria-hidden="true" />
             )}
             <span className="palette-row-title">{en.label}</span>
+            {/* kbd 徽章行尾（.palette-row-title flex:1 min-width:0 自然推至行尾——global.css
+                :2284 既有零布局子类新增；kbd 语义元素——SearchBar :242 kbd 先例同谱；
+                formatCombo 产出单点——零 title 新增必要（§2.6 a11y 文本通道已可读）） */}
+            {binding !== null && <kbd className="kbd">{formatCombo(binding.keys, IS_MAC)}</kbd>}
           </>
         )}
       </button>
@@ -200,8 +218,9 @@ export function CommandPalette(): JSX.Element {
         />
         <div className="palette-results">
           {entries.length === 0 && (
-            /* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：文案沿用既有定稿，无行动按钮 */
-            <EmptyState className="palette-empty" icon="🔍" title="无匹配的笔记或动作" description="可输入笔记标题或命令关键字" />
+            /* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：文案沿用既有定稿，无行动按钮；
+               C110 批 1 站点 B1：glyph = Icon search 24px 独立档（原 U+1F50D 字符形退役） */
+            <EmptyState className="palette-empty" iconNode={<Icon name="search" size="lg" />} title="无匹配的笔记或动作" description="可输入笔记标题或命令关键字" />
           )}
           {defaultMode
             ? defaultSections.map((section) => (

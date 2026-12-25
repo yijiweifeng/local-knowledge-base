@@ -61,13 +61,13 @@ describe('SETTINGS_ROWS 元数据完整性（C81 钉死）', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('分区名清单钉死（八分区——与 SettingsDialog 分区结构对应；客户端接入独立分区）', () => {
+  it('分区名清单钉死（十分区——与 SettingsDialog 分区结构对应；客户端接入独立分区；「备份」= 0.17.0 批次 1 C91 新增分区，DESIGN §2.8 随批同步；「AI 问答」= 0.19.0 批 3 C95 新增分区，DESIGN §2.7 随批同步）', () => {
     const sections = [...new Set(SETTINGS_ROWS.map((r) => r.section))];
-    expect(sections).toEqual(['知识库与媒体', '外观', '阅读', '通用', '思源笔记同步', 'MCP 服务', '存储体检', '客户端接入']);
+    expect(sections).toEqual(['知识库与媒体', '外观', '阅读', '通用', '思源笔记同步', 'MCP 服务', 'AI 问答', '存储体检', '备份', '客户端接入']);
   });
 
-  it('行数 = 23（与 SettingsDialog form-row 一一对应——顺序 = 渲染序）', () => {
-    expect(SETTINGS_ROWS).toHaveLength(23);
+  it('行数 = 32（与 SettingsDialog form-row 一一对应——顺序 = 渲染序；23 + C91 备份分区 4 行 + iter-1 C94 MCP 服务分区 mcp-write-permission 1 行 + C95 AI 问答分区 4 行，DESIGN §2.8/§1.2/§2.7 随批同步）', () => {
+    expect(SETTINGS_ROWS).toHaveLength(32);
   });
 
   it('label 全部非空（匹配源完整性）', () => {

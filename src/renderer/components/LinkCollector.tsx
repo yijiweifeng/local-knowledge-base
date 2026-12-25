@@ -6,6 +6,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FetchMeta } from '../../shared/types';
 import { kb } from '../api/kb';
 import { refreshNotes, run, store, useApp } from '../state/store';
+// C109 网页剪藏移交入口（0.19.0 批 3 iter-4——DESIGN 提示词 4：modal-actions 旁路按钮
+// 「剪藏为笔记」，与命令面板 clip.open 同信号源 lib/clip-dialog（OQ9 双入口防行为分叉））
+import { openClipDialog } from '../lib/clip-dialog';
 
 export function LinkCollector(): JSX.Element {
   const open = useApp((s) => s.linkCollectorOpen);
@@ -21,6 +24,13 @@ export function LinkCollector(): JSX.Element {
   const close = useCallback((): void => {
     store.set({ linkCollectorOpen: false });
   }, []);
+
+  // C109 剪藏移交（DESIGN 提示词 4 移交语义：关收藏链接框 + 开剪藏框 URL 预填不自动抓取）
+  const handoffToClip = useCallback((): void => {
+    const trimmed = url.trim();
+    store.set({ linkCollectorOpen: false });
+    openClipDialog(trimmed);
+  }, [url]);
 
   // 打开时重置表单
   useEffect(() => {
@@ -126,7 +136,14 @@ export function LinkCollector(): JSX.Element {
           </div>
         )}
 
+        {/* C109 视觉序定稿（DESIGN 提示词 4）：[取消][剪藏为笔记][保存 btn-primary 右置]——
+            确认框族「取消左置 primary 右置」惯例对齐（AiReplaceConfirmDialog 同构）；
+            剪藏为笔记 = 移交剪藏对话框（URL 预填不自动抓取）；title = 批 3 DESIGN §4.5 文案表
+            定稿「以网页正文快照保存为笔记」逐字（0.20.0 批 4 iter-5g 收敛轮 P2-3——a11y
+            affordance 增强零红线，rig-0.19.0 P2-3 登记） */}
         <div className="modal-actions">
+          <button className="btn" disabled={saving} onClick={close}>取消</button>
+          <button className="btn" disabled={saving} onClick={handoffToClip} title="以网页正文快照保存为笔记">剪藏为笔记</button>
           <button
             className="btn btn-primary"
             disabled={saving || url.trim().length === 0 || title.trim().length === 0}
@@ -134,7 +151,6 @@ export function LinkCollector(): JSX.Element {
           >
             {saving ? '保存中…' : '保存'}
           </button>
-          <button className="btn" disabled={saving} onClick={close}>取消</button>
         </div>
       </div>
     </div>

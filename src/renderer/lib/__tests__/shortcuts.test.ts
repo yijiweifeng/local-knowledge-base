@@ -1125,7 +1125,7 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     expect(store.getSnapshot().renameRefsResult).toBeNull(); // 关闭即清
   });
 
-  it('overlayOpen 布尔名单 18 项（源码级静态断言——批次 5 T10 C73 mergeConfirm 受控更新 17→18）+ label 含重命名确认文案', async () => {
+  it('overlayOpen 布尔名单 22 项（源码级静态断言——批次 5 T10 C73 mergeConfirm 受控更新 17→18 + 批 3 iter-3 C96 aiReplaceConfirm 受控同步 18→19 + 批 3 iter-4 C109 clipDialog 受控同步 19→20 + 批 4 iter-5 C106 noteKeyDialog 受控同步 20→21 + expert-team-22 iter-3 U03 overflowMenu 受控同步 21→22）+ label 含重命名确认文案', async () => {
     const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
     expect(close.label).toContain('重命名确认');
     const { readFile } = await import('node:fs/promises');
@@ -1142,7 +1142,7 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     expect(block).toContain('s.renameConfirm !== null'); // 17 项成员
     expect(block).toContain('s.mergeConfirm !== null'); // 18 项之新增成员（0.16.0 批次 5 T10 C73——受控更新登记）
     const count = (block.match(/\|\|/g) ?? []).length + 1;
-    expect(count).toBe(18); // 既有 17 项 + mergeConfirm = 18（设计 D7⑥ 终态——本批唯一新增浮层）
+    expect(count).toBe(22); // 既有 21 项 + overflowMenu = 22（expert-team-22 iter-3 U03 受控同步——C106 同类第四实例；DESIGN §3.5 Path A 模态受控终裁四处同步义务④计数钉受控更新；期望值溯源 spec §5 契约面「21→22 受控（唯一增量=U03 溢出容器）」反作弊禁④纪律；判别力零弱化精确计数保持）
     // 三非模态浮层不入名单（inNoteFind 先例——tagColorPicker/hitsPreview/captureOverlay）
     expect(src).not.toContain('s.tagColorPickerTag !== null ||');
     expect(src).not.toContain('s.hitsOpen ||');
@@ -1600,10 +1600,14 @@ describe('createBlankNote 默认模板接线（C80 编排直测）', () => {
     (globalThis as unknown as { window?: unknown }).window = savedWindowC80;
   });
 
-  it('无默认（config null / 段缺省 / 空串三形态）→ 现状空白恒等（body 字节级零回归 + 零光标置位）', async () => {
+  it('无默认（config null / 段缺省 / 空串三形态）→ 现状空白恒等（body 字节级零回归 + 光标置位 0——U01 受控更新）', async () => {
     await createBlankNote(); // config null
     expect((createCalls[0] as unknown as Note).body).toBe('');
-    expect(store.getSnapshot().pendingEditorCursor).toBeNull();
+    // U01 iter-1 受控更新（2026-12-25）：普通新建路径置位 pendingEditorCursor: 0（caret 落位首行首列——
+    // DESIGN.md §1.1 终稿 + OD-22-P1 小改裁定核准）；期望值溯源契约文档（spec §2 iter-1 行「置位
+    // pendingEditorCursor: 0」）而非实现返回值（禁④纪律）；原「零光标置位」口径随 U01 退役——
+    // 判别力零弱化（精确值钉保持：null/非零偏移均红）
+    expect(store.getSnapshot().pendingEditorCursor).toBe(0);
     store.set({ config: { templates: undefined } as never }); // 段缺省
     await createBlankNote();
     expect((createCalls[1] as unknown as Note).body).toBe('');

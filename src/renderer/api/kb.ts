@@ -4,12 +4,18 @@
  * - toMediaUrl：知识库内相对路径 → kbmedia:// 特权协议 URL（dev/生产一致）
  */
 import type {
+  AiAskPayload,
+  AiCancelPayload,
+  AiStreamEvent,
   BackupDirPayload,
   BackupRunTotal,
   BulkStartPayload,
   BulkStartResult,
   BulkUndoPayload,
   CleanOrphanResult,
+  ClipFetchPayload,
+  ClipFetchResult,
+  ClipSavePayload,
   ConfigPatch,
   DialogChooseDirOptions,
   ExportHtmlPayload,
@@ -19,15 +25,23 @@ import type {
   IpcErrorCode,
   IpcResult,
   NoteListFilter,
+  NoteListPayload,
   NoteReadResult,
+  PrefsViewStatePayload,
   SiyuanConfirmPayload,
   SiyuanGetAssociationsPayload,
   SiyuanStartPayload,
+  SrsDueResult,
+  SrsGradeResult,
   TagGovernPayload,
   TemplateCreatePayload,
   TemplateEntry,
   VideoDownloadCopyPayload
 } from '../../shared/ipc';
+import type { SrsGrade } from '../../shared/srs';
+import type { RelatedItem } from '../../shared/related-notes';
+import { recordNoteListSummary, recordNoteReadSummary } from '../lib/summary-state';
+import { recordViewStateSlice } from '../lib/view-state';
 import type {
   AppConfigPublic,
   BackupProgressEvent,
@@ -93,9 +107,16 @@ export const kb = {
   createNote(note: Note): Promise<Note> {
     return unwrap(api().noteCreate(note));
   },
-  /** 读取笔记 + 文件 mtime（乐观锁基准） */
+  /** 读取笔记 + 文件 mtime（乐观锁基准）（0.17.0 批次 1 C92：autoSummary 记录面——详情路径
+   *  读侧 mtime 兜底产出经 lib/summary-state 单条目覆盖（详情摘要行消费面，较列装载新）；
+   *  旧形状信封（无 autoSummary 键——既有测试 mock 登记面）缺键零记录回归零） */
   readNote(id: string): Promise<NoteReadResult> {
-    return unwrap<NoteReadResult>(api().noteRead(id));
+    return unwrap<NoteReadResult>(api().noteRead(id)).then((result) => {
+      if ('autoSummary' in result) {
+        recordNoteReadSummary(id, result.autoSummary ?? null);
+      }
+      return result;
+    });
   },
   /** 更新笔记（baseMtimeMs 不一致时抛 KbError(CONFLICT)） */
   updateNote(id: string, patch: Note, baseMtimeMs: number): Promise<Note> {
@@ -117,13 +138,43 @@ export const kb = {
   copyNotePath(id: string): Promise<void> {
     return unwrap<void>(api().noteCopyPath(id));
   },
-  /** 笔记列表（可按类型/标签过滤） */
+  /** 相关笔记 top-N（0.17.0 批次 1 C88；只读零写入——shared/related-notes.ts 纯函数共现计算；
+   *  笔记不存在抛 KbError(NOT_FOUND) 中文信封；批 1 唯一新增频道 note:related） */
+  noteRelated(id: string): Promise<RelatedItem[]> {
+    return unwrap<RelatedItem[]>(api().noteRelated(id));
+  },
+  /** 笔记列表（可按类型/标签过滤）（0.17.0 批次 1 C92 载荷拆包——system-design §5.3：
+   *  Note[] → NoteListPayload 形状切换；notes 回既有 Note[] 消费面（store.refreshNotes
+   *  等调用方零改动），autoSummaries/summaryGen 经 lib/summary-state 记录面达组件
+   *  （store.ts 零触碰纪律——C83/C88 组件本地瞬态先例同族）。Array.isArray 兼容分支 =
+   *  既有测试 mock 旧形状信封登记面（测试文件零触碰纪律）——主进程恒发新形状；
+   *  旧形状记录空切片 = 消费面回落链现状零回归） */
   listNotes(filter?: NoteListFilter): Promise<Note[]> {
-    return unwrap<Note[]>(api().noteList(filter));
+    return unwrap<NoteListPayload | Note[]>(api().noteList(filter)).then((data) => {
+      if (Array.isArray(data)) {
+        recordNoteListSummary({});
+        return data;
+      }
+      recordNoteListSummary({ autoSummaries: data.autoSummaries, summaryGen: data.summaryGen });
+      return data.notes;
+    });
   },
   /** 按标签列笔记 */
   listByTag(tag: string): Promise<Note[]> {
     return unwrap<Note[]>(api().noteListByTag(tag));
+  },
+  /** 整篇加密笔记（0.21.0 iter-1 C106——expert-team-21 易用性专项；system-design §1.6 类型化
+   *  包装；主侧信封回 {noteId} 而 UI 面无数据消费 = unwrap 后落 undefined（设计字面
+   *  unwrap<void> 与 IpcResult<{noteId:string}> 泛型不合——偏差登记 ITERATION-NOTES）；
+   *  失败 KbError 词族（VALIDATION 空 ID/空口令/已加密拒绝 · INTERNAL 主侧写盘失败） */
+  noteEncrypt(noteId: string, passphrase: string): Promise<void> {
+    return unwrap(api().noteEncrypt({ noteId, passphrase })).then(() => undefined);
+  },
+  /** 解密/解锁笔记（mode 缺省 'unlock' 会话解锁——正文经 note:read 重读透明解密可达；
+   *  'decrypt' = 文件级解密落盘还原明文；0.21.0 iter-1 C106 同包装纪律；失败 KbError 三分类
+   *  词族（VALIDATION「密钥不正确」/ INTERNAL 密文损坏·不支持版本/明文拒绝「笔记未加密」） */
+  noteDecrypt(noteId: string, passphrase: string, mode?: 'unlock' | 'decrypt'): Promise<void> {
+    return unwrap(api().noteDecrypt({ noteId, passphrase, mode })).then(() => undefined);
   },
 
   // ---- 链接收藏 ----
@@ -346,9 +397,14 @@ export const kb = {
   },
 
   // ---- 置顶与最近（0.8.0 C25）----
-  /** 获取置顶与最近数据（recent 已按 notes/<id>.md 存在性剪枝） */
+  /** 获取置顶与最近数据（recent 已按 notes/<id>.md 存在性剪枝）；0.18.0 批 2 C85：拆包点记录
+   *  viewState 切片（lib/view-state recordViewStateSlice——summary-state recordNoteListSummary 同款
+   *  拆包记录面，store 零涉入；缺键/旧形状信封回落默认 list/table——零键增量） */
   prefsGet(): Promise<PrefsData> {
-    return unwrap<PrefsData>(api().prefsGet());
+    return unwrap<PrefsData>(api().prefsGet()).then((data) => {
+      recordViewStateSlice(data.viewState);
+      return data;
+    });
   },
   /** 切换笔记置顶（返回更新后的数据；id 非法抛 KbError(VALIDATION)） */
   prefsTogglePin(id: string): Promise<PrefsData> {
@@ -382,6 +438,12 @@ export const kb = {
    *  皆缺/皆非法原样返回不落盘；受控例外唯一新频道 prefs:setMediaState，C75 先例） */
   prefsSetMediaState(payload: { positions?: Record<string, number>; volume?: number }): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsSetMediaState(payload));
+  },
+  /** 设置视图态（0.18.0 批 2 C85/C84；部分合并——viewMode/dbSubView 省略 = 保持当前值；非法值服务端
+   *  字段级回落 list/table；皆缺原样返回不落盘；批 2 唯一新增频道 prefs:setViewState，batch2 §7.1 受控登记；
+   *  返回更新后的数据。lib/view-state setViewMode/setDbSubView fire-and-forget 调用面） */
+  prefsSetViewState(payload: PrefsViewStatePayload): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsSetViewState(payload));
   },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
@@ -471,6 +533,52 @@ export const kb = {
    *  返回落盘文件名；null = 用户取消保存对话框（静默——dialog cancel 语义不落错误） */
   async exportPdf(payload: { title: string; noteId: string; html: string; lastDir?: string; dir?: string }): Promise<{ fileName: string } | null> {
     return unwrap<{ fileName: string } | null>(api().noteExportPdf(payload));
+  },
+
+  // ---- AI 问答（0.19.0 批 3 C95——aiAsk/aiCancel invoke 拆信封；onAiStream 推送直通
+  //  （App.tsx App 级常驻订阅路由 lib/ai-view-state——onImportProgress 先例同款零拆包）；
+  //  ADR-004 主进程代理面：密钥永不出主进程，渲染层仅受理信封与流事件）----
+  /** AI 提问受理（ai:ask——受理信封 {requestId}；流式内容经 onAiStream 推送送达） */
+  aiAsk(payload: AiAskPayload): Promise<{ requestId: string }> {
+    return unwrap<{ requestId: string }>(api().aiAsk(payload));
+  },
+  /** AI 流中止（ai:cancel——幂等 no-op；EARS「可取消」） */
+  aiCancel(payload: AiCancelPayload): Promise<void> {
+    return unwrap<void>(api().aiCancel(payload));
+  },
+  /** 订阅 AI 流式 chunk 推送（第 8 条推送频道——取消订阅函数返回，onImportProgress 先例同款） */
+  onAiStream(callback: (event: AiStreamEvent) => void): () => void {
+    return api().onAiStream(callback);
+  },
+
+  // ---- 网页剪藏（0.19.0 批 3 C109——clipFetch/clipSave invoke 拆信封；编排归
+  //  main/clip-service：媒体本地化 main 直调 media-service 选型 §7.3 登记——渲染层零出网面，
+  //  图片下载仅发生于保存动作（预览面零网络裁定 §4.2/§4.6））----
+  /** 网页剪藏抓取（clip:fetch——URL 非法 KbError VALIDATION 中文；抓取失败降级 ok 信封
+   *  degraded 面在 data 承载非异常——渲染层状态分派数据面） */
+  clipFetch(payload: ClipFetchPayload): Promise<ClipFetchResult> {
+    return unwrap<ClipFetchResult>(api().clipFetch(payload));
+  },
+  /** 网页剪藏保存（clip:save——§4.5 写序编排终态 Note；降级面 link 型元数据笔记同信封） */
+  clipSave(payload: ClipSavePayload): Promise<Note> {
+    return unwrap<Note>(api().clipSave(payload));
+  },
+
+  // ---- 闪卡与间隔重复（0.21.0 expert-team-21 iter-3 C105——srs 族小节；system-design §3.4
+  //  签名锁定；IPC 93 频道零新增——既有 srs:due/srs:grade 频道渲染层包装，preload 白名单
+  //  :124-125 在位零触；batch5 it1 noteEncrypt/noteDecrypt 双包装先例同族）----
+  /** 今日到期队列（srs:due——limit 可选；校验上界单一来源 = 主侧 normalizeSrsLimit
+   *  （ipc-handlers.ts：1-SRS_DUE_MAX=200 整数否则 ValidationError）——渲染层透传零本地
+   *  重复校验；缺省 = 主侧 filterDueCards limit 缺省 SRS_DUE_MAX（constants.ts）。
+   *  total = 全量到期数截断前口径（C76 截断披露先例语义——StatusBar 到期位数据源） */
+  srsDue(limit?: number): Promise<SrsDueResult> {
+    return unwrap<SrsDueResult>(api().srsDue(limit === undefined ? {} : { limit }));
+  },
+  /** 三档评分（srs:grade——cardId = noteId#ordinal 组合约定；grade 值域 SrsGrade 字面量联合
+   *  编译期强制 + handler 运行时值域防御双层；响应携 nextDue 排期回显 + dueRemaining 终泵
+   *  ——stale 边缘 NotFoundError 中文信封经 KbError code 面披露 §3.7-4） */
+  srsGrade(payload: { cardId: string; grade: SrsGrade }): Promise<SrsGradeResult> {
+    return unwrap<SrsGradeResult>(api().srsGrade(payload));
   }
 };
 

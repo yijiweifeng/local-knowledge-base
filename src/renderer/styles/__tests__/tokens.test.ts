@@ -57,6 +57,10 @@ const NEW_TOKENS = [
   '--layout-sidebar-width', '--layout-list-width', '--layout-topbar-height',
   '--layout-reader-width', '--layout-modal-width',
   '--duration-fast', '--duration-base', '--ease-standard',
+  // 图标尺寸（0.17.0 批 1 C110——结构类尺寸 token 暗色豁免，--motion-*/--layout-* 同族先例；
+  // 非颜色类不入 COLOR_TOKENS 名单；编排者放行增补，QA advisory #1/D-2——清单保持全量盘点口径，
+  // 断言②名单 token 在分区内全部定义持续通过，属强化非弱化；除名单追加外本测试零改动）
+  '--icon-size-sm', '--icon-size-md', '--icon-size-lg',
 ] as const;
 
 const ALL_TOKENS = [...LEGACY_TOKENS, ...NEW_TOKENS];

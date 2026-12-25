@@ -829,6 +829,17 @@ export class SiyuanSyncEngine {
     ctx.trashNoteIds = trashNoteIds;
     const activeIds = new Set(notes.map((n) => n.meta.id));
     for (const n of notes) ctx.noteTitles.set(n.meta.id, n.meta.title);
+    // C106 范围排除（0.20.0 批 4 iter-5 system-design §5.6①②）：加密笔记剔除出计划器供给面
+    // ——listAll 哨兵判别（core/note-crypto isEncryptedFile）加密行占位面 = n.encrypted 标志
+    // 来源（NoteService 钩子面 §5.4）；encryptedIds 集入计划器上下文（S4 范围外删除护栏豁免集
+    // ——加密期零删除触发，closed 先例同构承载）。ctx.notes/noteTitles/activeIds 维持全面：
+    // skip 披露标题解析 + 身份重建可认领（1.8 标记匹配）+ S2 复核天然豁免（activeIds.has →
+    // continue——加密笔记不产生 push 删除候选身份复核 API 调用）。解密恢复一致性（§5.6③）：
+    // 解密 = 原始字节还原 → noteFingerprint 七字段与记录 syncedHash 全等 → 下次同步 skip 零误推送
+    // （自然面零代码——指纹链既有）；同步记录零删除完整性：store 零触碰（加密期 docId↔noteId
+    // 映射存续）。
+    const encryptedIds = notes.filter((n) => n.encrypted === true).map((n) => n.meta.id);
+    const plannerNotes = encryptedIds.length === 0 ? notes : notes.filter((n) => n.encrypted !== true);
 
     // 记录丢失/损坏 → 先按思源侧同步标记重建身份（1.8，P0-08），再取快照
     let rebuiltClaimed = false;
@@ -992,7 +1003,9 @@ export class SiyuanSyncEngine {
     const input: PlanInput = {
       direction: ctx.direction,
       mode: ctx.mode,
-      notes,
+      // C106 范围排除供给面：加密笔记剔除（encryptedIds 空集 = notes 原引用零回归快路径）
+      notes: plannerNotes,
+      encryptedIds,
       fingerprints,
       trashNoteIds,
       record: { target: rec.target, items: rec.items, tombstones: rec.tombstones },

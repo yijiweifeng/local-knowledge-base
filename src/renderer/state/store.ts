@@ -16,6 +16,7 @@ import type {
   BulkTagMode,
   ListDensityMode,
   ListSortMode,
+  ListViewMode,
   McpStatus,
   Note,
   NoteType,
@@ -32,6 +33,13 @@ import { KbError, isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/
 import { applyPlaceholders, BUILTIN_TEMPLATES, findDefaultTemplate, localDateStamp, localTimeLabel } from '../lib/templates';
 import { buildUndoRecord, type BulkUndoRecord } from '../lib/bulk-undo';
 import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
+// C106 密钥对话框信号源（0.21.0 expert-team-21 iter-1——selectNote 加密笔记 unlock 路由；
+// store→lib 方向先例族 note-lock/video-task 同谱）
+import { openNoteKeyDialog } from '../lib/note-key-dialog';
+// C99 标签会话镜像伴生（0.21.0 expert-team-21 iter-4——selectNote 成功路径伴生两行，system-design
+// §4.2 案 B 函数体最小增量；store→lib 方向先例族同上谱；tab-state 零 store import 零循环——
+// 打开集合不入 AppState：ADR-003 红线 = 状态字段零新增，函数体增量 = 批 4 登记承载面）
+import { activateTabForNote, openTabInSession } from '../lib/tab-state';
 import {
   BACKGROUND_DOWNLOAD_MESSAGE,
   DOWNLOAD_BUSY_MESSAGE,
@@ -592,7 +600,22 @@ export async function selectNote(id: string): Promise<boolean> {
     store.set({ unsavedChangesOpen: true, unsavedPendingIntent: { kind: 'select', targetId: id } });
     return false;
   }
-  const { note, mtimeMs } = await kb.readNote(id);
+  // C106 加密笔记 unlock 路由（0.21.0 expert-team-21 iter-1——system-design §1.4 最小增量：
+  // 词族命中 → 密钥对话框接管（return false = T07 返回值签名族脏草稿守卫 :586-595 同款语义）；
+  // 未命中原样 rethrow 零回归（现状裸抛语义不变）。选择态零变更纪律：路由分支零 store.set——
+  // 旧笔记保持选中（ViewerEditor 零新锁定占位渲染——R10 热区保护；unlock 对话框 = 锁定态
+  // 全承载）；unlock 成功重试联动 = NoteKeyDialog 组件提交成功路径单点承载（§1.4）
+  let note: Note;
+  let mtimeMs: number;
+  try {
+    ({ note, mtimeMs } = await kb.readNote(id));
+  } catch (err) {
+    if (err instanceof KbError && err.message.includes('笔记已加密')) {
+      openNoteKeyDialog('unlock', id);
+      return false;
+    }
+    throw err;
+  }
   store.set({
     selectedId: id,
     selected: note,
@@ -608,6 +631,12 @@ export async function selectNote(id: string): Promise<boolean> {
     locateIntent: null,
     hitsOpen: false // C48：切换笔记收起命中预览（搜索会话驱动例外——D6 登记；三面板「不重置」口径区分）
   });
+  // iter-4 伴生接线（R11 案 B——system-design §4.2：函数体最小增量；store.set 十一键之后、
+  // prefsRecordRecent 之前零依赖序；仅成功路径——脏草稿守卫/加密路由 return false 路径零伴生
+  // （选择失败语义正确）；AppState 字段零新增红线合规 = 函数体增量，tab-state.ts 头注
+  // 「store.selectNote 伴生接线 = 施工轮承载面」逐字兑现）
+  openTabInSession(id); // 幂等唯一集——重复打开零新增（已激活再开 = 原样引用零 notify——D3）
+  activateTabForNote(id); // tab 激活镜像同步——store.selectedId 为激活真源（§4.3 纪律），activeTabId = 镜像
   // 记录最近（OQ5 裁定口径：被打开即记录）：所有打开路径（列表/搜索/面板/切换器/最近分区/新建后选中）
   // 都经本函数，单一记录点天然全覆盖；fire-and-forget 不阻塞选笔记、失败静默
   void kb.prefsRecordRecent(id)
@@ -702,7 +731,7 @@ export function setViewerPanel(panel: ViewerPanel | null): void {
   });
 }
 
-/** 关闭命中预览面板（Esc 层序 closeTopLayer hitsPreview 层与面板 ✕ 按钮共用） */
+/** 关闭命中预览面板（Esc 层序 closeTopLayer hitsPreview 层与面板 U+2715 关闭按钮共用——批 2 iter-1g 迁 Icon x） */
 export function closeHitsPreview(): void {
   store.set({ hitsOpen: false });
 }
@@ -720,7 +749,7 @@ export function locateHitPreview(paragraph: { cumulativeBefore: number }): void 
 }
 
 /**
- * 保存手动快照（viewer-actions「💾 快照」按钮与历史面板同动作；设计 1.5.4）。
+ * 保存手动快照（viewer-actions「快照」按钮（批 1 迁 Icon archive——原 U+1F4BE 字符形退役）与历史面板同动作；设计 1.5.4）。
  * 调用方经 run() 包裹，失败落状态栏；成功后状态栏提示（历史列表为面板本地态，由面板自行重拉）。
  */
 export async function saveSnapshot(): Promise<void> {
@@ -1013,7 +1042,7 @@ export async function createBlankNote(): Promise<Note> {
   await selectNote(note.meta.id);
   // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）；
   // 默认模板命中时携带 pendingEditorCursor（C04 光标落位——MarkdownEditor 一次性消费）
-  tryBeginEditing(note.meta.id, cursorOffset !== undefined ? { pendingEditorCursor: cursorOffset } : undefined);
+  tryBeginEditing(note.meta.id, cursorOffset !== undefined ? { pendingEditorCursor: cursorOffset } : { pendingEditorCursor: 0 });
   return note;
 }
 
@@ -1062,9 +1091,16 @@ export async function duplicateCurrentNote(): Promise<void> {
  * 守卫交互边界（UNCLEAR-4 关联）：编辑脏草稿时执行本动作 → 新建分支的 selectNote 被守卫
  * 拦截（确认框接管切换；「保存并继续/放弃」后落于新笔记阅读态——进入编辑态语义让位草稿
  * 保护优先）；打开已有篇分支同理由守卫自然覆盖，无特判。
+ * 0.18.0 批次 2 C85 C-3 裁定（system-design §1.5——ADR-003 动作层受控增项首用）：date? 参数化
+ * ——缺省实参 = new Date()（今日语义字节等价，既有全部调用面零回归）；非法 Date（isNaN 守卫）
+ * → 今日回落（防御性零新错误面）；非今日日期 → title = dailyNoteTitle(date)（命名词族不变——
+ * 每日笔记标题格式单源）+ statusMessage「已创建 {YYYY年M月D日} 笔记」（日期表述本地时区口径——
+ * localDateStamp 词族同构；文案设计师/QA 可微调——登记不阻塞）。
  */
-export async function openDailyNote(): Promise<void> {
-  const title = dailyNoteTitle(new Date());
+export async function openDailyNote(date?: Date): Promise<void> {
+  // C-3 裁定参数化（§1.5）：缺省/非法 Date → 今日回落（防御性，零新错误面）
+  const target = date !== undefined && !Number.isNaN(date.getTime()) ? date : new Date();
+  const title = dailyNoteTitle(target);
   const existing = pickDailyNote(store.getSnapshot().notes, title);
   if (existing !== null) {
     await selectNote(existing.meta.id);
@@ -1081,7 +1117,15 @@ export async function openDailyNote(): Promise<void> {
   if (!selected) return; // 脏草稿守卫拦截：确认框接管，进入编辑态语义让位（见头注）
   if (tryBeginEditing(note.meta.id)) {
     // 收编 tryBeginEditing（恒放行——新 id 不可能在 locks，防漂移非行为变更）
-    store.set({ statusMessage: { kind: 'info', text: '已创建今日笔记' } });
+    // statusMessage 分支（§1.5 C-3 裁定）：今日 =「已创建今日笔记」定稿逐字零回归；非今日 = 日期
+    // 表述（本地时区 getter——localDateStamp 词族同构；文案设计师/QA 可微调——登记不阻塞）
+    const isToday = localDateStamp(target) === localDateStamp(new Date());
+    store.set({
+      statusMessage: {
+        kind: 'info',
+        text: isToday ? '已创建今日笔记' : `已创建 ${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日 笔记`
+      }
+    });
   }
 }
 
@@ -1098,7 +1142,7 @@ export function openCaptureOverlay(): void {
   store.set({ captureOverlayOpen: true });
 }
 
-/** 关闭收集输入浮层（Esc 层序 captureOverlay 层与 ✕/失焦共用；重开净态由组件「打开即清残留」达成） */
+/** 关闭收集输入浮层（Esc 层序 captureOverlay 层与 U+2715 关闭按钮/失焦共用；重开净态由组件「打开即清残留」达成） */
 export function closeCaptureOverlay(): void {
   store.set({ captureOverlayOpen: false });
 }
@@ -1420,6 +1464,10 @@ export function toggleShowCompletedTodos(): void {
  * 全选范围与「选中 ∩ 可见」交集的同口径来源（PRD 裁定 4：全选 = 当前视图全部条目）。
  * 待办视图分支（批次 5-1 T10 防御）：viewTodos → []（待办行非笔记实体，批量无意义——
  * 即使残留选择集交集为空「请先勾选要操作的笔记」兜底）。
+ * viewMode 防御分支（0.18.0 批 2 iter-2——system-design §1.3/§2.4 共用增点，iter-1 偏差⑤
+ * 顺延归位；ADR-003 动作层受控增项面）：viewMode !== 'list' → []（calendar/database 背景
+ * 视图由新组件接管——批量可见集合空，陈旧选择集防泄漏；覆盖层优先链尾 §0.2：回收站/待办/
+ * 搜索三覆盖层分支在前，搜索态不清除 viewMode 持久值语义零冲突）。
  */
 export function computeVisibleIds(s: {
   viewTrash: boolean;
@@ -1429,10 +1477,16 @@ export function computeVisibleIds(s: {
   filterType: NoteType | null;
   filterTag: string | null;
   searchHits: SearchHit[] | null;
+  /** viewMode 切片（lib/view-state 模块级信号源——ADR-003 store 零触碰：视图态不入 AppState；
+   *  可选参由调用点传入（ItemList useViewState 订阅面）；undefined = 列表视图语义零回归——
+   *  BulkActionBar/TagBatchDialog/bulkSelectedInVisible 三调用点零改动：批量控件面在
+   *  calendar/database 视图隐藏 + viewSignature 视图切换清选择集双防御在位） */
+  viewMode?: ListViewMode;
 }): string[] {
   if (s.viewTodos) return [];
   if (s.viewTrash) return s.trashNotes.map((n) => n.meta.id);
   if (s.searchHits !== null) return s.searchHits.map((h) => h.id);
+  if (s.viewMode !== undefined && s.viewMode !== 'list') return []; // viewTodos 防御分支同款形态（§1.3）
   const filterType = s.filterType;
   const filterTag = s.filterTag;
   let result = s.notes;
@@ -2059,7 +2113,7 @@ export function clearAdvFilter(): void {
   store.set({ advFilter: EMPTY_ADV_FILTER });
 }
 
-/** 切换高级过滤面板（「过滤 ▾」按钮与命令面板 adv.filter.toggle 共用；Esc 层序见 shortcut-table） */
+/** 切换高级过滤面板（「过滤」按钮（Icon chevron-down——原 U+25BE 字符形批 2 iter-1g 迁移）与命令面板 adv.filter.toggle 共用；Esc 层序见 shortcut-table） */
 export function toggleAdvancedFilterPanel(): void {
   store.set({ advancedFilterOpen: !store.getSnapshot().advancedFilterOpen });
 }

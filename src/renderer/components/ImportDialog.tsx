@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import type { ImportProgressEvent, ImportRunResult, ImportScanResult } from '../../shared/types';
 import { KbError, kb } from '../api/kb';
 import { closeImportDialog, run, store, useApp } from '../state/store';
+import { Icon } from './Icon';
 
 /** 错误对象 → 可展示文案（KbError 中文原因优先） */
 function messageOf(err: unknown): string {
@@ -212,7 +213,9 @@ export function ImportDialog(): JSX.Element {
             </div>
             {scan.tooManyFiles && <div className="form-hint form-hint-error">文件较多，请确认范围</div>}
             {scan.insideVault && (
-              <div className="form-hint form-hint-error">⚠ 该目录位于知识库内，导入将产生重复笔记</div>
+              /* C110 批 2 治理站点：Icon alert-triangle 16px sm 档行内前缀（原 U+26A0 字符形退役；
+                 错误文本通道不变——form-hint-error danger 色族随 currentColor） */
+              <div className="form-hint form-hint-error"><Icon name="alert-triangle" size="sm" /> 该目录位于知识库内，导入将产生重复笔记</div>
             )}
             <div className="modal-actions">
               <button className="btn btn-primary" disabled={scan.fileCount === 0} onClick={() => void doStartImport()}>

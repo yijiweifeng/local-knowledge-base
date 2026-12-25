@@ -92,8 +92,15 @@ export interface ProtectionResult {
 export interface PlanInput {
   direction: SiyuanSyncDirection;
   mode: SiyuanSyncMode;
-  /** 本地活跃笔记（notes/ 列目录成功；列目录失败属整次同步失败，不进计划） */
+  /** 本地活跃笔记（notes/ 列目录成功；列目录失败属整次同步失败，不进计划；
+   *  C106：引擎供给面已剔除加密笔记——范围排除 §5.6①） */
   notes: Note[];
+  /** C106 加密笔记 ID 集（范围外集合——0.20.0 批 4 iter-5 system-design §5.6②：引擎 listAll
+   *  供给面哨兵判别（core/note-crypto isEncryptedFile）加密行占位面聚合 n.encrypted 而来；
+   *  S4 范围外删除护栏豁免——加密笔记的思源侧文档不算悬挂、不触发删除（closed 笔记本先例
+   *  :46-47 同构承载）+ skip 披露词族「笔记已加密，已排除出同步范围」。可选键缺席 = 空集
+   *  零回归（坑 #12 纪律——siyuan 族 192 受保护例未加密夹具零行为变更） */
+  encryptedIds?: string[];
   /** 每篇本地笔记的内容指纹（引擎预计算，size+mtime 未变时复用缓存，P0-04；缺失时计划器自算兜底） */
   fingerprints: Record<string, string>;
   /** 本地回收站中的笔记 ID（⑥不复活判定：带标记文档的笔记在回收站 → 不拉取） */
@@ -363,7 +370,11 @@ function planPush(
   itemsByNote: SiyuanSyncRecord['items'],
   fingerprintOf: (note: Note) => string
 ): void {
-  // 活跃笔记：新增 / 更新 / 冲突 / 跳过（悬挂、笔记本已关闭、lossy）
+  // C106 S4 范围外删除护栏（§5.6②）：加密笔记 ID 集（范围外豁免集——PlanInput.encryptedIds
+  // 引擎聚合面；缺席 = 空集零回归）
+  const encryptedIds = new Set(input.encryptedIds ?? []);
+  // 活跃笔记：新增 / 更新 / 冲突 / 跳过（悬挂、笔记本已关闭、lossy；C106 加密笔记已由引擎
+  // 供给面剔除——加密期零推送天然面）
   for (const note of input.notes) {
     const noteId = note.meta.id;
     const item = itemsByNote[noteId];
@@ -441,6 +452,13 @@ function planPush(
   // 本地已删的笔记 → 推送删除候选（P0-12；执行仍受 deleteAllowed 与逐项 S2 复核约束）
   for (const [noteId, item] of Object.entries(itemsByNote)) {
     if (activeIds.has(noteId)) continue;
+    // C106 范围外豁免（§5.6② S4 closed 先例同构承载）：加密笔记不算悬挂、不触发删除——
+    // 加密期零删除触发纪律；同步记录 docId↔noteId 映射零删除完整性（§5.6③ store 零触碰——
+    // 记录存续，解密恢复后下次同步指纹全等 skip 零误推送）
+    if (encryptedIds.has(noteId)) {
+      items.push({ noteId, action: 'skip', docId: item.docId, reason: '笔记已加密，已排除出同步范围' });
+      continue;
+    }
     if (closedNotebooks.has(item.notebookId)) {
       items.push({ noteId, action: 'skip', docId: item.docId, reason: '所在笔记本已关闭，已跳过' });
       continue;
@@ -474,6 +492,9 @@ function planPull(
   itemsByNote: SiyuanSyncRecord['items'],
   fingerprintOf: (note: Note) => string
 ): void {
+  // C106 S4 范围外豁免（§5.6②——planPush 同款集合面；拉取方向加密笔记零触达：密文零覆盖
+  // 零回收站触发）
+  const encryptedIds = new Set(input.encryptedIds ?? []);
   const noteIdByDocId = new Map(
     Object.entries(itemsByNote).map(([noteId, item]) => [item.docId, noteId])
   );
@@ -485,7 +506,11 @@ function planPull(
     if (item === undefined || noteId === undefined) {
       // 未记录文档
       if (doc.noteIdMark) {
-        if (activeIds.has(doc.noteIdMark)) {
+        if (encryptedIds.has(doc.noteIdMark)) {
+          // C106 范围外豁免披露（§5.6②）：标记指向加密笔记——非本地不存在（skip 词族同构；
+          // 记录关联丢失边缘面——身份重建认领链 engine activeIds 全面含加密 id 天然主承载）
+          items.push({ noteId: doc.noteIdMark, action: 'skip', docId: doc.docId, reason: '笔记已加密，已排除出同步范围' });
+        } else if (activeIds.has(doc.noteIdMark)) {
           // 标记指向本地活跃笔记但记录里没有关联（重建未认领：串库/找不回，1.8）：不认领、不拉取
           items.push({
             noteId: doc.noteIdMark,
@@ -523,6 +548,13 @@ function planPull(
     }
     const note = noteById.get(noteId);
     if (!note) {
+      // C106 范围外豁免披露（§5.6①②）：加密笔记（引擎供给面剔除——noteById 不可见）非本地
+      // 已删除（skip 理由词族「笔记已加密，已排除出同步范围」——closed 先例同构；加密期零拉取
+      // 密文零覆盖）
+      if (encryptedIds.has(noteId)) {
+        items.push({ noteId, action: 'skip', docId: doc.docId, reason: '笔记已加密，已排除出同步范围' });
+        continue;
+      }
       // 本地笔记不存在（回收站或已清空）→ ⑥不复活：拉取方向不得复活本地已删除的笔记
       items.push({
         noteId,

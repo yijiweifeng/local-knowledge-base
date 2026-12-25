@@ -92,7 +92,8 @@
   --mask-bg: rgba(15, 23, 32, 0.42);
 
   /* 待办完成项弱化色（0.13.0 批次 5-2 C51，设计 1.5）：弱化灰蓝（配合删除线传达「已完成」，
-     色点仅辅助非唯一信息通道——图标 ☑ + 删除线双通道可访问性）；具体色值为设计建议值，
+     色点仅辅助非唯一信息通道——图标 U+2611 + 删除线双通道可访问性；批 2 迁移面，
+     注释 U+ 码位记法纪律）；具体色值为设计建议值，
      S4 明暗双底对比度走查微调 */
   --todo-done: #8a94a2;
 
@@ -129,6 +130,54 @@
   --shadow-lg: 0 24px 64px rgba(16, 24, 40, 0.18);
   --ring: 0 0 0 3px var(--accent-soft);
 
+  /* —— elevation 使用规则表（expert-team-22 iter-2 U02 O-1 终稿——DESIGN.md §2.1 五档 +
+     uiux §4.6 O-1 机会表；注释族承载零新 token——spec §8「五枚既有阴影 token 零新增」
+     锁定面；规则表补「何时用哪枚」零临场纪律；O-1 elevation 词族供给 = U03 OverflowMenu
+     选型依赖——md+border 首消费者登记 contract-design §7.3） ——
+     档1 常驻控制面（按钮族等常驻控件）：--shadow-sm（.btn 常驻模板配方；消费面
+     topbar-brand::before 品牌组合 / markdown-body video 媒体框 / search-chip-row /
+     viewer-find-bar 页内搜索条——sm 消费 5 枚机械计数）；
+     档2 卡片/静态容器：发丝优先零默认影（1px var(--border) 发丝——weekly-card/db-board-card
+     同谱 Hairline First，design-commands [I-2] 在册）；
+     档3 菜单类轻量浮层（锚定下拉/溢出容器/最近搜索类）：--shadow-md + 1px var(--border)
+     （U03 OverflowMenu = 首消费者；既有 md 消费 2 枚 = kb-media-resume-overlay/bulk-bar
+     浮层族；存量浮层 lg 消费 18 枚零翻案零重排——读多改少纪律现面冻结）；
+     档4 对话框/遮罩族重浮层（modal/面板族/遮罩）：--shadow-lg + modal-mask（lg 消费 18 枚
+     机械计数在册；.modal + mask z100 同谱）；
+     档5 列表选中态：inset 内环零影（.list-item.active inset accent-ring 先例——
+     tag-color-swatch.active/calendar-cell-selected/db-board-card.active inset 词族同谱）。
+     辨析：--ring = 焦点态环非高度档（焦点面专用 7 枚消费——内环 inset 与外环 --ring
+     语义 distinct）；--shadow-xs = 媒体框轻影唯一消费（.markdown-body img 面 1 枚）。
+     暗色豁免沿用：--shadow-* 族暗底阴影感知弱沿用零覆盖；--ring/--brand-gradient var 组装
+     自动随——elevation token 暗面零动作（暗色豁免登记注释族同谱——tokens.test C14 名单
+     注释豁免登记面联动）。 */
+
+  /* —— 对比度修正登记（expert-team-22 iter-2 U02——D6/D7 受控修正批次登记面；
+     DESIGN.md §2.3/§2.4 终裁 + 编排者新项 A 裁定均归 iter-2；spec §8 对比度修正候选
+     实施面；实测口径 [D-11] WCAG 2.x 相对亮度——审计台账 audit-iter2.md 对比度实测表
+     31 对基线复测 + 高风险面清单承载） ——
+     D6 btn-primary 三态级联改引（body 区按钮子分区 .btn-primary 头注登记于该子分区）：
+     base background/border-color 改引 --accent-strong（白字主色面 light 5.47 PASS——
+     AA-normal 4.5 线达标；基线 --accent light 3.74 仅 AA-large = 修正动机）；hover 改引
+     --accent-deep（light 7.61/dark 6.18 PASS——base 改引后 hover 现值同色相撞，阶梯
+     复裁升一档；hover 与 active 底色同值 = accent-deep 档唯一性约束最优分布——按压
+     差异化由微交互分区 .btn:active scale 变换通道承载）；active/color 零改动
+     （--accent-deep 已在位；--on-accent 白字/暗字语义面零触碰）。零值移动：token 分区
+     --accent/--accent-strong/--accent-deep 值字面钉既有（等值红线 tokens.test :166-175
+     零触——仅改引用不动值，13 例零弱化自证链 batch6 it5 承载）。
+     D7 text-faint 元信息档治理 b2 终稿（消费面上调 --text-dim；b1 已否决 = 混合档
+     实测双主题值域矛盾——light 侧无达标落点/dark 侧已达标单 token 语义分裂）：
+     A 层消费面 var(--text-faint) → var(--text-dim) 切换（组头/时间戳/提示/空态四族
+     66 处——light 4.97/4.60 双底 PASS，dark 7.54/8.14 富余；切换面清单落审计台账
+     audit-iter2.md 对比度实测表）；B 层豁免零触（placeholder 族 4 处瞬态面 + .kbd/
+     search-kbd 键帽词族五要素同配方（.kbd 案 B 先例——search-kbd 同配方先例注释在册）
+     + 状态点 background 消费双通道（mcp-dot/sync-dot 文本标签伴生非唯一载体——
+     JSX 双通道核验））；归册待裁两面豁免倾向默认（弱化/非活动族 + 操作钮面 17 处——
+     弱化语义即设计目的面/升档破层级，审计台账对比度表登记备复核）。零新 token：
+     COLOR_TOKENS 名单零改动 + 暗色覆盖分区零触发（b2 义务零触发登记——tokens.test
+     C14 名单注释联动面）。层级语义补偿：字号通道承载层级（micro/caption vs body
+     既有阶梯零触）——元信息与正文同色代价披露（contract-design §6.3）。 */
+
   /* —— 字号（含 12.5/13.5 中间档：等值红线，禁就近取整） —— */
   --font-size-micro: 11px;
   --font-size-caption: 12px;
@@ -140,6 +189,16 @@
   --font-size-xl: 16px;
   --font-size-2xl: 22px;
   --font-mono: Consolas, "Cascadia Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* —— 字体族（expert-team-22 iter-2 U02——O-4 字体栈 token 化；spec §8 显式授权单 token
+     增补——本轮唯一新 token 走登记制程序（C18 增补注释登记面先例同谱：只增不改；
+     不列入 tokens.test 必备名单——必备名单是最小集，分区内新增 token 天然合法））。
+     --font-display 不增设——单一字体族纪律（产品界面面，design-commands Product 登记
+     [I-2] 在册）。暗色覆盖豁免登记：主题无关结构族（--font-mono 豁免族先例同谱——
+     tokens.test C14 名单注释结构族暗底沿用零覆盖联动面）。消费面迁移登记：body 规则
+     font-family 迁移 var 引用（值 = 既有栈逐字——零视觉变化；死 token 防纪律——零消费面
+     即死 token，迁移登记同谱）。 */
+  --font-body: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
 
   /* —— 阅读字号变量链（0.9.0 批次 2 C19；默认档 = --font-size-lg 15px 精确等值零回归，
      档位端点字面量落分区内合法；分区外 html[data-font-size] 块仅含 var() 引用） —— */
@@ -177,6 +236,17 @@
   --motion-distance-sm: 4px;
   --motion-translate-md: 8px;
   --motion-scale-press: 0.98;
+
+  /* —— 图标尺寸三档（0.17.0 批 1 C110；design-tokens.css 增补程序——只增不改）——
+     16px 行内（列表行标、文内控件）/ 20px 按钮内（阅读区动作行「图标+文字」、工具条）
+     / 24px 独立（EmptyState 52px 容器内 glyph、独立图标按钮）。
+     结构类尺寸 token 暗色豁免（--motion-* / --layout-* 同族先例：尺寸与主题无关，
+     暗色覆盖分区豁免登记注释已追加）；不列入 tokens.test 必备名单（名单是最小集）；
+     非颜色类不入 COLOR_TOKENS 名单。描边 1.5、viewBox 24、fill none、stroke currentColor、
+     round cap/join 为 Icon 组件内部常量，不入 token（防过度 token 化，断言⑥豁免清单口径）。 */
+  --icon-size-sm: 16px;
+  --icon-size-md: 20px;
+  --icon-size-lg: 24px;
 }
 
 /* 深色模式 token 覆盖分区（C14，批次 2 T05）：仅覆盖颜色类 token，结构类（圆角/字号/间距/布局/动效/阴影）沿用浅色。
@@ -283,7 +353,8 @@
 
   /* 豁免登记（结构类/组合型，不覆盖）：圆角/字号/间距/布局/动效全家族、--shadow-*
      （暗底上阴影感知弱，沿用）、--ring 与 --brand-gradient（var 组装自动随）、--font-mono、
-     --reader-font-size 家族（C19 变量链与主题无关）、--layout-*。
+     --reader-font-size 家族（C19 变量链与主题无关）、--layout-*、--icon-size-* 家族
+     （结构类尺寸，与主题无关——0.17.0 批 1 C110 登记）。
      媒体元素（markdown-body 内 img/video）暗色不特殊处理（P1 口径：原生控件不随主题可接受；
      图片降 brightness 留 P2 不承诺）。 */
 }
@@ -315,7 +386,7 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
   font-size: var(--font-size-base);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -567,15 +638,33 @@ button,
   box-shadow: none;
 }
 
+/* 图标+文字按钮（0.17.0 批 1 C110）：图标与文字 flex 对齐，间距走 --space-xs；
+   仅批 1 动作行 8 枚挂接（范围最小化——其余 .btn 文本按钮零影响）；
+   激活态仍走既有按钮态类族（btn-outline-active/btn-panel-active/btn-focus-active/
+   btn-pin-active），图标 currentColor 随父级 color 流动，零新色值 */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* D6 对比度修正受控改引（expert-team-22 iter-2 U02——DESIGN.md §2.3 终裁 + 编排者新项 A
+   裁定；登记对应面 = token 分区对比度修正登记注释族）：base background/border-color
+   改引 --accent-strong（白字主色面 light 5.47 PASS——AA-normal 4.5 线达标；基线 --accent
+   light 3.74 仅 AA-large = 修正动机）。零值移动：token 分区值字面钉既有（等值红线
+   tokens.test :166-175——仅改引用不动值）。同色聚集披露：.btn-restore 已消费
+   --accent-strong（文字色角色）——D6 后 btn-primary 底色与 btn-restore 文字色共享
+   accent-strong 色面（角色不同零碰撞）。tsx 面零改动——btn-primary className 消费面
+   恒定。 */
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: var(--on-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -631,7 +720,7 @@ button,
 .sidebar-title {
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   margin-bottom: var(--space-md);
   padding-left: var(--space-lg);
   text-transform: uppercase;
@@ -679,7 +768,7 @@ button,
   margin-left: auto;
   font-size: var(--font-size-micro);
   font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .type-item.active .type-count {
@@ -861,7 +950,7 @@ button,
 }
 
 .sidebar-empty {
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: var(--font-size-caption);
   padding: 0 var(--space-lg);
 }
@@ -885,7 +974,7 @@ button,
   padding: var(--space-lg) var(--space-3xl);
   font-size: var(--font-size-caption);
   font-weight: 500;
-  color: var(--text-faint);
+  color: var(--text-dim);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -947,7 +1036,7 @@ button,
 .list-item-time {
   margin-left: auto;
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -971,7 +1060,7 @@ button,
 
 .list-empty {
   padding: 48px var(--space-3xl); /* 48px 为空态一次性结构值（豁免） */
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: var(--font-size-body);
   text-align: center;
 }
@@ -1066,7 +1155,7 @@ audio {
   align-items: center;
   justify-content: center;
   gap: var(--space-xl);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: var(--font-size-body-lg);
 }
 
@@ -1078,9 +1167,10 @@ audio {
   background: linear-gradient(160deg, var(--bg-alt), var(--accent-softer));
 }
 
-/* ==================== 空态统一分区（0.11.0 批次 4 C16，设计 1.7.1） ====================
-   EmptyState 组件形态：字符图标渐变容器（viewer-empty::before 52px 渐变方角先例收编，
-   token 渐变 --bg-alt/--accent-softer 族）+ 主/副文案 + 行动按钮插槽（.btn 家族复用）。
+/* ==================== 空态统一分区（0.11.0 批次 4 C16，设计 1.7.1；0.17.0 批 1 C110 图标改型） ====================
+   EmptyState 组件形态：图标渐变容器（viewer-empty::before 52px 渐变方角先例收编，
+   token 渐变 --bg-alt/--accent-softer 族；C110 起 glyph = Icon 组件 SVG 24px 独立档，
+   原字符图标通道单轨移除）+ 主/副文案 + 行动按钮插槽（.btn 家族复用）。
    全部颜色/圆角/字号走既有 token，零新增字面量——暗色 [data-theme="dark"] 覆盖分区自动适配；
    布局槽位由接入方 className 挂接原空态类（list-empty/viewer-empty/history-empty/
    palette-empty/sidebar-empty/filter-empty），本分区不定义槽位 padding/margin（槽位不变纯形态升级）。 */
@@ -1101,6 +1191,10 @@ audio {
   justify-content: center;
   border-radius: var(--radius-xl);
   background: linear-gradient(160deg, var(--bg-alt), var(--accent-softer));
+  /* glyph 色（0.17.0 批 1 C110，DESIGN §1.4 裁定）：装饰性引导元素走弱化墨色——
+     accent 配额保护（11 处空态与动作行激活态可能同屏）+ 暗色一致性（currentColor 随 token）；
+     升级路径 --accent-strong 为 S4 走查决策点。font-size-2xl 行对 SVG 失效保留零视觉影响 */
+  color: var(--text-dim);
   font-size: var(--font-size-2xl);
   line-height: 1;
   /* P2 顺带（设计 1.7.3 × C18 联动，迭代 5）：空态图标入场淡入——只动 opacity；
@@ -1116,7 +1210,7 @@ audio {
 
 .empty-state-desc {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .empty-state-actions {
@@ -1187,7 +1281,7 @@ audio {
 .viewer-time {
   margin-left: auto;
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1513,7 +1607,7 @@ audio {
 
 .editor-hint {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .editor-hint-error {
@@ -1587,7 +1681,7 @@ audio {
 
 .form-hint {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
   margin-top: 5px; /* 一次性结构微调值（豁免） */
 }
 
@@ -1748,7 +1842,7 @@ audio {
   background: var(--surface);
   border-top: 1px solid var(--border);
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .status-item {
@@ -2181,7 +2275,7 @@ audio {
 }
 
 .bulk-preview-hint {
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* ---- 命令面板与快捷键帮助（0.8.0 C22/C23；全部消费 token，禁新增字面量） ---- */
@@ -2225,7 +2319,7 @@ audio {
   padding: var(--space-sm) var(--space-xl) var(--space-3xs);
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -2264,7 +2358,7 @@ audio {
 .palette-row-time {
   margin-left: auto;
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2279,7 +2373,7 @@ audio {
 .palette-empty-hint {
   margin-top: var(--space-sm);
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* 快捷键帮助面板：行距微调（内容复用 modal/form/tag-chip 家族类） */
@@ -2294,26 +2388,28 @@ audio {
 
 /* ---- 置顶与最近（0.8.0 C25；全部消费 token，禁新增字面量） ---- */
 
-/* 阅读区置顶按钮已置顶态：主色态呼应（★ 字符图标零资源） */
+/* 阅读区置顶按钮已置顶态：主色态呼应（C110 起图标走 Icon 组件 star 名，原 U+2605 字符形退役） */
 .btn-pin-active {
   background: var(--accent-softer);
   border-color: var(--accent-border);
   color: var(--accent-strong);
 }
 
-/* 列表置顶分组：组头（与 .palette-group-title 同族视觉）+ ★ 行标 */
+/* 列表置顶分组：组头（与 .palette-group-title 同族视觉）+ star 行标（Icon 组件，C110） */
 .pin-section-title {
   padding: var(--space-sm) var(--space-md) var(--space-3xs);
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   letter-spacing: 0.08em;
 }
 
+/* 行标尺寸档锚定 --icon-size-sm（C110 批 1 站点 20：glyph 实体尺寸由 Icon 组件
+   width/height token 引用承载，本行保持档位语义单一来源；color var(--accent) 不变 */
 .pin-star {
   flex-shrink: 0;
   color: var(--accent);
-  font-size: var(--font-size-caption);
+  font-size: var(--icon-size-sm);
   line-height: 1;
 }
 
@@ -2354,7 +2450,7 @@ audio {
   padding: var(--space-3xs) var(--space-xl);
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   letter-spacing: 0.08em;
 }
 
@@ -2417,7 +2513,8 @@ audio {
   scroll-margin-top: var(--space-xl);
 }
 
-/* 大纲按钮激活态：主色系（仿 btn-pin-active 先例，☰ 字符图标零资源） */
+/* 大纲按钮激活态：主色系（仿 btn-pin-active 先例；C110 起图标走 Icon 组件 menu-list，
+   原 U+2630 字符形退役——图标 currentColor 随本类 color 流动，零新色值） */
 .btn-outline-active {
   background: var(--accent-softer);
   border-color: var(--accent-border);
@@ -2435,7 +2532,8 @@ audio {
   display: none;
 }
 
-/* 焦点按钮激活态：主色系（仿 btn-pin-active / btn-outline-active 先例，⛶ 字符图标零资源） */
+/* 焦点按钮激活态：主色系（仿 btn-pin-active / btn-outline-active 先例；C110 起图标走
+   Icon 组件 expand，原 U+26F6 字符形退役——图标 currentColor 随本类 color 流动） */
 .btn-focus-active {
   background: var(--accent-softer);
   border-color: var(--accent-border);
@@ -2481,7 +2579,7 @@ audio {
 .hover-preview-meta {
   margin-top: var(--space-3xs);
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2535,7 +2633,7 @@ audio {
   padding: var(--space-3xs) var(--space-xl);
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   letter-spacing: 0.08em;
 }
 
@@ -2546,7 +2644,7 @@ audio {
 .link-section-title {
   padding: var(--space-3xs) var(--space-xl);
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* 条目行：标题 + 类型徽标 + 更新时间（excerpt 经 title 属性悬浮提示，P1） */
@@ -2575,7 +2673,7 @@ audio {
 .link-item-time {
   flex-shrink: 0;
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2583,10 +2681,11 @@ audio {
 .link-empty {
   padding: var(--space-xs) var(--space-xl);
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
-/* 链接按钮激活态：主色系（仿 btn-outline-active / btn-focus-active 先例，🔗 字符图标零资源） */
+/* 链接按钮激活态：主色系（仿 btn-outline-active / btn-focus-active 先例；C110 起图标走
+   Icon 组件——链接 link / 历史 history / 命中 crosshair，原 U+1F517/U+27F2/U+25CE 字符形退役） */
 .btn-panel-active {
   background: var(--accent-softer);
   border-color: var(--accent-border);
@@ -2649,7 +2748,7 @@ audio {
 .history-title {
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   letter-spacing: 0.08em;
 }
 
@@ -2688,7 +2787,7 @@ audio {
 .history-item-bytes {
   margin-left: auto;
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2716,7 +2815,7 @@ audio {
 .history-empty {
   padding: var(--space-xs) var(--space-xl);
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* 选中条目预览区：头部还原按钮 + 只读正文滚动区（markdown-body 风格） */
@@ -2759,7 +2858,7 @@ audio {
 
 .diff-legend {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .diff-rows {
@@ -2823,7 +2922,7 @@ audio {
 
 .template-item-summary {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2843,7 +2942,7 @@ audio {
 .bulk-undo-hint {
   margin-top: var(--space-2xs);
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* ---- 高级过滤（0.10.0 批次 3 C28；全部消费 token，禁新增字面量） ---- */
@@ -2876,7 +2975,7 @@ audio {
 .search-recent-title {
   padding: var(--space-xs) var(--space-md);
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .search-recent-item {
@@ -2888,7 +2987,8 @@ audio {
   font-size: var(--font-size-body);
   text-align: left;
   cursor: pointer;
-  /* ✕ 单删按钮行尾定位（0.14.0 批次 3 C61）：flex 两端分布——文本左、✕ 右 */
+  /* U+2715 单删按钮行尾定位（0.14.0 批次 3 C61）：flex 两端分布——文本左、U+2715 右
+     （批 2 迁移面；注释 U+ 码位记法纪律） */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2908,7 +3008,8 @@ audio {
   white-space: nowrap;
 }
 
-/* ✕ 单项删除（0.14.0 批次 3 C61）：常态 visibility 隐藏占位零布局抖动——仅悬停/键盘高亮项可见 */
+/* U+2715 单项删除（0.14.0 批次 3 C61）：常态 visibility 隐藏占位零布局抖动——仅悬停/键盘高亮项可见
+   （批 2 迁移面；注释 U+ 码位记法纪律） */
 .search-recent-x {
   visibility: hidden;
   flex-shrink: 0;
@@ -3059,7 +3160,7 @@ audio {
 .filter-section-title {
   font-size: var(--font-size-micro);
   font-weight: 600;
-  color: var(--text-faint);
+  color: var(--text-dim);
   letter-spacing: 0.08em;
   margin-bottom: var(--space-3xs);
 }
@@ -3081,7 +3182,7 @@ audio {
 
 .filter-empty {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 /* 标签多选 chip 式已选 */
@@ -3224,7 +3325,7 @@ audio {
 
 .viewer-words {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3275,7 +3376,8 @@ audio {
   white-space: nowrap;
 }
 
-/* 文内搜索切换按钮（0.14.0 批次 3 C54，设计 1.9.2）：Aa/.* 字符图标零资源与 ↑↓✕ 同族；
+/* 文内搜索切换按钮（0.14.0 批次 3 C54，设计 1.9.2）：Aa/.* 文本记号与 U+2191/U+2193/U+2715
+   字符同族（批 2 迁移面；注释 U+ 码位记法纪律）；
    激活态 = --find-toggle-active 浅染 + aria-pressed/data-active 机器可区分（OQ2 分支来源断言） */
 .viewer-find-toggle {
   flex-shrink: 0;
@@ -3342,7 +3444,7 @@ audio {
 }
 
 /* ---- 待办聚合视图（0.12.0 批次 5-1 T10，设计 1.13.2；全部消费 token，禁新增字面量） ----
-   行 = list-item 家族复用；☐ 字符图标零资源（UNCLEAR-14 视觉裁量）；单行截断 + 来源省略。 */
+   行 = list-item 家族复用；U+2610 字符图标（批 2 迁移面；UNCLEAR-14 视觉裁量）；单行截断 + 来源省略。 */
 
 .todo-row-title {
   display: flex;
@@ -3360,7 +3462,7 @@ audio {
 
 .todo-source {
   font-size: var(--font-size-caption);
-  color: var(--text-faint);
+  color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3368,7 +3470,8 @@ audio {
 }
 
 /* 已完成行（0.13.0 批次 5-2 C51，设计 1.5）：删除线 + 弱化色 --todo-done（分区 token 引用零字面量；
-   「☑」图标字符零资源——现状未完成「☐」零改动）；色点仅辅助非唯一信息通道（可访问性口径） */
+   U+2611 图标字符零资源——现状未完成 U+2610 零改动（批 2 迁移面；注释 U+ 码位记法纪律）；
+   色点仅辅助非唯一信息通道（可访问性口径） */
 .list-item.todo-done .todo-row-title {
   color: var(--todo-done);
   text-decoration: line-through;
@@ -3415,7 +3518,7 @@ audio {
 .hit-preview-title {
   font-size: var(--font-size-caption);
   font-weight: 500;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 
 .hit-preview-close {
@@ -3476,7 +3579,7 @@ audio {
 .hit-preview-count {
   flex-shrink: 0;
   font-size: var(--font-size-micro);
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3515,6 +3618,52 @@ audio {
   border-color: var(--accent-border);
 }
 
+/* ---- 全局收集窗（0.19.0 批 3 C102，system-design §5.3/DESIGN §5.6：独立次级窗口
+   ?mode=capture 模式组件单列布局——quick-capture 族视觉语言同谱（surface 底 + 1px border
+   + radius）；间距/圆角/字号一律 var token 分区外零字面量纪律延续；状态行三态 = 默认
+   micro 弱化 / 成功同位 / 失败 form-hint-error 族同源（暗色全既有 token 零新色值） ---- */
+.capture-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  height: 100%;
+  padding: var(--space-xl);
+  background: var(--bg);
+}
+
+.capture-window-input {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+  outline: none;
+  resize: none;
+}
+
+.capture-window-input::placeholder {
+  color: var(--text-faint);
+}
+
+.capture-window-input:focus {
+  border-color: var(--accent-border);
+}
+
+.capture-window-status {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+.capture-window-status-error {
+  color: var(--danger);
+}
+
 /* ---- 重命名确认框（0.13.0 批次 5-2 C43，D1）：modal 家族既有形态零新样式增量；
    P1 引用清单与失败清单为语义列表（form-hint 同族字号色；可滚动 max-height token 族） ---- */
 .rename-ref-list {
@@ -3545,3 +3694,1918 @@ audio {
   max-height: 20vh;
   overflow-y: auto;
 }
+
+/* ==================== 属性分区（0.17.0 批 1 C83；DESIGN §3 阅读区 · 属性分区 / 提示词 3） ====================
+   阅读区内嵌折叠分区（非悬浮面板非模态——§3.1 形态裁定）：落位 viewer-summary（C92 节）
+   之后 viewer-body 之前（§3.2 纵向落位）。全部颜色/间距/排版走既有 token——零新字面量、
+   零新颜色 token（暗色 [data-theme="dark"] 覆盖分区自动适配——§3.7 零新色值）；动作行
+   按钮激活态复用 btn-panel-active 浅染族（accent-softer/accent-border/accent-strong 配方，
+   零新 CSS）。键值行 flex 折行窄窗防御（§3.8：窄窗 value 整块折至 key 行下方——flex-basis
+   百分比不触 tokens 断言④间距刻度，该断言只治理 padding/margin/gap）；行删除按钮 hover/
+   行内焦点渐进披露（visibility 占位零布局抖动——搜索历史单删先例同配方）。 */
+.note-attributes {
+  max-width: var(--layout-reader-width);
+  margin: 0 auto var(--space-3xl);
+  padding-bottom: var(--space-3xl);
+  border-bottom: 1px solid var(--border); /* 发丝分隔与正文区隔（§3.2——组头 + 发丝，不另起卡片） */
+}
+
+.note-attributes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+/* 分区头标题：组头弱化排版四 token（micro/600/text-faint/0.08em——palette-group-title 同族配方） */
+.note-attributes-title {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.note-attributes-empty {
+  padding: var(--space-xl) 0;
+}
+
+/* 列头行（micro 弱化——列语义；§3.2 列头行 + 行级 aria-label 双通道之可见列签） */
+.attr-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xs);
+}
+
+.attr-col-key {
+  flex: 1 1 40%;
+  min-width: 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+}
+
+.attr-col-value {
+  flex: 1 1 50%;
+  min-width: 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-faint);
+}
+
+/* 键值行（§3.2：flex 行——key 1 1 40% + value 1 1 50% + 删除 flex-shrink 0；子项 min-width:0
+   可缩 harden 纪律） */
+.attr-row {
+  margin-bottom: var(--space-md);
+}
+
+.attr-row-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.attr-key-input {
+  flex: 1 1 40%;
+  min-width: 0;
+}
+
+.attr-value-input {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+
+/* 行删除按钮：常态 visibility 隐藏占位零布局抖动——行 hover 或行内焦点时浮现（§3.2 渐进
+   披露；搜索历史单删先例同配方；Tab 序「浮现态可聚焦」——§3.6） */
+.attr-row-delete {
+  flex-shrink: 0;
+  visibility: hidden;
+}
+
+.attr-row:hover .attr-row-delete,
+.attr-row:focus-within .attr-row-delete {
+  visibility: visible;
+}
+
+/* 类型提示（§3.2 分区尾一行说明）/ 分区级错误（§3.4 近场信封）/ 底部动作 / 脚注披露（§3.6） */
+.note-attributes-hint {
+  margin-top: var(--space-sm);
+}
+
+.note-attributes-actions {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+}
+
+.note-attributes-footnote {
+  margin-top: var(--space-md);
+}
+
+/* ---- 智能相关笔记（0.17.0 批次 1 C88；DESIGN §4——全部消费 token，禁新增字面量；
+   暗色零新色值：全既有 token 族暗值自动适配，COLOR_TOKENS 名单零改动——§4.8） ---- */
+
+/* 相关笔记悬浮面板：link-panel 同配方（.app-body 内右侧绝对定位，不挤压 840px 阅读列）；
+   z-index 45——阶梯登记：互斥组第五成员（开一必关其余——setViewerPanel(null) + 反向收起
+   effect）防叠，高于批量操作栏 5、低于同步面板 60 与遮罩 100；960px 容纳算式（§4.9）：
+   侧栏 200 + 列表 340 = 540，余 420 ≥ 面板 240 + 右距 24 = 264 */
+.related-panel {
+  position: absolute;
+  right: var(--space-xl);
+  top: var(--space-lg);
+  width: var(--layout-outline-width);
+  max-height: calc(100% - 2 * var(--space-lg));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+  /* C18 ②（设计 1.8.2）：右侧悬浮面板入场——淡入 + 位移；reduced-motion 全局归零自动覆盖（面板直出） */
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
+}
+
+/* 标题：组头弱化排版（link-panel-title 先例配方——micro/600/text-faint/0.08em；§4.2） */
+.related-panel-title {
+  padding: var(--space-3xs) var(--space-xl);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+/* 列表容器（top-N 满列表 max-height 滚动——§4.4 边界；hit-preview-list 同族配方） */
+.related-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding: var(--space-sm) var(--space-md) 0;
+}
+
+/* 列表项（§4.2 两行结构按钮——HitPreviewPanel 按钮语义先例；hover bg-hover）：
+   行1 标题 nowrap ellipsis + min-width:0（§4.9 标题行）；行2 理由微行 caption/text-dim
+   自然折行（内容行非按钮行——§4.9）；当前项 accent-softer 浅染 + accent-strong 字
+   （history-item-active 同族——键盘当前项高亮 §4.6；浅染 + 焦点环双通道非仅颜色） */
+.related-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.related-item:hover {
+  background: var(--bg-hover);
+}
+
+.related-item-active {
+  background: var(--accent-softer);
+}
+
+.related-item-active .related-item-title,
+.related-item-active .related-item-reason {
+  color: var(--accent-strong);
+}
+
+.related-item-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-body);
+  color: var(--text);
+}
+
+.related-item-reason {
+  min-width: 0;
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+/* 加载/错误轻文本（§4.4——loading ≠ empty：轻文本非 EmptyState；「正在初始化…」同族口径；
+   错误态重试 btn-sm 内联同行——flex gap 排布） */
+.related-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-xl);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+/* 面板内空态槽位（history-empty 先例——EmptyState 挂接点槽位 padding；基容器 .empty-state
+   52px glyph/渐变/入场全保留零改动——D5） */
+.related-empty {
+  padding: var(--space-xs) var(--space-xl);
+}
+
+/* ==================== C92 摘录式摘要（0.17.0 批次 1；DESIGN §5 —— 只增不改：标注微标族 +
+   .viewer-summary 新类；零新颜色 token 零新字面量——snippet/微标/摘要行全既有 token 族，
+   暗色 [data-theme="dark"] 覆盖分区随 color token 自动适配零单独调校（§5.8）；
+   零动效零动画——摘要替换 = 一次性文本更新无过渡防列表闪烁（§5.6 提示词 5），
+   reduced-motion 全局归零规则自动覆盖零逐组件处理） ==================== */
+
+/* 标注微标「自动生成」：组头弱化先例族配方（font-size-micro/600/text-faint/0.08em——
+   palette-group-title/note-attributes-title 同族，零新样式值）；文本通道双通道纪律
+   （摘要来源披露不靠颜色单通道 §5.3）；nowrap 窄窗防御（§5.9 微标短文本无逐字竖排风险——
+   list-item-meta 既有 flex-wrap 行内折行） */
+.summary-auto-tag {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* compact 密度档：标注微标随 snippet 同隐藏（§5.1 密度联动——标注语义对象是摘要行，
+   无摘要行则无标注；compact 摘要行隐藏既有规则同族追加，既有规则零改动） */
+.item-list[data-density='compact'] .summary-auto-tag {
+  display: none;
+}
+
+/* 详情摘要行（§5.2——viewer-meta 后落位；阅读列限宽 note-attributes 同配方自承载
+   max-width 居中；2 行 clamp 安全阀防算法超长 + min-width:0 可缩 harden 纪律） */
+.viewer-summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  max-width: var(--layout-reader-width);
+  margin: 0 auto var(--space-3xl);
+  min-width: 0;
+  font-size: var(--font-size-caption-lg);
+  color: var(--text-dim);
+}
+
+/* 摘要文本（2 行 clamp——list-item-snippet 同族结构值；caption-lg 12.5px/text-dim §5.6） */
+.viewer-summary-text {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 降级空态文本（「无文本内容」——text-faint 弱化族无标注 §5.5 空态；PRD 定稿文案具体诚实） */
+.viewer-summary-degraded {
+  color: var(--text-dim);
+}
+
+/* ==================== C85 日历视图（0.18.0 批 2；DESIGN §1.2/§1.5/§1.7 —— append-only 零改动：月格/当日分区/
+   分段控件全既有 token 族（bg-alt/bg-hover/border/border-strong/text 三档/accent-softer/accent-strong/
+   badge 族/font-size 三档/radius 族/space 族）；零新颜色 token 零新字面量——格高 40px/dot 6px/日分区
+   max-height 148px 为一次性结构值（width/height/max-height 属性不在 tokens.test 间距刻度治理面——
+   §0.1/附录 C-14 登记）；暗色 [data-theme=dark] 色 token 覆盖自动适配（§1.7 零单独调校） ==================== */
+
+/* 视图分段控件（DESIGN §1.1——三段列表/日历/数据库；容器 = 1px border + radius-sm + space-3xs padding；
+   段按钮 = btn-sm 族纯文本同构；激活段 = 中性强调 bg-alt 底 + text 主色 + 600 字重（radio-group 中性态
+   惯例 + accent 配额保护——§11 核算附录 C-7）；非激活段 = text-dim；hover = bg-hover） */
+.list-view-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-3xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.list-view-switch-seg {
+  padding: var(--space-2xs) var(--space-md);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+  cursor: pointer;
+}
+
+.list-view-switch-seg:hover {
+  background: var(--bg-hover);
+}
+
+.list-view-switch-seg.active {
+  background: var(--bg-alt);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 月头行（DESIGN §1.2——月标题左 + 导航组右；flex-wrap 窄窗整块折行防御（list-header-bulk 惯例同款）；
+   月标题 = font-size-body + 600 + text 强调档（日历主信息面）+ nowrap 防 CJK 逐字竖排；导航按钮 =
+   btn-sm 族纯文本（chevron 图标属 §6.4 新登记 iter-1g 治理面——迭代注记偏差登记；C110 Icon 唯一
+   出口纪律禁另造字形图标代位）） */
+.calendar-month-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-sm);
+}
+
+.calendar-month-title {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.calendar-month-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+/* 星期头行（周一首列——C-1 国内惯例 DESIGN §1.2；组头弱化四 token 族 pin-section-title 同款；
+   aria-hidden——日格 aria-label 承载日期语义（视觉冗余不重复朗读 §1.6）） */
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-3xs);
+  margin-bottom: var(--space-3xs);
+}
+
+.calendar-weekdays > span {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+/* 月网格（DESIGN §1.2——7 列等宽 repeat(7,1fr) 结构值不入 token；格高 40px 结构字面量豁免
+   （§0.1/附录 C-14）；gap space-3xs；格 = button 语义（§1.6——Enter/Space 原生激活 + Tab 序）） */
+.calendar-grid {
+  display: grid;
+  gap: var(--space-3xs);
+}
+
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-3xs);
+}
+
+.calendar-cell {
+  height: 40px; /* 格高一次性结构值（豁免清单哲学 §0.1——width/height 不在间距刻度治理面） */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3xs);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calendar-cell:hover {
+  background: var(--bg-alt);
+}
+
+/* 他月日（DESIGN §1.2——弱化 text-faint 且不可点；首版零导航复杂度——月切换走上月/下月按钮） */
+.calendar-cell-outside {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.calendar-cell-outside:hover {
+  background: none;
+}
+
+/* 今天标记（accent 浅染族配额 1 处 §11——accent-softer 底 + accent-strong 字 + 600 字重双通道披露
+   （§1.6——不靠颜色单通道）；btn-panel-active 同配方零新色值；hover 不覆盖浅染） */
+.calendar-cell-today {
+  background: var(--accent-softer);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.calendar-cell-today:hover {
+  background: var(--accent-softer);
+}
+
+/* 选中日期（DESIGN §1.2——中性高亮 bg-alt 底 + inset 1px border-strong（list-item.active 结构同族
+   中性色变体）；不用 accent——配额保护：选中态与今天标记 accent 消耗不叠加） */
+.calendar-cell-selected {
+  background: var(--bg-alt);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* 今天 + 选中同格叠加：今天浅染承底、选中承 inset 描边（双标记并存不互斥 §1.2） */
+.calendar-cell-today.calendar-cell-selected {
+  background: var(--accent-softer);
+}
+
+/* 有笔记 dot（DESIGN §1.2——text-dim 色点（色点类对比度双底实算达标族）；不用 accent——有笔记日
+   可达 20+ 天 accent 化即配额击穿；形状通道双披露（§1.6——aria 计数文本通道）；dot 直径 6px 一次性
+   结构值——sync-dot 字面量先例同族合法） */
+.calendar-cell-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-circle);
+  background: var(--text-dim);
+}
+
+/* 当日分区（DESIGN §1.2——分区头组头弱化四 token + 当日列表滚动区；§1.8——max-height 148px 内部
+   滚动（月格固定高不挤压列表——纵向空间算式 ≈148 容纳 ≥3 行；max-height 不在间距刻度治理面）） */
+.calendar-day-panel {
+  margin-top: var(--space-md);
+}
+
+.calendar-day-header {
+  padding: var(--space-sm) var(--space-md) var(--space-3xs);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+/* 选中清空提示轻文本（DESIGN §1.3——翻月后当日分区回落提示，不残留上月选中防错位；
+   form-hint 弱化小字族同款——search-trunc-hint 同族口径） */
+.calendar-day-hint {
+  padding: var(--space-sm) var(--space-md);
+}
+
+/* 当日列表滚动区（§1.8——行 = list-item 家族零新结构；max-height 148px 一次性结构值） */
+.calendar-day-list {
+  max-height: 148px;
+  overflow-y: auto;
+}
+
+/* 日分区空态槽位（related-empty 先例——EmptyState 挂接点槽位 padding；基容器 52px glyph 零改动 D5） */
+.calendar-empty {
+  padding: var(--space-xs) var(--space-xl);
+}
+
+/* ==================== C84 数据库轻量视图（0.18.0 批 2 iter-2；DESIGN §2.2-§2.9 / system-design §2.1-§2.5
+   —— append-only 零改动：表格/看板全既有 token 族（surface/bg-alt/bg-hover/border/border-strong/text 三档/
+   accent-softer/accent-ring/font-size 三档/radius 族/space 族）；零新颜色 token 零新字面量——看板列宽
+   240px/标题列 min-width 160px/省略列 max-width 220/180/200px 为一次性结构值（width/height/max-width/
+   min-width 属性不在 tokens.test 间距刻度治理面——§0.1/附录 C-14 登记族；看板列宽 240px 语义独立不复用
+   --layout-outline-width——DESIGN §2.3/附录 C-14）；暗色 [data-theme=dark] 色 token 覆盖自动适配（§2.8
+   零单独调校零暗色分区改动）；Icon 零使用本屏（§2.6 密度纪律——分段控件与表格/看板全文本形态） ==================== */
+
+/* 表格视图滚动容器（DESIGN §2.9——横向滚动承载列组；标题列 sticky left 不随横滚移出视野；
+   列头行 sticky top 纵向跟随——§2.2 列头行 list-header sticky 先例同族；中间滚动容器几何下
+   纵向跟随精细度 = rig 走查面（test-plan §7.1 清单 2 登记）） */
+.db-table-scroll {
+  overflow-x: auto;
+}
+
+/* 原生 table（DESIGN §2.7 table 语义——thead/tbody 原生 role=table/row/columnheader/cell 面；
+   separate+spacing 0 为 sticky 友好口径） */
+.db-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* 列头行（micro 组头四 token 族——calendar-day-header/pin-section-title 同配方；sticky top +
+   surface 底覆盖横滚内容；发丝底分隔 border 宽豁免族⑥） */
+.db-th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+/* 标题列（sticky left——surface 底 + border-right 1px 发丝分隔（绝对禁令①豁免面：发丝分隔
+   非彩色强调 §2.2）；min-width 160px 结构值防挤压竖排保险（§2.9 数据行禁折行同族）） */
+.db-th-title,
+.db-td-title {
+  position: sticky;
+  left: 0;
+  min-width: 160px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.db-th-title {
+  z-index: 3; /* 角列头（top+left 双 sticky）高于常规列头与数据格 */
+}
+
+.db-td-title {
+  z-index: 1; /* 数据格 sticky 层——横滚时覆盖非 sticky 格 */
+}
+
+/* 数据行（行点击 = selectNote cursor pointer 同族；数据行禁折行——nowrap §2.9 横滚承载口径） */
+.db-row {
+  cursor: pointer;
+}
+
+.db-td {
+  padding: var(--space-sm) var(--space-md);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* 行 hover（list-item:hover bg-alt 同族；sticky 标题列同染保持不透明底覆盖横滚内容） */
+.db-row:hover .db-td {
+  background: var(--bg-alt);
+}
+
+/* 选中行（list-item.active 同配方——accent-softer 底 + inset 描边族中性披露；置于 hover 规则
+   后——同位序收敛选中恒显） */
+.db-row.active .db-td {
+  background: var(--accent-softer);
+}
+
+/* 属性单元格 hover affordance 渐进披露（DESIGN §2.2——bg-hover + cursor:text 可编辑暗示；
+   固定维度列格 hover 零暗示（只读）；置尾——同位序上编辑暗示恒显） */
+.db-row .db-td-editable:hover {
+  background: var(--bg-hover);
+  cursor: text;
+}
+
+/* 格内省略（标题/标签/编辑态展示格——内层 span 块级口径：table-cell 直接 text-overflow 不生效，
+   Chromium 有效面；max-width 一次性结构值 220/180/200px 豁免族；超长 title 悬浮全文 §2.5 边界） */
+.db-cell-ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-td-title .db-cell-ellipsis {
+  max-width: 220px;
+}
+
+.db-td-tags .db-cell-ellipsis {
+  max-width: 180px;
+}
+
+.db-td-editable .db-cell-ellipsis {
+  max-width: 200px;
+}
+
+/* 时间/媒体微行（font-size-micro + text-dim——list-item-time 同语汇 tabular-nums；媒体零「—」
+   弱化 text-faint——§2.2 verbatim 面） */
+.db-td-micro {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.db-td-faint {
+  color: var(--text-faint);
+}
+
+/* 编辑态输入（editor-input 族同形态 §2.2——attr-value-input 单行编辑先例族；宽度随单元格
+   min-width:0 可缩（DESIGN §2.9——输入框不撑破行）） */
+.db-cell-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-sm);
+}
+
+/* 格近场错误微行（form-hint-error 微行 §2.4——值回落上一合法值零写半态披露面；
+   nowrap 覆盖允许折行） */
+.db-cell-error {
+  font-size: var(--font-size-micro);
+  white-space: normal;
+}
+
+/* 看板视图（DESIGN §2.3——类型固定四列；列宽 240px 结构字面量（⑥哲学一次性结构值；
+   --layout-outline-width 同值但语义独立不复用——附录 C-14 登记）；列整块横滚（Bug #4
+   同哲学——列不压缩）） */
+.db-board {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  overflow-x: auto;
+  padding-bottom: var(--space-xs);
+}
+
+.db-board-col {
+  flex: 0 0 240px;
+  width: 240px;
+}
+
+/* 列头（类型名 + 计数——micro 组头四 token 族 §2.3；计数继承同族零单独 styling） */
+.db-board-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.db-board-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+/* 卡片（bg-alt 底 + 1px border + radius-sm + space-md padding §2.3；hover = border-strong；
+   卡片 = button 语义可访问名标题 §2.7——button 原生形态零新交互契约面；transition 族全局
+   button 规则自动覆盖零新动效） */
+.db-board-card {
+  display: block;
+  width: 100%;
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-alt);
+  color: var(--text);
+  font-size: var(--font-size-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.db-board-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* 选中卡片（选中行同族——accent-ring inset 描边中性披露；配额保护：底色不变） */
+.db-board-card.active {
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
+}
+
+.db-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0; /* flex 子项可缩——标题省略前置（§2.2 min-width:0 词族面同源） */
+  font-weight: 600;
+}
+
+.db-card-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 卡片 meta 微行（时间 + 属性计数「N 项属性」——有自定义属性时 §2.3；micro + text-faint 弱族） */
+.db-card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 空列弱文本（§2.3——text-faint micro；C92 行级轻文本口径同族；列头照常存在） */
+.db-board-empty {
+  padding: var(--space-sm) 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 空态槽位（related-empty/calendar-empty 先例——EmptyState 挂接点槽位 padding；库全空 =
+   列表空态同源零新文案 §2.5） */
+.db-empty {
+  padding: var(--space-xs) var(--space-xl);
+}
+
+/* ==================== C87 文内查询块（0.18.0 批 2 iter-3；DESIGN §3.2-§3.8 / system-design §3.3-§3.6
+   —— append-only 零改动：容器/块头/结果行/cap 尾行/空态/加载轻文本/脚注；错误态借
+   form-hint-error 族零新类；全 var 引用零 hex 零 rgba（含注释面）；暗色 [data-theme="dark"]
+   覆盖分区随 token 自动适配零单独调校（§3.7）；Icon 零使用本块（§3.5 密度纪律——块头为
+   文本组头）；结构字面量仅 1em 块距（.markdown-body pre 同节奏既有词族）与 1px 发丝边框
+   （⑥ 豁免族在册） ==================== */
+
+/* 容器（DESIGN §3.2——bg-alt 底 + 1px border hairline + radius-sm + padding space-md；
+   表面分层三级语汇（bg-alt 次级表面，uiux §3.2）——与正文 surface 阅读列以底色 + 发丝边框
+   双维区分，squint test 一眼可辨「嵌入结果块非正文」；宽随阅读列 §3.8 窄窗防御） */
+.query-block {
+  margin: 1em 0;
+  padding: var(--space-md);
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* 块头：组头弱化四 token（micro/600/text-faint/0.08em——palette-group-title 同族配方；
+   「查询结果 · N 篇」N = 总命中数——system-design §3.4 头部计数口径；nowrap §3.8） */
+.query-block-header {
+  margin-bottom: var(--space-sm);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 结果行 = button 语义（§3.6 可访问名 = 标题 aria-label 面；Enter/Space 原生触发）；单行
+   结构标题 + badge + 时间微行；hover = bg-hover（§3.2）；字号 = body 档（行高密度语汇
+   compact 档——设计未钉面收敛登记）；button UA 样式复位（palette-row 先例词族） */
+.query-block-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--font-size-body);
+}
+
+.query-block-row:hover {
+  background: var(--bg-hover);
+}
+
+/* 行标题：ellipsis + min-width:0（flex 子项可缩——§3.8 超宽查询 token 标题列承载；
+   db-card-title min-width:0 词族面同源） */
+.query-block-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 时间微行（font-size-micro + text-dim——DESIGN §3.2 显式；tabular-nums/nowrap 沿
+   list-item-time 同族词族；格式 = ItemList list-item-time UTC ISO 前缀分钟精度同口径） */
+.query-block-row-time {
+  flex-shrink: 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* cap 尾行弱文本（font-size-micro + text-faint——C76 截断披露同哲学诚实披露禁虚构全量；
+   文案单源 buildQueryBlockTruncationNotice「仅显示前 10 条结果（共 N 条）」） */
+.query-block-truncated {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 空态轻文本（「没有匹配的笔记」——行级/嵌入块空态用轻文本 §3.4；C92 附录 C-3 登记
+   口径同族：EmptyState 五件套用于面板/区块级空态，正文嵌入块 52px glyph 容器破坏正文节奏） */
+.query-block-empty {
+  padding: var(--space-sm) 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 加载轻文本（「正在检索…」——仅路 A 索引异步路径；loading ≠ empty 语义区分 §3.4
+   ViewerEditor「正在初始化…」注释口径同族；纯操作符路径同步直出零加载态） */
+.query-block-loading {
+  padding: var(--space-sm) 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 脚注披露弱文本（每块一行——DESIGN §3.2 降级披露脚注定稿文案；组头弱化同族 text-faint
+   micro 档「micro 弱化墨色噪音可控」；system-design §3.6 text-dim 口径偏差登记见迭代笔记
+   ——弱披露语义优先收敛；自然折行 §3.8 内容行非按钮行 C88 理由行同口径） */
+.query-block-footnote {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* ==================== C86 块级引用与嵌入（0.18.0 批 2 iter-4；DESIGN §4.2-§4.9 / system-design §4.3/§4.5/§4.6
+   —— append-only 零改动：容器/容器头归属微行/片段区/空节轻文本；surface 底 = --bg 阅读列同级 +
+   1px border hairline 框定（区别于查询块 bg-alt——嵌入为「内容引用」语义，DESIGN §4.2 表面
+   层级语汇）；hover = border-strong（1px hairline 强调零 accent）；全 var 引用零 hex 零 rgba
+   （含注释面）；暗色 [data-theme="dark"] 覆盖分区随 token 自动适配零单独调校（§4.7——
+   --bg/--border/--border-strong 暗值既有 COLOR_TOKENS 在册防漏调校）；Icon 零使用（§4.5
+   密度纪律——容器与弱化态全文本形态）；弱化态零新类（态② 锚段/态③ = .wiki-link-unresolved
+   既有配方 wiki-link 词族分区复用）；结构字面量仅 1em 块距与 1px 发丝边框（⑥ 豁免族在册）
+   ==================== */
+
+/* 容器（DESIGN §4.2 态①——surface 底 + 1px border hairline + radius-sm + padding space-md；
+   宽随阅读列 §4.8；960px 阅读列约 420px 容器容纳——space-md 内边距不撑破；margin 1em 0 =
+   .query-block/.markdown-body pre 同节奏既有词族） */
+.block-embed {
+  margin: 1em 0;
+  padding: var(--space-md);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* 容器 hover = border-strong（DESIGN §4.2——1px hairline 强调零 accent；零新动效声明——
+   全局 transition 词族零触碰 §4.5） */
+.block-embed:hover {
+  border-color: var(--border-strong);
+}
+
+/* 容器头归属微行 = button 语义（DESIGN §4.6——Enter/Space 原生触发；点击 openNoteAndLocate
+   C48 复用——system-design §4.3「引自：{标题}」词族 + 跳转链接）；组头弱化四 token
+   （micro/600/text-faint/0.08em——palette-group-title 同族配方，.query-block-header 同源）；
+   ellipsis + min-width:0（§4.8 窄窗防御）；button UA 样式复位（palette-row/.query-block-row
+   先例词族） */
+.block-embed-header {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-sm);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* 片段区（DESIGN §4.2——片段内容 min-width:0：长代码/表格走 markdown-body 既有承载，
+   code 块横向滚动既有；后代选择器口径 .markdown-body 元素样式族全适用零样式损失；§4.8） */
+.block-embed-fragment {
+  min-width: 0;
+}
+
+/* 空节轻文本（DESIGN §4.4 空态——「（本节暂无内容）」诚实披露非报错；text-faint micro 与
+   .query-block-empty/.query-block-loading 轻文本同族口径；自然折行 §4.8） */
+.block-embed-empty {
+  padding: var(--space-sm) 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* ==================== C108 模板斜杠菜单（0.18.0 批 2 iter-5；DESIGN §5.1-§5.8 / system-design §5.2-§5.5
+   ——append-only 零改动：浮层 = 面板族配方（link-panel 同配方 surface + 1px border + radius-lg + shadow-lg）
+   + z 45 阶梯 + 入场 kb-rise-sm-in base 档既有二选（菜单浮层视觉重量——link-panel 同档零新动效零新缓动）；
+   全颜色 var() 零字面量零新 token（tokens.test ①分区外零字面量纪律）；行 = template-item 既有族叠加 +
+   高亮 accent-softer 浅染（history-item-active 同族——菜单打开期瞬态高亮不占常驻 accent 配额，批 1 §8
+   登记口径）；组头 = 弱化四 token 族（link-panel-title 同配方）；轻文本 = bulk-progress-text/form-hint
+   既有族零新类；窄窗 §5.8：宽随编辑列 + max-width 收敛 + 行 ellipsis min-width:0 + 组头 nowrap） ==================== */
+
+/* textarea 锚定层（菜单 position relative 锚——浮层 textarea 底缘下挂零光标像素计算可见性恒保证 §5.1；
+   布局等价 = 原 textarea 直接子面：flex:1 + column + min-height:0） */
+.editor-textarea-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 斜杠菜单浮层（DESIGN §5.1——编辑容器下挂 textarea 底缘附着；宽随编辑列 + max-width 收敛
+   （--layout-modal-width 480px——TemplateDialog 同宽族）；max-height 内部滚动（§5.4 边界——视口
+   相对高度结构值豁免档，template-list 30vh 先例同款）；z 45 阶梯（浮层族登记——link-panel/
+   inNoteFind 同阶梯）；入场 kb-rise-sm-in base 250ms 两选其一零新动效；退场即时（条件渲染卸载）） */
+.slash-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  max-width: var(--layout-modal-width);
+  max-height: 40vh;
+  overflow-y: auto;
+  margin-top: var(--space-2xs);
+  padding: var(--space-sm) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
+}
+
+/* 组头弱化四 token（link-panel-title 同配方——「内置」/「我的模板」组头 §5.1；nowrap §5.8） */
+.slash-menu-group {
+  padding: var(--space-3xs) var(--space-md);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 菜单行 = template-item 既有族叠加（横距收敛菜单紧凑档 + min-width:0 ellipsis 承载 §5.8） */
+.slash-menu .template-item {
+  margin: 0 var(--space-sm);
+  min-width: 0;
+}
+
+/* 高亮行浅染（history-item-active 同族——accent-softer 底；瞬态高亮不占常驻配额批 1 §8 口径；
+   键盘 roving 当前项双通道 = 浅染 + aria-selected（a11y §5.6 非仅颜色）） */
+.slash-menu-item-active {
+  background: var(--accent-softer);
+}
+
+/* ==================== C95 AI 问答面板（0.19.0 批 3；DESIGN §2 —— 全部消费既有 token 零新增
+   色值零新字面量；暗色零新 token：全既有族暗值自动适配 COLOR_TOKENS 名单零改动 §2.10；
+   流式光标 = 静态零动画（tokens 断言⑥纪律——新增无限循环动效须 Spec 特批，uiux §6.3
+   progress-slide/sync-pulse 两枚豁免名单零扩张）；related-panel 配方逐字承用 §2.1
+   （同槽位 z-45/240px 互斥组第六成员 family） ==================== */
+
+/* AI 问答悬浮面板：related-panel 同配方（.app-body 内右侧绝对定位，不挤压 840px 阅读列）；
+   z-index 45——阶梯登记：互斥组第六成员（开一必关其余——setViewerPanel(null) + 双向互斥
+   effect）防叠，高于批量操作栏 5、低于同步面板 60 与遮罩 100；960px 容纳算式（§2.11）：
+   侧栏 200 + 列表 340 = 540，余 420 ≥ 面板 240 + 右距 24 = 264 */
+.ai-panel {
+  position: absolute;
+  right: var(--space-xl);
+  top: var(--space-lg);
+  width: var(--layout-outline-width);
+  max-height: calc(100% - 2 * var(--space-lg));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+  /* C18 ②（设计 1.8.2）：右侧悬浮面板入场——淡入 + 位移；reduced-motion 全局归零自动覆盖 */
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
+}
+
+/* 面板头：组头弱化排版（related-panel-title 同配方——micro/600/text-faint/0.08em；§2.2；
+   nowrap 窄窗防御——短文本无逐字竖排风险 §2.11 批 2 §3.8 同口径） */
+.ai-panel-title {
+  padding: var(--space-3xs) var(--space-xl);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 消息滚动区（§2.2——flex:1 + overflow-y auto 满列表滚动承载 related-list 同族配方；
+   min-height:0 flex 子项收缩承载——内部滚动前提；role="log" + tabIndex 0 键盘滚动可达
+   §2.9；onScroll 自动跟随判定 JS 面承载——近底阈值零 CSS 落点） */
+.ai-messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) 0;
+  min-height: 0;
+}
+
+/* 用户消息泡（§2.2——bg-alt 次级表面全宽泡：240px 窄面无左右气泡之分序列自明；序列 +
+   形态双通道角色区分零头像零标签；pre-wrap 用户输入原样折行 + 长拉丁词 break-word §2.11） */
+.ai-user {
+  background: var(--bg-alt);
+  border-radius: var(--radius-sm);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-body);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+/* AI 回答行（§2.2——surface plain 文本：面板底即回答底；flex 纵排 gap 节奏——正文/停止
+   弱文本/错误行/来源区/动作行族内堆叠；min-width:0 窄窗防御） */
+.ai-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* 回答正文 Markdown（§2.2——ReactMarkdown 同栈零新渲染栈；markdown-body 类复用既有排版族
+   （p/ul/code/pre/blockquote/table 全族）+ 本规则字面后置同特异性覆盖 font-size——阅读链
+   15px 为阅读列专属不延用，面板面密度档 font-size-body §2.2；word-break 族内既有） */
+.ai-answer-md {
+  font-size: var(--font-size-body);
+  color: var(--text);
+  min-width: 0;
+}
+
+/* 流式光标（§2.3——回答末尾 accent 静态块：宽度结构字面量（⑥豁免口径——width 非 ③④ 扫描面）；
+   静态不闪烁零新无限循环动效（tokens 断言⑥ + uiux §6.3 豁免名单零扩张）；height 1em 随文本
+   字号；margin token 化；双通道：光标视觉辅助 + [停止] 按钮形态 §2.9） */
+.ai-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: var(--space-3xs);
+  background: var(--accent);
+  vertical-align: text-bottom;
+}
+
+/* 思考态/已停止弱文本（§2.3/§2.6——轻文本非 EmptyState；loading ≠ empty 语义区分；
+   related-status 同族口径 caption/text-dim——全文本通道双通道纪律 §2.9） */
+.ai-thinking,
+.ai-stopped {
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+/* 错误弱文本行（§2.6/§2.7——form-hint-error 族色值类承载 span + [重试] btn-sm 内联同行：
+   flex gap 排布 RelatedPanel 错误态同族；长文案折行承载 flex-wrap） */
+.ai-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  font-size: var(--font-size-caption);
+  min-width: 0;
+}
+
+/* 来源区（§2.2——组头 micro 四 token + 来源行 related-item 两行结构同族：行1 标题 body
+   ellipsis + min-width:0；行2 命中片段微行 caption/text-dim 自然折行；行 = button 语义
+   HitPreviewPanel 先例；hover bg-hover + 标题下划线 = wiki-link 词族 §2.8「来源链接下划线
+   内链语汇」；零来源弱文本 text-faint micro——EARS 逐字禁编造 Disclosure） */
+.ai-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.ai-sources-title {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.ai-source-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.ai-source-item:hover {
+  background: var(--bg-hover);
+}
+
+.ai-source-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-body);
+  color: var(--accent-strong);
+}
+
+.ai-source-item:hover .ai-source-title {
+  text-decoration: underline;
+}
+
+.ai-source-snippet {
+  min-width: 0;
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+.ai-no-sources {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 回答终态动作行（§2.2——[存为笔记] btn-sm 纯文本显式动作；左对齐阅读序） */
+.ai-answer-actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+/* 披露微行（§2.4 第 2 层——输入区上缘常驻：micro text-faint；内容行自然折行 §2.11；
+   {端点主机} origin 解析组件面承载零 CSS 落点） */
+.ai-disclosure {
+  padding: var(--space-3xs) var(--space-md) 0;
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 输入区（§2.2——textarea editor-input 族叠加：flex:none 中和族内 flex:1（面板纵排非行内）
+   + 垂直 padding 令牌化 + auto-grow JS 内联高度承载（至多 4 行 + 内部滚动）+ resize:none
+   （auto-grow 语义下手动 resize 冲突）；按钮行右对齐 [发送]/[停止] 状态切换单按钮） */
+.ai-input-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs) var(--space-md) 0;
+}
+
+.ai-input {
+  flex: none;
+  width: 100%;
+  height: auto;
+  padding: var(--space-sm) var(--space-md);
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+}
+
+.ai-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3xs);
+}
+
+/* 面板内空态槽位（related-empty 先例——EmptyState 挂接点槽位 padding；基容器 .empty-state
+   52px glyph/渐变/入场全保留零改动——D5；引导态/会话空态双挂接 §2.6 空①②） */
+.ai-empty {
+  padding: var(--space-xs) var(--space-xl);
+}
+
+/* ==================== C96 AI 选区处理（0.19.0 批 3 iter-3；DESIGN §3 ——全部消费既有 token
+   零新增色值零新字面量；暗色零新 token 全既有族自动适配 COLOR_TOKENS 名单零改动 §3.10；
+   容器 = 面板族配方（slash-menu/link-panel 同配方 surface + 1px border + radius-lg + shadow-lg）
+   + z 45 阶梯（浮层组——slash-menu 同阶梯）+ 入场 kb-rise-sm-in base 档既有（零新动效零新
+   缓动 P0-3）；行 = template-item 既有族叠加 + 高亮 accent-softer 浅染（slash-menu 高亮同族
+   瞬态零常驻配额）；流式光标 = 静态零动画（tokens 断言⑥纪律——ai-cursor 同配方）；结构值
+   登记（C-20 同族⑥豁免）：卡宽 360（DESIGN §3.11 明载）/ 菜单 min 160 max 280 / 正文
+   max-height 40vh（slash-menu 同款）/ 光标宽 2px（ai-cursor 同口径）/ 视口边距 32 换算项） ==================== */
+
+/* 选区浮层基容器（菜单/结果卡同族——面板配方 + 入场既有档） */
+.selection-ai {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 45;
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
+}
+
+/* 编辑态作用域：编辑容器下挂（textarea 底缘附着——SlashMenu :346-347 同形零光标像素计算；
+   宽度的 menu/card 修饰类承载——本类零 max-width 让位） */
+.selection-ai--editor {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: var(--space-2xs);
+}
+
+/* 阅读态作用域：选区矩形锚定 fixed 定位（left/top 内联承载——computeViewerSelectionAnchor
+   clamp + 翻转语义；HoverPreviewCard fixed 先例族） */
+.selection-ai--viewer {
+  position: fixed;
+}
+
+/* 菜单形态（slash-menu 同配方 padding + 宽随内容 min/max 收敛 §3.11——行文本 nowrap 四字
+   动作名零竖排风险） */
+.selection-ai--menu {
+  padding: var(--space-sm) 0;
+  min-width: 160px;
+  max-width: 280px;
+}
+
+/* 自定义输入形态：容器即时变换至结果卡同族宽度（DESIGN §3.1——零动画密度纪律） */
+.selection-ai--custom-phase {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+}
+
+.selection-ai-custom {
+  display: block;
+  width: calc(100% - 2 * var(--space-md));
+  margin: 0 var(--space-md);
+}
+
+/* 菜单行 = template-item 既有族叠加（slash-menu .template-item 同族横距收敛 + min-width:0） */
+.selection-ai-item {
+  margin: 0 var(--space-sm);
+  min-width: 0;
+}
+
+.selection-ai-item .template-item-name {
+  white-space: nowrap;
+}
+
+/* 高亮行浅染（slash-menu-item-active 同族——accent-softer 底；瞬态高亮不占常驻配额批 1 §8
+   口径；键盘 roving 当前项双通道 = 浅染 + aria-selected a11y §3.9 非仅颜色） */
+.selection-ai-item-active {
+  background: var(--accent-softer);
+}
+
+/* 结果卡形态（卡宽 ≤360 + 锚定 clamp 双保险 §3.11——960 阅读区 420 容纳；纵排 gap 节奏） */
+.selection-ai--card {
+  padding: var(--space-md);
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* 卡头组头弱化四 token（ai-panel-title 同配方——micro/600/text-faint/0.08em；nowrap） */
+.selection-ai-title {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 默认暗示微行①（「预览 · 未改动原文」——micro text-faint 处理中+终态常驻至落地发生；
+   EARS「默认不得改动原文」视觉暗示通道 DESIGN §3.2） */
+.selection-ai-hint {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* 正文区（max-height 收敛 + 内部滚动——结构字面量 40vh slash-menu 同款豁免档；min-width:0
+   + 长词 break-word §3.11；Markdown 增量渲染同栈 markdown-body 类复用 + 密度档 font-size-body
+   ai-answer-md 同配方） */
+.selection-ai-body {
+  max-height: 40vh;
+  overflow-y: auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.selection-ai-md {
+  font-size: var(--font-size-body);
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* 流式光标（ai-cursor 同配方——accent 静态块零新无限循环动效；宽 2px 结构字面量⑥豁免） */
+.selection-ai-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: var(--space-3xs);
+  background: var(--accent);
+  vertical-align: text-bottom;
+}
+
+/* 思考态/已停止弱文本（ai-thinking/ai-stopped 同族——caption/text-dim 全文本通道双通道） */
+.selection-ai-thinking,
+.selection-ai-stopped {
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+/* 错误/空结果行（ai-error 同族——form-hint-error 族色值类 span + [重试] btn-sm 内联同行；
+   长文案折行 flex-wrap 承载） */
+.selection-ai-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  font-size: var(--font-size-caption);
+  min-width: 0;
+}
+
+/* 动作行（终态三枚 btn-sm + 关闭 x / 处理中 [停止]——flex-wrap 整块折行防御 Bug #4 控件组
+   口径 §3.11；按钮层级裁定附录 C-9：全中性零 primary 替换置末位） */
+.selection-ai-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* 替换确认框双摘录块（DESIGN §3.4——bg-alt 容器 + form-hint 同族字号 + max 2 行 clamp；
+   「所见即所换」对照被替换内容可见；微标签 = 组头四 token 族） */
+.ai-replace-excerpts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  margin-top: var(--space-md);
+}
+
+.ai-replace-excerpt-label {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.ai-replace-excerpt {
+  background: var(--bg-alt);
+  border-radius: var(--radius-sm);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---- C109 网页剪藏对话框（0.19.0 批 3 iter-4；DESIGN 提示词 4——结构类零新 token：
+   颜色/间距/字号一律 var（token 纪律①③④口径）；预览收敛滚动 max-height 40vh =
+   selection-ai-body 同配方一次性结构值（C-20 结构值清单⑥豁免哲学——「结果卡摘录
+   max-height」同族登记）；暗色随 [data-theme] token 覆盖自动适配零暗色专属规则） ---- */
+.clip-preview {
+  max-height: 40vh;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+/* 来源行（DESIGN「来源行 form-hint micro URL ellipsis」——组头弱化同族 micro/text-faint
+   + 单行截断；title 属性承载全量 URL 悬浮可见） */
+.clip-meta-line {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 错误/降级行（selection-ai-error 同族配方——form-hint-error 色值类 span + btn-sm 内联
+   同行 + flex-wrap 长文案折行承载；降级卡 alert-triangle 前缀同排） */
+.clip-error-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* ---- expert-team-21 iter-1 C122 键帽类族 + 加密徽标 + 状态栏链接（三枚新结构类置追加位——
+   DESIGN §9.4 append-only 纪律 + system-design §1.8 token 纪律；token 分区零插入 + 既有规则
+   零改动 + 零新增 token——颜色/间距/圆角/字号一律 var） ---- */
+
+/* .kbd 键帽五要素 = search-kbd（516-530 行）五要素泛化（C122 案 B——唯一新键承载类；
+   search-kbd 的 position:absolute 定位族不收——搜索框锚定族保持原样零触）；1px 内边距/
+   边框宽度/行高 = 结构值豁免族（search-kbd 同配方先例） */
+.kbd {
+  display: inline-block;
+  padding: 1px var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  line-height: 16px;
+}
+
+/* .badge-enc 加密徽标 = badge-lock（2042-2045 行）同形底——背景/文字色同源既有 token；
+   system-design §1.5 四点位徽标链尾邻位（类型 → 同步/警示 → 锁 → enc 链序） */
+.badge-enc {
+  background: var(--badge-lock);
+  color: var(--text-dim);
+}
+
+/* .status-link 状态栏可点击文本 = status-video-task（1797 行）cursor pointer 同族先例；
+   C122 快捷键第二曝光面（点击 = help.open 同信号源——ShortcutHelpDialog 打开） */
+.status-link {
+  cursor: pointer;
+}
+
+/* ---- expert-team-21 iter-2 C101 周度回顾视图类族（七枚——DESIGN §9.4 表 row 6 + §3.2 布局配方；
+   append-only 纪律置追加位——token 分区零插入、既有规则零改动、零新增 token/色值/动效/z-index；
+   颜色/间距/圆角/字号一律 var 引用；命名施工侧微调权、形态零改动纪律） ---- */
+
+/* .weekly-view 根包裹——计数卡区与队列区纵向堆叠（gap = --space-lg 既有档；section .item-list
+   画布 padding 既有——本包裹零额外 padding、仅纵向布局） */
+.weekly-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* .weekly-card-grid 2×2 网格——grid-template-columns repeat(2, 1fr) = 结构值豁免（§9.3 口径）；
+   gap = --space-lg（§3.2 既有档） */
+.weekly-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-lg);
+}
+
+/* .weekly-card 计数卡——db-board-card 同配方族（§3.2）--surface 底 + 1px --border + --radius-sm +
+   padding --space-xl；纵向 flex gap --space-sm 承载标签/数字/微行三行；min-width 0 = 网格防溢出
+   （结构值豁免）；只读聚合面零交互（§3.3——非 button 零 affordance、hover 零变化） */
+.weekly-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-xl);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+/* .weekly-card-label micro 组头四 token（palette-group-title 同配方 2252-2259——11px/600/text-faint/
+   0.08em；CJK 标签零 text-transform 必要——「四 token」口径 §3.2）；队列区组头复用本类（零新类） */
+.weekly-card-label {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+/* .weekly-card-value 数字档——font-size-xl 16px + 600 字重 + text 主色（数据强调档既有字阶零新档；
+   零值诚实呈 0——非隐藏非破折号 §3.2） */
+.weekly-card-value {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* .weekly-note 边界披露微行（卡 3/4 条件渲染——micro text-faint；batch4 §3.3/D12 诚实双承载） */
+.weekly-note {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* .weekly-queue 队列区——组头（复用 .weekly-card-label）+ [随机回顾] btn 横向排布（align center +
+   gap --space-md；构造侧布局微调权——设计侧给 token 零指定朝向）；空池轻提示既有链零 EmptyState 面 */
+.weekly-queue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+/* ---- expert-team-21 iter-3 C105 .review-session 族（DESIGN §9.4 枚七——六枚设计命名 + 构造侧
+   微调命名承载；全引既有 token 零新色值零新 motion 零新 z-index；append-only 追加位纪律
+   （token 分区 L11-303 零插入 + 既有规则零改动；§9.4 命名 = 建议面施工侧微调权、形态零改动） ---- */
+
+/* .review-session 根——单列卡流纵向堆叠（gap = --space-lg 既有档；weekly-view 同配方；section
+   .item-list 画布 padding 既有——本根零额外 padding 仅纵向布局；窄列 340px 列表列原生承载） */
+.review-session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+/* .review-header 表面头——组头 + 进度微行 + [退出复习] 三项 flex-wrap（窄列整块折行 Bug #4 口径
+   global.css:2088-2096 同纪律；340px 窄列 ≈ 两行面如实登记 §9.7） */
+.review-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+/* .review-title 表面头组头——micro 组头四 token（palette-group-title 同配方 2252-2259——
+   11px/600/text-faint/0.08em；DESIGN §4.2「组头『闪卡复习』（micro 组头四 token）」逐字） */
+.review-title {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+/* .review-progress 进度微行——micro text-dim（DESIGN §4.2/§4.5-①「今日队列 · {done}/{total}」） */
+.review-progress {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* .review-card 卡面——--surface 底 + 1px --border + --radius-lg + padding --space-3xl 16px
+   （窄列适配修订登记：batch4 space-4xl 24px = 420px 阅读区口径——340px 列表列 16px 档）；
+   max-width 320px = 结构值豁免（列表列 340 − 双侧 10px 面——§4.2 窄列算式）；flex column
+   gap --space-lg 承载状态行/来源行/问题面/答案面/评分行/键位行纵向排布 */
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: 320px;
+  padding: var(--space-3xl);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+/* .review-status 状态微行——三态色点 + 文本双通道（≤8px 色点 = sync-dot 结构值先例；文本
+   micro text-dim 中性通道零色-only 依赖；新卡零状态行——渲染条件归组件面） */
+.review-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* .review-status-dot 色点本体——sync-dot 同配方（8px 结构值 + radius-circle + flex-shrink 0） */
+.review-status-dot {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-circle);
+}
+
+/* 三态色点修饰（spec §8 锁定映射逐字：掌握 --ok ｜ 即将到期 --warn ｜ 逾期 --danger——暗色
+   覆盖既有 token 档 §9.5 自动适配；零 ring 族纯色点） */
+.review-status-dot-ok {
+  background: var(--ok);
+}
+
+.review-status-dot-warn {
+  background: var(--warn);
+}
+
+.review-status-dot-danger {
+  background: var(--danger);
+}
+
+/* .review-note 微行（来源笔记 noteTitle / 单段降级 / 排期回显 / 边界披露共用——micro
+   text-faint；weekly-note 同配方） */
+.review-note {
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* .review-actions 行内动作组（[显示答案]/[解锁查看]/错误 [重试] 承载——align center +
+   gap --space-sm；btn-sm 族既有零新规则） */
+.review-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* .review-grade-row 评分行——[忘记][模糊][掌握] btn-sm ×3 中性等宽横排（gap --space-md；
+   三枚 2 字标签天然等宽——§4.2 自证算式 3×44 + gap 16 ≈148px < 288px 零挤压；flex-wrap
+   窄列防御；零 primary 零 danger 色——等权动作零主次诱导） */
+.review-grade-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+/* .review-keys 键位提示微行——「快捷键」文本 + .kbd ×3 + 「评分」文本（R8 案 B 键帽承载；
+   micro text-dim——§4.3 定稿；.kbd 键帽族 iter-1 既有零新规则） */
+.review-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--font-size-micro);
+  color: var(--text-dim);
+}
+
+/* ==================== expert-team-21 iter-4 C99/C116 TabBar 标签条 + 分屏双 pane
+   （DESIGN §5/§6/§9.4 枚四·枚五 + system-design §4.3/§4.5——全引既有 token 零新色值零新
+   motion 零新 z-index；append-only 追加位纪律——token 分区零插入、既有规则零改动） ==================== */
+
+/* 中栏包裹容器（§4.3 落位手术——TabBar 上 + ItemList 下 340px 同列；width 同源
+   --layout-list-width = .item-list 既有块同 token 容器同宽零溢出；ItemList flex:1 滚动区
+   语义保留——scoped 补充规则承载，.item-list 既有块零触（sticky header 负 margin 面零影响） */
+.list-column {
+  display: flex;
+  flex-direction: column;
+  width: var(--layout-list-width);
+  flex-shrink: 0;
+  min-height: 0;
+}
+
+.list-column > .item-list {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 标签条容器（§5.2——--surface 底 + 1px border-bottom + 横 padding --space-lg + 单行水平
+   滚动（overflow-x auto——细滚动条族全局既有零新规则）+ flex nowrap；btn-sm 族自然行高
+   零固定高（结构值豁免口径）；零标签 = 整条隐藏归组件条件渲染承载（§5.5 退化形态） */
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 0 var(--space-lg);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+/* 标签项（双按钮兄弟容器——嵌套 button 零合法面 a11y 结构锁 §5.2；flex-shrink 0 自然宽
+   §4.3 架构侧建议面——溢出水平滚动承载零压缩；hover/active 中性强调族 = list-view-switch-seg
+   同配方（--bg-alt/--text/600 accent 配额零消耗——批 2 先例逐字；非激活 --text-dim + hover
+   --bg-hover 分段控件同族） */
+.tab-bar-item {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+}
+
+.tab-bar-item:hover {
+  background: var(--bg-hover);
+}
+
+.tab-bar-item.active {
+  background: var(--bg-alt);
+}
+
+.tab-bar-item.active:hover {
+  background: var(--bg-alt);
+}
+
+/* 标签标题按钮（caption 12px + ellipsis + max-width 结构值（§5.2 ≈96-100px 构造侧校准权
+   ——CJK 12px × 8 字档取上限）；min-width:0——CJK 竖排零面仅允许 ellipsis 截断路径
+   uiux §7.3-3 纪律；title 全题披露 = 组件 title 属性（§5.6 hover 原生 tooltip 零 CSS 增量） */
+.tab-bar-title {
+  border: none;
+  background: none;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-xs);
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+  max-width: 100px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab-bar-item.active .tab-bar-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 关闭钮三态钉死（§5.3 施工防漏义务——hover 浮现/激活恒显/焦点恒显）：常态 visibility
+   hidden 占位零布局抖动 = search-recent-x 先例配方族；焦点档 = focus-within 链达（标题钮
+   聚焦 → 关闭钮可见 → Tab 序进入 = 可见——§5.3「键盘态可达」）+ :focus-visible 直态双
+   通道；btn-icon btn-sm 族承载图标尺寸与行内布局（Icon x 装饰 aria-hidden 全局惯例） */
+.tab-bar-close {
+  visibility: hidden;
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  padding: var(--space-2xs);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.tab-bar-item:hover .tab-bar-close,
+.tab-bar-item.active .tab-bar-close,
+.tab-bar-item:focus-within .tab-bar-close,
+.tab-bar-close:focus-visible {
+  visibility: visible;
+}
+
+.tab-bar-close:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+/* [分屏] 按钮（条尾常驻——§5.2 独立 flex item nowrap 位置稳定语义零挤占；margin-left:auto
+   = 条尾右端恒可达（§5.1 协同点登记——阅读区左界邻接面；溢出态自由空间零 auto margin
+   收敛零作用）；btn-sm 族纯文本两字节奏；active = 中性强调族 + aria-pressed 双通道 §6.6；
+   状态感知双 title = 组件属性承载（§5.6 文案零 CSS 面） */
+.tab-bar-split {
+  flex-shrink: 0;
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.tab-bar-split:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tab-bar-split.active {
+  background: var(--bg-alt);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 右区双 pane 容器（system-design §4.5——split.enabled 双 pane 面；flex 等分承载 = grid
+   1fr 1fr 结构值等价（形态校准登记：paneB 缺位单 pane flex:1 自然全宽——grid 1fr 1fr 形
+   需附加条件列处理，ratio 只读等分语义零差 §6.1）；data-split-ratio = 盘读回披露面
+   （R4 只读消费——拖拽把手 = 扩展面零建）；pane 实例 = .viewer 既有 flex:1 min-width:0
+   承接零新 pane 规则；960px 算式 = 右区 420 → 双栏各 ≈210px（§6.6） */
+.viewer-panes {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 非活动 pane = bg-alt 次级表面降档（§6.1 两态中性表面语言——活动窗格 surface 底现状阅读
+   区形态零触；accent 配额零消耗 squint test 两态可辨；divider 邻接兄弟选择器 = paneB 面
+   ——paneB 缺位零命中单 pane 面保持；活动窗格跟踪 = 扩展面登记零静态降档语义分歧） */
+.viewer-panes > .split-divider + .viewer {
+  background: var(--bg-alt);
+}
+
+/* divider（§6.1——1px --border-strong 竖线不可拖纯视觉；R4 只读等分裁定承接——零 resize
+   cursor 语义诚实登记；paneB 缺位 = App 条件渲染隐藏（退化诚实面 §4.5）；两 pane 之间 =
+   「视觉分隔面」语义校准（§4.5 sketch 尾位偏差登记 ITERATION-NOTES） */
+.split-divider {
+  width: 1px;
+  flex-shrink: 0;
+  align-self: stretch;
+  background: var(--border-strong);
+}
+
+/* ---- expert-team-22 iter-1 U01 主题分区（append-only——contract-design §1.2 iter-1 独占写面；
+   DESIGN.md §1.2 终稿单规则：组间发丝界——palette 组容器相邻兄弟选择器纯 CSS append 零结构触；
+   var(--border) 发丝族 = weekly-card :5032-5035/db-board-card :4257 同谱语言 Hairline First；
+   QuickSwitcher 零命中确认（:90-106 无 .palette-group 包裹结构——相邻兄弟选择器零误伤）；
+   组头 padding 节奏 :2252-2259 零调整——纯增量语义零布局漂移；token 分区零插入 + 既有规则
+   零改动 + 零新增 token；.kbd 案 B 五要素 :4987-4997 正交零触；palette 计数 45 恒定） ---- */
+
+/* 组间发丝界（U01② 主案——CommandPalette.tsx:227/:236 .palette-group 容器既有锚零结构触；
+   badge-act 次案本轮零施工登记——触发面 = rig 复测仍不可辨 uiux §7.4） */
+.palette-group + .palette-group { border-top: 1px solid var(--border); }
+
+/* ---- expert-team-22 iter-2 U02 主题分区（append-only——contract-design §1.2 iter-2 独占写面；
+   本分区 = U02 主题归属头注 + 受控批次例外面声明——零规则（本轮 CSS 规则面零新增，
+   全部改动落 token 分区 append + 原位受控改引面）：
+   ① token 分区 append 三件——elevation 使用规则表注释族（阴影 token 族邻接，DESIGN §2.1
+   五档规则表终稿承载，零新 token）+ --font-body 单 token（登记制程序 C18 先例同谱，
+   spec §8 显式授权）+ 对比度修正登记注释族（D6/D7 受控批次登记面，DESIGN §2.3/§2.4
+   终裁）；
+   ② D6 受控面——body 区按钮子分区 .btn-primary 三态级联改引（该子分区头注登记——
+   等值红线零值移动，仅改引用）；
+   ③ D7 受控面——text-faint A 层消费面四族 66 处 var(--text-dim) 切换（B 层豁免 8 处 +
+   归册待裁两轮 17 处豁免倾向默认零触——切换面清单落 deliverables audit-iter2.md
+   对比度实测表；组件面只读审计纪律不断——D6/D7 切换面 = 受控批次例外面头注登记
+   于此）；
+   暗色覆盖分区零触发（b2 终稿零新颜色 token——COLOR_TOKENS 名单零改动）；审计台账
+   三交付（焦点审计表覆盖 100%/对比度实测表 31 对 [D-11] 基线复测 + 高风险面清单/
+   elevation 规则表四面复核清单审计）落 deliverables/expert-team-22/docs/audit-iter2.md
+   ——文档面 = token 值确定性计算与清单审计（rig 视觉锚面 deferred Phase 4 rig 轮
+   承载——迭代笔记偏差登记，零单测冒充实测）；
+   上一迭代分区（上方——iter-1 U01 主题分区）零触；边界标记 token 分区开始/结束
+   五迭代冻结（tokens.test 边界守护 + ADR-22-02 §4 单写者制）。 ---- */
+
+/* ---- expert-team-22 iter-3 U03 主题分区（append-only——contract-design §1.2 iter-3 独占写面；
+   本分区 = U03 溢出菜单视觉规格承载——DESIGN §3.4 终稿 verbatim；规则面仅四枚
+   .overflow-menu 族；topbar d1 披露面案 c = JS resize 阈值承载（<=960 面 App.tsx
+   TOPBAR_NARROW_WIDTH）零新 CSS 断点族增量——tokens.test 断点面零触；viewer 动作行
+   三段分组零新规则——.viewer-actions 既有 flex-wrap gap 族承载（组间节奏 = 兄弟节点
+   平铺排布自然承载，rig 复核 §3.7 锚面）；
+   词族现值对账——容器 elevation 档 3（--shadow-md + 1px --border 首消费者——
+   audit-iter2 elevation 规则表 O-1「何时用哪枚」浮层菜单档承载面）、容器 padding
+   节奏 search-recent-drop 同形（space-xs）、组头 = palette-group-title 词族现值
+   （micro/600/--text-dim D7 现值/uppercase/0.08em）、行 = search-recent-item 词族
+   （radius-sm 行角/space-sm space-xl 行 padding/hover bg-hover+text 同谱 2998-3002
+   行）、入场动画 kb-rise-sm-in duration-base ease-out both（slash-menu 族 2446 行同格式）；
+   定位面 = fixed + 锚视口坐标内联（App 挂载区尾 = DOM 尾物理后果施工侧承载裁定——
+   DESIGN §3.4 relative 容器形态与尾挂载物理不相容偏差登记 ITERATION-NOTES；裁切面
+   核验 = .viewer overflow-y auto 在位 fixed 零裁切）；
+   零 roving 零死 CSS——键盘 roving 高亮 = 增强候选登记零落码（.active 规则不落，
+   palette-row.active/slash-menu-item-active 先例族未来面）；
+   上一迭代分区（上方——iter-2 U02 主题分区）零触；边界标记 token 分区开始/结束
+   五迭代冻结（tokens.test 边界守护 + ADR-22-02 §4 单写者制）。 ---- */
+
+/* 溢出菜单容器（DESIGN §3.4——elevation 档 3 浮层菜单，--shadow-md + 1px --border
+   首消费者（audit-iter2 elevation 规则表 O-1 承载面）；z45 = tagColorPicker z44/45
+   同阶族先例，DOM 尾挂载 = paint 最上层（contract-design §2.2 ③/§2.4）；min-width
+   200px / max-height 60vh = 非限制族（tokens.test 六规则对账在册）；入场 kb-rise-sm-in
+   duration-base ease-out both——slash-menu 族 2446 行同格式） */
+.overflow-menu {
+  position: fixed;
+  min-width: 200px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-xs);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  z-index: 45;
+  animation: kb-rise-sm-in var(--duration-base) var(--ease-out) both;
+}
+
+/* 组头微标签（palette-group-title 词族现值——micro/600/--text-dim D7 现值/uppercase/
+   letter-spacing 0.08em；「面板」/「操作」两组头文案 = DESIGN §3.4 终稿；padding 节奏
+   space-sm/space-md/space-3xs = 上中下组头节奏） */
+.overflow-menu-group {
+  padding: var(--space-sm) var(--space-md) var(--space-3xs);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* 菜单行（search-recent-item 词族——radius-sm 行角、space-sm space-xl 行 padding；
+   hover 背景色面 = search-recent-item 族 2998-3002 行同谱；原生 button 重置族零默认
+   外观；a11y 最小面——title/aria-label 双全（CalendarView 213 行同形先例）；零 roving
+   高亮规则零落码——增强候选登记在册） */
+.overflow-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) var(--space-xl);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--font-size-body);
+}
+
+/* 行 hover 态（search-recent-item 族 2998-3002 同谱——bg-hover + text 零新颜色 token；
+   D7 --text-dim 零触面——行文字 = --text 主色） */
+.overflow-menu-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* ---- expert-team-22 iter-4 U04 主题分区（append-only——contract-design §1.2 iter-4 独占写面；
+   本分区 = U04 TabBar 溢出承载精细化——DESIGN §4.1 六件终稿表全量承载：.tab-bar-split sticky
+   尾置分屏钮承载（D1 代理裁定案 1 纯 CSS——TabBar.tsx 零 DOM 改动，batch5 it11 全字面量
+   17 断言零触面 architecture §7.2/contract-design §5.4）；选择器复述既有类名——et21 iter-4
+   大节现状基线读参照零写（文档冻结口径 5196-5355 节 .tab-bar-split 5308 行——现行号随
+   iter-2 token 分区插入漂移，读参照现面 5262-5421 节；「既有规则零改动」纪律承用——CSS
+   级联后写优先承载）；缝隙补偿语义登记（§4.2——padding-left var(--space-md) 8px = flex gap
+   3px（--space-2xs 现值）+ 发丝 1px + 呼吸 4px 构成；垫层 + 左延构成完整遮断面——「滚动
+   标签区｜常驻控制区」区域界发丝；normal 态 margin-left auto 自由空间吸收左延零布局漂移）；
+   常态漂移披露（§4.3——border-left 竖线恒显 + padding 左延 normal 态同样可见：静态面零状态
+   感知 CSS-only 零 JS 纪律——语义 = 区域界恒显非状态指示，漂移即设计语义登记披露；候选 B
+   渐变 = 增强候选登记零施工（滚动感知联动版需 JS 监听——零 JS 纪律不做）；候选 C 投影 =
+   否决（Hairline First O-1 规则表档 2 纪律面——垫层投影与「常驻控制面 sm/重浮层 lg」两档
+   语义均不合，发丝线已足承载区域界）；零新宽度断点（960/1280 同一规则零分支——global.css
+   唯一媒体查询 = reduced-motion 锚冻结；上轮 §5.4 主承载「单行水平滚动」不翻案——sticky
+   增量 = 尾置钮恒在视框内 + 垫层零露底仅；4 标签溢出起点估算 412 大于 320 = 判读面 rig
+   复核义务在册 §4.4）；零新 token（全引既有 --space-lg/--space-md/--surface/--border）；
+   right = var(--space-lg) 与 .tab-bar 既有右 padding 同值零跳变语义（stuck 位 inset 实测
+   核验义务在册 §4.4）；z-index 2 = 条内局部层级（tab-bar 静态容器零 stacking context 生成
+   零跨列碰撞——in-flow 兄弟生效面判读登记）；margin-left auto 复述（既有块同值复述——
+   sticky 定位下常驻右置语义保持）；上一迭代分区（上方——iter-3 U03 主题分区）零触；边界
+   标记 token 分区开始/结束五迭代冻结（tokens.test 边界守护 + ADR-22-02 §4 单写者制）。
+   rig 视觉锚（溢出态尾钮视框内布尔/垫层零露底 normal/stuck 双态/左发丝区域界双态/title
+   三面对照/单双栏开合/960 单行滚动/双宽明暗双底）= deferred Phase 4 rig 轮承载——迭代
+   笔记偏差登记零单测冒充实测。 ---- */
+
+/* [分屏] 钮 sticky 承载（DESIGN §4.1 六件——U04① 尾置钮恒在视框内 + 垫层零露底；缝隙
+   补偿 §4.2 = padding-left 8px 钮盒左延；常态漂移 §4.3 披露登记——区域界恒显非状态指示；
+   hover/active 态 = 既有 5383-5392 规则族承载零触；title 三面 verbatim 零触——组件属性面
+   §4.5） */
+.tab-bar-split {
+  position: sticky;
+  right: var(--space-lg);
+  z-index: 2;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding-left: var(--space-md);
+  margin-left: auto;
+}
+
+/* ---- expert-team-22 iter-5 U05 主题分区（append-only——contract-design §1.2 iter-5 独占写面；
+   本分区 = U05 组件状态精细化统一收官轮（v0.26.0）——DESIGN §5.1 五族 × 四态矩阵收敛登记面
+   （读多改少纪律：零新规则零新 token 零几何触——交付形态 = 覆盖率 100% 或逐格豁免登记台账，
+   audit-iter5.md 台账面承载 20 格逐格结论）：btn 族四格全覆盖 = 既有三档选择器纪律母版承继
+   登记（:hover:not(:disabled) / :active:not(:disabled) / :disabled——现面 626-639 三档纪律 +
+   全局 :focus-visible 440-443 2px accent outline 零逐组件 ring 鼠标面零噪音纪律 + :active
+   scale motion-scale-press 0.98 475-477 transform 通道合成层红线 405 面 + disabled 配方
+   opacity 0.45 + not-allowed + 去影 635-639 母版现面）；btn-icon/btn-sm = 基族状态继承登记
+   （类组合消费面审计登记——零独立规则 645/685 现面）；input 族代表六面逐格登记（search-input
+   548 hover 564 + focus 三件套 568 surface 底 + accent 边 + ring 影 / editor-input 1555 focus
+   1567 + hover 缺口候选登记 / editor-textarea 1576 同构 focus 1591 + hover 缺口同登记 /
+   palette-input 2296 outline none + 全局 :focus-visible 兜底键盘面环显影双通道 /
+   list-sort-select 3258 :focus-visible 特定块 3268 §2.2(3) 归册面 / viewer-find-input 3355
+   特定块 3366——焦点语言双轨三件套面 vs outline 特定块面）；input 豁免格登记 = active 列
+   文本输入语义不适用（光标 blink 面承载零状态语义）+ disabled 零消费面（input 族 disabled
+   消费面零实读——逐格豁免台账形态）；缺口面收敛候选登记 = editor 族/palette/sort hover 零
+   规则既有形态收敛候选（收敛面默认 = 状态色/阴影/透明度零几何——几何触 = 条件义务面 §5.4
+   rig 三步标定法 Phase 4 承载）；badge 族 = 静态族零交互四态全格豁免登记（非交互面 cursor
+   default 零状态语义——豁免台账形态零交互规则）+ 13 类三语义台账（§5.2——类型族 4 note/link/
+   video/music + 角色态族 4 warn/sync/lock/enc + 场景族 4 history-* + 基类 .badge——逐类计数
+   归属 uiux §4.4 机械实读权威；badge-act 次案零施工——触发面 = rig 复测未满足）；临界两枚
+   复核登记 = badge-video light 4.45 / badge-lock light 4.15（AA-normal 4.5 线不达面——dark
+   侧 8.79/5.54 富余）路径 2 豁免台账登记（编排者裁定 1——徽标 = 类型/状态辅助通道非核心
+   阅读面；4.45 = 舍入临界；路径 1 fg token append C18 登记制 = 用户否决面增量迭代承载零
+   本轮施工；等值红线零触 §2.3 D6 同纪律）；kbd 案 B 五要素零弱化复查（5053-5063 现面——
+   padding 1px / 1px border / radius-xs / surface 底 / text-faint / mono / micro / line-height
+   16px 五要素既有 + 5059 faint 消费 = D7 B 层豁免面零触 §2.4 联动——三面消费一致性复查 =
+   结构类核对面零弱化声明）；EmptyState 四面同构复查（1170-1227 空态统一分区 C16 先例六槽
+   类名族既有零弱化 + palette-empty CommandPalette.tsx:223——R11 不同范围登记 §0.1）；行
+   几何条件义务零触发面（默认面 = 状态色/阴影/透明度零几何——行内族 badge-{type}/badge-lock/
+   badge-enc + btn-restore 行内 height 26px 几何零触；施工中发现几何参数触 = 停该面 + 登记 +
+   上报零未授权施工——rig 三步标定 = Phase 4 rig 面承载；ItemList.tsx 零触承载（spec §3 冷却
+   裁定——badge 收敛一律承载 CSS 面）；密度三档零触确认 = 密度不等于字号 spec §11）；D6/D7 =
+   iter-2 已交付面零本轮施工（裁定 2——btn-primary 659-672 现面 D6 改引承载 + D7 A 层 66 面
+   切换在册）；体感锚「长得是一家人」承载 = 三档选择器纪律泛化 + disabled 配方泛化（spec
+   §9.2 U05 体感锚）；50 组件 className 引用审计（architecture §1.2 机械实读 53 .tsx 面——
+   spec「50 组件」约数分歧登记）= audit-iter5.md 逐族逐组件结论表承载（读多改少）；rig 视觉
+   锚五项 + 体感锚走查（四态视觉审计 / 双底逐主题对照截图 / 一家人感走查）= deferred Phase 4
+   rig 轮承载（裁定 6——零单测冒充实测）；上一迭代分区（上方——iter-4 U04 主题分区）零触；
+   边界标记 token 分区开始/结束五迭代冻结（tokens.test 边界守护 + ADR-22-02 §4 单写者制）。 ---- */

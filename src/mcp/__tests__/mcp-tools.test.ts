@@ -87,11 +87,15 @@ afterEach(async () => {
 describe('工具注册完整性（PRD 读/写工具清单）', () => {
   // 受控更新（批次 5-2 C49 特性本体）：9 → 11（list_todos / rename_tag 新增）；
   // 批次 3 C57 特性本体（登记例外）：11 → 13（get_backlinks / random_note 只读新增——全只读纪律）；
-  // 批次 4 C66 特性本体（登记例外）：13 → 14（get_forwardlinks 只读新增——全只读纪律延续）
-  it('注册全部 14 个工具', () => {
-    expect(tools.size).toBe(14);
+  // 批次 4 C66 特性本体（登记例外）：13 → 14（get_forwardlinks 只读新增——全只读纪律延续）；
+  // 批 3 C94 特性本体（登记例外）：14 → 17（get_related / get_summaries / get_vault_stats 只读新增——
+  // 全只读纪律延续 + 读写权限开关调用期拒绝闸；spec §5「工具数：14 → 17（批 3）」；iter-1 任务书 §五.1 授权）
+  // 批 4 C105 特性本体（登记例外）：17 → 18（list_due_cards 只读新增——全只读纪律延续；spec §5
+  // 「工具数：14 → 17（批 3）→ 18（批 4）」L120 自证；iter-4 任务书预登记——钉碰撞模板第五实例）
+  it('注册全部 18 个工具', () => {
+    expect(tools.size).toBe(18);
     expect([...tools.keys()].sort()).toEqual(
-      ['delete_note', 'get_backlinks', 'get_forwardlinks', 'get_note', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'random_note', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
+      ['delete_note', 'get_backlinks', 'get_forwardlinks', 'get_note', 'get_related', 'get_summaries', 'get_vault_stats', 'list_due_cards', 'list_notes', 'list_tags', 'list_todos', 'list_trash', 'random_note', 'rename_tag', 'restore_note', 'save_note', 'search_knowledge', 'update_note'].sort()
     );
   });
 });

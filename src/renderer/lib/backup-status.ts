@@ -50,3 +50,19 @@ export function backupReminderText(lastBackupAt: string | null, now: Date): stri
   }
   return null; // 新鲜（≤30 天）或未来时间戳（负差）：静默
 }
+
+/**
+ * 自动备份状态栏镜像判定（0.17.0 批次 1 C91，system-design §2.2/§2.4 披露通道）：
+ * BackupScheduler 的终态/避让/淘汰提示经 backup:progress 既有推送频道到达渲染层——来源判别
+ * 走 message 文本标记（「自动备份」前缀纪律，载荷类型零变更；目录失格提示文案为调度器专属
+ * ——手动备份的目录问题走错误信封不达广播面）。手动备份消息（「备份完成：」/「已取消：」/
+ * CoreError 中文透传）与执行期逐条进度（message 缺省）不含标记 → null 静默，零镜像。
+ * kind 口径：失败/不可用 → error；成功/避让推迟/淘汰提示 → info（StatusMessage 二值口径）。
+ */
+export function autoBackupStatus(message: string | undefined): { kind: 'info' | 'error'; text: string } | null {
+  if (message === undefined || message.length === 0) return null;
+  const isAuto = message.includes('自动备份') || message.startsWith('备份目录已位于知识库内');
+  if (!isAuto) return null;
+  const kind = message.includes('失败') || message.includes('不可用') ? 'error' : 'info';
+  return { kind, text: message };
+}

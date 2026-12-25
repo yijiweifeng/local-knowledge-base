@@ -6,7 +6,7 @@ import { app, BrowserWindow, ipcMain, Menu, protocol, screen, shell } from 'elec
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
-import type { AppConfig, McpConfig } from '../shared/types';
+import type { AppConfig, BackupProgressEvent, McpConfig } from '../shared/types';
 import type { WindowCloseResponsePayload } from '../shared/ipc';
 import { IPC } from '../shared/ipc';
 import {
@@ -26,7 +26,14 @@ import { McpManager } from './mcp-manager';
 import { ConfigStore } from './config-store';
 import { clampWindowBounds } from './window-bounds';
 import { SiyuanSyncManager } from './siyuan-sync-manager';
-import { broadcastBulkProgress, broadcastSiyuanProgress, createCoreServices, registerIpcHandlers, type AppContext } from './ipc-handlers';
+import { BackupScheduler } from './backup-scheduler';
+import { SummaryScheduler } from './summary-scheduler';
+import { AiClient } from './ai-client';
+import { AiKeyStore } from './ai-key-store';
+import { broadcastAiStream, broadcastBackupProgress, broadcastBulkProgress, broadcastSiyuanProgress, createCoreServices, registerIpcHandlers, type AppContext } from './ipc-handlers';
+// C102 全局收集窗（0.19.0 批 3 iter-5——system-design §5.2-§5.4：Tray/快捷键/次级窗口工厂
+// 模块外提 tray-window.ts 承载增量 ≤40 行纪律——index.ts 仅存接线增量）
+import { setupTrayAndCapture, teardownTrayAndCapture } from './tray-window';
 
 // 部分 GPU 驱动对超长文档的瓦片光栅化会失败，留下空白（纯白）渲染块；
 // 光栅化改走软件实现（GPU 合成不受影响，文本类应用代价可忽略）
@@ -67,11 +74,26 @@ let mcpManager: McpManager | null = null;
 let vaultWatcher: VaultWatcher | null = null;
 let syncManager: SiyuanSyncManager | null = null;
 let bulkManager: BulkManager | null = null;
+/** 定时备份调度器（0.17.0 批次 1 C91——whenReady 内实例化；before-quit stop 清理定时器） */
+let backupScheduler: BackupScheduler | null = null;
+/** 摘要调度器（0.17.0 批次 1 C92——whenReady 内实例化；before-quit stop 清理片间计时器；
+ *  watcher 失效链与进度泵同址编排——system-design §5.2/§5.4；空闲态零定时器事件驱动） */
+let summaryScheduler: SummaryScheduler | null = null;
+/** AI 客户端（0.19.0 批 3 C95——whenReady 内实例化（ADR-004 主进程代理面）；before-quit
+ *  abortAll 在途流全量中止——取消信号全链承载坑 #7；密钥库 AiKeyStore 同址 whenReady 实例化 */
+let aiClient: AiClient | null = null;
 
-/** 挂载知识库目录监听：外部变更（MCP/其他进程写入）→ 推送渲染层实时刷新；同步管理器知悉（自动推送 T03 接入） */
+/** 挂载知识库目录监听：外部变更（MCP/其他进程写入）→ 推送渲染层实时刷新；同步管理器知悉（自动推送 T03 接入）；
+ *  C92 失效主链同址（system-design §5.2 双保险①——先失效后转发时序固定）：best-effort 删除陈旧摘要缓存
+ *  （失败静默——读侧 mtime 比对兜底），完成后链调度器自愈重算通知；转发链（KbChanged/syncManager）
+ *  时序零改动——rm 毫秒级并行窗口见 §5.2 竞态诚实登记 */
 function attachWatcher(services: CoreServiceBundle): void {
   vaultWatcher?.stop();
   vaultWatcher = new VaultWatcher(services.vault, ({ files }) => {
+    void services.summaries
+      .invalidateChanged(files)
+      .catch(() => undefined)
+      .then(() => summaryScheduler?.onNotesChanged(files));
     mainWindow?.webContents.send(IPC.KbChanged, files);
     syncManager?.notifyLocalChanged(files);
   });
@@ -375,6 +397,49 @@ if (!gotTheLock) {
         services,
         pushProgress: broadcastBulkProgress
       });
+      // 定时备份调度器（0.17.0 批次 1 C91，system-design §2.2）：deps 全闭包注入——getConfig 读
+      // 最新已存值；getServices 经当前服务容器访问器（rebuildVault 原地替换后不持陈旧引用）；
+      // prefs 端口同步切片 getData().lastBackupAt（单一事实源：BackupService 成功终态同字段——
+      // 「最近备份」行与启动轻提示零新机制自动联动，§2.5）；isWriteTaskBusy 聚合三管理器运行态；
+      // broadcast 复用 backup:progress 既有推送频道（零新增 IPC）
+      backupScheduler = new BackupScheduler({
+        getConfig: () => configStore.get(),
+        getServices: () => ({
+          backup: services.backup,
+          prefs: { get: () => ({ lastBackupAt: services.prefs.getData().lastBackupAt }) }
+        }),
+        // 三管理器运行态聚合（模块级引用可空收窄不跨闭包——可选链 + === true 判定，null 视为空闲）
+        isWriteTaskBusy: () => bulkManager?.isBusy() === true || syncManager?.isBusy() === true || services.import.isBusy(),
+        broadcast: (event) => {
+          broadcastBackupProgress(event as BackupProgressEvent);
+        }
+      });
+      // 摘要调度器（0.17.0 批次 1 C92，system-design §5.4）：deps 注入与 BackupScheduler 同族——
+      // getServices 经当前服务容器访问器（rebuildVault 原地替换后不持陈旧引用）；pushProgress
+      // 复用 kb:changed 既有推送频道零新增（进度/失败标记路径语义诚实——窗口销毁守卫在闭包；
+      // 调度器空闲态零定时器：事件驱动 start/onNotesChanged，非长驻服务）
+      summaryScheduler = new SummaryScheduler({
+        getServices: () => ({ notes: services.notes, summaries: services.summaries }),
+        pushProgress: (files) => {
+          const win = mainWindow;
+          if (win !== null && !win.isDestroyed()) {
+            win.webContents.send(IPC.KbChanged, files);
+          }
+        }
+      });
+      // AI 密钥库 + AI 客户端（0.19.0 批 3 C95——OQ4/safeStorage 专档 userData/ai-secret.enc
+      // main 独占 + ADR-004 主进程代理面强制；deps 注入族 BackupScheduler/SummaryScheduler
+      // 同款——getConfig 读最新已存值；search/readNote 经当前服务容器闭包访问器（rebuildVault
+      // 原地替换后不持陈旧引用）；push 复用 broadcastAiStream（bulk:progress 先例同做法——
+      // 第 8 推送频道发送路线 ipc-handlers 承载，PUSH_CHANNELS 硬编码集合零触碰）
+      const aiKeys = new AiKeyStore(app.getPath('userData'));
+      aiClient = new AiClient({
+        getConfig: () => configStore.get(),
+        search: (q, limit) => services.search.search(q, limit),
+        readNote: (id) => services.notes.read(id),
+        keys: aiKeys,
+        push: broadcastAiStream
+      });
 
       /** 知识库目录/布局切换后，让运行中的 MCP 子进程跟随新目录（未运行则不动；重启失败不阻断切换） */
       const followMcp = async (mcp: McpConfig): Promise<void> => {
@@ -408,7 +473,12 @@ if (!gotTheLock) {
         mcp: mcpManager,
         enginesDir: join(app.getPath('userData'), ENGINES_DIR_NAME),
         sync: syncManager,
-        bulk: bulkManager
+        bulk: bulkManager,
+        // C92 首算进度访问器（note:list 载荷 summaryGen 数据源——调度器空闲/未实例化回落 null）
+        summaryGen: () => summaryScheduler?.getProgress() ?? null,
+        // C95 AI 面（0.19.0 批 3——密钥库 + 客户端；whenReady 内实例化同址装配）
+        aiKeys,
+        aiClient
       };
 
       // C75 退出握手应答通道（main 侧协议 D5④：allow=true → isQuitting → close 重入放行；
@@ -440,12 +510,30 @@ if (!gotTheLock) {
       // 自动推送开关已开启时，启动调度一次（覆盖应用关闭期间的改动，UNCLEAR 11 裁定）
       syncManager.onAppReady();
 
+      // 定时备份调度器启动（0.17.0 批次 1 C91）：注册即首查一次——应用启动于计划时刻之后
+      // 当次补齐备份（截止时刻制，system-design §2.2）；30s tick 判定全内存零 IO
+      backupScheduler?.start();
+
+      // 摘要调度器启动（0.17.0 批次 1 C92）：窗口 ready 后首次评估——首装/新笔记积压/失效
+      // 积压统一走队列（§5.4 触发口径）；空队列 = 空闲零开销（零计时器零泵）
+      summaryScheduler?.start();
+
       // 配置中勾选了自启动时拉起 MCP 子进程
       if (ctx.getConfig().mcp.autoStart) {
         await mcpManager.start(ctx.getConfig().mcp).catch((err: unknown) => {
           console.error('[mcp] 自启动失败:', err);
         });
       }
+
+      // C102 全局收集窗接线（system-design §5.2-§5.4）：Tray + 全局快捷键 + 次级窗口工厂——
+      // 模块外提 tray-window.ts 承载；主窗 close 退出语义零变化（C75 握手面零触碰——托盘
+      // 「退出」= app.quit 既有退出链承接）；主窗唤回 = 在位 focus/不在位重建（原生面零 IPC）
+      setupTrayAndCapture({
+        getMainWindow: () => mainWindow,
+        createMainWindow: () => {
+          void createWindow();
+        }
+      });
 
       app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) void createWindow();
@@ -466,5 +554,9 @@ if (!gotTheLock) {
     mcpManager?.stopImmediate();
     syncManager?.dispose();
     bulkManager?.dispose();
+    backupScheduler?.stop(); // 定时备份定时器清理（C91——定时器与 MCP 回收同址先例，system-design §2.2）
+    summaryScheduler?.stop(); // 摘要调度器片间计时器清理（C92——同址先例；已写缓存逐篇原子保留）
+    aiClient?.abortAll(); // AI 在途流全量中止（C95——取消信号全链承载坑 #7；system-design §2.3）
+    teardownTrayAndCapture(); // C102 退出清理（快捷键 unregister + Tray destroy + 次级窗口 destroy——生命周期对称 §5.4）
   });
 }

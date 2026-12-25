@@ -42,8 +42,9 @@ function extractMeta(html: string, key: string): string | null {
   return null;
 }
 
-/** 提取 <title> */
-function extractTitle(html: string): string | null {
+/** 提取 <title>（0.19.0 批 3 C109 export 提升——clip-service 词族复用零行为变化；
+ *  私有词族 decodeEntities/squash/extractMeta 不提升——消费面收束纪律） */
+export function extractTitle(html: string): string | null {
   const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   if (m && squash(decodeEntities(m[1])).length > 0) {
     return squash(decodeEntities(m[1]));
@@ -51,8 +52,9 @@ function extractTitle(html: string): string | null {
   return null;
 }
 
-/** 提取 favicon：link[rel*=icon] 优先，失败回退站点根 /favicon.ico */
-function extractFavicon(html: string, pageUrl: URL): string {
+/** 提取 favicon：link[rel*=icon] 优先，失败回退站点根 /favicon.ico
+ *  （0.19.0 批 3 C109 export 提升——clip-service 词族复用零行为变化） */
+export function extractFavicon(html: string, pageUrl: URL): string {
   const m = html.match(/<link[^>]+rel\s*=\s*["']?[^"'>]*icon[^"'>]*["']?[^>]*>/i);
   if (m) {
     const hrefMatch = m[0].match(/href\s*=\s*["']([^"']+)["']/i);
@@ -67,8 +69,9 @@ function extractFavicon(html: string, pageUrl: URL): string {
   return `${pageUrl.origin}/favicon.ico`;
 }
 
-/** 从响应头/内容推断字符集并解码（兼容 GBK 等中文站点） */
-function decodeBody(buffer: Buffer, contentType: string | null): string {
+/** 从响应头/内容推断字符集并解码（兼容 GBK 等中文站点；0.19.0 批 3 C109 export 提升——
+ *  clip-service 词族复用零行为变化） */
+export function decodeBody(buffer: Buffer, contentType: string | null): string {
   let charset: string | null = null;
   const headerMatch = contentType?.match(/charset=([\w-]+)/i);
   if (headerMatch) charset = headerMatch[1];

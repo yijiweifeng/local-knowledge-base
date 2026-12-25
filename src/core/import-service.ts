@@ -242,6 +242,11 @@ export class ImportService {
     this.controller?.abort();
   }
 
+  /** 单任务锁只读查询面（0.17.0 批次 1 C91——BackupScheduler 门2 写任务占用判定；busy 语义同源零新状态） */
+  isBusy(): boolean {
+    return this.busy;
+  }
+
   // ---- 执行主体 ----
 
   private async runInner(dir: string, file: string, ctx: ImportRunContext): Promise<ImportRunResult> {

@@ -7,7 +7,8 @@
  *   （面板内滚动区；零媒体加载口径同正文——img 渲染为空）；
  * - 「还原到此版本」→ window.confirm 明示影响 → history:restore（主进程侧安全快照 +
  *   mtime 乐观锁 + 正常保存链）→ statusMessage + selectNote 重载 + 历史列表重拉（本地态）；
- * - 「保存快照」按钮与 viewer-actions「💾 快照」入口同动作（saveSnapshot）；
+ * - 「保存快照」按钮与 viewer-actions「快照」入口同动作（saveSnapshot；C110 起该入口
+ *   图标走 Icon 组件 archive，原 U+1F4BE 字符形退役）；
  * - 面板打开时拉 history:list（本地 state 不入全局 store——瞬态 UI 态惯例）；
  *   失败静默显示空态 + 重试提示。
  * - C74 差异对照（0.16.0 批次 5 T09，设计 §1.4）：「与当前对比」/「收起对比」切换
@@ -25,6 +26,7 @@ import { kb } from '../api/kb';
 import { restoreFromHistory, run, saveSnapshot, useApp } from '../state/store';
 import { buildDiffSummaryLine, DIFF_LEGEND_LINE, lineDiff } from '../lib/text-diff';
 import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
 
 /** 来源中文标签（文件名 source 编码 → 展示；设计 1.5.1 映射在渲染层） */
 const SOURCE_LABEL: Record<HistoryEntry['source'], string> = {
@@ -131,8 +133,9 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
       <div className="history-list">
         {loadFailed && <div className="history-empty">历史加载失败，请关闭面板后重试</div>}
         {!loadFailed && entries.length === 0 && (
-          /* ⑤ 历史面板空态（0.11.0 批次 4 C16，设计 1.7.2 文案定稿）；加载失败提示保持轻文本原样（设计 1.7.3） */
-          <EmptyState className="history-empty" icon="⟲" title="暂无快照" description="保存笔记时会自动生成快照，也可点击「快照」手动保存" />
+          /* ⑤ 历史面板空态（0.11.0 批次 4 C16，设计 1.7.2 文案定稿）；加载失败提示保持轻文本原样（设计 1.7.3）；
+             C110 批 1 站点 B11：glyph = Icon history 24px 独立档（原 U+27F2 字符形退役；与动作行按钮同名两档两用） */
+          <EmptyState className="history-empty" iconNode={<Icon name="history" size="lg" />} title="暂无快照" description="保存笔记时会自动生成快照，也可点击「快照」手动保存" />
         )}
         {entries.map((entry) => (
           <div

@@ -1,7 +1,11 @@
 /**
- * 设置弹窗：知识库根目录 / 媒体布局 / 思源笔记同步 / MCP 配置（传输方式、端口、自启）与启停控制。
+ * 设置弹窗：知识库根目录 / 媒体布局 / 思源笔记同步 / MCP 配置（传输方式、端口、自启、写权限）与启停控制。
  * 变更即持久化；kbRoot 或媒体布局变更会触发主进程重建核心服务。
  * 思源段（0.6.0）：地址、Token（掩码、不回显、可清除）、测试连接、自动推送开关与保护阈值。
+ * 0.19.0 批 3 C94：MCP 分区「写权限」行（ADR-006——开关变更 MCP 运行中自动重启子进程生效）。
+ * 0.19.0 批 3 C95：AI 问答分区四行（启用/端点/模型/密钥——DESIGN §2.7 定稿；分区位置 =
+ * MCP 服务之后；密钥 = safeStorage 专档传输面 config.json 零落盘 ADR-004；密钥永不回显
+ * siyuan-token 同族三件——显示/隐藏/清除）。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SiyuanConfigPatch } from '../../shared/ipc';
@@ -19,9 +23,10 @@ import type {
 import { kb } from '../api/kb';
 import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/store';
 import { formatLocalDateTime } from '../lib/backup-status';
+import type { BackupScheduleConfig } from '../../shared/types';
 import { formatBytes, formatMediaDetailLine } from '../lib/storage-detail';
 import { BUILTIN_TEMPLATES } from '../lib/templates';
-import { SETTINGS_ROWS, filterSettingsRows } from '../lib/settings-search';
+import { SETTINGS_ROWS, filterSettingsRows, sectionMatchKey } from '../lib/settings-search';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -51,6 +56,19 @@ export function SettingsDialog(): JSX.Element {
   // ---- 默认模板段（0.16.0 批次 5 T06 C80，设计 D6⑤）：自定义模板名列表（对话框打开拉取
   // template:list——TemplateDialog 先例；watcher 实时联动列 P1 观察不承诺）----
   const [customTemplateNames, setCustomTemplateNames] = useState<string[]>([]);
+  // ---- 定时备份段（0.17.0 批次 1 C91，DESIGN §2）：保留代文本态 + 三行近场错误态
+  //  （urlError/thresholdError 同族——保存期校验拒绝近场披露 + 值回落，不写半态）----
+  const [retentionText, setRetentionText] = useState('');
+  const [retentionError, setRetentionError] = useState<string | null>(null);
+  const [backupDirError, setBackupDirError] = useState<string | null>(null);
+  const [backupEnableError, setBackupEnableError] = useState<string | null>(null);
+  // ---- AI 问答段（0.19.0 批 3 C95，DESIGN §2.7）：端点/模型文本态 + 密钥脱敏三件
+  //  （siyuan-token 同族——密钥永不回填：渲染层仅收 hasKey 布尔面，真实密钥永不出
+  //  主进程 ADR-004；提交 = applyPatch 通道状态栏披露零近场错误态）----
+  const [aiBaseUrlText, setAiBaseUrlText] = useState('');
+  const [aiModelText, setAiModelText] = useState('');
+  const [aiKeyText, setAiKeyText] = useState(''); // 永不预填真实密钥（渲染层拿不到——仅 hasKey 布尔面）
+  const [showAiKey, setShowAiKey] = useState(false);
   // ---- 设置搜索（0.16.0 批次 5 T07 C81，设计 D8）：搜索文本会话态 + 行可见集（无防抖——单机规模；
   // 关闭即重置全量——重开现状恒等）----
   const [query, setQuery] = useState('');
@@ -75,6 +93,18 @@ export function SettingsDialog(): JSX.Element {
     setBatchDeleteCountText(String(config.siyuan.thresholds.batchDeleteCount));
     setBatchDeleteRatioText(String(config.siyuan.thresholds.batchDeleteRatio));
     setThresholdError(null);
+    // 定时备份段文本态跟随配置（C91）：retention 缺键 = 未启用滚动淘汰（全保留）显示空；
+    // 近场错误态重置（重开全量——query 同款口径）
+    setRetentionText(config.backup?.retention !== undefined ? String(config.backup.retention) : '');
+    setRetentionError(null);
+    setBackupDirError(null);
+    setBackupEnableError(null);
+    // AI 问答段文本态跟随配置（C95）：端点/模型回填；密钥文本态永不回填（siyuan-token
+    // 同口径——仅 hasKey 布尔面；重开 = 输入空 + 显示/隐藏复位）
+    setAiBaseUrlText(config.ai?.baseUrl ?? '');
+    setAiModelText(config.ai?.model ?? '');
+    setAiKeyText('');
+    setShowAiKey(false);
     void run(async () => {
       const status = await kb.mcpStatus();
       store.set({ mcpStatus: status });
@@ -119,9 +149,13 @@ export function SettingsDialog(): JSX.Element {
 
   /** C81 行可见性判定（条件渲染——OQ9② 定稿；隐藏行不占滚动空间） */
   const show = (id: string): boolean => visibleIds.has(id);
-  /** 分区可见性（divider/标题成对隐藏——分区内全部行隐藏时分隔线随之隐藏，D8③ 规则登记） */
-  const sectionVisible = (section: string): boolean =>
-    SETTINGS_ROWS.some((r) => r.section === section && visibleIds.has(r.id));
+  /** 分区可见性（divider/标题成对隐藏——分区内全部行隐藏时分隔线随之隐藏，D8③ 规则登记；
+   * 0.20.0 批 4 iter-5g 收敛轮 P2-1：显示名可携全角括号后缀描述——sectionMatchKey 归一化后
+   * 比较（显示名与匹配键分立，批 4 DESIGN §7.2 裁定——MCP 分区头严格相等失配修复） */
+  const sectionVisible = (section: string): boolean => {
+    const key = sectionMatchKey(section);
+    return SETTINGS_ROWS.some((r) => r.section === key && visibleIds.has(r.id));
+  };
   const searchEmpty = trimmedQuery.length > 0 && visibleIds.size === 0;
 
   /** 提交配置补丁并刷新本地状态（知识库目录/布局变更后同步刷新列表与存储体检） */
@@ -160,6 +194,64 @@ export function SettingsDialog(): JSX.Element {
     void run(async () => { await applyPatch({ mcp: patch }); });
   }, [applyPatch]);
 
+  /** C94 写权限开关（0.19.0 批 3；ADR-006）：变更 = config:set 即存；MCP 运行中时主进程自动
+   * 重启子进程即时生效（ConfigSet 接线——目录切换重启先例族）；状态栏披露生效结果（零新 IPC——
+   * 保存后 mcpStatus 拉取派生）；未运行时存值于下次启动生效（诚实两分支披露）。
+   * applyPatch 同款 busy/错误纪律（run() 统一状态栏错误落点——不写半态）。 */
+  const changeWritePermission = useCallback((allow: boolean): void => {
+    void run(async () => {
+      setBusy(true);
+      try {
+        const next = await kb.setConfig({ mcp: { allowWrites: allow } });
+        store.set({ config: next });
+        const status = await kb.mcpStatus().catch(() => null);
+        if (status !== null) store.set({ mcpStatus: status });
+        store.set({
+          statusMessage: {
+            kind: 'info',
+            text: status?.running === true
+              ? 'MCP 写权限开关已生效（子进程已重启）'
+              : 'MCP 写权限开关已保存（下次启动 MCP 时生效）'
+          }
+        });
+      } finally {
+        setBusy(false);
+      }
+    });
+  }, []);
+
+  /** C95 AI 段提交族（DESIGN §2.7——applyPatch 通道：config:set 即存 + 状态栏披露
+   * （run() 统一状态栏错误落点——不写半态；主进程 validateAiPatch 校验闸中文信封）。
+   * 密钥三分支：空输入 no-op / 新值替换 / 清除 = 空串（主进程 resolveAiKeyPatch：
+   * apiKey undefined 零触碰、'' 清除、非空 save——safeStorage 专档 userData/ai-secret.enc
+   * 零 config.json 落盘 ADR-004）；baseUrl/model 提交 = trim + 即存（siyuan-url 同族
+   * onBlur/Enter 提交时机；零近场错误态——校验拒绝经状态栏披露） */
+  const changeAiEnabled = useCallback((enabled: boolean): void => {
+    void run(async () => { await applyPatch({ ai: { enabled } }); });
+  }, [applyPatch]);
+
+  const commitAiBaseUrl = useCallback((): void => {
+    void run(async () => { await applyPatch({ ai: { baseUrl: aiBaseUrlText.trim() } }); });
+  }, [aiBaseUrlText, applyPatch]);
+
+  const commitAiModel = useCallback((): void => {
+    void run(async () => { await applyPatch({ ai: { model: aiModelText.trim() } }); });
+  }, [aiModelText, applyPatch]);
+
+  const commitAiKey = useCallback((): void => {
+    const text = aiKeyText.trim();
+    if (text === '') return; // 空输入不触发「清除」语义：清除走单独按钮（siyuan-token commitToken 同纪律）
+    setAiKeyText('');
+    setShowAiKey(false);
+    void run(async () => { await applyPatch({ ai: { apiKey: text } }); });
+  }, [aiKeyText, applyPatch]);
+
+  const clearAiKey = useCallback((): void => {
+    setAiKeyText('');
+    setShowAiKey(false);
+    void run(async () => { await applyPatch({ ai: { apiKey: '' } }); });
+  }, [applyPatch]);
+
   /** 更新思源配置（校验失败的原因来自主进程，均为中文，落状态栏） */
   const changeSiyuan = useCallback((patch: SiyuanConfigPatch): void => {
     void run(async () => { await applyPatch({ siyuan: patch }); });
@@ -184,6 +276,79 @@ export function SettingsDialog(): JSX.Element {
   const changeListDensity = useCallback((density: ListDensityMode): void => {
     void run(async () => { await applyPatch({ list: { density } }); });
   }, [applyPatch]);
+
+  // ---- 定时备份段（0.17.0 批次 1 C91，DESIGN §2.2：变更即持久化——applyPatch 既有即存基线零新交互）----
+
+  /** backup 段提交：保存期校验拒绝（validateBackupPatch 第一闸——KbError 中文原因）落近场错误态
+   *  （form-hint-error 同 urlError/thresholdError 族），控件值不写入（不写半态——主进程内存态与
+   *  磁盘态均不变；ConfigStore 四纪律保护面）；成功清错误态 */
+  const commitBackup = useCallback(
+    async (patch: Partial<BackupScheduleConfig>, setError: (msg: string | null) => void): Promise<void> => {
+      setBusy(true);
+      try {
+        const next = await kb.setConfig({ backup: patch });
+        store.set({ config: next });
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    []
+  );
+
+  /** 定时备份开关（opt-in）：开启时若 frequency 缺键随启写入建议默认 daily（DESIGN §2.1 设计侧
+   *  建议值——保存期组合规则要求 enabled=true 频率齐备，UI 引导而非依赖闸拒）；拒绝原因落开关行近场 */
+  const changeBackupEnabled = useCallback(
+    (enabled: boolean): void => {
+      const patch: Partial<BackupScheduleConfig> = { enabled };
+      if (enabled && config?.backup?.frequency === undefined) patch.frequency = 'daily';
+      void commitBackup(patch, setBackupEnableError);
+    },
+    [config?.backup?.frequency, commitBackup]
+  );
+
+  /** 备份频率（radio 仅发送合法两档；保存链路走 applyPatch——拒绝原因落状态栏既有通道） */
+  const changeBackupFrequency = useCallback(
+    (frequency: NonNullable<BackupScheduleConfig['frequency']>): void => {
+      void run(async () => { await applyPatch({ backup: { frequency } }); });
+    },
+    [applyPatch]
+  );
+
+  /** 保留代数提交（失焦/回车）：整数 1-99 校验（DESIGN §2.2——非法值不写入 + 近场披露 + 值回落
+   *  上一合法值；commitPort 同款单字段即时校验形态）。空值口径：未设定且未输入 → 静默 no-op
+   *  （零键增量「缺省 = 全保留」语义不报错惊扰）；已设定被清空 → 显示回落上一合法值（不写入） */
+  const commitRetention = useCallback((): void => {
+    const text = retentionText.trim();
+    const current = config?.backup?.retention;
+    if (text.length === 0) {
+      setRetentionError(null);
+      setRetentionText(current !== undefined ? String(current) : '');
+      return;
+    }
+    const n = Number(text);
+    if (!Number.isInteger(n) || n < 1 || n > 99) {
+      setRetentionError('保留代数需为 1-99 的整数');
+      setRetentionText(current !== undefined ? String(current) : '');
+      return;
+    }
+    setRetentionError(null);
+    if (n !== current) void commitBackup({ retention: n }, setRetentionError);
+  }, [retentionText, config?.backup?.retention, commitBackup]);
+
+  /** 备份目录选择（DESIGN §2.2——dialog:chooseDir 既有频道，kb-root 行「更换…」同族先例）：
+   *  选定即持久化（保存期校验被拒 → 近场 form-hint-error 披露 + 值不写入）；取消 = 不写入（无半态） */
+  const chooseBackupDir = useCallback(async (): Promise<void> => {
+    const current = config?.backup?.dir;
+    const chosen = await kb.chooseDir({
+      title: '选择备份目录',
+      ...(current !== undefined && current.length > 0 ? { defaultPath: current } : {})
+    });
+    if (chosen === null) return; // 取消 = 不写入
+    await commitBackup({ dir: chosen }, setBackupDirError);
+  }, [config?.backup?.dir, commitBackup]);
 
   /** 地址提交（失焦/回车）：非 http/https 即时提示、不落盘 */
   const commitUrl = useCallback((): void => {
@@ -761,6 +926,22 @@ export function SettingsDialog(): JSX.Element {
         </div>
         )}
 
+        {show('mcp-write-permission') && (
+        <div className="form-row">
+          <label className="form-label">写权限</label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={config.mcp.allowWrites ?? true}
+              onChange={(e) => changeWritePermission(e.target.checked)}
+              disabled={busy}
+            />
+            允许外部客户端写入知识库
+          </label>
+          <div className="form-hint">关闭后外部客户端仅可读取；写入请求将被 MCP 端拒绝并披露。只读工具（含本批新增的关联/摘要/库统计）不受影响。</div>
+        </div>
+        )}
+
         {show('mcp-status') && (
         <div className="form-row">
           <label className="form-label">状态</label>
@@ -772,6 +953,94 @@ export function SettingsDialog(): JSX.Element {
             </button>
           </div>
           {mcpStatus?.detail && <div className="form-hint form-hint-error">{mcpStatus.detail}</div>}
+        </div>
+        )}
+
+        {/* AI 问答分区（0.19.0 批 3 C95，DESIGN §2.7 定稿）：渲染位置 = MCP 服务之后、存储
+            体检之前（§2.7 分区位置定稿「MCP 服务之后」——服务/连接主题相邻）；分区头 =
+            settings-divider + sidebar-title 同族零新样式（备份分区先例）；启用行 =
+            shortcuts-enabled 同形（checkbox-label 字幕 + form-hint EARS 核心句逐字 + 边界
+            补充句——§2.4 第 1 层披露常驻）；密钥行 = siyuan-token 三件同族（password +
+            显示/隐藏 + 清除——真实密钥永不回填 hasKey 布尔面 placeholder）；keyDegraded =
+            safeStorage 不可用降级披露（「密钥仅本次会话有效」诚实面——AiConfigPublic 附加
+            可选键，toAiConfigPublic 契约 5 字段形状零改动） */}
+        {sectionVisible('AI 问答') && (<>
+        <div className="settings-divider" />
+        <div className="sidebar-title">AI 问答（可选 · 你配置的端点）</div>
+        </>)}
+
+        {show('ai-enabled') && (
+        <div className="form-row">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={config.ai?.enabled === true}
+              onChange={(e) => changeAiEnabled(e.target.checked)}
+              disabled={busy}
+            />
+            启用 AI 问答
+          </label>
+          <div className="form-hint">启用后，问答内容将发送至你配置的端点——这是应用唯一的主动对外通道，仅在你主动提问时发生。默认关闭，随时可关。</div>
+        </div>
+        )}
+
+        {show('ai-base-url') && (
+        <div className="form-row">
+          <label className="form-label">端点地址</label>
+          <input
+            className="editor-input"
+            value={aiBaseUrlText}
+            placeholder="OpenAI 兼容端点地址，例如 http://127.0.0.1:11434/v1"
+            onChange={(e) => setAiBaseUrlText(e.target.value)}
+            onBlur={commitAiBaseUrl}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitAiBaseUrl(); }}
+            disabled={busy}
+          />
+          <div className="form-hint">OpenAI 兼容 chat 端点地址；仅在启用 AI 问答时使用。</div>
+        </div>
+        )}
+
+        {show('ai-model') && (
+        <div className="form-row">
+          <label className="form-label">模型名称</label>
+          <input
+            className="editor-input"
+            value={aiModelText}
+            placeholder="模型标识，以你的端点文档为准"
+            onChange={(e) => setAiModelText(e.target.value)}
+            onBlur={commitAiModel}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitAiModel(); }}
+            disabled={busy}
+          />
+        </div>
+        )}
+
+        {show('ai-api-key') && (
+        <div className="form-row">
+          <label className="form-label">API 密钥</label>
+          <div className="form-inline">
+            <input
+              className="editor-input"
+              type={showAiKey ? 'text' : 'password'}
+              value={aiKeyText}
+              placeholder={config.ai?.hasKey ? '已保存（不回显）· 输入新值可替换' : '未填写'}
+              onChange={(e) => setAiKeyText(e.target.value)}
+              onBlur={commitAiKey}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitAiKey(); }}
+              disabled={busy}
+            />
+            <button className="btn btn-sm" onClick={() => setShowAiKey((v) => !v)} disabled={busy}>
+              {showAiKey ? '隐藏' : '显示'}
+            </button>
+            <button className="btn btn-sm" onClick={clearAiKey} disabled={busy || !config.ai?.hasKey}>
+              清除
+            </button>
+          </div>
+          <div className="form-hint">
+            {config.ai?.keyDegraded === true
+              ? '系统加密不可用，密钥仅本次会话有效。'
+              : '密钥经系统安全存储加密后仅保存于本机；界面永不回显；绝不进入知识库目录、备份与同步。'}
+          </div>
         </div>
         )}
 
@@ -830,27 +1099,8 @@ export function SettingsDialog(): JSX.Element {
         </div>
         )}
 
-        {/* 最近备份行（0.14.0 批次 3 C58，设计 1.6.2/D3）：lastBackupAt 切片——有记录展示
-            「最近备份：{yyyy-MM-dd HH:mm}」（formatLocalDateTime 本地时区）/无记录「尚未备份」；
-            历史快照行复用既有 0.10.0 HistoryStats（篇·份·体积已渲染——D3 定夺零新增字段/统计）；
-            非法时间串防御回落「尚未备份」（展示层容错——normalize 宽松口径同款哲学） */}
-        {show('storage-last-backup') && (
-        <div className="form-row">
-          <label className="form-label">最近备份</label>
-          <div className="form-inline">
-            <span>
-              {(() => {
-                if (lastBackupAt === null) return '尚未备份';
-                const parsed = new Date(lastBackupAt);
-                if (Number.isNaN(parsed.getTime())) return '尚未备份';
-                return `最近备份：${formatLocalDateTime(parsed)}`;
-              })()}
-            </span>
-          </div>
-        </div>
-        )}
-
-        {/* 数据备份入口（0.11.0 批次 4 C06 P1，设计 1.4.5）：打开备份与恢复对话框（默认立即备份路径） */}
+        {/* 数据备份入口（0.11.0 批次 4 C06 P1，设计 1.4.5）：打开备份与恢复对话框（默认立即备份路径）；
+            分区归属留「存储体检」（C91 设计师 C-4 裁定——迁移改变搜索分区归属面大于收益，DESIGN §2.1） */}
         {show('storage-backup') && (
         <div className="form-row">
           <label className="form-label">数据备份</label>
@@ -884,6 +1134,112 @@ export function SettingsDialog(): JSX.Element {
             </div>
           )}
           <div className="form-hint">清理仅移入回收站 .trash/media/，可移回恢复；清空回收站为永久删除。</div>
+        </div>
+        )}
+
+        {/* 备份分区（0.17.0 批次 1 C91，DESIGN §2.1）：渲染位置 = 存储体检之后、客户端接入之前
+            （数据安全主题相邻）；分区头 = settings-divider + sidebar-title 同族零新样式；
+            开关联动：开关关闭时频率/保留代/目录三行控件 disabled（保持可见传达结构） */}
+        {sectionVisible('备份') && (<>
+        <div className="settings-divider" />
+        <div className="sidebar-title">备份</div>
+        </>)}
+
+        {show('backup-enabled') && (
+        <div className="form-row">
+          <label className="form-label">定时备份</label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={config.backup?.enabled === true}
+              onChange={(e) => changeBackupEnabled(e.target.checked)}
+              disabled={busy}
+            />
+            启用定时备份
+          </label>
+          {backupEnableError !== null && <div className="form-hint form-hint-error">{backupEnableError}</div>}
+          <div className="form-hint">到达计划时刻自动备份整库，沿用现有备份格式；自动备份反映知识库已保存状态。</div>
+        </div>
+        )}
+
+        {show('backup-frequency') && (
+        <div className="form-row">
+          <label className="form-label">备份频率</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="backup-frequency"
+                checked={(config.backup?.frequency ?? 'daily') === 'daily'}
+                onChange={() => changeBackupFrequency('daily')}
+                disabled={busy || config.backup?.enabled !== true}
+              />
+              每日
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="backup-frequency"
+                checked={config.backup?.frequency === 'weekly'}
+                onChange={() => changeBackupFrequency('weekly')}
+                disabled={busy || config.backup?.enabled !== true}
+              />
+              每周
+            </label>
+          </div>
+          <div className="form-hint">按本机时钟的自然日/自然周（周一起）界限自动补齐备份；本周期已有备份（含手动）不重复。</div>
+        </div>
+        )}
+
+        {show('backup-retention') && (
+        <div className="form-row">
+          <label className="form-label">保留代数</label>
+          <input
+            className="editor-input editor-input-short"
+            type="number"
+            min={1}
+            max={99}
+            value={retentionText}
+            onChange={(e) => setRetentionText(e.target.value)}
+            onBlur={commitRetention}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitRetention(); }}
+            disabled={busy || config.backup?.enabled !== true}
+          />
+          {retentionError !== null && <div className="form-hint form-hint-error">{retentionError}</div>}
+          <div className="form-hint">仅保留最近 N 代备份，超出滚动淘汰；最小 1。</div>
+        </div>
+        )}
+
+        {show('backup-dir') && (
+        <div className="form-row">
+          <label className="form-label">备份目录</label>
+          <div className="form-inline">
+            <input className="editor-input" value={config.backup?.dir ?? ''} readOnly placeholder="未选择" />
+            <button className="btn" disabled={busy || config.backup?.enabled !== true} onClick={() => void chooseBackupDir()}>选择…</button>
+          </div>
+          {backupDirError !== null && <div className="form-hint form-hint-error">{backupDirError}</div>}
+          <div className="form-hint">定时备份的保存目录（须为知识库库外绝对路径）；选择即持久化，取消则不写入。</div>
+        </div>
+        )}
+
+        {/* 最近备份行（0.14.0 批次 3 C58，设计 1.6.2/D3；C91 迁移入「备份」分区居末——DESIGN §2.1/§2.8，
+            展示联动零改动）：lastBackupAt 切片——有记录展示「最近备份：{yyyy-MM-dd HH:mm}」
+            （formatLocalDateTime 本地时区）/无记录「尚未备份」；非法时间串防御回落「尚未备份」
+            （展示层容错——normalize 宽松口径同款哲学）；自动备份成功终态同刷该字段——定时备份
+            成果经本行与启动轻提示零新机制自动披露（system-design §2.5） */}
+        {show('storage-last-backup') && (
+        <div className="form-row">
+          <label className="form-label">最近备份</label>
+          <div className="form-inline">
+            <span>
+              {(() => {
+                if (lastBackupAt === null) return '尚未备份';
+                const parsed = new Date(lastBackupAt);
+                if (Number.isNaN(parsed.getTime())) return '尚未备份';
+                return `最近备份：${formatLocalDateTime(parsed)}`;
+              })()}
+            </span>
+          </div>
         </div>
         )}
 

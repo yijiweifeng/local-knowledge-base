@@ -1,11 +1,11 @@
 /**
  * 顶部搜索栏：输入防抖 300ms 后触发全文检索；清空则回到普通列表模式。
- * 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）：输入行尾「过滤 ▾」按钮（激活态主色）+
+ * 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）：输入行尾「过滤」按钮（Icon chevron-down——原 U+25BE 字符形批 2 iter-1g 迁移；激活态主色）+
  * 激活 chip 行（条件文本 + × 单独移除 + 清除全部，仅非空时渲染）+ FilterPanel
  * 内联下挂浮层（绝对定位搜索栏下方、非模态、z-index 45 族；Esc 与按钮再点关闭）。
  * 最近搜索（0.13.0 批次 5-2 C47，设计 1.8.2）：搜索执行即记录（doSearch 防抖时机同源，
  * recordQuery fire-and-forget）；聚焦且查询为空且有历史 → 「最近搜索」下拉卡片
- * （点击/↑↓+Enter 重搜走 doSearch 既有路径；「清除记录」无确认框 + 状态栏定稿文案）；
+ * （点击/U+2191/U+2193+Enter 重搜走 doSearch 既有路径；「清除记录」无确认框 + 状态栏定稿文案）；
  * 局部会话态——非模态下拉不入 overlayOpen/closeTopLayer（inNoteFind 先例 + PRD 明示）；
  * 输入框内 Esc 组件级：下拉开着先关下拉 consume，否则既有清空行为零回归。
  */
@@ -16,6 +16,7 @@ import { activeFilterChips } from '../lib/advanced-filter';
 import { buildOperatorHits, filterHitsBySyntax, parseSearchSyntax } from '../../shared/search-syntax';
 import { clearAdvFilter, removeFilterChip, run, store, toggleAdvancedFilterPanel, useApp } from '../state/store';
 import { FilterPanel } from './FilterPanel';
+import { Icon } from './Icon';
 
 /** 防抖间隔（毫秒） */
 const DEBOUNCE_MS = 300;
@@ -39,7 +40,7 @@ export function SearchBar(): JSX.Element {
   // ---- 最近搜索下拉（局部会话态：非模态不入 overlayOpen/closeTopLayer——PRD 明示）----
   /** 下拉开关（聚焦开启；失焦延迟关闭——HoverPreviewCard 计时手法同款） */
   const [recentOpen, setRecentOpen] = useState(false);
-  /** ↑↓ 高亮索引（-1 = 无高亮；Enter 消费） */
+  /** U+2191/U+2193 高亮索引（-1 = 无高亮；Enter 消费） */
   const [recentIndex, setRecentIndex] = useState(-1);
   const blurTimerRef = useRef<number | null>(null);
 
@@ -129,7 +130,7 @@ export function SearchBar(): JSX.Element {
   }, []);
 
   /**
-   * 历史单项删除（0.14.0 批次 3 C61，设计 1.4.2）：✕ 按钮与 Delete 键共用通道——
+   * 历史单项删除（0.14.0 批次 3 C61，设计 1.4.2）：U+2715 关闭按钮（批 2 iter-1g 迁 Icon x）与 Delete 键共用通道——
    * 无确认框无状态栏提示（视觉消失即反馈，OQ9② 批准口径——与「清除记录」有提示口径区隔）；
    * recentIndex 收敛：删高亮项后回退（删末项回退到前一项；全删回 -1），删非高亮项高亮索引左移。
    */
@@ -202,7 +203,7 @@ export function SearchBar(): JSX.Element {
           }}
           onBlur={scheduleBlurClose}
           onKeyDown={(e) => {
-            // 最近搜索下拉键盘流（0.13.0 C47）：↑↓ 流转高亮、Enter 选中重搜——先于既有分支
+            // 最近搜索下拉键盘流（0.13.0 C47）：U+2191/U+2193 流转高亮、Enter 选中重搜——先于既有分支
             if (recentDropVisible && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
               e.preventDefault();
               const len = recentQueries.length;
@@ -217,8 +218,8 @@ export function SearchBar(): JSX.Element {
               research(recentQueries[recentIndex]);
               return;
             }
-            // Delete 键删聚焦项（0.14.0 批次 3 C61，P1 键盘流闭环）：与 ✕ 同通道（removeRecent）；
-            // 其余键位现状零回归（Esc 先关下拉/↑↓ 导航口径不动）
+            // Delete 键删聚焦项（0.14.0 批次 3 C61，P1 键盘流闭环）：与 U+2715 关闭按钮（Icon x）同通道（removeRecent）；
+            // 其余键位现状零回归（Esc 先关下拉/U+2191/U+2193 导航口径不动）
             if (recentDropVisible && e.key === 'Delete' && recentIndex >= 0 && recentIndex < recentQueries.length) {
               e.preventDefault();
               removeRecent(recentQueries[recentIndex], recentIndex);
@@ -263,9 +264,10 @@ export function SearchBar(): JSX.Element {
                 onClick={() => research(q)}
               >
                 <span className="search-recent-item-text">{q}</span>
-                {/* ✕ 单项删除（0.14.0 批次 3 C61）：span 形态避免嵌套 button（无效 HTML）；
-                    stopPropagation 防触发行点击重搜（✕ 与「清除记录」点击目标区分断言）；
-                    仅悬停/键盘高亮项可见（CSS visibility——常态占位零布局抖动） */}
+                {/* 单项删除（0.14.0 批次 3 C61；C110 批 2 治理站点）：Icon x 16px sm 档（原 U+2715
+                    字符形退役）；span 形态避免嵌套 button（无效 HTML）；stopPropagation 防触发行
+                    点击重搜（x 与「清除记录」点击目标区分断言）；仅悬停/键盘高亮项可见（CSS
+                    visibility——常态占位零布局抖动） */}
                 <span
                   className="search-recent-x"
                   role="button"
@@ -275,7 +277,7 @@ export function SearchBar(): JSX.Element {
                     removeRecent(q, index);
                   }}
                 >
-                  ✕
+                  <Icon name="x" size="sm" />
                 </span>
               </button>
             ))}
@@ -285,13 +287,15 @@ export function SearchBar(): JSX.Element {
           </div>
         )}
       </div>
-      {/* 过滤 ▾（0.10.0 C28）：激活态主色；再点关闭（与 Esc 层序双入口） */}
+      {/* 过滤按钮（0.10.0 C28；C110 批 2 治理站点）：文字 + Icon chevron-down 16px sm 档组合
+          （原 U+25BE 字符形退役；btn-icon 居中同配方）；激活态主色；再点关闭（与 Esc 层序双入口） */}
       <button
-        className={`search-filter-btn${advancedFilterOpen ? ' search-filter-btn-active' : ''}`}
+        className={`search-filter-btn btn-icon${advancedFilterOpen ? ' search-filter-btn-active' : ''}`}
         title={advancedFilterOpen ? '关闭高级过滤面板' : '打开高级过滤面板'}
         onClick={toggleAdvancedFilterPanel}
       >
-        过滤 ▾
+        过滤
+        <Icon name="chevron-down" size="sm" />
       </button>
       {/* chip 行与下挂面板：绝对定位搜索栏下方（topbar 固定高度内不占流式空间）；
           chip 行仅激活条件非空时渲染，面板由开关控制——两者同容器纵向堆叠不重叠 */}

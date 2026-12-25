@@ -1,7 +1,7 @@
 /**
  * C04 模板选择对话框（批次 3 T03，设计 1.6.3）：模态浮层（modal-mask + --layout-modal-width
  * 480px 家族；mask 点击关闭与 TagBatchDialog 先例同款）。
- * - 分组「内置」（代码常量 BUILTIN_TEMPLATES，摘要行 = 常量描述文案）/
+ * - 分组「内置」（代码常量 BUILTIN_TEMPLATES，摘要行 = 常量描述文案——lib/templates 单源 iter-3g 4a 改址）/
  *   「我的模板（.kbmeta/templates/）」（打开时拉 template:list，摘要行 = 正文首个非空行）；
  * - P1 关键字过滤复用 fuzzy.ts（fuzzyRank 空查询保持输入序）；
  * - 选定 → createNoteFromTemplate（标题=模板名、占位符替换、光标落位、关对话框）；
@@ -11,23 +11,10 @@ import { useEffect, useMemo, useState } from 'react';
 import type { TemplateEntry } from '../../shared/ipc';
 import { kb } from '../api/kb';
 import { createNoteFromTemplate, run, store } from '../state/store';
-import { BUILTIN_TEMPLATES } from '../lib/templates';
+import { BUILTIN_TEMPLATES, BUILTIN_DESCRIPTIONS, customSummary } from '../lib/templates';
 import { fuzzyRank } from '../lib/fuzzy';
 import { EmptyState } from './EmptyState';
-
-/** 内置模板摘要描述（常量文案；TemplateDef 接口保持 { name, body } 设计原样，描述独立登记） */
-const BUILTIN_DESCRIPTIONS: Record<string, string> = {
-  会议纪要: '日期 / 参会人 / 议题结论 / 行动项结构化记录',
-  周报: '本周完成、问题风险与下周计划',
-  读书笔记: '核心观点、摘录与思考'
-};
-
-/** 自定义模板摘要：正文首个非空行（截断展示） */
-function customSummary(body: string): string {
-  const line = body.split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? '';
-  const chars = Array.from(line);
-  return chars.length > 40 ? `${chars.slice(0, 40).join('')}…` : line;
-}
+import { Icon } from './Icon';
 
 export function TemplateDialog(): JSX.Element {
   const [customTemplates, setCustomTemplates] = useState<TemplateEntry[]>([]);
@@ -106,8 +93,9 @@ export function TemplateDialog(): JSX.Element {
               ? <div className="bulk-progress-text">无匹配模板</div>
               : (
                 /* ⑥ 自定义模板空态（0.11.0 批次 4 C16，设计 1.7.2 文案定稿）；
-                   过滤无匹配为搜索态非库空态——保持既有轻文本（设计 1.7.3 语义区分口径） */
-                <EmptyState icon="📋" title="暂无自定义模板" description="「保存为模板」动作可将当前笔记存入 .kbmeta/templates/" />
+                   过滤无匹配为搜索态非库空态——保持既有轻文本（设计 1.7.3 语义区分口径）；
+                   C110 批 1 站点 B6：glyph = Icon clipboard-list 24px 独立档（原 U+1F4CB 字符形退役） */
+                <EmptyState iconNode={<Icon name="clipboard-list" size="lg" />} title="暂无自定义模板" description="「保存为模板」动作可将当前笔记存入 .kbmeta/templates/" />
               )
           )}
           <div className="template-list">

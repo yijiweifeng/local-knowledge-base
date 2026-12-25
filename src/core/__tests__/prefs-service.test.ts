@@ -60,7 +60,7 @@ describe('PrefsService 加载与空态', () => {
   it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
   });
 
   it('getData 返回副本：调用方改动不影响内部状态', async () => {
@@ -78,7 +78,7 @@ describe('PrefsService 加载与空态', () => {
     await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
     expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
@@ -103,7 +103,7 @@ describe('PrefsService 加载与空态', () => {
     );
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe('PrefsService 加载与空态', () => {
 
     const reader = new PrefsService(env.root);
     await reader.load();
-    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
   });
 });
 
@@ -298,16 +298,16 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
     await fsp.writeFile(prefsPath(), JSON.stringify(json), 'utf8');
   }
 
-  it('v1 文件读齐零丢失：pins/recent 原样 + tagColors 回落 {} + 立即回写 v2 + 零 corrupt 产生（红线）', async () => {
+  it('v1 文件读齐零丢失：pins/recent 原样 + tagColors 回落 {} + 立即回写当前版本 + 零 corrupt 产生（红线；0.18.0 批 2 C85 PREFS_VERSION 2→3——v1→v3 直达读齐）', async () => {
     const id = randomUUID();
-    // version: 1 为迁移源版本字面量（PREFS_VERSION 已 bump 至 2）
+    // version: 1 为迁移源版本字面量（PREFS_VERSION 现 3——0.18.0 批 2 C85 viewState bump；v1→v3 直达）
     await writePrefsRaw({ version: 1, pins: [id], recent: [id] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
-    // 立即回写 v2（原地升级）
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+    // 立即回写当前版本（原地升级——0.18.0 批 2 C85 PREFS_VERSION=3；viewState 零键增量不主动补写，盘上无此键 → getData 读齐回落）
     const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as Record<string, unknown>;
-    expect(onDisk).toEqual({ version: 2, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+    expect(onDisk).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
     // quarantine 红线：v1 读路径零 *.corrupt-* 产生
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(0);
@@ -341,13 +341,13 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
     expect(prefs.getData().tagColors).toEqual({ 工作: 'red' });
   });
 
-  it('未知版本（PREFS_VERSION+999）仍隔离；version 缺失/0/3 同隔离（quarantine 行为不变）', async () => {
-    for (const version of [PREFS_VERSION + 999, 0, 3, undefined]) {
+  it('未知版本（PREFS_VERSION+999）仍隔离；version 缺失/0/4 同隔离（quarantine 行为不变；0.18.0 批 2 C85 PREFS_VERSION=3——原探针字面量 3 现为合法版本，改探针 4）', async () => {
+    for (const version of [PREFS_VERSION + 999, 0, 4, undefined]) {
       await fsp.rm(prefsPath(), { force: true });
       await writePrefsRaw(version === undefined ? { pins: [], recent: [] } : { version, pins: [], recent: [] });
       const prefs = new PrefsService(env.root);
       await prefs.load();
-      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
       const files = await fsp.readdir(join(env.root, '.kbmeta'));
       expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`)).length).toBeGreaterThanOrEqual(1);
     }

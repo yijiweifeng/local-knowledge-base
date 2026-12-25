@@ -9,6 +9,7 @@ import { openTagColorPicker, run, selectNote, store, toggleTodoView, useApp } fr
 import { SIDEBAR_RECENT_SECTION_ID } from '../lib/commands';
 import { collectTodos } from '../../shared/todo-extract';
 import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
 import { TagColorPicker } from './TagColorPicker';
 import type { Note, NoteType } from '../../shared/types';
 
@@ -126,8 +127,9 @@ export function Sidebar(): JSX.Element {
               </span>
             );
           })}
-          {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮 */}
-          {tags.length === 0 && <EmptyState className="sidebar-empty" icon="🏷" title="暂无标签" />}
+          {/* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：无行动按钮；C110 批 1 站点 B9：
+              glyph = Icon tag 24px 独立档（原 U+1F3F7 字符形退役） */}
+          {tags.length === 0 && <EmptyState className="sidebar-empty" iconNode={<Icon name="tag" size="lg" />} title="暂无标签" />}
         </div>
       </div>
 

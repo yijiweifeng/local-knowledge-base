@@ -7,6 +7,11 @@
 /** 笔记类型：note=图文笔记；link=收藏链接；video=视频条目；music=音乐条目（音频/MV） */
 export type NoteType = 'note' | 'link' | 'video' | 'music';
 
+/** 自定义属性值（0.17.0 批次 1 C83；v1 标量三型——数组/对象不支持，属性面板文案如实披露；
+ *  序列化形态：string 双引号 / number·boolean 无引号原生标量，YAML 反解析类型保真闭环——
+ *  system-design §3.2） */
+export type CustomAttrValue = string | number | boolean;
+
 /** 笔记 front-matter 元数据（持久化在 .md 文件头部的 YAML 块中） */
 export interface FrontMatter {
   /** 全局唯一 ID（crypto.randomUUID()），文件名即 <id>.md */
@@ -27,6 +32,11 @@ export interface FrontMatter {
   createdAt: string;
   /** 最后更新时间，ISO 8601 UTC */
   updatedAt: string;
+  /** 自定义属性（0.17.0 批次 1 C83；键 = kebab-case 白名单校验——FrontmatterCodec.validateCustom
+   *  严写/宽读剔除双闸；序列化置固定键段之后按字母序——键序分区 system-design §3.1/§3.2；
+   *  不参与 noteFingerprint（思源零副作用）与倒排索引（§3.5）；未定义可选键自动省略惯例同款——
+   *  undefined/{} 序列化零输出行 */
+  custom?: Record<string, CustomAttrValue>;
 }
 
 /** 笔记内存模型 = front-matter 元数据 + Markdown 正文 + 路径信息 */
@@ -38,6 +48,12 @@ export interface Note {
   relativePath: string;
   /** 绝对路径（可选，跨进程传输时可能省略） */
   absolutePath?: string;
+  /** C106 加密标志（0.20.0 批 4 iter-5——Note 层运行时派生面 system-design §5.4：
+   *  meta(FrontMatter)/body 同级可选键零键增量；零 front-matter 持久化键 OQ7 零触发
+   *  （整文件密文——front-matter 全数密文内）；listAll 哨兵判别占位面 + read/update 透明
+   *  解密面 = true——渲染层列表徽标「已加密」/MCP 序列化面携带 additive；明文笔记
+   *  undefined 零回归（只增可选键缺省零回归惯例同款） */
+  encrypted?: boolean;
 }
 
 /** 检索索引中的文档单元 */
@@ -106,6 +122,14 @@ export interface McpConfig {
   port: number;
   /** 应用启动时是否自动拉起 MCP 子进程 */
   autoStart: boolean;
+  /**
+   * C94 读写权限开关（0.19.0 批 3；ADR-006）：是否允许外部代理（MCP 客户端）调用写工具。
+   * 零键增量——键缺失 = true（缺省允许写，既有 14 工具行为零退化）；false = MCP 端写工具
+   * 调用期拒绝并披露（只读工具不受影响）。传输面 = McpManager spawn CLI 参数
+   * --no-write-tools（MCP 进程零接触应用配置——architecture §1.5 隔离边界三保证）；
+   * 生效面 = 子进程重启即时（ConfigSet allowWrites 变更检测接线——目录切换重启先例族）。
+   */
+  allowWrites?: boolean;
 }
 
 /** 媒体目录布局：fixed=media/images+media/videos 固定结构（P0）；flat=media/ 平铺 */
@@ -154,6 +178,20 @@ export type ListSortMode = 'updated' | 'created' | 'title';
  *  compact=紧凑（行距收紧 + 摘要行隐藏）/ standard=标准（默认，与 v0.12.0 像素级一致零回归）/ loose=宽松 */
 export type ListDensityMode = 'compact' | 'standard' | 'loose';
 
+/** 列表视图模式（0.18.0 批 2 C85/C84 新增 + 0.20.0 批 4 iter-3 C101 周度扩展 + iter-4 C105 复习
+ *  扩展；prefs viewState.viewMode 值域——字段级 normalize 缺键/非法值回落 list（现状列表视图零
+ *  回归）：list=普通列表（默认）/ calendar=日历月格视图（C85，ItemList viewMode 分支）/
+ *  database=数据库轻量视图（C84，批 2 iter-2 承载渲染）/ weekly=周度回顾视图（C101，system-design
+ *  §3.3 值域扩展零 bump——weekly-stats.ts 聚合纯函数面承载；WeeklyView 组件 = 施工轮承载，本周
+ *  新增/编辑计数只读聚合零新存储零新频道）/ review=复习视图（C105，system-design §4.5 值域扩展
+ *  零 bump——shared/srs.ts SM-2 简化调度纯函数面承载；ReviewView 组件 = 施工轮承载，```srs 围栏
+ *  载体 + .kbmeta/srs.json 侧车零 front-matter 新键零笔记写入） */
+export type ListViewMode = 'list' | 'calendar' | 'database' | 'weekly' | 'review';
+
+/** 数据库子视图（0.18.0 批 2 C84 新增；prefs viewState.dbSubView 值域——字段级 normalize 缺键/
+ *  非法值回落 table：table=表格投影（默认）/ board=看板（类型固定四列）；C85 不消费仅同频道持久化 */
+export type DbSubView = 'table' | 'board';
+
 /** 列表配置（config.json 的 list 段；旧版本配置文件缺失该段时 normalizeConfig 补默认，只新增不改旧） */
 export interface ListConfig {
   sort: ListSortMode;
@@ -195,6 +233,27 @@ export interface PrefsData {
    *  loadedmetadata 恢复；v2 文件缺字段补默认 1（默认音量=现状零回归）；非 [0,1] 有限数回落 1；
    *  跨媒体共享单值（视频/音乐同口径——用户裁定「音量记忆」未分媒体粒度） */
   mediaVolume: number;
+  /** 视图态（0.18.0 批 2 C85/C84 新增，PREFS_VERSION 2→3 bump——batch2 设计 §1.2 裁定；零键增量
+   *  惯例：键缺失 = 默认（viewMode list / dbSubView table）天然成立，v2 文件读齐迁移不主动补写
+   *  viewState 键，首次 setViewState 写即自然落盘。0.20.0 批 4 C99 split 子键增补——
+   *  PREFS_VERSION 3→4 bump 触发面 §2.4）。字段级 normalize（C46 tagColors 先例口径——
+   *  缺键/非法值静默回落 list/table 非 ValidationError 中断）；浏览月份/选中日期为组件本地瞬态
+   *  不落盘（uiux §5.4 纯 UI 瞬态档）；仅存本地 prefs——笔记 .md/思源指纹/同步记录零接触 */
+  viewState?: {
+    /** 列表视图模式（list/calendar/database；缺省 list = 现状列表视图零回归） */
+    viewMode?: ListViewMode;
+    /** 数据库子视图（table/board；缺省 table——C84 表格/看板子视图缺省表格） */
+    dbSubView?: DbSubView;
+    /** 分屏布局（0.20.0 批 4 C99 新键——§2.4 键设计锁定：enabled 缺省 false = 现状单 pane
+     *  零回归 / ratio 缺省·非法 0.5、clamp [0.2,0.8]（§2.3 分隔条拖拽界）——字段级 normalize
+     *  C46 宽容口径（enabled 非布尔回落 false / ratio 非有限数回落 0.5 静默非报错中断）；
+     *  零键增量惯例：split 键缺失 = 默认天然成立（v3 文件迁移零主动补写，getData 读齐回落，
+     *  首次 setViewState({split}) 写即自然落盘——v2 viewState 键先例口径同款） */
+    split?: {
+      enabled?: boolean;
+      ratio?: number;
+    };
+  };
 }
 
 /** 应用配置（userData/config.json 持久化结构） */
@@ -222,12 +281,70 @@ export interface AppConfig {
   /** 新建笔记默认模板（0.16.0 批次 5 T06 C80 新增；第十段——渲染层驱动段经 ConfigPatch.templates 补丁；
    *  名字引用口径 OQ8① 定稿：模板删除回落空白而非冻结旧内容；undefined/空串 = 无默认零回归 */
   templates?: TemplatesConfig;
+  /** 定时备份配置（0.17.0 批次 1 C91 新增——第十一段；可选段零键增量：缺省 = 定时关闭，
+   *  现状手动备份行为零回归；normalizeConfig 字段级宽容归一——非法字段省略键、
+   *  段空/全非法/非对象整段省略（window/templates 段同纪律）；保存期校验闸见
+   *  ipc-handlers validateBackupPatch，执行期复核见 main/backup-scheduler） */
+  backup?: BackupScheduleConfig;
+  /** AI 问答配置（0.19.0 批 3 C95 新增——第十二段；可选段零键增量：缺省 = 未启用
+   *  （EARS「默认关闭」opt-in），现状本地特性行为零回归；密钥不在本段——safeStorage
+   *  专档 userData/ai-secret.enc（apiKey 仅 ConfigPatch 传输面，mergeConfigPatch 剥离
+   *  不落盘）；渲染层可见面经 toPublicConfig 派生（toAiConfigPublic——hasKey 布尔） */
+  ai?: AiConfig;
 }
 
 /** 模板配置（0.16.0 批次 5 T06 C80——templates 段字段形态） */
 export interface TemplatesConfig {
   /** 默认模板名（内置名或自定义模板名精确引用；空/缺省 = 无默认——createBlankNote 现状空白恒等） */
   defaultTemplate?: string;
+}
+
+/** 定时备份配置（0.17.0 批次 1 C91——config.json backup 段字段形态；system-design §2.1 Schema 终稿，
+ *  C-6 目标目录锁定裁定：dir 键 = dialog:chooseDir 选定 + config:set 持久化，否决会话内存沿用与固定默认目录两案） */
+export interface BackupScheduleConfig {
+  /** 缺省/false = 定时关闭（opt-in——自动写盘行为须用户显式开启；现状手动备份行为零回归） */
+  enabled?: boolean;
+  /** 计划频率：daily = 自然日（本地日历日界）；weekly = 自然周（本地周一 00:00 为周界）——截止时刻制（PRD 锁定两档） */
+  frequency?: 'daily' | 'weekly';
+  /** 保留代数 N：整数 1-99；缺省 = 不启用滚动淘汰（全保留）——EARS「While 保留策略启用」的光学 */
+  retention?: number;
+  /** 目标目录（备份根，库外绝对路径）；enabled=true 时必填（保存期校验 + 执行期复核双闸——system-design §2.1 约束 1） */
+  dir?: string;
+}
+
+/** AI 问答配置（0.19.0 批 3 C95——config.json ai 段第十二段；OQ4 代理裁定/safeStorage 终裁
+ *  system-design §2.2/§8；window/templates/backup 三段先例同族零键增量惯例） */
+export interface AiConfig {
+  /** 启用开关（缺省 false = 默认关闭——EARS「默认关闭」opt-in 总开关；非敏感 UI 态键） */
+  enabled?: boolean;
+  /** OpenAI 兼容端点基址（http/https——validateAiPatch URL 校验危险协议阻断；拼接规则
+   *  去尾斜杠 + /chat/completions——用户配置基址面 system-design §2.3） */
+  baseUrl?: string;
+  /** 模型名（以端点文档为准——ask 受理闸非空判据源） */
+  model?: string;
+  /**
+   * API 密钥（**IPC 传输面字段仅**——ConfigPatch.ai 一次性载荷「省略=保持、空串=清除」
+   * 思源 Token 同族语义：main 侧 safeStorage 加密落 userData/ai-secret.enc 专档，
+   * mergeConfigPatch 剥离——**绝不落盘 config.json**（spec L91/L213 绝对清单 + OQ4 终裁）；
+   * 显示面恒 hasKey 布尔派生（toAiConfigPublic——渲染层永不见真实值）
+   */
+  apiKey?: string;
+}
+
+/** config:get 返回给渲染层的 ai 段公开面：apiKey 恒为空串，另附 hasKey
+ * （SiyuanConfigPublic token/hasToken 同构先例——「真实密钥只存在于主进程内存与磁盘
+ * （safeStorage 专档），永不回渲染层」口径承接；OQ4 代理裁定） */
+export interface AiConfigPublic {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  /** 恒为空串：真实密钥永不返回渲染层 */
+  apiKey: '';
+  /** 是否已保存密钥（存在性布尔披露——「未配置」引导态判据源） */
+  hasKey: boolean;
+  /** 系统加密不可用降级登记（true = 密钥仅会话内存有效——UI 披露文案面；Windows DPAPI
+   *  常态缺席——防御登记非预期常态，system-design §8 终裁建议第 4 条零静默降级） */
+  keyDegraded?: boolean;
 }
 
 /** 窗口边界记录（0.16.0 批次 5 T04 C79——window 段字段形态；clampWindowBounds 消费 + 主进程写缝写入） */
@@ -316,9 +433,11 @@ export interface SiyuanConfigPublic {
   connection: SiyuanConnectionState;
 }
 
-/** config:get / config:set 返回的配置视图：与 AppConfig 同构，仅 siyuan 段做了 Token 掩码 */
-export interface AppConfigPublic extends Omit<AppConfig, 'siyuan'> {
+/** config:get / config:set 返回的配置视图：与 AppConfig 同构，siyuan 段做 Token 掩码、
+ *  ai 段做密钥掩码（0.19.0 批 3 C95——apiKey 恒空串 + hasKey 派生，OQ4/safeStorage 终裁） */
+export interface AppConfigPublic extends Omit<AppConfig, 'siyuan' | 'ai'> {
   siyuan: SiyuanConfigPublic;
+  ai?: AiConfigPublic;
 }
 
 /** 「测试连接」结果分类（六种用户可感知结果 + 限流；文案见设计 1.13） */

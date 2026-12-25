@@ -39,6 +39,12 @@ export function buildMcpCommand(
   if (cfg.transport === 'http') {
     args.push('--port', String(cfg.port));
   }
+  // C94 读写权限开关传输面（ADR-006）：allowWrites=false → --no-write-tools CLI 参数
+  // （MCP 进程零接触应用配置——architecture §1.5 隔离边界三保证；零键增量——
+  // 键缺失/true = 零附加参数现状零回归）
+  if (cfg.allowWrites === false) {
+    args.push('--no-write-tools');
+  }
 
   if (rt.isPackaged) {
     return {

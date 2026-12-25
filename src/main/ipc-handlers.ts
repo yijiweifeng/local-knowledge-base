@@ -4,7 +4,7 @@
  */
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { promises as fsp } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import type {
   AppConfig,
   BackupProgressEvent,
@@ -20,12 +20,18 @@ import type {
 } from '../shared/types';
 import {
   IPC,
+  type AiAskPayload,
+  type AiCancelPayload,
+  type AiStreamEvent,
+  type AutoSummaryEntry,
   type BackupDirPayload,
   type BulkCancelPayload,
   type BulkProgress,
   type BulkRevealPayload,
   type BulkStartPayload,
   type BulkUndoPayload,
+  type ClipFetchPayload,
+  type ClipSavePayload,
   type ConfigPatch,
   type DialogChooseDirOptions,
   type ExportHtmlPayload,
@@ -38,8 +44,11 @@ import {
   type IpcErrorCode,
   type IpcResult,
   type MediaSaveMediaBytesPayload,
+  type NoteDecryptPayload,
+  type NoteEncryptPayload,
   type NoteExportPdfPayload,
   type NoteListFilter,
+  type NoteListPayload,
   type NoteUpdatePayload,
   type PrefsIdPayload,
   type PrefsQueryPayload,
@@ -47,6 +56,7 @@ import {
   type PrefsSetLockPayload,
   type PrefsSetMediaStatePayload,
   type PrefsTagColorPayload,
+  type PrefsViewStatePayload,
   type RenameRefsPayload,
   type SaveImagePayload,
   type SaveLinkPayload,
@@ -54,12 +64,16 @@ import {
   type SiyuanConfirmPayload,
   type SiyuanGetAssociationsPayload,
   type SiyuanStartPayload,
+  type SrsDueCardView,
+  type SrsGradePayload,
   type SaveVideoCopyPayload,
   type TagGovernPayload,
   type TemplateCreatePayload,
   type VideoDownloadCopyPayload
 } from '../shared/ipc';
-import { CoreError, SafeFs } from '../core/safe-fs';
+import { resolveAiKeyPatch } from '../shared/ai-key';
+import { buildRelatedIndex, scoreRelated } from '../shared/related-notes';
+import { CoreError, NotFoundError, SafeFs, ValidationError } from '../core/safe-fs';
 import { siyuanTestedFp } from '../core/siyuan/siyuan-client';
 import { VaultService } from '../core/vault';
 import { NoteService } from '../core/note-service';
@@ -68,6 +82,7 @@ import { TemplateService } from '../core/template-service';
 import { ExportNaming } from '../core/bulk/export-naming';
 import { exportPdfFromHtml, exportPdfToDir } from './pdf-export';
 import { SearchService } from '../core/search/search-service';
+import { Tokenizer } from '../core/search/tokenizer';
 import { TagService } from '../core/tag-service';
 import { LinkService } from '../core/link-service';
 import { MediaService } from '../core/media-service';
@@ -78,12 +93,57 @@ import { ImportService } from '../core/import-service';
 import { TagGovernanceService } from '../core/tag-governance-service';
 import { RenameRefsService } from '../core/rename-refs-service';
 import { FrontmatterCodec } from '../core/frontmatter';
+import { SummaryService } from '../core/summary-service';
+import { SrsService } from '../core/srs-service';
+// C106 加密面（0.20.0 批 4 iter-5——note:encrypt/note:decrypt 双频道编排消费；哨兵判别 +
+// 加解密纯函数 + 分类错误族 NoteCryptoError extends CoreError——toError 映射既有链零特设）
+import { decryptNote, encryptNote, isEncryptedFile } from '../core/note-crypto';
+import { NoteKeyStoreMemory } from './note-key-store';
+import { SRS_DUE_MAX } from '../shared/constants';
+import { filterDueCards, parseSrsCards, todayISO, type SrsDueCard, type SrsGrade } from '../shared/srs';
+import { extractSummary } from '../shared/summary';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
+import { isBackupDirValid } from './backup-scheduler';
+// C109 网页剪藏编排模块（坑 #12 新逻辑外提——本文件仅 clip 域 handle 注册行 + 头注；
+// 类型依赖 CoreServiceBundle 为 type-only import 零运行时环）
+import { fetchClipSnapshot, saveClipNote } from './clip-service';
 import type { McpManager } from './mcp-manager';
 import type { SiyuanSyncManager } from './siyuan-sync-manager';
 import type { BulkManager } from './bulk-manager';
+import type { AiClient } from './ai-client';
+import type { AiKeyStore } from './ai-key-store';
 import { mergeConfigPatch, toPublicConfig } from './config-store';
+
+/** C88 相关笔记分词器单例（2-gram 口径单一来源——core/search/tokenizer；主进程注入 shared 纯函数
+ *  TokenizeFn 依赖倒置，shared 不得反向 import core；无状态实例复用零重建成本） */
+const relatedTokenizer = new Tokenizer();
+const relatedTokenize = (text: string): string[] => relatedTokenizer.tokenize(text);
+
+/** C92 摘要分词器单例（relatedTokenizer 同款先例——note:read 详情路径读侧兜底单篇重算消费；
+ *  首算调度器的分词注入在 main/summary-scheduler.ts 模块级同族登记） */
+const summaryTokenizer = new Tokenizer();
+const summaryTokenize = (text: string): string[] => summaryTokenizer.tokenize(text);
+
+/** C106 加密写面 SafeFs 单例（0.20.0 批 4 iter-5——atomicWrite tmp+rename 纪律消费；
+ *  relatedTokenizer/summaryTokenize 模块单例先例同构；写锁面零使用（加密/解密单发低频面
+ *  §5.2 坑 #7 登记——并发写冲突由 note:encrypt 原面包闸 + mtime 链天然收敛） */
+const noteCryptoSafeFs = new SafeFs();
+
+/** C106 加密频道原面包读取（note:encrypt/note:decrypt 共用——vault 路径解析 + UUID 形态闸 +
+ *  存在性检查 NotFoundError 中文信封 note-service requireNoteAbsPath 同源词族；零序列化漂移
+ *  编排面：密文/明文原始字节全表面达（整文件加密 = front-matter+body 原始全文密文内 §5.3）；
+ *  已加密拒绝/未加密拒绝判别独立于会话密钥在位（哨兵原面包闸——密钥在位透明解密面不干扰
+ *  加密动作前置判定 §5.4） */
+async function readNoteRawForCrypto(ctx: AppContext, noteId: string): Promise<{ abs: string; raw: string }> {
+  ctx.services.vault.assertNoteId(noteId); // ValidationError 中文（UUID 形态——prefs:setLock 同族闸）
+  const abs = ctx.services.vault.resolveSafe(ctx.services.vault.noteRelPath(noteId));
+  try {
+    return { abs, raw: await fsp.readFile(abs, 'utf8') };
+  } catch {
+    throw new NotFoundError(`笔记不存在: ${noteId}`);
+  }
+}
 
 /** 核心服务集合（kbRoot 变更时整体重建） */
 export interface CoreServiceBundle {
@@ -109,6 +169,20 @@ export interface CoreServiceBundle {
   tagGovernance: TagGovernanceService;
   /** 重命名引用同步（0.13.0 批次 5-2 C43；notes 注入，随 kbRoot 切换自动跟随——本批 5-2 唯一批量写库服务） */
   renameRefs: RenameRefsService;
+  /** 摘要缓存（0.17.0 批次 1 C92；.kbmeta/summaries/ 侧车 SummaryService 独占写——
+   *  OQ7 红线：front-matter summary 写回否决（summary 参与 noteFingerprint 误推送风暴）；
+   *  三重隔离 system-design §5.2；随 kbRoot 切换经本函数重建自动跟随） */
+  summaries: SummaryService;
+  /** 闪卡进度侧车（0.20.0 批 4 iter-4 C105；.kbmeta/srs.json SrsService 独占写——写面
+   *  main 独占 §4.4（MCP 侧只读 list_due_cards §4.7）；三重隔离 .kbmeta 天然不可见；
+   *  零笔记写入零 front-matter 新键零 noteFingerprint 触达（OQ5/OQ7 批 4 复核面）；
+   *  随 kbRoot 切换经本函数重建自动跟随） */
+  srs: SrsService;
+  /** C106 会话密钥库（0.20.0 批 4 iter-5——main/note-key-store 内存 Map 面；ADR-007 会话
+   *  内存主案进程生命周期零磁盘面；note:encrypt/note:decrypt 注册/注销面 + NoteService
+   *  read/update 钩子注入面（setNoteKeyStore 晚注入）；渲染层零密钥材料纪律——本字段永驻
+   *  main 进程内存；rebuildVault Object.assign 原地替换自动跟随（换库会话密钥零残留） */
+  noteKeys: NoteKeyStoreMemory;
 }
 
 /** 主进程 IPC 上下文 */
@@ -132,6 +206,16 @@ export interface AppContext {
   sync: SiyuanSyncManager;
   /** 批量操作管理器（0.7.0；单任务约束、取消、进度推送） */
   bulk: BulkManager;
+  /** 首算摘要进度访问器（0.17.0 批次 1 C92——main/summary-scheduler 实例 main/index.ts 注入；
+   *  null = 空闲无任务；note:list 载荷 summaryGen 数据源（system-design §5.4 进度泵口径）。
+   *  可选面：未装配调度器的测试/工具场景零风险回落 null） */
+  summaryGen?: () => { done: number; total: number } | null;
+  /** AI 密钥库（0.19.0 批 3 C95——userData/ai-secret.enc 专档 main 独占；OQ4/safeStorage
+   *  终裁：ConfigGet/ConfigSet hasKey 派生面 + ConfigSet 传输面三分支存/清 + ai:ask 取密钥面） */
+  aiKeys: AiKeyStore;
+  /** AI 客户端（0.19.0 批 3 C95——主进程代理面 ADR-004 强制；ai:ask/ai:cancel 编排入口，
+   *  broadcastAiStream 推送注入装配于 main/index.ts whenReady） */
+  aiClient: AiClient;
 }
 
 /**
@@ -147,6 +231,11 @@ export async function createCoreServices(
   await vault.init();
   const safeFs = new SafeFs();
   const notes = new NoteService(vault, safeFs);
+  // C106 会话密钥库注入（0.20.0 批 4 iter-5——ADR-007 会话内存主案；setNoteKeyStore 晚注入
+  // setHistoryHook/setIndexWriter 同序惯例；rebuildVault 随 kbRoot 重建自动跟随——换库会话
+  // 密钥零残留诚实披露 §5.2）
+  const noteKeys = new NoteKeyStoreMemory();
+  notes.setNoteKeyStore(noteKeys);
   const search = new SearchService(vault, notes, indexDir);
   notes.setIndexWriter(search);
   // 版本历史快照（0.10.0 批次 3 C05）：notes 先建、history 后建、晚注入钩子
@@ -174,7 +263,72 @@ export async function createCoreServices(
   const tagGovernance = new TagGovernanceService(notes, new FrontmatterCodec());
   // 重命名引用同步（0.13.0 批次 5-2 C43）：notes 注入（notes 先建后注入惯例；写库仅经既有 update 公共路径）
   const renameRefs = new RenameRefsService(notes);
-  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService, tagGovernance, renameRefs };
+  // 摘要缓存（0.17.0 批次 1 C92）：.kbmeta/summaries/ 侧车独占写（OQ7 红线——front-matter
+  // summary 写回否决）；构造零 IO，目录首写自动创建（SafeFs.atomicWrite）；rebuildVault 随 kbRoot 跟随
+  const summaries = new SummaryService(kbRoot, safeFs);
+  // 闪卡进度侧车（0.20.0 批 4 iter-4 C105）：.kbmeta/srs.json 独占写（SummaryService 先例体例
+  // ——三重隔离 .kbmeta 天然不可见；构造 load 装配期加载——缺失 = 空态零抛错，损坏隔离降级）；
+  // rebuildVault 随 kbRoot 跟随（与 summaries 同 lifecycle）
+  const srs = new SrsService(kbRoot, safeFs);
+  await srs.load();
+  return { vault, notes, search, tags, linkService, media, storage, fetcher, prefs, history, templates, backup, import: importService, tagGovernance, renameRefs, summaries, srs, noteKeys };
+}
+
+/** note:read 详情路径 autoSummary 读侧兜底重算（0.17.0 批次 1 C92——system-design §5.2
+ *  mtime 失效链双保险②：缓存命中但 sourceMtimeMs 与当前 stat 不符 = 陈旧，同步单篇重算
+ *  （读路径冷路径，单篇毫秒级）后写回侧车；best-effort——失败返回 null 不阻断详情读取
+ *  （渲染层按 §5.3 优先表回落；「不得呈陈旧摘要」EARS 口径）。列表路径不做逐篇比对
+ *  （§5.2 热点纪律——失效由 watcher 主链保证）。 */
+async function regenerateSummary(
+  services: CoreServiceBundle,
+  note: Note,
+  mtimeMs: number
+): Promise<AutoSummaryEntry | null> {
+  try {
+    const out = extractSummary({ title: note.meta.title, body: note.body, tokenize: summaryTokenize });
+    const generatedAt = new Date().toISOString();
+    await services.summaries.set(note.meta.id, {
+      noteId: note.meta.id,
+      text: out.text, // 降级条目 text=''（有效标记——避免降级笔记每启动重复检测）
+      generatedAt,
+      sourceMtimeMs: mtimeMs
+    });
+    return { text: out.text, generatedAt };
+  } catch {
+    return null; // best-effort：重算失败（读/写面异常）不阻断详情读取
+  }
+}
+
+/** srs:due limit 校验（§4.6 错误面——VALIDATION limit 越界；缺省 SRS_DUE_MAX 单一来源；
+ *  MCP list_due_cards inputSchema min(1).max(200) zod 闸同口径——双端值域一致登记） */
+function normalizeSrsLimit(limit: unknown): number {
+  if (limit === undefined || limit === null) return SRS_DUE_MAX;
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > SRS_DUE_MAX) {
+    throw new ValidationError(`复习队列上限需为 1-${SRS_DUE_MAX} 的整数`);
+  }
+  return limit;
+}
+
+/** srs:grade 值域防御（§4.6 VALIDATION——TS 值域编译期强制 + IPC 运行时不可信数据双层；
+ *  线名三档 again/hard/good 权威——D8 裁定 UI 文案映射渲染层承载） */
+function assertSrsGrade(value: unknown): SrsGrade {
+  if (value !== 'again' && value !== 'hard' && value !== 'good') {
+    throw new ValidationError('评分档位非法（仅支持 again/hard/good 三档）');
+  }
+  return value;
+}
+
+/** srs:due 呈现卡面 join（§4.6——进度面 SrsDueCard + noteTitle/questionExcerpt；questionExcerpt =
+ *  正文 ```srs 围栏问题面前 120 字符解析码点口径登记，标记缺失 = null 宽容披露——加密笔记披露
+ *  字段 = iter-5 C106 面登记 §4.7 边界文案同源；MCP list_due_cards 同口径编排——oracle 等价
+ *  断言 rig/e2e 承载 §6.6 登记；parseSrsCards 逐卡冷路径个人库规模毫秒级诚实登记） */
+function srsDueCardView(card: SrsDueCard, note: Note): SrsDueCardView {
+  const mark = parseSrsCards(note.body).find((m) => m.ordinal === card.ordinal);
+  return {
+    ...card,
+    noteTitle: note.meta.title,
+    questionExcerpt: mark === undefined ? null : mark.question.slice(0, 120)
+  };
 }
 
 /** core 异常 → IPC 错误信封 */
@@ -223,6 +377,81 @@ function validateSiyuanPatch(current: AppConfig, patch: ConfigPatch): void {
   }
 }
 
+/** backup 段保存前校验（0.17.0 批次 1 C91——system-design §2.1 校验规则汇总；validateSiyuanPatch
+ *  先例同族：中文 ValidationError → VALIDATION 信封，渲染层近场披露不写半态）。
+ *  双闸分工之保存期闸：字段值域 + dir 绝对路径库外（第一闸）+ 组合规则（enabled=true 而
+ *  frequency/dir 缺失 → 拒绝保存）；执行期复核闸在 BackupScheduler（kbRoot 可经配置切换）。
+ *  dir 库外判定与调度器共用 isBackupDirValid 单一来源（判定漂移零容忍）。 */
+function validateBackupPatch(current: AppConfig, patch: ConfigPatch): void {
+  const backupPatch = patch.backup;
+  if (backupPatch === undefined) return;
+  if (backupPatch.enabled !== undefined && typeof backupPatch.enabled !== 'boolean') {
+    throw new ValidationError('定时备份开关需为布尔值');
+  }
+  if (backupPatch.frequency !== undefined && backupPatch.frequency !== 'daily' && backupPatch.frequency !== 'weekly') {
+    throw new ValidationError('备份频率仅支持每日或每周');
+  }
+  if (backupPatch.retention !== undefined) {
+    const n = backupPatch.retention;
+    if (!Number.isInteger(n) || n < 1 || n > 99) {
+      throw new ValidationError('保留代数需为 1-99 的整数');
+    }
+  }
+  // dir 校验以合并后生效的 kbRoot 为基准（补丁可同时改 kbRoot——mergeConfigPatch 同口径取新值）
+  const kbRoot = typeof patch.kbRoot === 'string' && patch.kbRoot.trim().length > 0 ? patch.kbRoot.trim() : current.kbRoot;
+  if (backupPatch.dir !== undefined) {
+    const dir = backupPatch.dir.trim();
+    if (dir.length === 0 || !isAbsolute(dir)) {
+      throw new ValidationError('备份目录须为绝对路径');
+    }
+    if (!isBackupDirValid(kbRoot, dir)) {
+      throw new ValidationError('备份目录不能在知识库内，请选择库外目录');
+    }
+  }
+  // 组合规则：合并后 enabled=true 要求 frequency 与 dir 齐备（零键增量语义——缺键 = 缺失；
+  // UI 近场引导 + 信封双闸——渲染层引导性提交建议默认值，本闸兜底外部配置/旧客户端形态）
+  const merged = { ...current.backup, ...backupPatch };
+  if (merged.enabled === true) {
+    if (merged.frequency === undefined) {
+      throw new ValidationError('开启定时备份前请先选择备份频率');
+    }
+    const dir = typeof merged.dir === 'string' ? merged.dir.trim() : '';
+    if (dir.length === 0 || !isAbsolute(dir)) {
+      throw new ValidationError('开启定时备份前请先选择备份目录');
+    }
+    if (!isBackupDirValid(kbRoot, dir)) {
+      throw new ValidationError('备份目录不能在知识库内，请选择库外目录');
+    }
+  }
+}
+
+/** ai 段保存前校验（0.19.0 批 3 C95——validateSiyuanPatch/validateBackupPatch 同族第三闸：
+ *  baseUrl http/https URL 构造校验（危险协议阻断——kbSafeUrlTransform 白名单口径族，坑 #8
+ *  纪律；空串 = 清除语义合法——引导态触发面）+ enabled 布尔 + model 形态（空串 = 清除合法）
+ *  + apiKey 形态（空串 = 清除语义合法；main 侧传输面剥离落专档——本闸只做类型/语义校验）；
+ *  非法 → VALIDATION 信封中文近场披露（不写半态——ConfigStore 四纪律保护面）。
+ *  签名差异披露：siyuan/backup 闸携 current（autoPush 前置/kbRoot 基准消费面）；ai 段
+ *  零组合规则依赖（密钥独立专档，enabled 切换无指纹式前置）——单参数精简形态 */
+function validateAiPatch(patch: ConfigPatch): void {
+  const aiPatch = patch.ai;
+  if (aiPatch === undefined) return;
+  if (aiPatch.baseUrl !== undefined) {
+    const baseUrl = aiPatch.baseUrl.trim();
+    if (baseUrl.length > 0 && !/^https?:\/\/\S+$/i.test(baseUrl)) {
+      throw new ValidationError('AI 端点地址必须以 http:// 或 https:// 开头');
+    }
+  }
+  if (aiPatch.model !== undefined && typeof aiPatch.model !== 'string') {
+    throw new ValidationError('模型名称需为字符串');
+  }
+  if (aiPatch.enabled !== undefined && typeof aiPatch.enabled !== 'boolean') {
+    throw new ValidationError('AI 问答开关需为布尔值');
+  }
+  if (aiPatch.apiKey !== undefined && typeof aiPatch.apiKey !== 'string') {
+    throw new ValidationError('API 密钥需为字符串（空串 = 清除）');
+  }
+}
+
 /** 同步进度广播（T03 引擎接入后调用；节流至多每 300ms 一条由引擎侧保证，P0-20） */
 export function broadcastSiyuanProgress(progress: SyncProgress): void {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -259,6 +488,17 @@ export function broadcastImportProgress(progress: ImportProgressEvent): void {
   }
 }
 
+/** AI 问答流事件广播（0.19.0 批 3 C95——broadcastBulkProgress 同做法：webContents.send
+ *  所有窗口；ai:stream = 第 8 条推送频道（batch1-contract-guards 推送频道钉随批同步 7→8
+ *  受控更新①）；AiClient 经注入 push 调用——main/ai-client.ts 零 electron import 面） */
+export function broadcastAiStream(event: AiStreamEvent): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC.AiStream, event);
+    }
+  }
+}
+
 /**
  * 包装业务 handler 为 ipcMain.handle 回调：
  * 成功 → {ok:true,data}；失败 → {ok:false,error}（错误码透传）。
@@ -282,9 +522,23 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.NoteCreate,
     handle(async (_e, note: Note) => ctx.services.notes.create(note))
   );
+  // note:read（0.17.0 批次 1 C92 载荷扩展——system-design §5.3/§5.2 双保险②读侧兜底）：
+  // autoSummary 命中且 sourceMtimeMs 一致直携；失配同步单篇重算写回后携（陈旧摘要零呈报）；
+  // 缺失 null（首算窗口期常态——渲染层按 §5.3 优先表序 3 回落正文切片）
   ipcMain.handle(
     IPC.NoteRead,
-    handle(async (_e, id: string) => ctx.services.notes.readWithMtime(id))
+    handle(async (_e, id: string) => {
+      const { note, mtimeMs } = await ctx.services.notes.readWithMtime(id);
+      const entry = await ctx.services.summaries.get(id);
+      let autoSummary: AutoSummaryEntry | null = null;
+      if (entry !== null) {
+        autoSummary =
+          entry.sourceMtimeMs === mtimeMs
+            ? { text: entry.text, generatedAt: entry.generatedAt }
+            : await regenerateSummary(ctx.services, note, mtimeMs);
+      }
+      return { note, mtimeMs, autoSummary };
+    })
   );
   ipcMain.handle(
     IPC.NoteUpdate,
@@ -328,6 +582,25 @@ export function registerIpcHandlers(ctx: AppContext): void {
       clipboard.writeText(filePath);
     })
   );
+
+  // ---- 智能相关笔记（0.17.0 批次 1 C88；批 1 唯一新增频道 note:related——system-design §4.4/§6 受控登记）----
+  // 只读零写入：listAll 读 → shared 纯函数 buildRelatedIndex/scoreRelated（TokenizeFn 注入——2-gram
+  // 口径单一来源 core/search/tokenizer）；增量缓存服务 RelatedNotesService（core/related-notes-service.ts）
+  // 属 core 服务面本迭代任务范围外（test-plan §7 缺口披露——冷构建成本 §4.3 第 5 点：面板打开动作
+  // + 渲染层 loading 态承接）；笔记不存在 → NotFoundError 中文信封（notes.read 同构消息族）；
+  // VALIDATION 不预期（§4.4：noteId 形态经 listAll 存在性判定天然覆盖）
+  ipcMain.handle(
+    IPC.NoteRelated,
+    handle(async (_e, noteId: string) => {
+      const notes = await ctx.services.notes.listAll();
+      if (!notes.some((n) => n.meta.id === noteId)) throw new NotFoundError(`笔记不存在: ${noteId}`);
+      return scoreRelated(buildRelatedIndex(notes, relatedTokenize), noteId);
+    })
+  );
+  // note:list（0.17.0 批次 1 C92 载荷扩展——system-design §5.3 契约落地，Note[] → NoteListPayload）：
+  // autoSummaries 仅携带有效缓存条目（getMany 缺失/损坏跳过——部分失效不拖垮整批；列表路径
+  // 不做逐篇 mtime 比对 §5.2 热点纪律——失效由 watcher 主链保证，竞态窗口 = 防抖窗诚实登记）；
+  // summaryGen = 首算进度（null = 调度器空闲——渲染层状态栏指示位数据源 §5.4）
   ipcMain.handle(
     IPC.NoteList,
     handle(async (_e, filter?: NoteListFilter) => {
@@ -341,7 +614,17 @@ export function registerIpcHandlers(ctx: AppContext): void {
       if (tag) {
         result = result.filter((n) => n.meta.tags.includes(tag));
       }
-      return result;
+      const cache = await ctx.services.summaries.getMany(result.map((n) => n.meta.id));
+      const autoSummaries: Record<string, AutoSummaryEntry> = {};
+      for (const [noteId, entry] of cache) {
+        autoSummaries[noteId] = { text: entry.text, generatedAt: entry.generatedAt };
+      }
+      const payload: NoteListPayload = {
+        notes: result,
+        autoSummaries,
+        summaryGen: ctx.summaryGen?.() ?? null
+      };
+      return payload;
     })
   );
   ipcMain.handle(
@@ -502,7 +785,8 @@ export function registerIpcHandlers(ctx: AppContext): void {
   // ---- 配置 ----
   ipcMain.handle(
     IPC.ConfigGet,
-    handle(async () => toPublicConfig(ctx.getConfig()))
+    // C95：aiKeys 注入——ai 段 hasKey 派生面（真实密钥永不出主进程；keyDegraded 降级披露）
+    handle(async () => toPublicConfig(ctx.getConfig(), ctx.aiKeys))
   );
   ipcMain.handle(
     IPC.ConfigSet,
@@ -514,16 +798,45 @@ export function registerIpcHandlers(ctx: AppContext): void {
         throw new CoreError('MCP 端口需为 1-65535', 'VALIDATION');
       }
       validateSiyuanPatch(current, patch);
+      validateBackupPatch(current, patch); // C91 保存期校验闸（system-design §2.1 第一闸——先于合并落盘）
+      validateAiPatch(patch); // C95 保存期校验闸（第三闸——system-design §2.2：URL/布尔/形态校验先于合并落盘）
+      // AI 密钥传输面三分支（0.19.0 批 3 C95——思源 Token 同族语义「省略=保持、空串=清除、
+      // 非空=替换」：resolveAiKeyPatch 纯函数前置解析 → 专档存/清；mergeConfigPatch 剥离
+      // apiKey 不落盘（config.json 零密钥红线——OQ4/safeStorage 专档 ai-secret.enc 面）
+      if (patch.ai?.apiKey !== undefined) {
+        const resolvedKey = resolveAiKeyPatch(ctx.aiKeys.load() ?? '', patch.ai.apiKey);
+        if (resolvedKey.length === 0) ctx.aiKeys.clear();
+        else ctx.aiKeys.save(resolvedKey);
+      }
       const next = mergeConfigPatch(current, patch);
       const vaultChanged = next.kbRoot !== current.kbRoot;
       const layoutChanged = next.mediaLayout !== current.mediaLayout;
       if (vaultChanged || layoutChanged) {
         // 目录/布局变更：先建新服务包（目录不可用则整体失败、配置不动），成功后才保存并切换
-        await ctx.rebuildVault(next);
+        await ctx.rebuildVault(next); // 内部 followMcp 携新 mcp 段重启（目录切换先例族——C94 开关同随）
       } else {
         ctx.saveConfig(next);
+        // C94 生效面（ADR-006）：mcp.allowWrites 变更 → 运行中子进程携新参数重启即时生效
+        // （目录切换重启先例族 followMcp 同族；零键增量口径——两侧 ?? true 归一比对）。
+        // 重启失败不阻断配置保存（console 披露——状态栏披露由渲染层保存后 mcpStatus 拉取
+        // 派生承载，零新 IPC）。其余 mcp 段字段（transport/port）变更 = 既有手动启停面
+        // 零触碰（范围控制——EARS 即时性要求仅约束 allowWrites）
+        const writePermChanged =
+          patch.mcp !== undefined &&
+          (patch.mcp.allowWrites ?? true) !== (current.mcp.allowWrites ?? true);
+        if (writePermChanged) {
+          const mcpStatus = await ctx.mcp.status();
+          if (mcpStatus.running) {
+            try {
+              await ctx.mcp.restart(next.mcp);
+            } catch (err) {
+              console.error('[mcp] 写权限开关变更后重启失败:', err);
+            }
+          }
+        }
       }
-      return toPublicConfig(ctx.getConfig());
+      // C95：aiKeys 注入——保存后公开面回携 hasKey 最新态（密钥行占位「已保存（不回显）」即时跟随）
+      return toPublicConfig(ctx.getConfig(), ctx.aiKeys);
     })
   );
 
@@ -703,6 +1016,17 @@ export function registerIpcHandlers(ctx: AppContext): void {
     IPC.PrefsSetMediaState,
     handle(async (_e, payload: PrefsSetMediaStatePayload) =>
       ctx.services.prefs.setMediaState({ positions: payload?.positions, volume: payload?.volume })
+    )
+  );
+  // 视图态（0.18.0 批 2 C85/C84；批 2 唯一新增频道，batch2 设计 §7.1 受控登记；0.20.0 批 4 C99
+  // split 子载荷透传扩展——批 4 system-design §2.4「零新频道」）：部分合并语义在 PrefsService.
+  // setViewState（viewMode/dbSubView/split 省略 = 保持 / 非法值字段级回落 list/table + split
+  // enabled false/ratio 0.5（ratio 有限数 clamp [0.2,0.8]）/ 皆缺零 IO）；
+  // 无 VALIDATION 面——视图态为本地 best-effort 记忆，写失败渲染层静默 catch 不打扰主流程
+  ipcMain.handle(
+    IPC.PrefsSetViewState,
+    handle(async (_e, payload: PrefsViewStatePayload) =>
+      ctx.services.prefs.setViewState({ viewMode: payload?.viewMode, dbSubView: payload?.dbSubView, split: payload?.split })
     )
   );
 
@@ -990,6 +1314,165 @@ export function registerIpcHandlers(ctx: AppContext): void {
         html,
         ...(lastDir.length > 0 ? { lastDir } : {})
       });
+    })
+  );
+
+  // ---- AI 问答（0.19.0 批 3 C95——ai 域 invoke 两枚；ADR-004 主进程代理面强制：
+  //      编排归 main/ai-client（检索 + fetch + SSE 自解析 + 流式推送），handler 薄委托；
+  //      ai:stream 推送发送路线 = broadcastAiStream（bulk:progress 先例——PUSH_CHANNELS
+  //      硬编码集合零触碰，ipc-contract 零编辑判定承用）----
+  ipcMain.handle(
+    IPC.AiAsk,
+    handle(async (_e, payload: AiAskPayload) => ctx.aiClient.ask(payload))
+  );
+  ipcMain.handle(
+    IPC.AiCancel,
+    handle(async (_e, payload: AiCancelPayload) => {
+      ctx.aiClient.cancel(payload?.requestId ?? ''); // 幂等——重复 cancel no-op（AiClient 内判定）
+    })
+  );
+
+  // ---- 网页剪藏（0.19.0 批 3 C109——clip 域 invoke 两枚；system-design §4.3/§4.5/§7.1 受控
+  //      登记：87→89。编排归 main/clip-service（坑 #12 新逻辑外提——本文件仅注册行）：
+  //      fetch 面 URL 校验 + link-fetcher 词族元数据提取 + 任何失败降级 ok 信封 degraded
+  //      字段非错误；save 面 §4.5 写序 create→媒体本地化（media-service 直调选型 §7.3）→
+  //      body 重写 update。零推送频道——clip:progress = 批 3+ 议题升级路径登记）----
+  ipcMain.handle(
+    IPC.ClipFetch,
+    handle(async (_e, payload: ClipFetchPayload) => fetchClipSnapshot(payload))
+  );
+  ipcMain.handle(
+    IPC.ClipSave,
+    handle(async (_e, payload: ClipSavePayload) => saveClipNote(ctx.services, payload))
+  );
+
+  // ---- 闪卡与间隔重复（0.20.0 批 4 iter-4 C105——srs 域 invoke 两枚；system-design §4.6/§7.1
+  //      受控登记：89→91 批 4 增量前二枚（note:encrypt/note:decrypt = iter-5 C106 面登记）。
+  //      SrsService 写权限（§4.4 + iter-3 F-1 案 B 延展——grade 排期写 main 独占；标记卡注册
+  //      调和写双端同谱：srs:due 与 MCP list_due_cards 同调 registerCardsFromMark，C94 双端
+  //      同源零漂移）；队列面 = 仅活跃笔记（§4.2 裁定——回收站零入队，listAll 活跃区直读
+  //      get_related handler 同口径）；零推送频道——队列拉取/评分保存请求-应答面，§0.1 推送
+  //      零新增声明兑现）----
+  ipcMain.handle(
+    IPC.SrsDue,
+    handle(async (_e, payload?: { limit?: number }) => {
+      const limit = normalizeSrsLimit(payload?.limit); // VALIDATION：limit 越界（§4.6 错误面）
+      const today = todayISO(); // 本地日期语义（shared/srs 单一来源——MCP todayISO() 同口径）
+      const notes = await ctx.services.notes.listAll();
+      const byId = new Map(notes.map((n) => [n.meta.id, n]));
+      // F-1 注册装配（iter-3——system-design §3.2 案 B：due 拉取前全库调和注册，批 4 头注
+      // 「全库调和注册链 = 深化候选」落地；扫描源 = listAll 内存流（body 常驻零文件重读）；
+      // 加密占位 body='' 天然零围栏排除（AC-06 数据面）；注册 dirty → persist 排队
+      // best-effort——MCP list_due_cards 同谱同调 C94 双端同源；total 口径零改动）
+      for (const n of notes) {
+        ctx.services.srs.registerCardsFromMark(n.meta.id, n.body, today);
+      }
+      const active = ctx.services.srs.getCards().filter((s) => byId.has(s.noteId));
+      // total = 全量到期数截断前口径（C76 截断披露先例语义）；due = limit 截断队列
+      //（MCP list_due_cards 同编排同源——filterDueCards shared 纯函数三端同源 C94 先例族）
+      const dueAll = filterDueCards(active, today, Number.MAX_SAFE_INTEGER);
+      const due = dueAll.slice(0, limit).flatMap((c) => {
+        const note = byId.get(c.noteId);
+        return note === undefined ? [] : [srsDueCardView(c, note)];
+      });
+      return { due, total: dueAll.length, generatedAt: new Date().toISOString() };
+    })
+  );
+  ipcMain.handle(
+    IPC.SrsGrade,
+    handle(async (_e, payload: SrsGradePayload) => {
+      const grade = assertSrsGrade(payload?.grade); // VALIDATION：grade 值域（§4.6 双层防御）
+      const cardId = typeof payload?.cardId === 'string' ? payload.cardId : '';
+      const today = todayISO();
+      // NotFoundError 中文信封族（cardId 不存在——SrsService.grade §4.4 校验链；SM-2 排期
+      // scheduleCard shared 同源——写期调和 prune 服务内 best-effort §4.2）
+      const graded = await ctx.services.srs.grade(cardId, grade, today);
+      // dueRemaining = 评分后今日剩余队列数（状态栏披露面数据源 §4.5——srs:due total 同口径：
+      // 活跃过滤 + nextDue ≤ 今日；评分卡 nextDue = today+interval ≥ 明日天然出局）
+      const notes = await ctx.services.notes.listAll();
+      const activeIds = new Set(notes.map((n) => n.meta.id));
+      const dueRemaining = ctx.services.srs
+        .getCards()
+        .filter((s) => activeIds.has(s.noteId) && s.nextDue <= today).length;
+      return { cardId, nextDue: graded.nextDue, interval: graded.interval, repetitions: graded.repetitions, dueRemaining };
+    })
+  );
+
+  // ---- 笔记加密（0.20.0 批 4 iter-5 C106——note 域 invoke 两枚；system-design §5.5/§7.1
+  //      受控登记：91→93 批 4 增量后二枚。ADR-007 会话内存主案——密钥材料 main 进程会话内存
+  //      纪律（passphrase IPC 传输面即弃；会话密钥 = ctx.services.noteKeys Map 内存面）；原面包
+  //      读取编排（readNoteRawForCrypto——零序列化漂移：整文件加密 = front-matter+body 原始
+  //      全文密文内；已加密拒绝判别独立于会话密钥在位）；分类错误 NoteCryptoError extends
+  //      CoreError——toError 映射既有链零特设（三分类 code+中文 message 词族 §5.3）----
+  ipcMain.handle(
+    IPC.NoteEncrypt,
+    handle(async (_e, payload: NoteEncryptPayload) => {
+      const noteId = typeof payload?.noteId === 'string' ? payload.noteId : '';
+      const passphrase = typeof payload?.passphrase === 'string' ? payload.passphrase : '';
+      // VALIDATION：noteId 空（UUID 形态闸 vault.assertNoteId——readNoteRawForCrypto 内）/
+      // 口令空（§5.5 校验闸清单「口令空」）
+      if (noteId.length === 0) throw new ValidationError('笔记 ID 不能为空');
+      if (passphrase.length === 0) throw new ValidationError('密钥不能为空');
+      const { abs, raw } = await readNoteRawForCrypto(ctx, noteId);
+      // VALIDATION：已加密拒绝（§5.4 create 面零加密语义——再加密拒绝词族；密钥轮换 =
+      // batch 4+ 登记范围控制；哨兵判别独立于会话密钥——加密后本会话仍可读语义不干扰前置闸）
+      if (isEncryptedFile(raw)) {
+        throw new ValidationError('笔记已加密——请先解密或经解密面处理');
+      }
+      // 整文件加密（原始字节面零漂移）→ 原子写密文（写入三纪律全量沿用：tmp+rename /
+      // 路径穿越防护 vault.resolveSafe / mtime 链零触碰——加密动作非编辑面）→ 会话密钥注册
+      //（encrypt 成功 = 注册 §5.2——加密后本会话仍可读：note:read 透明解密面可达）
+      const { fileContent } = encryptNote(raw, passphrase);
+      await noteCryptoSafeFs.atomicWrite(abs, fileContent);
+      ctx.services.noteKeys.set(noteId, passphrase);
+      // iter-5b D-1 受控修复（OPEN-DECISIONS D-1 裁决「受控变更修复」接线面——rig 报告 §3.6 提案
+      // controlled change）：密文落盘后定向索引刷新。reindexDoc 加密面 = 占位 doc 收敛（会话密钥
+      // 注册 → 透明解密 encrypted:true → 占位标题「加密笔记」零明文入索引；search-service iter-5b
+      // 受控修复面）——闭合「加密后搜索索引陈旧明文条目」P1 承诺级矛盾（披露词族「密文对外部工具
+      // 与 MCP 不可读。」修复后为真）。best-effort 纪律同 note-service.notifyIndex 先例（索引失败
+      // 不回滚已落盘密文；检索端 ensureFresh→refreshChanged 密文占位面懒兜底——不变量「加密后搜索
+      // 索引无陈旧明文条目」于搜索面恒成立）。decrypt 面复核判定 = 自愈充分零改动（解密后明文重解析
+      // 面 refreshChanged 自愈在册——ITERATION-NOTES iter-5b 登记）。
+      try {
+        await ctx.services.search.reindexDoc(noteId);
+      } catch (err) {
+        console.error(`[ipc] note:encrypt 索引刷新失败（id=${noteId}）:`, err);
+      }
+      return { noteId };
+    })
+  );
+  ipcMain.handle(
+    IPC.NoteDecrypt,
+    handle(async (_e, payload: NoteDecryptPayload) => {
+      const noteId = typeof payload?.noteId === 'string' ? payload.noteId : '';
+      const passphrase = typeof payload?.passphrase === 'string' ? payload.passphrase : '';
+      const mode = payload?.mode === 'decrypt' ? 'decrypt' : 'unlock'; // 缺省 'unlock'（§5.5）
+      if (noteId.length === 0) throw new ValidationError('笔记 ID 不能为空');
+      if (passphrase.length === 0) throw new ValidationError('密钥不能为空');
+      // 幂等面：unlock 密钥已在 = 成功 no-op（ai:cancel 幂等先例族——文件面零触达）
+      if (mode === 'unlock' && ctx.services.noteKeys.get(noteId) !== undefined) {
+        return { noteId };
+      }
+      const { abs, raw } = await readNoteRawForCrypto(ctx, noteId);
+      // VALIDATION：明文笔记拒绝（「笔记未加密」词族 §5.5——unlock/decrypt 两模式均以密文面
+      // 为前提；明文笔记无 authTag 试验对象/无解密语义）
+      if (!isEncryptedFile(raw)) {
+        throw new ValidationError('笔记未加密');
+      }
+      if (mode === 'decrypt') {
+        // 文件级解密落盘：原子写明文（front-matter+body 原始字节还原零内容丢失；解密失败
+        // NoteCryptoError 三分类抛错——零写面密文零触达半成品纪律 §5.3）→ 会话密钥删除
+        //（明文态零驻留——状态一致性 §5.2）
+        const plain = decryptNote(raw, passphrase);
+        await noteCryptoSafeFs.atomicWrite(abs, plain);
+        ctx.services.noteKeys.delete(noteId);
+      } else {
+        // 解锁：密钥校验（authTag 试验——文件保持密文；正文经 note:read 重读透明解密面可达
+        // §5.5）→ 会话密钥注册（unlock 成功 = 注册 §5.2——本会话有效诚实披露）
+        decryptNote(raw, passphrase);
+        ctx.services.noteKeys.set(noteId, passphrase);
+      }
+      return { noteId };
     })
   );
 }

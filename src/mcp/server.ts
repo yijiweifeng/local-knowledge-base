@@ -12,6 +12,9 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { NoteService } from '../core/note-service';
 import type { SearchService } from '../core/search/search-service';
+import type { SrsService } from '../core/srs-service';
+import type { StorageService } from '../core/storage-service';
+import type { SummaryService } from '../core/summary-service';
 import type { TagGovernanceService } from '../core/tag-governance-service';
 import type { TagService } from '../core/tag-service';
 import type { VaultService } from '../core/vault';
@@ -41,6 +44,30 @@ export interface ToolContext {
   tagGovernance: TagGovernanceService;
   /** 思源同步记录只读读取器（缺省时 get_note 的 siyuan 关联信息恒为 null） */
   syncReader?: SyncRecordReader;
+  /**
+   * 摘要缓存服务（0.19.0 批 3 C94；system-design §1.2/§7.2 可选键条件增纪律——坑 #12）：
+   * .kbmeta/summaries 侧车只读消费面；bin.ts 恒装配，写面仍 main 独占（summary-scheduler
+   * 首算专属——MCP 侧零写入零首算触发）。get_summaries 当前按 #1 测试契约实现
+   * extractSummary 同源读侧计算（夹具 ctx 缺席 + oracle 等价断言面钉死——缓存消费面
+   * 升级路径登记 iter-1 笔记）。
+   */
+  summaries?: SummaryService;
+  /** 存储体检服务（C94 get_vault_stats includeStorage 显式启用面——stat 遍历昂贵面默认关闭） */
+  storage?: StorageService;
+  /**
+   * SRS 进度服务（0.20.0 批 4 iter-4 C105；system-design §4.7/§7.2 可选键条件增纪律——坑 #12）：
+   * .kbmeta/srs.json 侧车只读消费面（list_due_cards 今日复习队列——今日队列/SRS 到期卡片词族）；
+   * bin.ts 恒装配，写面仍 main 独占（grade 零暴露 §4.4——MCP 侧零写纪律）。缺席容错 = isError
+   * 「SRS 服务不可用」披露（get_vault_stats storage null 同族先例 §1.2——测试夹具可缺席）。
+   */
+  srs?: SrsService;
+  /**
+   * C94 读写权限开关（ADR-006）：写工具调用期拒绝闸——缺省/true = 允许写（零键增量
+   * 缺省 true 零回归）；false = 五写工具 handler 前置返回 isError 披露（tools/list 稳定
+   * ——工具注册不变；「拒写」语义 = 调用期拒绝非列表隐藏）。传输面 = bin.ts
+   * --no-write-tools CLI 参数（McpManager spawn——MCP 进程零接触应用配置）。
+   */
+  writeToolsEnabled?: boolean;
 }
 
 /** 工具回调：zod raw shape 校验后的参数 → MCP 工具结果 */

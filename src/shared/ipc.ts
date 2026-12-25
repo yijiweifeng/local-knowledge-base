@@ -1,9 +1,12 @@
 import type {
+  AiConfig,
   AppConfigPublic,
+  BackupScheduleConfig,
   BulkOperation,
   BulkProgress,
   BulkTagMode,
   BulkTrashCounts,
+  DbSubView,
   FetchMeta,
   FrontMatter,
   HistoryEntry,
@@ -39,8 +42,12 @@ import type {
   ImportScanResult,
   ImportProgressEvent,
   ListConfig,
+  ListViewMode,
   TemplatesConfig
 } from './types';
+import type { RelatedItem } from './related-notes';
+import type { AiErrorKind } from './ai-sse';
+import type { SrsDueCard, SrsGrade } from './srs';
 
 /** 转出进度事件类型：preload/main 统一只从本模块导入契约类型（见 ipc-contract 测试） */
 export type {
@@ -60,6 +67,10 @@ export type {
   ImportScanResult,
   ImportProgressEvent
 } from './types';
+
+/** C88 相关笔记契约类型转出：KbApi.noteRelated 载荷面 RelatedItem[]（shared/related-notes.ts 同源——
+ *  system-design §4.4 类型转出面同步；批 3 MCP get_related 同构复用预留；本地 import 见文件头） */
+export type { RelatedItem } from './related-notes';
 
 /**
  * IPC 频道名常量 + 请求/响应载荷类型（main ↔ renderer 契约）。
@@ -82,6 +93,21 @@ export const IPC = {
   NoteReveal: 'note:reveal',
   /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；载荷 = id 字符串直传；主进程 clipboard.writeText——窗口失焦场景较渲染层 navigator.clipboard 更稳） */
   NoteCopyPath: 'note:copyPath',
+  /** 相关笔记（0.17.0 批次 1 C88；载荷 = noteId 字符串直传——note:reveal/note:copyPath 同构先例；
+   *  返回 top-N RelatedItem[]；笔记不存在 NotFoundError 中文；只读零写入——批 1 唯一新增频道，
+   *  system-design §6 受控登记；增量缓存服务面属 core 落位缺口披露——冷构建成本 §4.3 第 5 点） */
+  NoteRelated: 'note:related',
+  /** 笔记加密（0.20.0 批 4 iter-5 C106——note 域两 invoke；system-design §5.5/§7.1 受控登记：
+   *  91→93 批 4 增量后二枚（srs:due/srs:grade 前二枚 iter-4 在册）。ADR-007 密钥材料主进程
+   *  会话内存纪律——passphrase IPC 传输面即弃零渲染层密钥材料；整文件 AES-256-GCM 密文
+   *  （哨兵信封 %%kb-enc:v1%%——core/note-crypto 纯函数面零依赖） */
+  NoteEncrypt: 'note:encrypt',
+  /** 笔记解密/解锁（invoke；mode 缺省 'unlock' = 密钥校验（authTag 试验）+ 会话密钥注册 +
+   *  文件保持密文（正文经 note:read 重读透明解密面可达）；mode='decrypt' = 文件级解密落盘
+   *  （原子写明文原始字节还原；会话密钥删除）；幂等面：unlock 密钥已在 = 成功 no-op
+   *  （ai:cancel 幂等先例族）；解密失败三分类披露——NoteCryptoError → IpcResult error code +
+   *  中文 message 词族 §5.3） */
+  NoteDecrypt: 'note:decrypt',
   LinkFetch: 'link:fetch',
   LinkSave: 'link:save',
   LinkSaveManual: 'link:saveManual',
@@ -181,6 +207,12 @@ export const IPC = {
    *  两字段皆缺/皆非法原样返回不落盘；返回更新后的 PrefsData。受控例外：本迭代唯一新增频道，
    *  C75「受控登记」先例——渲染层媒体位置/音量记忆写路径，prefs 写权限仍归 PrefsService 独占） */
   PrefsSetMediaState: 'prefs:setMediaState',
+  /** 设置视图态（0.18.0 批 2 C85/C84，batch2 设计 §1.2/§7.1；批 2 唯一新增频道；0.20.0 批 4
+   *  C99 split 子载荷扩展——§2.4 零新频道；载荷 PrefsViewStatePayload 部分合并——
+   *  viewMode/dbSubView/split 省略 = 保持，非法值字段级回落 list/table + split enabled false/
+   *  ratio 0.5；全字段皆缺原样返回不落盘；返回更新后的 PrefsData。主进程 ipc-handlers 委托
+   *  prefs-service.setViewState(payload) 部分合并落盘；prefs 写权限仍归 PrefsService 独占） */
+  PrefsSetViewState: 'prefs:setViewState',
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
   HistoryList: 'history:list',
@@ -223,7 +255,47 @@ export const IPC = {
   // ---- 单篇 PDF 导出（0.14.0 批次 3 C60）----
   /** 导出当前笔记为 PDF（载荷 NoteExportPdfPayload；主进程 pdf-export 模块隐藏窗口 printToPDF +
    *  保存对话框；取消 → null 静默；busy 占用 ValidationError 中文；失败 CoreError 中文） */
-  NoteExportPdf: 'note:exportPdf'
+  NoteExportPdf: 'note:exportPdf',
+  // ---- AI 问答（0.19.0 批 3 C95——ai 域三枚；ADR-004 主进程代理面强制 + system-design §2.3
+  //      受控登记：84→87 之 ai 三枚，ai:stream = 第 8 条推送频道（架构 §1.4 既有 7 条 +1；
+  //      batch1-contract-guards 推送频道钉随批同步 7→8 受控更新①）----
+  /** AI 提问受理（invoke；载荷 AiAskPayload——requestId 渲染层 crypto.randomUUID 关联面；
+   *  校验闸：ai 段已启用且端点配置齐备 + question 非空/上限 → 否则 VALIDATION 引导态数据面；
+   *  受理信封 IpcResult<{requestId}>；受理后主进程启动检索 + fetch 流，内容经 ai:stream 推送） */
+  AiAsk: 'ai:ask',
+  /** AI 流中止（invoke；载荷 AiCancelPayload——AbortController.abort() + 在途 Map 清理；
+   *  幂等：重复 cancel no-op；EARS「可取消」频道面） */
+  AiCancel: 'ai:cancel',
+  /** main → renderer 推送：AI 流式 chunk（载荷 AiStreamEvent——sources 流首一次性/delta 增量/
+   *  done 终态/error 五分类面；preload onAiStream 订阅白名单 + handlers broadcastAiStream
+   *  发送路线 bulk:progress 先例——PUSH_CHANNELS 硬编码集合零触碰 ipc-contract 零编辑判定） */
+  AiStream: 'ai:stream',
+  // ---- 网页剪藏（0.19.0 批 3 C109——clip 域两 invoke；system-design §4.3/§7.1 受控登记：
+  //      87→89；零推送频道——clip:progress = 批 3+ 议题升级路径登记，首版 invoke + 对话框
+  //      忙碌态承载 §4.6）----
+  /** 网页剪藏抓取（invoke；载荷 ClipFetchPayload——用户显式触发对外网络行为 §10 数据边界①；
+   *  URL 校验 scheme 白名单 http/https + fetch 限长限时（FETCH_MAX_BYTES/FETCH_TIMEOUT_MS 复用）
+   *  + 元数据提取 link-fetcher 词族；正文提取失败 → 降级 ok 信封 degraded 字段非错误——
+   *  bodyHtml 原始 HTML 提取在渲染层 §4.4 两层分离） */
+  ClipFetch: 'clip:fetch',
+  /** 网页剪藏保存（invoke；载荷 ClipSavePayload → IpcResult<Note>——§4.5 写序编排：
+   *  create（meta.url 既有键复用零 front-matter 新键）→ 媒体本地化（media-service 直调
+   *  §7.3 选型）→ body 重写 update（mtime 乐观锁）；失败保内容 URL/元数据必落——
+   *  降级空 body 推断面 link 型 C02 元数据笔记创建必成功） */
+  ClipSave: 'clip:save',
+  // ---- 闪卡与间隔重复（0.20.0 批 4 iter-4 C105——srs 域两 invoke；system-design §4.6/§7.1
+  //      受控登记：89→91 批 4 增量前二枚（note:encrypt/note:decrypt = iter-5 C106 面登记）；
+  //      零推送频道——队列拉取/评分保存请求-应答面，§0.1 推送零新增声明兑现）----
+  /** 今日复习队列（invoke；in: { limit?: number } 内联载荷零命名类型——srs:due 无入参提案
+   *  零载荷类型登记（batch4-contract-guards it5 口径）；out: IpcResult<SrsDueResult>——due
+   *  呈现卡面 + total 全量到期数截断前口径（C76 截断披露先例语义）+ generatedAt；队列面 =
+   *  仅活跃笔记（§4.2 回收站零入队裁定）；limit 越界 VALIDATION；SrsService 只读面 §4.4） */
+  SrsDue: 'srs:due',
+  /** 三档评分保存（invoke；载荷 SrsGradePayload——cardId + again/hard/good 三档；out:
+   *  IpcResult<SrsGradeResult>——评分后 scheduleCard 排期面 + dueRemaining 状态栏披露；
+   *  cardId 不存在 NotFoundError 中文信封族；grade 值域 VALIDATION；SM-2 简化调度
+   *  shared/srs scheduleCard 同源——写面 main 独占 §4.4，MCP 侧 grade 零暴露 §4.7） */
+  SrsGrade: 'srs:grade'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -243,6 +315,31 @@ export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcError 
 export interface NoteReadResult {
   note: Note;
   mtimeMs: number;
+  /** 自动摘要（0.17.0 批次 1 C92 §5.3——迭代 5 运行时接线：详情路径携带，读侧 mtime 兜底
+   *  比对后产出（system-design §5.2 双保险②——命中且 mtime 一致直携；失配同步单篇重算写回；
+   *  缺失 null = 首算窗口期常态，渲染层按 §5.3 优先表回落）；null/缺失 = 无摘要；
+   *  只增可选字段缺省零回归；batch1-contract-guards 用例②钉死类型面） */
+  autoSummary?: AutoSummaryEntry | null;
+}
+
+/** 自动摘要载荷条目（0.17.0 批次 1 C92 §5.3——迭代 5 运行时接线：text 空串 = 降级标记条目
+ *  （有效缓存非错误——避免降级笔记每启动重复检测）；generatedAt 供「自动生成」标注悬浮态；
+ *  SummaryService/Scheduler 消费面（core/summary-service.ts + main/summary-scheduler.ts）） */
+export interface AutoSummaryEntry {
+  text: string;
+  generatedAt: string;
+}
+
+/** note:list 响应载荷（0.17.0 批次 1 C92 §5.3——迭代 5 运行时接线完成：KbApi.noteList 形状
+ *  Note[] → NoteListPayload 已切换；渲染层 api/kb.ts 拆包（notes 回既有 Note[] 消费面零改动，
+ *  autoSummaries/summaryGen 经 lib/summary-state 模块级信号源达组件——store.ts 零触碰纪律，
+ *  C83/C88 组件本地瞬态先例同族）；batch1-contract-guards 用例②钉死类型面） */
+export interface NoteListPayload {
+  notes: Note[];
+  /** key = noteId；仅携带有效缓存条目（失效/缺失不带——渲染层回落链见 §5.3 优先表） */
+  autoSummaries?: Record<string, AutoSummaryEntry>;
+  /** 首算进度：缺省/null = 无任务；渲染层状态栏指示位 + 刷新泵消费（§5.4 进度泵口径） */
+  summaryGen?: { done: number; total: number } | null;
 }
 
 /** note:update 载荷：patch 为完整 Note 形态（渲染层先合并再提交），baseMtimeMs 用于乐观锁 */
@@ -324,6 +421,15 @@ export interface ConfigPatch {
   /** 模板配置补丁（0.16.0 批次 5 T06 C80；按字段合并，未提供沿用当前值；
    *  window 段不入补丁——主进程专属段 D4①） */
   templates?: Partial<TemplatesConfig>;
+  /** 定时备份配置补丁（0.17.0 批次 1 C91；按字段合并，未提供沿用当前值——templates 段同款语义；
+   *  保存期校验闸 validateBackupPatch：值域 + dir 绝对路径库外 + enabled=true 组合完备（system-design §2.1） */
+  backup?: Partial<BackupScheduleConfig>;
+  /** AI 问答配置补丁（0.19.0 批 3 C95；siyuan/backup 段先例同构按字段合并，未提供沿用当前值；
+   *  保存期校验闸 validateAiPatch：baseUrl http/https URL 校验（危险协议阻断——坑 #8 纪律族）+
+   *  enabled 布尔 + model 形态 + apiKey 形态（空串=清除语义合法）；apiKey = IPC 传输面字段
+   *  （省略=保持、空串=清除——思源 Token 同族语义 ipc.ts SiyuanConfigPatch 先例）：main 侧
+   *  safeStorage 加密落专档，mergeConfigPatch 剥离不落 config.json（OQ4/safeStorage 终裁） */
+  ai?: Partial<AiConfig>;
 }
 
 // ---- 思源同步频道载荷 ----
@@ -475,6 +581,23 @@ export interface PrefsSetMediaStatePayload {
   volume?: number;
 }
 
+/** prefs:setViewState 载荷（0.18.0 批 2 C85/C84，batch2 设计 §1.2/§7.1；部分合并语义——省略字段 =
+ *  保持当前值，PrefsSetMediaStatePayload 先例同口径；0.20.0 批 4 C99 split 子载荷扩展——批 4
+ *  system-design §2.4「setViewState 频道扩展（零新频道）」spec §5 L101「分屏布局（字段级
+ *  normalize）」原文兑现）：viewMode 提供 → 置视图模式（list/calendar/database）/ dbSubView
+ *  提供 → 置数据库子视图（table/board）/ split 提供 → 置分屏布局（enabled/ratio 子字段级部分
+ *  合并——省略 = 保持现值）；非法值服务端字段级回落 list/table + split enabled false/ratio 0.5
+ *  （宽松静默零 VALIDATION 面——setMediaState 同款纪律；ratio 有限数 clamp [0.2,0.8]——§2.3
+ *  分隔条拖拽界）；全字段皆缺原样返回不落盘（零 IO）。
+ *  无 VALIDATION 面——视图态为本地 best-effort 记忆，写失败渲染层静默 catch 不打扰主流程。 */
+export interface PrefsViewStatePayload {
+  viewMode?: ListViewMode;
+  dbSubView?: DbSubView;
+  /** 分屏布局（0.20.0 批 4 C99——§2.4 键设计：enabled 缺省 false = 现状单 pane 零回归；
+   *  ratio 缺省/非法 0.5、clamp [0.2,0.8]；服务端字段级 normalize C46 宽容口径） */
+  split?: { enabled?: boolean; ratio?: number };
+}
+
 // ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
 
 /** history:list 载荷（noteId 非 UUID 形态 → VALIDATION 错误） */
@@ -609,13 +732,180 @@ export interface TagGovernPayload {
   target: string;
 }
 
+// ---- AI 问答频道载荷（0.19.0 批 3 C95——system-design §2.3 受控登记；ai 域三频道共用）----
+
+/** ai:ask 载荷（提问受理——C95 会话提问 mode='chat'；mode='selection' 选区处理 = C96 iter-3
+ *  复用面预登记（零新频道裁定——契约面归架构师 §5「in: 消息+上下文选择」口径内）） */
+export interface AiAskPayload {
+  /** 请求关联 id（渲染层 crypto.randomUUID 生成——main 在途 Map 关联/重复防御面） */
+  requestId: string;
+  /** 问题文本（受理闸非空 + AI_MAX_QUESTION_CHARS 上限——超限 VALIDATION 前置披露） */
+  question: string;
+  /** 提问模式（chat=会话问答 C95 / selection=选区处理 C96——同频道族复用） */
+  mode: 'chat' | 'selection';
+  /** 显式上下文笔记 id 清单（全文面——用户选中内容字面兑现 system-design §2.4 发送面
+   *  最小化裁定；C95 chat 面不携——面板上下文选择面为设计师面入口扩展） */
+  noteIds?: string[];
+  /** 选区文本（mode='selection' 非空校验——C96 面） */
+  selectionText?: string;
+  /** 选区动作类型（C96 面：摘要/扩写/翻译/自定义指令） */
+  actionType?: 'summarize' | 'expand' | 'translate' | 'custom';
+  /** 自定义指令（actionType='custom' 随携——C96 面） */
+  instruction?: string;
+}
+
+/** ai:cancel 载荷（中止流——幂等：重复 cancel no-op） */
+export interface AiCancelPayload {
+  requestId: string;
+}
+
+/** 来源引用（流首一次性推送——渲染层来源卡即显；点击定位 locateIntent 复用数据面。
+ *  snippet 可选 = 命中片段微行展示面 DESIGN §2.2（±60 字符——发送面最小化 snippet 级，
+ *  非全文；显式选中笔记无片段 → 微行缺席诚实退化） */
+export interface AiSourceRef {
+  id: string;
+  title: string;
+  snippet?: string;
+}
+
+/** ai:stream 推送事件（第 8 条推送频道——流式 chunk 载荷：sources 流首一次性/delta 增量/
+ *  done 终态/error 分类面；渲染层按 requestId 路由（多路复用——C95 面板 + C96 选区并行面）） */
+export interface AiStreamEvent {
+  requestId: string;
+  /** 来源清单（流首一次性——检索命中 + 显式选中笔记清单；空数组 = 「未检索到库内来源」
+   *  明示数据面（formatAiCitations hint 文案承载——EARS 逐字） */
+  sources?: AiSourceRef[];
+  /** 增量文本（delta 累积——流式渲染渐进呈现；OpenAI 兼容 choices[0].delta.content 提取面） */
+  delta?: string;
+  /** 终态标记（done=true——[DONE] 哨兵/流自然结束 graceful 收尾） */
+  done?: boolean;
+  /** 错误面（AiErrorKind 五分类——aborted = 用户动作非错误取消语义；message 中文明细
+   *  （状态码披露等——渲染层三分类语汇映射 + unknown 兜底 message 承载） */
+  error?: { kind: AiErrorKind; message: string };
+}
+
+// ---- 网页剪藏频道载荷（0.19.0 批 3 C109——system-design §4.3 表 verbatim 受控登记；
+//      clip 域两频道；载荷口径 = 设计表逐字，任务书 §2 类型面 ClipFetchPayload/ClipSavePayload/ClipFetchResult）----
+
+/** clip:fetch 载荷（用户显式触发抓取——URL 用户显式键入/粘贴，零自动抓取零外部投喂
+ *  §4.2 数据来源边界：MCP 投喂/系统剪贴板/本地文件 = 零或批 3+ 议题） */
+export interface ClipFetchPayload {
+  /** 目标网页地址（scheme 白名单 http/https 主进程校验——危险协议阻断坑 #8 族；
+   *  私网地址不拦截——单人本地工具语义 link-fetcher 现状同族诚实登记） */
+  url: string;
+}
+
+/** clip:fetch 结果（ok 信封降级面——抓取失败/正文不可用零抛错：degraded=true +
+ *  degradeReason 中文原因（渲染层「抓取失败：{原因中文}」错误态/降级卡判别数据面）；
+ *  title 空 = 元数据零收获（抓取失败面），非空 = 元数据保留（降级卡面——hostname 兜底） */
+export interface ClipFetchResult {
+  /** 来源链接（URL 构造归一后——笔记 meta.url 同源） */
+  sourceUrl: string;
+  /** 页面标题（extractTitle ?? og 词族 ?? hostname——link-fetcher 词族复用） */
+  title: string;
+  /** favicon（link[rel*=icon] 优先回退站点根 /favicon.ico——既有键有则携带 §4.5） */
+  favicon?: string;
+  /** 原始 HTML（FETCH_MAX_BYTES 限长后全文——提取在渲染层 §4.4：DOMParser 遍历 + 序列化） */
+  bodyHtml?: string;
+  /** 降级标记（抓取失败/非 HTML/空正文面——C02 元数据行为基线；缺省 = 正常在位） */
+  degraded?: boolean;
+  /** 降级原因（中文——HTTP 状态码/超时/网络/非 HTML/空正文词族） */
+  degradeReason?: string;
+}
+
+/** clip:save 载荷（落笔记编排 §4.5——零 degraded 键：空 bodyMarkdown = 提取失败降级面
+ *  推断（link 型 C02 元数据笔记——buildClipNote 契约）；degradedImages = 渲染层提取期
+ *  预标记面（v1 零产出——契约完整性预留：预标记图跳过本地化保留远程计入披露计数） */
+export interface ClipSavePayload {
+  /** 来源链接（meta.url 既有键复用——零 front-matter 新键 OQ7 零触发） */
+  sourceUrl: string;
+  /** 笔记标题（页面标题可改——空 → URL 兜底词族 buildClipNote fallback） */
+  title: string;
+  /** favicon（既有键有则携带 §4.5——零自动打标 tags 零触达） */
+  favicon?: string;
+  /** 提取 Markdown 原文（渲染层序列化产物——字节级落笔记 body；远程图 URL 暂存待本地化） */
+  bodyMarkdown: string;
+  /** 提取期已标记降级图（渲染层预标记 URL 清单——跳过本地化远程保留） */
+  degradedImages?: string[];
+}
+
+// ---- 闪卡频道载荷（0.20.0 批 4 iter-4 C105——system-design §4.6 表受控登记；SrsCardState/
+//      SrsFile/SrsCardMark/SrsDueCard/SrsGrade 类型归 shared/srs.ts 模块本地面 §4.4/§7.2
+//      ——本文件仅承载 srs 频道载荷面（RelatedItem 转出同族落位先例 :70-72））----
+
+/** srs:grade 载荷（cardId = noteId#ordinal 组合约定 §4.2；grade 三档域 = SrsGrade 字面量联合
+ *  类型编译期强制 + handler 运行时值域防御双层——§4.6 VALIDATION 面；D8 裁定 UI 文案
+ *  忘记/模糊/掌握映射 = 渲染层承载，频道契约线名档权威） */
+export interface SrsGradePayload {
+  cardId: string;
+  grade: SrsGrade;
+}
+
+/** srs:due 队列呈现卡面（§4.6 SrsDueCard 全形状——进度面 SrsDueCard（shared/srs.ts
+ *  filterDueCards 输出）+ 呈现面两字段 join：noteTitle = listAll 标题面；questionExcerpt =
+ *  正文 ```srs 围栏问题面前 120 字符解析（标记缺失 = null 宽容披露——加密笔记披露字段 =
+ *  iter-5 C106 面登记 §4.7 边界文案同源）；ordinal 只增伴随（excerpt join 前提——§4.6 形状
+ *  additive 增量零回归纪律） */
+export interface SrsDueCardView extends SrsDueCard {
+  noteTitle: string;
+  questionExcerpt: string | null;
+}
+
+/** srs:due 响应（due = limit 截断队列；total = 全量到期数截断前口径——C76 截断披露先例语义；
+ *  generatedAt = 生成时刻 ISO 8601） */
+export interface SrsDueResult {
+  due: SrsDueCardView[];
+  total: number;
+  generatedAt: string;
+}
+
+/** srs:grade 响应（评分后 scheduleCard 排期面回显 + dueRemaining = 评分后今日剩余队列数——
+ *  状态栏披露面数据源 §4.5；cardId 回显请求面——stale 调和边缘诚实口径 ITERATION-NOTES 登记） */
+export interface SrsGradeResult {
+  cardId: string;
+  nextDue: string;
+  interval: number;
+  repetitions: number;
+  dueRemaining: number;
+}
+
+// ---- 笔记加密频道载荷（0.20.0 批 4 iter-5 C106——system-design §5.5 表受控登记；note 域
+//      两频道；ADR-007 密钥材料主进程会话内存纪律——passphrase 传输面即弃零渲染层密钥材料）----
+
+/** note:encrypt 载荷（加密动作——明文笔记整文件 AES-256-GCM 密文 + 会话密钥注册；
+ *  校验闸：noteId 非 UUID 形态 NotFoundError 族 / 已加密拒绝「笔记已加密——请先解密或经解密面
+ *  处理」词族（密钥轮换 = batch 4+ 登记范围控制 §5.4）/ 口令空 VALIDATION；加密后本会话仍可
+ *  读——会话密钥保留语义 §5.2；重启后锁定态诚实披露） */
+export interface NoteEncryptPayload {
+  noteId: string;
+  /** 用户口令（一次性输入——scrypt 派生密钥材料 §5.2；IPC 传输面即弃；不可恢复性披露硬闸
+   *  「密钥丢失将无法恢复此笔记」词族——加密确认动作设计师线定稿） */
+  passphrase: string;
+}
+
+/** note:decrypt 载荷（解密/解锁动作——mode 缺省 'unlock'（默认）= 密钥校验 + 会话密钥注册 +
+ *  文件保持密文；mode='decrypt' = 文件级解密落盘（原子写明文原始字节还原零内容丢失；会话
+ *  密钥删除）；幂等面：unlock 密钥已在 = 成功 no-op；明文笔记拒绝「笔记未加密」词族
+ *  VALIDATION §5.5） */
+export interface NoteDecryptPayload {
+  noteId: string;
+  /** 用户口令（authTag 试验/解密派生材料——三分类错误披露 wrong-passphrase 词族「密钥不正确」） */
+  passphrase: string;
+  /** 动作模式（缺省 'unlock' 解锁面——正文经 note:read 重读透明解密可达；'decrypt' = 文件级
+   *  解密落盘面「解密后笔记将以明文保存」确认文案） */
+  mode?: 'unlock' | 'decrypt';
+}
+
 /** preload 暴露到 window.kb 的白名单 API（渲染层唯一入口） */
 export interface KbApi {
   noteCreate(note: Note): Promise<IpcResult<Note>>;
   noteRead(id: string): Promise<IpcResult<NoteReadResult>>;
   noteUpdate(payload: NoteUpdatePayload): Promise<IpcResult<Note>>;
   noteDelete(id: string): Promise<IpcResult<void>>;
-  noteList(filter?: NoteListFilter): Promise<IpcResult<Note[]>>;
+  /** 笔记列表（可按类型/标签过滤）（0.17.0 批次 1 C92 载荷扩展：Note[] → NoteListPayload——
+   *  notes 清单 + autoSummaries 有效缓存条目 + summaryGen 首算进度；迭代 5 形状切换，
+   *  system-design §5.3 契约落地；渲染层 api/kb.ts 拆包同步——旧形状 Note[] 兼容分支见该文件） */
+  noteList(filter?: NoteListFilter): Promise<IpcResult<NoteListPayload>>;
   noteListByTag(tag: string): Promise<IpcResult<Note[]>>;
   /** 回收站笔记列表（软删除落点 .trash/） */
   noteListTrash(): Promise<IpcResult<Note[]>>;
@@ -627,6 +917,17 @@ export interface KbApi {
   noteReveal(id: string): Promise<IpcResult<void>>;
   /** 复制笔记绝对路径到剪贴板（0.13.0 批次 5-2 C52；主进程 clipboard.writeText） */
   noteCopyPath(id: string): Promise<IpcResult<void>>;
+  /** 相关笔记 top-N（0.17.0 批次 1 C88；只读零写入——shared/related-notes.ts 纯函数共现计算；
+   *  笔记不存在 NotFoundError 中文信封；批 1 唯一新增频道 note:related 受控登记 §6） */
+  noteRelated(noteId: string): Promise<IpcResult<RelatedItem[]>>;
+  /** 笔记加密（0.20.0 批 4 iter-5 C106——note:encrypt invoke；明文笔记整文件 AES-256-GCM 密文
+   *  + 会话密钥注册（加密后本会话仍可读）；已加密拒绝/口令空 VALIDATION 中文；受理信封
+   *  IpcResult<{ noteId }>——NoteKeyDialog 施工轮承载 §5.5） */
+  noteEncrypt(payload: NoteEncryptPayload): Promise<IpcResult<{ noteId: string }>>;
+  /** 笔记解密/解锁（note:decrypt invoke；mode 缺省 unlock = 会话密钥注册文件保持密文 /
+   *  decrypt = 文件级明文落盘 + 会话密钥删除；幂等面 unlock 密钥已在 no-op；解密失败三分类
+   *  错误信封中文词族 §5.3） */
+  noteDecrypt(payload: NoteDecryptPayload): Promise<IpcResult<{ noteId: string }>>;
   linkFetch(url: string): Promise<IpcResult<FetchMeta | null>>;
   linkSave(payload: SaveLinkPayload): Promise<IpcResult<Note>>;
   linkSaveManual(meta: FrontMatter): Promise<IpcResult<Note>>;
@@ -735,6 +1036,9 @@ export interface KbApi {
   /** 设置媒体播放状态（iter50-post5；部分合并——positions/volume 省略 = 保持；皆缺原样返回；
    *  返回更新后的数据；受控例外唯一新频道，C75 先例） */
   prefsSetMediaState(payload: PrefsSetMediaStatePayload): Promise<IpcResult<PrefsData>>;
+  /** 设置视图态（0.18.0 批 2 C85/C84；部分合并——viewMode/dbSubView 省略 = 保持；非法值字段级回落
+   *  list/table；皆缺原样返回；返回更新后的数据；批 2 唯一新增频道，batch2 设计 §7.1 受控登记） */
+  prefsSetViewState(payload: PrefsViewStatePayload): Promise<IpcResult<PrefsData>>;
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
   historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;
@@ -791,6 +1095,36 @@ export interface KbApi {
   onWindowCloseRequest(callback: () => void): () => void;
   /** 应答退出放行裁决（true 放行退出 / false 保持窗口——invoke 白名单方法） */
   windowCloseRespond(payload: WindowCloseResponsePayload): Promise<void>;
+  // ---- AI 问答（0.19.0 批 3 C95——ai 域三枚：ask/cancel invoke + stream 推送订阅；
+  //      ADR-004 主进程代理面强制——密钥永不出主进程，渲染层仅受理信封与流事件）----
+  /** AI 提问受理（ai:ask invoke——受理信封 IpcResult<{requestId}>；流式内容经 onAiStream
+   *  推送送达；VALIDATION：端点未配置/未启用/问题非法——引导态数据面中文） */
+  aiAsk(payload: AiAskPayload): Promise<IpcResult<{ requestId: string }>>;
+  /** AI 流中止（ai:cancel invoke——幂等 no-op；EARS「可取消」） */
+  aiCancel(payload: AiCancelPayload): Promise<IpcResult<void>>;
+  /**
+   * 订阅 AI 问答流式 chunk 推送（第 8 条推送频道——sources 流首/delta 增量/done 终态/
+   * error 分类；App.tsx App 级常驻订阅路由 lib/ai-view-state 会话态——onBulkProgress
+   * 先例同款；渲染层按 requestId 路由多路复用）。
+   * @returns 取消订阅函数
+   */
+  onAiStream(callback: (event: AiStreamEvent) => void): () => void;
+  // ---- 网页剪藏（0.19.0 批 3 C109——clip 域两 invoke；编排归 main/clip-service：
+  //      媒体本地化 main 内编排直调 media-service 选型 §7.3 登记——渲染层零出网面）----
+  /** 网页剪藏抓取（clip:fetch invoke——URL 非法 VALIDATION 中文；抓取失败/正文不可用 →
+   *  ok 信封 degraded 面零抛错；bodyHtml 原始 HTML 渲染层提取 §4.4） */
+  clipFetch(payload: ClipFetchPayload): Promise<IpcResult<ClipFetchResult>>;
+  /** 网页剪藏保存（clip:save invoke——§4.5 写序 create→媒体本地化→body 重写 update；
+   *  笔记创建必成功（降级面 link 型 C02 元数据笔记——EARS 不丢内容不崩溃） */
+  clipSave(payload: ClipSavePayload): Promise<IpcResult<Note>>;
+  // ---- 闪卡与间隔重复（0.20.0 批 4 iter-4 C105——srs 域 invoke 两枚；SrsService main
+  //      独占写 §4.4——渲染层零写面直出，grade 经 srs:grade 频道编排）----
+  /** 今日复习队列（srs:due invoke——内联载荷 { limit?: number } 零命名类型；队列面 = 仅活跃
+   *  笔记 §4.2；ReviewView 组件 = 施工轮承载——本方法首版零渲染消费方登记） */
+  srsDue(payload?: { limit?: number }): Promise<IpcResult<SrsDueResult>>;
+  /** 三档评分保存（srs:grade invoke——SM-2 scheduleCard 排期更新入口 §4.3；cardId 不存在
+   *  NotFoundError / grade 值域 VALIDATION 中文信封族） */
+  srsGrade(payload: SrsGradePayload): Promise<IpcResult<SrsGradeResult>>;
 }
 
 declare global {

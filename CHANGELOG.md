@@ -2,6 +2,138 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.26.1] - 2026-12-25
+
+### Fixed
+
+- **DEF-1 --icon-size-sm 运行时坍缩（11 组件 16 处 sm 图标 0×0——QA 轮诊断式打回修复轮）**：现象 = 全部 Icon size sm 站点运行时 svg 几何 0×0（规格 16px 字形实跑 0px；md 20px/lg 24px 存活——视觉实证 = tab 关闭叉不可见，影响面 TabBar 关闭叉/SearchBar 清除叉+chevron/ViewerFindBar 3 钮/ItemList pin+todo-check/MediaPlayer rewind+fast-forward/CalendarView 2 chevron/HitPreviewPanel 2/OutlinePanel caret/SelectionAi 叉/Clip+ImportDialog alert-triangle）；根因 = global.css 243 行注释内 --motion-*/ 紧凑写法含提前闭合序列，注释提前闭合后解析器错误恢复跳至首个 ASCII 分号，--icon-size-sm: 16px; 整条声明被吞；潜伏定性 = 迭代前快照同注释在册（v0.21.0 前源即在册，C110 时代引入痕迹），五轮源文本正则口径门禁全漏网，QA 轮真浏览器 CSSOM 探针首曝；修复 = 注释改写避开提前闭合序列（--motion-* / --layout-* 空格分隔，一行级改动 +2 字符）+ batch6 it10 注释平衡守护钉条件采纳（类级守护：提前闭合 = 闭计数超额 / 缺失闭合 = 开计数超额；预检实测字符串/URL 内嵌序列零——台账 10 节草案先行）；测试基线 2316→2317（+it10）；版本单调纪律（0.26.0 已装机+哈希在册，禁同版本号事后换二进制）
+
+## [0.26.0] - 2026-12-25
+
+### Added
+
+- **global.css iter-5 追加分区（五族四态收敛登记面——U05 组件状态精细化统一收官轮 DESIGN 5.1 矩阵全量承载）**：EOF 追加分区 +41 行纯注释零规则零新 token 零几何触（读多改少——交付形态 = 覆盖率 100% 或逐格豁免台账）；btn 族四格全覆盖母版承继登记（三档选择器纪律 :hover:not(:disabled) / :active:not(:disabled) / :disabled 现面 626-639 + 全局 :focus-visible 440-443 零逐组件 ring + active scale 0.98 transform 通道 + disabled 配方 opacity 0.45 去影）；btn-icon/btn-sm 基族状态继承登记（btn 组合 14 处 + 自定义族 6 处双模式台账）；input 代表六面逐格登记（焦点语言双轨三件套 vs outline 特定块 + active/disabled 豁免格 + 五面 hover 缺口收敛候选）；badge 静态族四态全格豁免登记 + 13 类三语义台账（类型族动态组装 13 处 / 角色态静态 13 处 / 场景族动态 1 处 × 4 值——batch5 it4 计数钉互证）；临界两枚路径 2 豁免登记（badge-video 4.45 / badge-lock 4.15——WCAG 复算与 DESIGN D-11 实测稿三方全吻合；等值红线零触）；kbd 案 B 五要素零弱化复查 + EmptyState 四面同构复查 + 行几何条件义务零触发面 + ItemList.tsx 零触承载（spec 3 冷却）；rig 视觉锚五项 deferred Phase 4 登记（零单测冒充实测）
+- **audit-iter5.md 审计台账新建（五节 + 尾注——裁定 5 体例）**：一节五族 × 四态 20 格逐格台账（覆盖率 100%——规则在位 5 + 基族继承 8 + 豁免 6 + 候选登记 1）；二节 O-16 徽标 13 类三语义归属（uiux 4.4 机械实读权威 + 对比度确定性复算 + 路径 2 豁免登记面）；三节 O-12 卡片配方四枚机械实读台账（发丝边族 4/4 在位 + elevation 语义分层分歧登记零配方改动）+ 弹窗骨架 12/12 对齐审计（机械 18 消费者计数分歧登记——表外 4 全骨架 + 2 mask-only 复用）；四节 53 组件（spec 50 约数分歧机械实读权威）逐族逐组件结论表 + input 非代表九面 + btn-icon 双模式 20 处 + 五族零引用 5 件；五节 kbd 三面消费一致性 + EmptyState 六槽 15 处全在场 + 行几何零触发 + rig deferred；尾注复现路径（audit-data.mjs A-H 八节 + 机械命令口径）
+- **batch6 it9 落码（iter-5 契约守护——test-ledger 6.3 草案断言逐字）**：五族四态收敛 canary 五断言（iter-5 分区头注锚 + 段切片正则落位 + kbd line-height 16px 零退化 + EmptyState title/actions 六槽锚 + badge 面零重复钉声明 batch5 it4 承载）；it 标题 = 头注 26-27 预登记措辞权威（台账草案微漂移「batch5 it4 承载」插入登记——裁定 3 口径）；describe 标题施工侧裁定（沿 it1-4 模式）；字节级对账 27 项 PASS（断言体 15/15 行逐字 + 正则字面量零反斜杠 + 分区纪律四项 + 尾字节形态两项）；严格 it( = 9（it1-it8 零触——头注预登记 append-only 兑现；零 skip 零 todo 零 .only）
+- **Phase 3 收官（五迭代全链闭合定性句）**：v0.22.0 → v0.26.0 五迭代（U01 焦点与输入流精细化 / U02 视觉 token 层精细化 / U03 动作行与顶栏信息架构治理 / U04 TabBar 溢出承载精细化 / U05 组件状态精细化统一）全串行施工轮闭合——测试基线 2307 例（v0.21.0）至 2316 例（v0.26.0）五迭代增量零回归闭合；global.css 5355 至 5611 行 append-only 分区纪律五轮零违例；五族四态矩阵 20 格覆盖率 100% 台账落盘；装机需用户确认（全程仅打包不装机——spec 3 纪律）
+
+## [0.25.0] - 2026-12-25
+
+### Added
+
+- **global.css iter-4 追加分区（.tab-bar-split sticky 承载——U04 TabBar 溢出承载精细化 DESIGN 4.1 终稿六件）**：六件规则 append 于 EOF 追加分区（position sticky / right var(--space-lg) / z-index 2 / background var(--surface) 垫层 / border-left 1px solid var(--border) 候选 A 发丝线 / padding-left var(--space-md)）+ margin-left auto 既有块同值复述（零触既有块——CSS 级联后写优先承载，TabBar.tsx 零 DOM 改动纯 CSS 案 ①；title 三面 verbatim 零触碰）；缝隙补偿语义 DESIGN 4.2 登记（8px = flex gap 3px + 发丝 1px + 呼吸 4px——垫层+左延构成完整遮断面；normal 态 margin-left auto 自由空间吸收零布局漂移）；常态漂移诚实披露 DESIGN 4.3（区域界恒显 = 设计语义非状态指示；B 候选渐变遮罩零施工登记 / C 候选投影否决 Hairline First）；零新 token 零新宽度断点（DESIGN 4.4——960/1280 双宽零分支；list-column 340 恒定；4 标签估算 412 大于 320 = 溢出起点判读面 rig 复核义务在册）；stuck 位 inset 值 = 施工参数登记；rig 视觉锚 6 项 deferred Phase 4 rig 轮承载登记
+- **batch6 it8 落码（iter-4 契约守护——test-ledger 6.3 草案逐字零偏差）**：.tab-bar-split sticky 落位（iter-4 追加分区段切片锚——防既有 sticky 面全文件锚污染假绿）+ 垫层实色 --surface 引用 + TabBar.tsx 零 DOM 改动声明（a11y 结构锁 / aria-pressed 字面量零触自证——batch5 it11 同族受保护面）；字节级对账 IDENTICAL（转义敏感字面量 od -c 口径自证——单反斜杠正则 8 反斜杠计数全等）；严格 it( = 8（it1-it7 零触——头注预登记 append-only 兑现；零 skip 零 todo 零 .only）
+
+## [0.24.0] - 2026-12-25
+
+### Added
+
+- **溢出菜单 OverflowMenu 全链（U03——DESIGN 3.4/3.5 终稿承载）**：lib/overflow-menu.ts 模块级信号源新建（开合态/分组描述符/锚定三键状态直持——C-19 纪律 note-key-dialog 同族模板；useSyncExternalStore 消费面 + 单槽位注册即开态 related-panel 同形；tryCloseOverflowMenu 序层消费签名逐字 true=曾打开已请求关闭/false=序表续下；纯模块零 DOM 零 IPC 零落盘——store.ts 零触碰 AppState 字段零新增）+ OverflowMenu.tsx 纯展示组件新建（~100 行级预算面——SlashMenu 同族纪律组件面零开合态自建零键盘监听；click-outside = document 级 mousedown 锚钮豁免菜单内部豁免；fixed + 锚视口坐标内联定位——App 挂载区尾 DOM 尾物理后果施工侧裁定偏差登记；title/aria-label 双全 CalendarView 同形先例；零 roving 零死 CSS）+ App 挂载区尾条件挂载（z45 族最上 paint 层 contract-design 2.2 ③；零 props 挂载 = 信号源内部读取面）
+- **ViewerEditor 动作行三段分组重排（U03——主操作组 3 + 面板组激活项 + 「更多」钮恒常驻面）**：溢出面 = 面板组非激活项（七面板门控矩阵零触碰——五条件渲染矩阵 verbatim）+ 动作组全量 10（快照/导出/导出 PDF/复制正文/在文件夹中显示/复制路径/创建副本/锁定切换/加密切换/删除）；「更多」钮 = 纯文本钮（TabBar 同谱先例——图标 30 名零新增）；溢出项描述符 id/label/title/icon/run 五键契约——title 词族 verbatim 零改动（零 title 项 = label 复现裁定登记）；动作闭包注入零动作逻辑迁移；moreBtnRef 焦点回还单槽位注册即开态（aiPanel/relatedPanel 同族）；split 双 pane 组合面 advisory 登记（菜单态模块级单槽——双 pane「更多」钮浅染同源显示 + 焦点回还后注册者胜）；exportPdfRunning 订阅零消费收编（菜单项零 disabled 字段契约 verbatim——busy 语义 = store exportCurrentPdf 任务锁既有守卫 + 主进程 busy 双保险）
+- **topbar d1 披露面（U03——DESIGN 3.6 d1 定稿案 c 披露登记）**：JS resize 阈值 <=960 承载零新 CSS 断点（tokens.test 断点族零增量）；次级 4 钮（收藏链接/保存资源/推送到思源/从思源拉取）条件收起——新建笔记/sync-status/设置恒常驻 = 主操作组；首次窄态落 statusMessage info 一次性轻提示「窄窗口下部分按钮已收起，可用命令面板调用全部操作」（定稿 verbatim——StatusBar 5s 自清既有机制备份轻提示 C58 同族；IS_CAPTURE_MODE 门控收集窗零主窗面）
+- **global.css iter-3 追加分区（.overflow-menu 族四规则）**：容器 elevation 档 3 菜单类轻量浮层（--shadow-md + 1px --border 首消费者——audit-iter2 elevation 规则表 O-1 承载面）；组头 = palette-group-title 词族现值（micro/600/--text-dim D7 现值/uppercase/0.08em——「面板」/「操作」组头文案 DESIGN 3.4 终稿）；行 = search-recent-item 词族（radius-sm 行角/space-sm space-xl 行 padding/hover bg-hover+text 同谱）；kb-rise-sm-in duration-base 入场（slash-menu 族同格式）；z45 = tagColorPicker 同阶族先例；动作行三段分组零新规则（viewer-actions 既有 flex-wrap gap 族承载）
+- **batch6 it6/it7 落码（iter-3 契约守护——test-ledger 6.3 草案逐字零偏差）**：it6 OverflowMenu 全链 canary（组件/信号源/App import/挂载行/overlayOpen 第 22 项/closeTopLayer 插位/shortcuts 1145 受控更新 22 自证——字节级对账 IDENTICAL 转义敏感字面量自证）；it7 ViewerEditor 三段分组锚 + topbar 披露面锚（viewer-actions 容器/title 词族/moreBtnRef/topbar 结构/960 披露面五断言）；严格 it( = 7（it1-it5 零触——头注预登记 append-only 兑现；零 skip 零 todo 零 .only）
+
+### Changed
+
+- **overlayOpen 名单 21→22 受控同步（U03——Path A 模态受控终裁 DESIGN 3.5；C106 同类第四实例）**：四处同步义务同轮原子——①信号源 lib/overflow-menu 新建注册即开态 ②App.tsx overlayOpen 名单增项 isOverflowMenuOpen()（keydown 时刻 plain 读取零订阅——C96/C109/C106 同族消费面；键盘抑制真增益）③shortcut-table.ts closeTopLayer 浮层组末插位（selectionAi 后/焦点模式前——菜单类瞬态面同族段语义链；头注 U03 条目 + 序表 + docstring 史线登记）④shortcuts.test 1145 计数钉 toBe(22) + 1128 标题链第五段续写（期望值溯源 spec 5 契约面「21→22 受控（唯一增量=U03 溢出容器）」反作弊禁④纪律）；131 例计数零变化；1147-1149 三非模态负断言零触；判别力零弱化（精确计数 22 保持）；零任务锁（OverflowMenu 零写面——hitsPreview/slashMenu 同口径 Esc 即关）
+
+## [0.23.0] - 2026-12-25
+
+### Added
+
+- **elevation 使用规则表（U02④ O-1，注释族承载零新 token）**：global.css token 分区 elevation 注释族——DESIGN 2.1 五档规则表终稿落盘（档1 常驻控制面 --shadow-sm / 档2 卡片发丝优先零默认影 / 档3 菜单类轻量浮层 --shadow-md+1px border / 档4 对话框遮罩族 --shadow-lg+modal-mask / 档5 列表选中态 inset 内环零影）+ 辨析登记（--ring = 焦点态环非高度档 / --shadow-xs = 媒体框轻影唯一消费）；spec 8「五枚既有阴影 token 零新增」锁定面；四面复核清单审计 + 消费盘点机械计数（sm 5/md 2/lg 18/ring 7/xs 1）落 audit-iter2.md elevation 规则表节
+- **--font-body 字体族 token（U02 O-4，本轮唯一新 token 登记制程序）**：token 分区字体族登记面——值 = body 规则既有栈逐字（零视觉变化）；C18 增补注释先例同谱（只增不改；不列入 tokens.test 必备名单——最小集天然合法）；消费面迁移登记：body font-family 迁移 var 引用（死 token 防纪律——零消费面即死 token）；暗色覆盖豁免登记（主题无关结构族 --font-mono 先例同谱）；--font-display 不增设（单一字体族纪律——design-commands Product 登记 [I-2]）
+- **对比度修正登记注释族（D6/D7 受控批次登记面）**：token 分区——D6 btn-primary 三态级联改引 + D7 text-faint A 层治理 b2 终稿批次登记（实测口径 WCAG 2.x [D-11]）；audit-iter2.md 对比度实测表：31 对基线复测 31/31 一致 + token 值漂移核查 38/38 命中（D6 零值移动 token 值层面实证）+ D6 三态组合复测（base light 5.47/hover light 7.61/dark 6.18——终裁值全吻合）+ 高风险面清单（A 层 66 处/B 层豁免 8 处/归册待裁 17 处 = 91 全量盘点闭合）
+- **audit-iter2.md 审计台账新建（单文件三节——文档面审计）**：焦点审计表覆盖 100%（焦点面 11 规则 + ring 7 消费盘点——DESIGN 2.2 零新增确认）/ 对比度实测表（31 对复测 + D6/D7 高风险面清单 + 残余风险登记）/ elevation 规则表（五档 + 四面复核 + 暗色豁免复核）——机械脚本复测（Temp 仓外零写入）+ 基线 txt 对照（design scratch 只读）；rig 视觉锚 deferred Phase 4 rig 轮承载（偏差登记——零单测冒充实测）
+- **batch6 it4/it5 落码（iter-2 契约守护——test-ledger 6.3 草案逐字）**：it4 token 分区 append 对账（边界标记冻结 + 五枚阴影 token 零新增 + elevation 注释族落位 + iter-2 头注登记）/ it5 tokens.test 13 例零弱化自证链（等值红线值零移动双反斜杠正则锚 + COLOR_TOKENS 名单在位）；严格 it( = 5（it1-it3 零触——头注预登记 append-only 兑现；零 skip 零 todo）
+
+### Changed
+
+- **btn-primary 三态级联改引（D6 受控面——DESIGN 2.3 终裁 + 编排者新项 A 裁定）**：base background/border-color 改引 --accent-strong（白字主色面 light 5.47 AA-normal 4.5 线达标——基线 accent light 3.74 AA-large only = 修正动机）；hover 改引 --accent-deep（light 7.61/dark 6.18——base 改引后 hover 现值同色相撞，阶梯复裁升一档；按压差异化 = .btn:active scale transform 通道承载）；active/color 零改动（accent-deep 已在位；--on-accent 零触碰）；零值移动（token 分区值字面钉既有——等值红线 tokens.test 166-175 零触，仅改引用不动值）；同色聚集披露（.btn-restore 文字色角色共享 accent-strong 面——角色不同零碰撞）；tsx 面零改动（className 消费面恒定）
+- **text-faint 元信息档治理 A 层切换（D7 b2 终稿——66 处受控批次）**：A 层消费面 var(--text-faint) → var(--text-dim) 四族切换（组头/节头微标签 25/时间戳计数元信息 13/提示披露 16/空态描述 12——light 4.97/4.60 双底 AA-normal PASS，dark 7.54/8.14 富余；行号双机械核验 66/66）；B 层豁免 8 处零触（placeholder 瞬态 4/键帽词族 2/状态点背景双通道 2——JSX 文本标签伴生非唯一载体核验）；归册待裁 17 处豁免倾向默认零触（弱化/非活动族 8/操作钮面 9——登记备复核，升档 = 受控增量 + it5 名单条件例外联动）；层级语义补偿 = 字号通道 + 字重通道承载（micro/caption vs body 既有阶梯零触——contract-design 6.3 同色代价披露）
+
+## [0.22.0] - 2026-12-25
+
+### Added
+
+- **U01 焦点与输入流精细化（iter-1，expert-team-22）**：普通「新建笔记」自动聚焦——store.ts createBlankNote 普通分支置位 pendingEditorCursor: 0（函数体一行级增量——OD-22-P1 小改裁定核准例外；AppState 字段零新增，pendingEditorCursor 既有字段；模板 {{cursor}} 路径三元语义零改动；四入口同源同效——顶栏新建/DatabaseView/ItemList/WeeklyView；MarkdownEditor 消费门控既有零改动：focus + setSelectionRange(0,0) + 一次性消费清字段；rig 视觉锚基线 0/30 → 目标 30/30——Phase 4 rig 轮实测承载）
+- **palette 组间发丝界（U01② 主案，纯 CSS 单规则）**：global.css iter-1 追加分区——.palette-group 组容器相邻兄弟选择器 1px --border 发丝界（零结构触——CommandPalette.tsx 零改动；var(--border) 发丝族与 weekly-card/db-board-card 同谱语言；QuickSwitcher 零命中——无包裹结构相邻兄弟选择器零误伤；组头 padding 节奏零调整零布局漂移；.kbd 案 B 五要素正交零触；palette 计数 45 恒定）
+- **batch6 契约守护新建**：batch6-contract-guards.test.ts it1/it2/it3 三例（createBlankNote 普通新建路径置位锚 / palette 发丝界 CSS 落位锚 / overlayOpen 21 恒定自证——源码级 readFile 结构断言族，batch1/3/4/5 同谱；it4-it9 头注预登记 append-only——零 skip 零 todo）
+
+### Changed
+
+- **shortcuts.test C80 块受控更新（碰撞面同步，iter-1）**：「无默认」三形态 pendingEditorCursor 断言 toBeNull → toBe(0)——U01 普通新建置位语义迁移（期望值溯源契约文档 DESIGN.md 1.1 终稿 + spec iter-1 范围行，非实现返回值）；it 标题「零光标置位」→「光标置位 0」同步；131 例计数零变化、其余例面零触、判别力零弱化（精确值钉保持——null/非零偏移均红）
+
+## [0.21.0] - 2026-12-25
+
+### Added
+
+- **笔记加密全链接线（R1 死入口修复，iter-1）**：NoteKeyDialog 三态表单组件（encrypt/unlock/decrypt + busy 任务锁 + 错误三分类披露）+ App 挂载（overlayOpen 21 既有槽位）+ ViewerEditor 动作行双入口（17→18）+ selectNote 加密路由（词族命中→unlock 对话框）+ badge-enc「已加密」徽标（ItemList 三分支独立类名——lock-badge 点数=3 钉零触碰）+ kb.ts noteEncrypt/noteDecrypt 双包装（IPC 93 零新增）
+- **C122 键位提示体系（iter-1）**：.kbd 键帽族（案 B）+ CommandPalette 条目 kbd 徽章（actionBindingFor 映射四枚——有绑定显/无绑定隐）+ ShortcutHelpDialog tag-chip→kbd 单点迁移 + StatusBar「快捷键」第二暴露面（help.open 同信号源）+ 高频动作键位覆盖审计（零新键位——九枚注册面零触）
+- **WeeklyView 周度回顾（iter-2，view.weekly 死端消除）**：四计数卡 2×2（weekly-summary.ts 纯函数——weekly-stats 零改动单源消费）+ 随机回顾队列区 + 空态词族「本周还没有动静」+ ItemList weekly 分支 + ViewModeSwitch 第四段；**F-2 伴生修复**：normalizeViewMode 值域三→五值（weekly/review 持久化读回断链修复——PREFS_VERSION=4 零 bump）
+- **ReviewView 闪卡复习 + C126 到期披露（iter-3，view.review 死端消除）**：review-session.ts 五态信号源（idle/cardFront/cardBack/graded/sessionDone）+ 卡片三步范式（记忆→揭示→1/2/3 评分）+ 评分后下次复习时间披露 + Esc 中止零确认 + 加密卡边界卡面 + StatusBar「今日 N 卡待复习」到期位（srs-due-hint 纯函数）+ kb.ts srsDue/srsGrade 双包装；**F-1 修复**：SRS 注册链死端闭合（registerCardsFromMark「标记即注册」+ srs:due/list_due_cards 双端同源装配——AC-05 可交付性前提）
+- **TabBar 多标签（iter-4，C115）**：标签条组件（激活态可辨/关闭钮三态/单行水平滚动溢出承载/零单标签退化）+ tab-state 信号源壳九导出（纯核六函数零触）+ selectNote 伴生接线（R11 案 B 函数体最小增量）+ batch5 it11 守护
+- **分屏双 pane（iter-4，C116 + D6 view.split）**：App 右区双 pane 容器（ratio 只读等分 0.5 + data-split-ratio 披露）+ ViewerEditor noteId 参数化（R10 缺省分支零行为变化）+ view-state split 切片（R13 断链修复）+ paneBNoteId 窗格级双开 + **palette 动作 44→45 受控唯一增量**（view.split「分屏」——D6 独立裁定三点套：commands.ts + bulk-pdf-plan :57 计数钉 + kbd-hints 例7 顶格钉）
+- **C120 虚拟滚动接线（iter-5）**：ItemList 行窗口化（computeWindow + layoutRowWindow 统一索引空间 + spacer padTop/padBottom 内联 + rAF 复合 onScroll 节流 + 密度三档行高映射）+ 搜索分支窗口化（item-list-search :27 锚点 literal-stable 零改动 + 行为例 +2）+ C100 视觉零差契约 verbatim（spacer 总高容器零 absolute）
+- **C121 长文分片接线（iter-5）**：ViewerEditor 首屏优先分片（planChunks 30/25 双常量 + groupRenderUnits + requestIdleCallback(500)/setTimeout(16) 双通道 + per-instance 内聚双 pane 独立分片）+ 围栏跨分片原子（FENCE_RE 契约）+ 短笔记零劣化；**实测基线三点数据表**（1000/5000/10000 条：listAll 111.9/555.3/1105.8ms、buildAll 160.1/876.3/2146.0ms、persist 115.3/349.0/624.3ms、search 33.21/187.52/375.48ms——万条 <1s 零退化）；**rig 裁决披露**：O(ticks×content) 累计代价 KEEP 闭合（100k 档累计 1110ms vs 首屏增益 23×——rig §3.5 实测数据 + 编排者裁决；6 文件整体 revert 回滚路径在册）+ 行高四常量 rig 实测标定 ±20% 带零修正义务（64/108/116/26 实测 57.2/104.4/112.4/25.6）+ resize 陈旧量测登记（S4 候选）
+
+### Fixed
+
+- 笔记加密后搜索索引陈旧明文条目——加密写路径定向索引刷新（reindexDoc 加密面占位收敛：会话密钥在/锁定态双分支）+ refreshChanged 密文面哨兵先判占位替换，闭合「加密承诺披露窗口」P1 矛盾（披露词族「密文对外部工具与 MCP 不可读。」修复后为真）；解密面自愈充分零改动。依据 OPEN-DECISIONS D-1 裁决「受控变更修复」（iter-5b）；取证 leakConfirmed true→false；不变量「加密后搜索索引无陈旧明文条目」六例守护 + batch5 it14 接线钉。
+
+### 批末收官对账与评级披露
+
+- **批末收官对账**：vitest **134 文件 / 2307 收集 / 2307 通过 / 0 失败 / 0 pending**（五迭代全链 2200→2224→2235→2273→2286→2300→2307 零绿转红；QA 轮独立复证 2300 精确一致 + iter-5b 外科轮 +7 = 批末终态）+ typecheck 0 错误；门禁链全闭合 = QA 质量轮 PASS + rig 双轨验收 PASS（Nielsen 21/25、五操作全达标、C121=KEEP 裁决、真实库 ZERO_TOUCH_CONFIRMED）+ 外科轮 iter-5b 门禁 PASS（D-1 闭合，取证 leakConfirmed→false）；受控面摘要（palette 动作 44→45 唯一增量 / IPC 93 零新增 / overlayOpen 21 零增 / SRS_VERSION=1 / PREFS_VERSION=4 / INDEX_FILE_VERSION=1 / icon-paths 30 零新增 / tokens 13 零新增 / front-matter 零新键）；零新增依赖（9 个 runtime 依赖零改动）；version 0.20.0→0.21.0 bump（ops 轮承载——QA/外科轮零触）
+- **生产就绪评级披露（Bronze 差距承载面）**：评分卡七维总档 **Bronze**（最低档纪律）——二维短板：可观测（埋点面默认不建 = spec §6 范围纪律产物非施工欠账；结构化日志/SLI 为零——v0.22 输入，PRD §12 方案在册）与发布安全（零 git 环境声明——自动回滚触发/特性开关为零；快照 = 回滚锚点五份镜像在册）。编排者裁定「单人自用装机口径 Bronze+差距披露放行」——本条为其承载面；商业生产交付口径下此二维为放行阻断项（评分卡 §4 纪律）。本发布仅打包不装机（装机需用户另行确认）。
+
+## [0.20.0] - 2026-12-24
+
+### Added
+
+- **大库性能（C100）**：虚拟滚动+长文分片纯函数层——virtual-list.ts computeWindow 窗口计算（firstVisible/visibleCount/overscan 钳制 + padTop/padBottom spacer 撑开高度守恒）；viewer-chunk.ts chunkBodyByBlocks 块级分片（空行界分块 / FENCE_RE 围栏原子性 C86 先例族同口径 / 表连续行天然一块 / CRLF 切分块内行尾保留）；constants VIRTUAL_OVERSCAN=5 追加段体例；ItemList 窗口化与 ViewerEditor 分片调度集成面 = 施工轮承载登记（item-list-search 全量 .map 结构断言碰撞预检实证——受控更新只增不改义务）
+- **多标签分屏（C99）**：tab-state.ts 纯核 reducer 六函数（openTab 幂等唯一集——同 noteId 再开 = 重新激活 / closeTab 右侧优先回落无左侧 / activateTab / setSplit clamp[0.2,0.8] 非法回落 0.5 部分合并 / findDualPaneNote 窗格级双开判定 / shouldLoadContent 三层降载）；prefs 分屏键全链（PREFS_VERSION 3→4 bump + v3→v4 迁移分支 quarantine 红线先于版本等值 + split 键零主动补写 + normalizeSplit 盘读/写合并双表面 C46 宽容 + setViewState split 子载荷扩展零新频道）；TabBar 标签条与分屏双 pane UI 载体 = 施工轮承载登记（首版等分不可拖——ratio 拖拽批 4+ 扩展面）
+- **周度回顾（C101）**：weekly-stats.ts 只读聚合纯函数（computeWeekRange 周一锚定 ISO 8601 周起 / 本地时区 / 半开区间 + countWeeklyActivity 周窗精确计数 / 重叠双计 / NaN 防御 / 只读遍历零原地改动）；view.weekly palette 动作（41→42 受控——label 周度回顾 / keywords 五枚定稿 / OQ9 双入口同信号源）；ListViewMode += 'weekly' 值域扩展零 bump（C85/C84 先例同构）；周态跨重启不持久诚实披露（normalize 既有语义零触）+ WeeklyView 组件 = 施工轮承载登记
+- **闪卡与间隔重复（C105）**：shared/srs.ts SM-2 简化调度纯函数（EF 自适应三档——again=q1 lapse interval=1 / hard=q3 EF-0.14 floor 1.3 / good=q5 EF+0.1 cap 3.0；间隔序列 rep1=1 / rep2=6 / 其后 round(prev×EF) EF 先行序）；`srs` 围栏两段式载体（--- 分隔 / 单段降级 answer null / 未闭合至文档尾宽容 / ordinal 不占位）；core/srs-service.ts .kbmeta/srs.json 侧车（SRS_VERSION=1 原子写 tmp+rename / 损坏隔离 *.corrupt / main 独占写三重隔离）；srs:due / srs:grade 双 invoke 频道；MCP list_due_cards 只读第 18 工具（17→18 三钉受控——mcp-tools / mcp-batch3-tools / mcp-custom-attrs）；view.review palette 动作（42→43——keywords 六枚定稿）；ReviewView 组件与键盘 1/2/3 键位 = 施工轮承载登记
+- **笔记加密（C106）**：core/note-crypto.ts 整文件 AES-256-GCM（node:crypto 内置零依赖——哨兵行 %%kb-enc:v1%% + base64 载荷 salt/iv/tag/密文字节序 + scrypt 派生 + NoteCryptoError 三分类 wrong-passphrase/corrupt/unsupported-version）；NoteService 三读写面钩子（read 透明解密 / update 再加密 / listAll 占位——30 例零弱化）；思源同步排除三件套（engine encryptedIds 供给面过滤 + planner S4 三闸护栏 + store 零触碰）；note:encrypt / note:decrypt 双 invoke 频道（IPC 总数 89→93 终态）；note-key-store 会话内存密钥 Map（零磁盘面 ADR-007——进程退出即失效，safeStorage 升级路径登记批 4+）；overlayOpen 20→21（noteKeyDialog 插位 clipDialog 后 lightbox 前——Esc 序表四处同步）；note.encrypt palette 动作（43→44 顶格——when 选中守卫 + openNoteKeyDialog 同信号源）；NoteKeyDialog 组件 / 阅读区锁定态 / 「已加密」徽标 = 施工轮承载登记
+- **治理修复与收敛（iter-1g/iter-5g）**：P1-1 C96 自定义指令输入变换态自关修复（selection-ai.ts customInstructionInputHoldsFocus 焦点保持守卫——焦点接管塌缩非用户清除选区之语义修正；menu 态既有自关语义零触碰）+ C102 收集窗 affordance 微行（「收集内容将追加到收件箱笔记 · Enter 收集」——buttonCount=0 结构下文本通道承载提交语义）；P2 收敛轮三项（P2-1 sectionMatchKey 分区头归一化——全角括号后缀剥离、MCP 长显示名分区头修复 7→8 全渲染 / P2-3 LinkCollector「剪藏为笔记」旁路钮 title 设计定稿文案逐字 / P2-4 stripSnippetMarks heading 族扩展——HEADING_RE 文件级共享常量 + 插位执行序 图片→链接→行内代码→标题→强调）
+- **批 4 收官对账**：vitest 124 文件 / 2200 收集 / 2200 通过 / 0 失败 / 0 pending 完美全绿（施工序七迭代 iter-1g→1→2→3→4→5→5g；收敛轮门禁在册 + 打包代理独立复跑互证）；typecheck 0 错误；受控面十二枚摘要（IPC 频道 89→93 / MCP 工具 17→18 / palette 动作 41→44 / overlayOpen 20→21 / PREFS_VERSION 3→4 / icon 注册名 30 零新增 / tokens 13 零新增 / SETTINGS_ROWS 32 维持 / 零 front-matter 新键 / INDEX_FILE_VERSION=1 零触 / noteFingerprint 七字段零变化 / 推送频道 8 零新增）；零新增依赖（9 个 runtime 依赖零改动——C100 手写窗口计算 / C105 SM-2 纯函数 / C106 node:crypto 内置）
+
+## [0.19.0] - 2026-12-24
+
+### Added
+
+- **MCP 工具面补强（C94）**：MCP 工具 14→17——三只读工具新增（get_related 相关笔记 / get_summaries 摘要获取 / get_vault_stats 库统计）；related-notes 同源层（buildRelatedIndex/scoreRelated 纯函数直调——与阅读面板同源零重实现）；写权限开关双入口（CLI --no-write-tools 启动旗标 + 设置行 mcp-write-permission——SETTINGS_ROWS 27→28）
+- **AI 问答面板（C95）**：ai:ask / ai:cancel / ai:stream 三 IPC 频道——SSE 流式自研零依赖实现；密钥 safeStorage 加密专档 userData/ai-secret.enc（绝不落 config.json 明文盘）；面板五态渲染；互斥组 240px 同槽位纪律；message-square 图标登记（icon 注册名 29→30）；设置「AI 问答」分区四行（设置行 28→32 / 分区九→十）
+- **AI 选区处理（C96）**：编辑区选区三态处理（摘要/扩写/续写类）；落地三态默认仅预览零写面；替换选区显式确认硬闸（AiReplaceConfirmDialog——overlayOpen 18→19）；Esc 序表 slashMenu 后插位
+- **网页剪藏快照（C109）**：clip:fetch / clip:save 双 invoke 频道（IPC 频道 84→89 批 3 收官）；两层分离提取（DOMParser 遍历块化 + Block→Markdown 序列化 + FENCE_RE 闭合防御）；媒体本地化（<noteId>-<n>.<ext> 既有命名）；降级不丢内容（C02 元数据行为兼容）；ClipDialog 五区；命令面板 clip.open（动作 39→41 批 3 收官）；LinkCollector「剪藏为笔记」旁路；meta.url 既有键零新 front-matter 键
+- **全局收集窗（C102）**：Tray 常驻（vendored PNG base64 双档 16/32 + teal #0d9488 token 同源）；次级窗 420×320 同进程（?mode=capture 分支——零构建链改动）；globalShortcut Ctrl+Alt+J 全局唤起（C-18 锁定）；store.captureFragment C44 收件箱幂等追加复用；会话态零持久化（PREFS_VERSION=3 零 bump）；降级双兜底
+- **治理两枚（iter-3g）**：搜索 snippet 去记号（stripSnippetMarks——ItemList 搜索行渲染层，记号符号不再入屏）；BUILTIN_DESCRIPTIONS/customSummary 单源化（lib/templates.ts——双副本漂移消解）
+- **批 3 收官对账**：vitest 116 文件 / 2116 通过 / 0 失败（编排者门禁实测）；typecheck 0 错误；overlayOpen 18→20 全面（aiReplaceConfirm + clipDialog 双增）；受控点十二枚摘要（MCP 工具 14→17 / SETTINGS_ROWS 27→28 / IPC 频道 84→89 / 面板动作 39→41 / icon 注册名 29→30 / 设置行 28→32 分区九→十 / overlayOpen 18→20 / Esc 序表插位登记 / globalShortcut Ctrl+Alt+J / Tray 常驻 / PREFS_VERSION 零 bump / meta.url 零新 front-matter 键）；零新增依赖（9 个 runtime 依赖零改动）
+
+## [0.18.0] - 2026-12-24
+
+### Added
+
+- **日历视图**：视图切换面新增「日历」段（列表/日历/数据库三分段控件）——月格投影（周一首列/跨年闰月与时区判别/今天标记/笔记圆点）、前后月导航、两段式点日期（月格选定日 → 日面板呈当日笔记，空态引导建每日笔记）、每日笔记联动（openDailyNote 参数化——跳转或创建指定日期每日笔记，非今日日期状态栏明示）；viewState 持久化（prefs v2→v3 读齐迁移 + prefs:setViewState 频道——视图模式跨会话记忆，批 2 唯一新增 IPC 频道）
+- **数据库轻量视图**：视图切换面「数据库」段——只读投影表格（固定五列 + 自定义属性键并集 ASCII 序稀疏表/类型四列保序/粘滞标题列/密度三档）+ 看板（类型四列/卡片语义/空列弱文本）+ 属性行内编辑（read-modify-write + mtime 乐观锁 + 冲突近场族 + 值未变零提交 + 四门序编辑闸——与属性编辑器 validateAttrValue 同源）；媒体引用计数（三形态枚举——外链排除/media/ 前缀或裸音视频扩展名本地判定/图片兜底）；数据库分支隐藏排序与批量控件
+- **文内查询块**：`query` 围栏语法载体——extractQueryBlocks（围栏状态机/内容原样/行号与序数）+ runQueryBlock（与检索纯函数同源零重实现 + LIMIT=10 上限内化）；两路编排渲染（词元路走异步检索含加载态/纯操作符路同步直出）；五态渲染（块头命中计数/空态弱文本/错误分类/上限尾行/每块一行脚注披露）；结果行只读跳转笔记（button 语义）；阅读区 pre 拦截（query 词法族替换渲染/非 query 回落既有 pre 零回归/零新 remark 插件零新 IPC）
+- **块级引用与嵌入**：`[[note#anchor]]` 自定语法——parseBlockAnchor 单源（别名/空段退化字面量），引用扫描与改名改写面块锚兼容（旧#锚计入引用/改写锚段就地保留）；三态分流渲染（锚存在→打开笔记并定位/锚缺失→双段弱化跳笔记零定位/解析异常→字面降级）；BlockEmbed 嵌入容器（独立行块级拆分——单块解析失败不阻断其余正文/容器头「引自：{标题}」/片段同管线渲染/深度 1 对称回落）；正文块锚经思源同步在该侧退化纯文本呈现（OQ3 代理裁定口径）
+- **模板斜杠**：编辑区行首「/」触发 + 斜杠菜单模板插入——行首判定防路径误触（行内首个非空白字符位/码点偏移防代理对/后扫限当前行内）；斜杠菜单浮层（内置 + 我的模板两组/模糊过滤同口径/键盘上下选择 + Enter 插入 + Esc 先关菜单再触发编辑态脏检查）；命令面板「从模板插入」双入口（有选中时/确保编辑态）；插入合成（条件「/」移除转义双读防御——插入时复检触发位仍为「/」才移除，非「/」原样保全/占位符渲染/前后字节零覆盖/光标落模板内偏移码点合成）；IME 组合守护（keydown 面只承载拦截判定/触发态 onChange 幂等重算）
+- **图标治理（C110 批 2 搭载）**：12 枚图标名落地（迁移 9：check-square/square/x/chevron-down/chevron-up/caret-right/rewind/fast-forward/alert-triangle + 新增 3：chevron-left/chevron-right 16px 月导航/calendar-days 24px 空态——Tabler MIT + Lucide ISC 代码级 vendoring/每枚三行来源注释/path 实抓官方源）；icon-paths 按功能域拆分三子文件（core 19 名/objects 8 名/media 2 名 + 聚合入口恒短——消费者零涟漪）；调用点迁移八文件十二表达式（字形字符图标清零——待办框/文内搜索三件套/媒体播放器/导入对话框等）；注释面 U+ 记法转写清零；8 条批 2 过渡码位豁免同批退役（登记册收敛至 shortcuts.ts D4 键位记号永久豁免 1 条终态——注册名 17→29）
+- **批 2 收官对账**：vitest 108 文件 / 2022 例 / 2022 通过 / 0 失败 / 0 收集失败全绿；typecheck 0 错误；命令面板动作 36→39（批 2 至多三动作纪律顶格——view.calendar/view.database/template.insert）；零新增依赖（9 个 runtime 依赖零改动——图标几何数据代码级 vendoring，package.json/锁文件零改动）
+
+## [0.17.0] - 2026-12-23
+
+### Added
+
+- **图标体系统一**：Icon 组件唯一出口——内联 SVG 描边图标（path 常量 vendoring 零 npm 依赖、stroke 1.5、currentColor 暗色自适应），17 枚 path 常量 + 尺寸三档 token（16/20/24）；全 UI 约 20 站点符号字符调用批量迁移（emoji 级与 dingbats 级字符图标清零），键盘键位记号设豁免类单一来源
+- **定时备份**：config backup 段（enabled/frequency/retention/dir 四键全可选）+ BackupScheduler 调度器——daily=本地日历日界 / weekly=本地周一 00:00 周界截止时刻制，30s tick + 注册即首查补齐；三道门避让（备份任务 busy / 写任务 busy / 编辑活跃快照 60s 内）；失败六类分类中文披露；保留 N 代滚动淘汰（命名式匹配 + manifest 身份门禁 + 字典序保留最近 N）；设置面板「备份」分区五行（开关/频率/保留代/目录/最近备份）；保存期校验闸 + 执行期复核双闸共用单一来源
+- **属性编辑器**：frontmatter 自定义属性 codec 宽读严写——kebab 键名/标量三型（string/number/boolean）/键数上限 20/值上限 500 码点/保留前缀 custom-kb- 规则常量单一来源，非法键值剔除不断篇；键序分区序列化（固定段零改动 + 自定义段字母序置后，往返幂等字节级）；阅读区属性分区折叠面双入口（动作行按钮 + 命令面板）行级预检与主进程终校双层；MCP 只读输出 get_note/list_notes/list_trash 非空携带 customAttributes（工具数 14 零变化）
+- **智能相关**：related-notes 零模型共现纯函数（shared/ 双端同源，强度三档）+ note:related IPC 频道 + 阅读区「相关笔记」面板——终态卡互斥组第五成员；Esc 序表插位 hitsPreview 之后 captureOverlay 之前（四处同步）
+- **摘录摘要**：summary 五步管线零模型本地启发式（标题词加权/首句加成/位置衰减）+ .kbmeta/summaries 侧车缓存（版本门禁 + mtime 兜底）+ 列表卡摘要展示（手动 trim 非空 → 自动 + 微标 → 回落既有正文切片）与详情 .viewer-summary 行；进度披露复用既有 kb:changed 标记路径，零新增 IPC 频道
+- **批 1 收官对账**：vitest 102 文件 / 1946 例 / 1946 通过 / 0 失败 / 0 收集失败全绿；typecheck 0 错误；零新增依赖（9 个 runtime 依赖零改动）
+
 ## [0.16.4] - 2026-12-20
 
 ### Added

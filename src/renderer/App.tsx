@@ -4,10 +4,10 @@
  * 顶栏思源入口：「推送到思源」一次点击直达预检（P0-24）、「从思源拉取」打开拉取范围；
  * 右侧状态点显示上次结果摘要与进行中进度。
  */
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { kb } from './api/kb';
 import type { SyncOverview, SyncProgress } from '../shared/types';
-import { PREFS_VERSION } from '../shared/constants';
+import { PREFS_VERSION, SUMMARY_FAIL_MARKER_NOTE, SUMMARY_FAIL_MARKER_VAULT } from '../shared/constants';
 import {
   createBlankNote,
   handleBulkProgress,
@@ -23,9 +23,27 @@ import {
 import type { ShortcutContext } from './lib/shortcuts';
 import { shortcutRegistry } from './lib/shortcut-table';
 import { gateSiyuan } from './lib/siyuan-gate';
-import { backupReminderText } from './lib/backup-status';
+import { autoBackupStatus, backupReminderText } from './lib/backup-status';
+import { routeAiStreamEvent } from './lib/ai-view-state';
+import { isAiReplaceConfirmOpen, routeSelectionAiEvent, useAiReplaceConfirmState } from './lib/selection-ai';
+// C109 网页剪藏（0.19.0 批 3 iter-4——开合态/任务锁模块级信号源；C-19 裁定 aiReplaceConfirm 同族承接）
+import { isClipDialogOpen, useClipDialogState } from './lib/clip-dialog';
+// C106 笔记密钥对话框（0.20.0 批 4 iter-5——开合态/模式/任务锁模块级信号源；C-19 裁定
+// clipDialog 同族承接；NoteKeyDialog 组件施工轮承载——overlayOpen 名单消费面本轮在位）
+import { isNoteKeyDialogOpen, useNoteKeyDialogState } from './lib/note-key-dialog';
+// U03 溢出菜单（0.24.0 expert-team-22 iter-3——开合态/分组描述符/锚定模块级信号源；C-19
+// 裁定承接 note-key-dialog 同族——overlayOpen 名单第 22 项 keydown 时刻 plain 读取消费面 +
+// 挂载区尾挂载条件同源 useOverflowMenuState）
+import { isOverflowMenuOpen, useOverflowMenuState } from './lib/overflow-menu';
+// C99 标签会话镜像 + split 编排（0.21.0 expert-team-21 iter-4——system-design §4.4：右区双 pane
+// 容器唯一订阅点 useTabState().split + 挂载镜像同步 setSplitInSession(getViewState().split)；
+// lib→组件方向 = 消费合法（view-state setSplitEnabled 同族消费面先例））
+import { setSplitInSession, useTabState } from './lib/tab-state';
+import { getViewState } from './lib/view-state';
 import { Sidebar } from './components/Sidebar';
 import { ItemList } from './components/ItemList';
+// C99 TabBar 标签条（0.21.0 expert-team-21 iter-4——.app-body 中栏顶部落位，§4.3/DESIGN §5）
+import { TabBar } from './components/TabBar';
 import { ViewerEditor } from './components/ViewerEditor';
 import { SearchBar } from './components/SearchBar';
 import { BulkActionBar } from './components/BulkActionBar';
@@ -47,7 +65,30 @@ import { TagManageDialog } from './components/TagManageDialog';
 import { QuickCaptureOverlay } from './components/QuickCaptureOverlay';
 import { RenameConfirmDialog } from './components/RenameConfirmDialog';
 import { MergeConfirmDialog } from './components/MergeConfirmDialog';
+import { AiReplaceConfirmDialog } from './components/AiReplaceConfirmDialog';
+import { ClipDialog } from './components/ClipDialog';
+// C106 笔记密钥对话框组件（0.21.0 expert-team-21 iter-1——R1 死入口修复承载件；DESIGN §1.2）
+import { NoteKeyDialog } from './components/NoteKeyDialog';
+// U03 溢出菜单组件（0.24.0 expert-team-22 iter-3——纯展示组件；挂载区尾 = DOM 尾 z45 族最上
+// paint 层承载 contract-design §2.2 ③；零 props 挂载 = 信号源内部读取面）
+import { OverflowMenu } from './components/OverflowMenu';
 import { StatusBar } from './components/StatusBar';
+// C102 全局收集窗（0.19.0 批 3 iter-5——?mode=capture 分支模式组件；system-design §5.3）
+import { CaptureWindow } from './components/CaptureWindow';
+
+/** C102 收集窗模式判定（0.19.0 批 3 iter-5——system-design §5.3 渲染面零构建链改动裁定：
+ *  复用同一 renderer bundle + URL query ?mode=capture 分支——location.search 判定；
+ *  次级窗口（main/tray-window.ts 工厂 ?mode=capture 加载）挂载独立模式组件；
+ *  主窗加载零 query = 恒 false 零回归） */
+const IS_CAPTURE_MODE = new URLSearchParams(window.location.search).get('mode') === 'capture';
+
+/** 顶栏窄窗披露阈值（0.24.0 expert-team-22 iter-3 U03——DESIGN §3.6 d1 终稿：JS resize 阈值
+ *  <=960 承载零新 CSS 断点——tokens.test 断点族零增量；次级 4 钮收起 + 一次性轻提示披露
+ *  登记案 c——零静默隐藏） */
+const TOPBAR_NARROW_WIDTH = 960;
+/** 窄窗披露提示文案（DESIGN §3.6 d1 定稿 verbatim——命令面板入口事实；键位不虚构零虚构；
+ *  StatusBar 5s 自清既有机制一次性轻提示——备份轻提示 C58 同族） */
+const TOPBAR_NARROW_HINT = '窄窗口下部分按钮已收起，可用命令面板调用全部操作';
 
 /** 焦点是否位于可编辑元素（input/textarea/contenteditable）：输入态裸键拦截规则用（设计 1.5.3） */
 function isInInput(el: Element | null): boolean {
@@ -159,11 +200,41 @@ export default function App(): JSX.Element {
   const captureOverlayOpen = useApp((s) => s.captureOverlayOpen); // 快速收集浮层（0.13.0 批次 5-2 C44；非模态不入 overlayOpen）
   const renameConfirm = useApp((s) => s.renameConfirm);
   const mergeConfirm = useApp((s) => s.mergeConfirm); // C73 合并确认计划（overlayOpen 第 18 项） // 重命名确认框（0.13.0 批次 5-2 C43；模态入 overlayOpen 名单 16→17）
+  // C96 替换选区确认框开合态（0.19.0 批 3 iter-3——lib/selection-ai 模块级信号源 C-19 裁定
+  // 承接；独立信号实例订阅面与流式 delta 解耦零无关重渲染；overlayOpen 名单第 19 项）
+  const aiReplaceConfirm = useAiReplaceConfirmState();
+  // C109 网页剪藏对话框开合态（0.19.0 批 3 iter-4——lib/clip-dialog 模块级信号源 C-19 裁定
+  // 承接；overlayOpen 名单第 20 项）
+  const clipDialog = useClipDialogState();
+  // C106 笔记密钥对话框开合态（0.21.0 expert-team-21 iter-1——lib/note-key-dialog 模块级
+  // 信号源 C-19 裁定承接；overlayOpen 名单第 21 项既有零增量——挂载条件消费面，
+  // system-design §1.2「挂载即用既有槽位」）
+  const noteKeyDialog = useNoteKeyDialogState();
+  // U03 溢出菜单开合态（0.24.0 expert-team-22 iter-3——lib/overflow-menu 模块级信号源 C-19
+  // 裁定承接 C106 同族；overlayOpen 名单第 22 项 isOverflowMenuOpen() keydown 时刻 plain
+  // 读取零订阅同源；挂载条件消费面——三面同源零漂移）
+  const { open: overflowMenuOpen } = useOverflowMenuState();
   const focusMode = useApp((s) => s.focusMode);
+  // C99 右区双 pane 容器唯一订阅点（0.21.0 expert-team-21 iter-4——system-design §4.4 反应式
+  // 消费面唯一性纪律：useTabState().split = 分屏反应式真值；tabs/paneBNoteId = TabBar 渲染与
+  // 关闭编排数据面；双反应源分歧零面——ViewStateSlice.split = 启动快照面非反应面）
+  const tabState = useTabState();
+  const { split, tabs, paneBNoteId } = tabState;
 
   useEffect(() => {
     void run(bootstrap);
   }, []);
+
+  // split 启动镜像同步（iter-4 R13 修复面——§4.4 编排/写面 + 启动快照）：bootstrap ready 后
+  // 一次性镜像写（磁盘真相 = view-state split 切片——recordViewStateSlice prefsGet 搭车拆包读齐
+  // 链路 kb.ts 记录面；ready 门控 = 挂载 effect 与异步 bootstrap 竞态消解——prefsGet 未 resolve
+  // 时快照尚为默认，ready false→true 单翻 = 一次性语义承载，构造轮登记细节）；盘缺省
+  // false/零残留 → 纯核零变更原样引用 → 幂等零写零 notify（§4.4 verbatim）。
+  useEffect(() => {
+    if (!ready) return;
+    const { split: diskSplit } = getViewState();
+    setSplitInSession({ enabled: diskSplit.enabled, ratio: diskSplit.ratio });
+  }, [ready]);
 
   // 根属性接线（0.9.0 批次 2）：阅读字号档位 → document.documentElement 的 data-font-size 属性。
   // 变更即保存 → store.config 更新 → 属性重设 → CSS 变量链即时生效（C19）；
@@ -195,7 +266,10 @@ export default function App(): JSX.Element {
   // 全局快捷键接线（C23，T02）：单一 window keydown 监听——
   // 从 store 快照与 document.activeElement 构造上下文 → registry.match → 命中即 preventDefault + run。
   // 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定）：Esc 关闭只走注册表分层处理器这一个入口。
+  // C102 收集窗模式例外（任务书 §3）：独立窗口零主窗 shortcut-table 触达——注册表平面门控跳过；
+  // 收集窗 Esc = CaptureWindow 自有 keydown 面自管（「输入态 Esc 放行」注册表口径不适用）
   useEffect(() => {
+    if (IS_CAPTURE_MODE) return;
     const onKeyDown = (e: KeyboardEvent): void => {
       const s = store.getSnapshot();
       const ctx: ShortcutContext = {
@@ -218,7 +292,23 @@ export default function App(): JSX.Element {
           s.lightboxSrc !== null ||
           s.unsavedChangesOpen ||
           s.tagManageOpen ||
-          s.mergeConfirm !== null,
+          s.mergeConfirm !== null ||
+          // C96 替换选区确认框（0.19.0 批 3 iter-3——overlayOpen 名单第 19 项：模态纪律
+          // renameConfirm/mergeConfirm 同族；C-19 模块级信号源裁定承接——App 侧信号源消费
+          // 改造面，keydown 时刻 plain 读取零订阅；DESIGN §11 四处同步之③）
+          isAiReplaceConfirmOpen() ||
+          // C109 网页剪藏对话框（0.19.0 批 3 iter-4——overlayOpen 名单第 20 项：模态纪律
+          // importDialog 同族工具对话框；lib/clip-dialog 模块级信号源 C-19 裁定承接——
+          // keydown 时刻 plain 读取零订阅；DESIGN §11 四处同步之③）
+          isClipDialogOpen() ||
+          // C106 笔记密钥对话框（0.20.0 批 4 iter-5——overlayOpen 名单第 21 项：模态纪律
+          // clipDialog 同族工具对话框；lib/note-key-dialog 模块级信号源 C-19 裁定承接——
+          // keydown 时刻 plain 读取零订阅；DESIGN §5.5 四处同步之③——钉碰撞模板第六实例）
+          isNoteKeyDialogOpen() ||
+          // U03 溢出菜单（0.24.0 expert-team-22 iter-3——overlayOpen 名单第 22 项：Path A 模态
+          // 受控终裁 DESIGN §3.5——lib/overflow-menu 模块级信号源 C-19 裁定承接 C106 同类
+          // 第四实例；keydown 时刻 plain 读取零订阅；四处同步义务③）
+          isOverflowMenuOpen(),
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -230,8 +320,20 @@ export default function App(): JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // 知识库目录发生外部变更（如 Agent 经 MCP 写入）时实时刷新列表，无需重启
-  useEffect(() => kb.onKbChanged(() => { void run(refreshNotes); }), []);
+  // 知识库目录发生外部变更（如 Agent 经 MCP 写入）时实时刷新列表，无需重启；
+  // C92 摘要失败标记披露（0.17.0 批次 1——零新增频道：main/summary-scheduler 经既有
+  // kb:changed 标记路径发送（system-design §5.4 标记路径语义诚实先例），命中落一次性
+  // statusMessage（StatusBar 5s 自清既有机制——DESIGN §5.5 错误态：单篇失败「摘要生成
+  // 失败」/全库首算中断分类披露两态；展示面降级隐藏不呈半态）；watcher 真实文件路径
+  // 与标记零交集（UUID/notes 前缀形态不命中）——进度与刷新语义零改动
+  useEffect(() => kb.onKbChanged((files) => {
+    if (files.includes(SUMMARY_FAIL_MARKER_NOTE)) {
+      store.set({ statusMessage: { kind: 'error', text: '摘要生成失败' } });
+    } else if (files.includes(SUMMARY_FAIL_MARKER_VAULT)) {
+      store.set({ statusMessage: { kind: 'error', text: '摘要生成失败，将在下次启动时重试' } });
+    }
+    void run(refreshNotes);
+  }), []);
 
   // C75 退出路径草稿保护（0.16.0 批次 5 T08，设计 D5③）：窗口关闭裁决订阅接线——
   // 净态即时放行/脏态确认框三意图编排（store handleWindowCloseRequest 单一入口）
@@ -253,6 +355,16 @@ export default function App(): JSX.Element {
   // 存续与对话框开合/笔记切换无关（任务跨视图存活，AC-2/AC-3）；守卫在 handleVideoProgress
   // （仅任务 running 才写任务态——解析段事件被忽略，弹窗内解析进度仍走 VideoSaver 既有本地订阅）
   useEffect(() => kb.onVideoProgress(handleVideoProgress), []);
+
+  // 自动备份状态栏镜像（0.17.0 批次 1 C91）：BackupScheduler 的终态/避让/淘汰提示经 backup:progress
+  // 既有推送频道到达——App 级常驻订阅（onBulkProgress/onVideoProgress 同款先例，与 BackupDialog
+  // 开合无关）；autoBackupStatus 纯函数按 message 来源标记判别（「自动备份」前缀纪律——手动备份
+  // 消息与逐条进度零镜像，BackupDialog 自身终态订阅不受影响，双消费方互不干扰）；命中落一次性
+  // statusMessage（StatusBar 5s 自清既有机制，EARS C91「经状态栏披露成败」渲染端点）
+  useEffect(() => kb.onBackupProgress((event) => {
+    const auto = autoBackupStatus(event.message);
+    if (auto !== null) store.set({ statusMessage: auto });
+  }), []);
 
   // 同步进度推送 → 全局状态（顶栏状态入口与面板共用；节流由主进程侧保证，P0-20）。
   // 进度事件同时驱动总览节流刷新（至多每秒一次）+ 停流后 800ms 尾刷：
@@ -279,6 +391,15 @@ export default function App(): JSX.Element {
     };
   }, []);
 
+  // AI 问答流式 chunk 推送 → 会话态路由（0.19.0 批 3 C95——第 8 条推送频道 ai:stream）：
+  // App 级常驻订阅（onBulkProgress/onBackupProgress 同先例族）——requestId 关联经
+  // lib/ai-view-state routeAiStreamEvent 路由（ai:ask 受理面与流面解耦：会话态存续于
+  // 模块信号源与面板开合无关——关闭面板不丢会话 DESIGN §2.1；非当前请求事件忽略——
+  // C96 选区卡多路复用预登记面 system-design §2.3 并发语义）
+  // C96 选区卡路由（0.19.0 批 3 iter-3——多路复用兑现：routeSelectionAiEvent 同订阅
+  // 双路由，各自 requestId 守卫互不串流；选区面零 sources 防御忽略归路由函数）
+  useEffect(() => kb.onAiStream((event) => { routeAiStreamEvent(event); routeSelectionAiEvent(event); }), []);
+
   /** 思源入口前置门槛：抽取至 lib/siyuan-gate.ts（顶栏按钮与命令面板动作共用，提示文案逐字一致） */
   const onPushClick = (): void => {
     if (!gateSiyuan()) return;
@@ -290,8 +411,35 @@ export default function App(): JSX.Element {
     openSyncPanel('pull'); // 打开拉取范围勾选（P0-15：未勾选不可开始）
   };
 
+  // 顶栏披露面（0.24.0 expert-team-22 iter-3 U03——DESIGN §3.6 d1 终稿案 c：窗口宽 <=960 收起
+  // 次级 4 钮（收藏链接/保存资源/推送到思源/从思源拉取），新建笔记/sync-status/设置恒常驻 =
+  // 主操作组；JS resize 阈值承载零新 CSS 断点（tokens.test 断点族零增量）；首次进入窄态落
+  // statusMessage info 一次性轻提示（StatusBar 5s 自清既有机制——备份轻提示 C58 同族；
+  // IS_CAPTURE_MODE 门控——收集窗零主窗面；hooks 全执行纪律——本块全 effect 先于早退照跑）
+  const [topbarNarrow, setTopbarNarrow] = useState(() => window.innerWidth <= TOPBAR_NARROW_WIDTH);
+  useEffect(() => {
+    const onResize = (): void => setTopbarNarrow(window.innerWidth <= TOPBAR_NARROW_WIDTH);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const topbarNarrowHintShown = useRef(false);
+  useEffect(() => {
+    if (IS_CAPTURE_MODE) return;
+    if (!topbarNarrow || topbarNarrowHintShown.current) return;
+    topbarNarrowHintShown.current = true;
+    store.set({ statusMessage: { kind: 'info', text: TOPBAR_NARROW_HINT } });
+  }, [topbarNarrow]);
+
   const status = syncStatusText(syncOverview, syncProgress);
   const blocked = config?.siyuan === undefined || !config.siyuan.connectionPassed;
+
+  // C102 收集窗模式分支（0.19.0 批 3 iter-5——system-design §5.3）：hooks 全执行纪律——
+  // bootstrap/主题/订阅面照跑（收集窗上下文得 config+data-theme+store.notes 就绪——
+  // captureFragment 幂等追加语义数据前提：pickDailyNote 命中收件箱走追加不新建；
+  // 任务书 §5 数据一致性 = watcher 既有泵零新面）；渲染面换独立模式组件（零主窗 UI 树挂载）
+  if (IS_CAPTURE_MODE) {
+    return <CaptureWindow />;
+  }
 
   return (
     // 焦点模式（0.9.0 C20）：根类名 focus-mode 驱动 CSS 隐藏侧栏/列表/批量栏（顶栏/状态栏保留，OQ4 裁定）；
@@ -308,18 +456,24 @@ export default function App(): JSX.Element {
           >
             新建笔记
           </button>
-          <button className="btn" disabled={!ready} onClick={() => store.set({ linkCollectorOpen: true })}>
-            收藏链接
-          </button>
-          <button className="btn" disabled={!ready} onClick={() => store.set({ videoSaverOpen: true })}>
-            保存资源
-          </button>
-          <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPushClick} title="推送本地改动到思源笔记">
-            推送到思源
-          </button>
-          <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPullClick} title="从思源笔记拉取到本地知识库">
-            从思源拉取
-          </button>
+          {/* 顶栏披露面（U03 d1 案 c——次级 4 钮条件渲染；新建笔记/sync-status/设置恒常驻 =
+              主操作组 DESIGN §3.6；阈值承载 = topbarNarrow JS 面——零静默隐藏披露登记） */}
+          {!topbarNarrow && (
+            <>
+              <button className="btn" disabled={!ready} onClick={() => store.set({ linkCollectorOpen: true })}>
+                收藏链接
+              </button>
+              <button className="btn" disabled={!ready} onClick={() => store.set({ videoSaverOpen: true })}>
+                保存资源
+              </button>
+              <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPushClick} title="推送本地改动到思源笔记">
+                推送到思源
+              </button>
+              <button className={`btn${blocked ? ' btn-muted' : ''}`} disabled={!ready} onClick={onPullClick} title="从思源笔记拉取到本地知识库">
+                从思源拉取
+              </button>
+            </>
+          )}
           <button className="sync-status" onClick={() => openSyncPanel(syncOverview?.run?.direction ?? 'push')} title={status.title ?? '打开同步面板'}>
             <span className={`sync-dot ${status.dot}`} />
             <span className="sync-status-text">{status.text}</span>
@@ -332,8 +486,31 @@ export default function App(): JSX.Element {
 
       <div className="app-body">
         <Sidebar />
-        <ItemList />
-        <ViewerEditor />
+        {/* 中栏包裹容器（iter-4 落位手术——system-design §4.3：TabBar 上 + ItemList 下 340px 同列；
+            R2/D2 双源逐字 architecture.md:57 + spec §7；三列 flex 行布局零改动——侧栏/阅读区/
+            BulkActionBar 零位移；.item-list 既有块零触，列族 scoped 补充规则承载 flex:1） */}
+        <div className="list-column">
+          <TabBar />
+          <ItemList />
+        </div>
+        {/* 右区双 pane 容器（iter-4——§4.5：split.enabled 双 pane 面；零标签优先 = 空集合窗格面
+            零渲染（§5.1/§5.5 退化——零标签语义优先）；paneB 渲染守卫 = paneBNoteId null → 单
+            pane paneA 全宽 + divider 隐藏（§4.5 退化诚实面）；data-split-ratio = 盘读回披露面
+            （R4 只读等分——拖拽把手 = 扩展面零建）；divider 落位两 pane 之间 = §6.1「视觉分隔
+            面」语义校准（sketch 尾位登记偏差——ITERATION-NOTES） */}
+        {split.enabled && tabs.length > 0 ? (
+          <div className="viewer-panes" data-split-ratio={split.ratio}>
+            <ViewerEditor />
+            {paneBNoteId !== null && (
+              <>
+                <div className="split-divider" />
+                <ViewerEditor noteId={paneBNoteId} />
+              </>
+            )}
+          </div>
+        ) : (
+          <ViewerEditor />
+        )}
         <BulkActionBar />
       </div>
 
@@ -366,6 +543,25 @@ export default function App(): JSX.Element {
       {/* 合并确认对话框（0.16.0 批次 5 T10 C73）：入 overlayOpen 名单（17→18）与 Esc 层序
           （renameConfirm 之后、tagColorPicker 组末之前——确认框族相邻 D7⑥；任务锁：执行中不关） */}
       {mergeConfirm !== null && <MergeConfirmDialog />}
+      {/* C96 替换选区确认框（0.19.0 批 3 iter-3）：入 overlayOpen 名单（18→19——信号源消费
+          C-19 裁定承接）与 Esc 层序（mergeConfirm 之后、tagColorPicker 之前——确认框族相邻
+          DESIGN §11；任务锁：写入运行中不关）；开合态 = lib/selection-ai 模块级信号源 */}
+      {aiReplaceConfirm.open && <AiReplaceConfirmDialog />}
+      {/* C109 网页剪藏对话框（0.19.0 批 3 iter-4）：入 overlayOpen 名单（19→20——信号源消费
+          C-19 裁定承接）与 Esc 层序（importDialog 之后 lightbox 之前——工具对话框族段末
+          DESIGN §11；任务锁：抓取/保存运行中不关）；开合态 = lib/clip-dialog 模块级信号源 */}
+      {clipDialog.open && <ClipDialog />}
+      {/* C106 笔记密钥对话框（0.21.0 expert-team-21 iter-1——R1 死入口修复承载件）：
+          overlayOpen 名单第 21 项既有零增量（挂载即用既有槽位——spec §5 逐字）与 Esc 层序
+          （clipDialog 之后 lightbox 之前——工具对话框族段末 DESIGN §11；任务锁：密钥处理中
+          不关）；开合态 = lib/note-key-dialog 模块级信号源 */}
+      {noteKeyDialog.open && <NoteKeyDialog />}
+      {/* U03 溢出菜单（0.24.0 expert-team-22 iter-3）：挂载区尾 = DOM 尾（z45 族最上 paint
+          层——contract-design §2.2 ③/§2.4）；开合态 = lib/overflow-menu 信号源（挂载条件与
+          overlayOpen 名单第 22 项同源）；Esc = closeTopLayer 浮层组末插位（shortcut-table
+          ——selectionAi 后/焦点模式前）；零 props 挂载 = 信号源内部读取面（getOverflowMenuState
+          plain read——SlashMenu 同族先例） */}
+      {overflowMenuOpen && <OverflowMenu />}
     </div>
   );
 }

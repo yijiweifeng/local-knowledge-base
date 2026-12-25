@@ -10,7 +10,8 @@
  *   默认 1×（组件会话态不落盘——prefs 仅记忆位置与音量两字段）
  * - 音量记忆：loadedmetadata 恢复 store mediaVolume；volumechange 节流(500ms)经
  *   recordMediaVolume 回写（恢复回显经 store 动作同值判定天然去重）；卸载 flush
- * - ±10s 跳转：⏪/⏩ 两枚控制（title「快退 10 秒」/「快进 10 秒」），clampSeekTime 防越界，
+ * - ±10s 跳转：Icon rewind/fast-forward 两枚控制配「10s」文本（原 U+23EA/U+23E9 字符形批 2
+ *   iter-1g 退役；title「快退 10 秒」/「快进 10 秒」），clampSeekTime 防越界，
  *   用户驱动单动作即时回写位置（不等节流窗）
  * - 位置持久化：timeupdate 节流(≈1s)/pause 即时 flush/卸载 flush 经 recordMediaPosition
  *   （store 动作内部乐观更新切片 + fire-and-forget prefs:setMediaState——受控例外频道，C75 先例）；
@@ -29,6 +30,7 @@ import {
   mediaPositionKey,
   type MediaSpeed
 } from '../lib/media-playback';
+import { Icon } from './Icon';
 
 /** timeupdate 位置回写节流窗（≈1s——用户裁定口径；pause/卸载 flush 不受节流） */
 const POSITION_WRITE_THROTTLE_MS = 1000;
@@ -206,7 +208,8 @@ export function MediaPlayer({ src, relPath, kind }: MediaPlayerProps): JSX.Eleme
           从 {formatMediaTime(resumeAt)} 继续
         </button>
       )}
-      {/* 附加控制条（视频/音乐同构）：音乐续播提示入条首 + ⏪10s + 倍速 select + 10s⏩ */}
+      {/* 附加控制条（视频/音乐同构）：音乐续播提示入条首 + rewind 图标+10s + 倍速 select + 10s+fast-forward 图标
+          （原 U+23EA/U+23E9 字符形批 2 iter-1g 退役——Icon 配「10s」文本 uiux §4.7） */}
       <div className="kb-media-bar">
         {kind === 'audio' && resumeAt !== null && (
           <button
@@ -219,8 +222,10 @@ export function MediaPlayer({ src, relPath, kind }: MediaPlayerProps): JSX.Eleme
             从 {formatMediaTime(resumeAt)} 继续
           </button>
         )}
-        <button type="button" className="kb-media-jump" title="快退 10 秒" onClick={() => handleJump(-JUMP_STEP_SECONDS)}>
-          ⏪ 10s
+        {/* C110 批 2 治理站点：Icon rewind 16px sm 档配「10s」文本（原 U+23EA 字符形退役；title 不变） */}
+        <button type="button" className="kb-media-jump btn-icon" title="快退 10 秒" onClick={() => handleJump(-JUMP_STEP_SECONDS)}>
+          <Icon name="rewind" size="sm" />
+          10s
         </button>
         <select className="kb-media-speed" title="播放倍速" value={speed} onChange={handleSpeedChange}>
           {MEDIA_SPEEDS.map((s) => (
@@ -229,8 +234,10 @@ export function MediaPlayer({ src, relPath, kind }: MediaPlayerProps): JSX.Eleme
             </option>
           ))}
         </select>
-        <button type="button" className="kb-media-jump" title="快进 10 秒" onClick={() => handleJump(JUMP_STEP_SECONDS)}>
-          10s ⏩
+        {/* C110 批 2 治理站点：Icon fast-forward 16px sm 档配「10s」文本（原 U+23E9 字符形退役；title 不变） */}
+        <button type="button" className="kb-media-jump btn-icon" title="快进 10 秒" onClick={() => handleJump(JUMP_STEP_SECONDS)}>
+          10s
+          <Icon name="fast-forward" size="sm" />
         </button>
       </div>
     </div>

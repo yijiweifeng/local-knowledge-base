@@ -90,6 +90,12 @@ export class SiyuanSyncManager {
     this.deps = deps;
   }
 
+  /** 运行态只读查询（0.17.0 批次 1 C91——自动备份避让门2 判定；active 单任务占用语义同源，
+   *  waiting-confirm 期间保持占用同口径） */
+  isBusy(): boolean {
+    return this.active !== null;
+  }
+
   /** 按当前配置构造客户端；未配置地址抛中文校验错误（未配置时不发任何网络请求） */
   private makeClient(): SiyuanClient {
     const cfg = this.deps.getConfig().siyuan;

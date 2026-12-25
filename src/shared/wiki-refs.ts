@@ -17,6 +17,14 @@
  *
  * 自引用口径（D1/UNCLEAR-1）：扫描集 = 全量活跃笔记（含被改名笔记自身——自身 body 内
  * `[[旧标题]]` 同为合法引用，改写同批执行）。
+ *
+ * C86 块锚扩展（v0.18.0 批 2 iter-4；system-design §4.2 落位裁定——parseBlockAnchor
+ * 词法单源落位本模块，spec §5「shared/wiki-refs.ts 扩展块锚」honored）：[[note#anchor]]
+ * 自定语法（OQ3 代理裁定——OPEN-DECISIONS 在册；思源侧退化纯文本披露归渲染消费面）。
+ * scanLine titlePart 判定改经 parseBlockAnchor——[[旧#锚]] 块锚引用计入标题引用
+ * （改名改写面锚段就地保留 [[新#锚]]；字面量退化串零改写）；计数面 countWikiTitleRefs/
+ * scanWikiTitleRefs 同口径（#锚引用 = 标题引用）。wiki-links.ts import 消费之——同层
+ * 互引先例（shared 层内互引零循环：本模块不 import wiki-links，现状方向不变）。
  */
 import type { Note } from './types';
 
@@ -70,20 +78,57 @@ function maskInlineCode(line: string): string {
   return chars.join('');
 }
 
+/** 块锚切分结果（parseBlockAnchor 单源返回形状——system-design §4.2 契约签名） */
+export interface ParsedBlockAnchor {
+  /** 标题段（首 '#' 前段 trim——精确匹配口径同 wiki 标题词族，大小写敏感 Map 语义同族） */
+  title: string;
+  /** 锚段（首 '#' 后段 trim——仅含 '#' 输入存在；空段组合不返回本形状） */
+  anchor?: string;
+}
+
+/**
+ * [[内文本]] 块锚切分词法单源（C86——system-design §4.2 落位裁定；wiki-links.ts
+ * 渲染消费面 import 之，同层互引零循环）：'#' 首段 split + 标题段 trim + 锚段 trim
+ * （锚文本含 # 切分口径 = 首 # 分——test-plan §7.2 待定项 3 按 system-design §4.1
+ * 「标题段禁 '#' 词法边界登记」收敛）；'|'（别名词法 C-9 首版不支持——块锚 = 结构
+ * 引用语义）/空段组合（空标题/空锚/空内文本）→ null（字面量退化信号）。
+ * 无 '#' 输入 = 纯标题段（{ title } 无 anchor）——scanLine 标题判定零回归（与既有
+ * titlePart.trim() 全等同口径）；wiki-links extractBlockAnchors 以含 '#' 前置过滤
+ * 区分块锚域与笔记级双链域（无 # 零提取——测试契约边界）。
+ */
+export function parseBlockAnchor(link: string): ParsedBlockAnchor | null {
+  if (typeof link !== 'string' || link.length === 0) return null;
+  if (link.includes('|')) return null; // 别名词法字面量退化（C-9/UNCLEAR-1 同族）
+  const hashAt = link.indexOf('#');
+  if (hashAt < 0) {
+    const title = link.trim();
+    return title.length === 0 ? null : { title };
+  }
+  const title = link.slice(0, hashAt).trim();
+  const anchor = link.slice(hashAt + 1).trim();
+  if (title.length === 0 || anchor.length === 0) return null; // 空段组合 → 字面量退化信号
+  return { title, anchor };
+}
+
 /**
  * 单行命中扫描（掩码行）：返回该行内命中旧标题的 `[[…]]` 片段位置与长度
- * （命中 = 内文本 trim 全等或首 `|` 前段 trim 全等；`![[` 排除；围栏态由调用方守卫）。
+ * （命中 = 内文本 trim 全等或首 `|` 前段 trim 全等；C86 受控扩展：titlePart 判定
+ * 改经 parseBlockAnchor 单源——[[旧#锚]] 块锚引用计入标题引用且锚段随命中返回
+ * （改写面锚段保留数据源）；`![[` 排除；围栏态由调用方守卫）。
  */
-function scanLine(masked: string, oldTitle: string): Array<{ at: number; length: number }> {
-  const found: Array<{ at: number; length: number }> = [];
+function scanLine(masked: string, oldTitle: string): Array<{ at: number; length: number; anchor?: string }> {
+  const found: Array<{ at: number; length: number; anchor?: string }> = [];
   for (const m of masked.matchAll(WIKI_LINK_RE)) {
     const at = m.index;
     if (at > 0 && masked[at - 1] === '!') continue; // `![[` 嵌入块排除
     const inner = m[1];
-    // 首 `|` 前段为标题候选（无别名即整段）；trim 后大小写敏感全等
+    // 首 `|` 前段为标题候选（无别名即整段；别名不入锚段——UNCLEAR-2 丢弃口径不变）
     const pipe = inner.indexOf('|');
     const titlePart = pipe >= 0 ? inner.slice(0, pipe) : inner;
-    if (titlePart.trim() === oldTitle) found.push({ at, length: m[0].length });
+    const parsed = parseBlockAnchor(titlePart);
+    if (parsed !== null && parsed.title === oldTitle) {
+      found.push({ at, length: m[0].length, anchor: parsed.anchor });
+    }
   }
   return found;
 }
@@ -141,7 +186,9 @@ export function scanWikiTitleRefs(notes: Note[], oldTitle: string): string[] {
 /**
  * 引用改写：命中处 `[[旧]]`/`[[旧|别名]]` 整段替换为 `[[新]]`（别名丢弃——UNCLEAR-2：
  * PRD 执行语义字面「→ [[新标题]]」；且 C01 别名语法本就不解析，改写为纯链接反而使该
- * 引用恢复可解析；trim 归一化内文本空格）；排除口径同扫描（围栏/行内代码/`![[`）；
+ * 引用恢复可解析；trim 归一化内文本空格）；C86 受控扩展（system-design §4.2）：块锚
+ * 引用 `[[旧#锚]]` 改写为 `[[新#锚]]`——锚段就地保留（scanLine 命中携带）；字面量退化
+ * 串（parseBlockAnchor null 组合）零改写；排除口径同扫描（围栏/行内代码/`![[`）；
  * 返回 { body, replaced }（replaced = 替换处数；0 = 无变化——调用方计 skip）。
  */
 export function rewriteWikiTitleRefs(body: string, oldTitle: string, newTitle: string): { body: string; replaced: number } {
@@ -184,7 +231,8 @@ export function rewriteWikiTitleRefs(body: string, oldTitle: string, newTitle: s
     let cursor = 0;
     for (const hit of hits) {
       rewritten += line.slice(cursor, hit.at);
-      rewritten += `[[${newTitle}]]`;
+      // C86：块锚引用锚段就地保留（[[旧#锚]] → [[新#锚]]——system-design §4.2）；别名丢弃口径不变
+      rewritten += hit.anchor !== undefined ? `[[${newTitle}#${hit.anchor}]]` : `[[${newTitle}]]`;
       cursor = hit.at + hit.length;
       replaced += 1;
     }

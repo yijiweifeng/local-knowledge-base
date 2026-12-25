@@ -12,8 +12,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, 
 import { join } from 'node:path';
 import { CONFIG_FILE_NAME } from '../shared/constants';
 import { siyuanTestedFp } from '../core/siyuan/siyuan-client';
+import { toAiConfigPublic } from '../shared/ai-key';
 import type { ConfigPatch } from '../shared/ipc';
-import type { AppConfig, AppConfigPublic } from '../shared/types';
+import type { AiConfig, AppConfig, AppConfigPublic, BackupScheduleConfig } from '../shared/types';
 
 /** 配置读写用到的同步文件操作（默认 node:fs；测试可注入以模拟落盘失败等场景） */
 export interface ConfigFs {
@@ -90,11 +91,57 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
   const listRaw = isPlainObject(raw['list']) ? raw['list'] : {};
   const windowRaw = isPlainObject(raw['window']) ? raw['window'] : null;
   const templatesRaw = isPlainObject(raw['templates']) ? raw['templates'] : null;
+  const backupRaw = isPlainObject(raw['backup']) ? raw['backup'] : null;
   const defaultThresholds = defaults.siyuan.thresholds;
   const posInt = (value: unknown): number | null =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
   const ratio = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1 ? value : null;
+  // 定时备份段字段级宽容归一（0.17.0 批次 1 C91——system-design §2.1：非法字段省略键不抛错（ConfigStore
+  // 容错惯例）；空段/全非法/非对象 → 整段键省略（零键增量——window/templates 段同款纪律）。
+  // 读侧宽容、写侧严格：保存期校验闸在 ipc-handlers validateBackupPatch（双闸分工）；
+  // dir trim 口径与 dir 键「非空字符串保留」测试契约一致
+  const backupEnabled = backupRaw !== null && typeof backupRaw['enabled'] === 'boolean' ? backupRaw['enabled'] : null;
+  const backupFrequencyRaw = backupRaw !== null ? backupRaw['frequency'] : null;
+  const backupFrequency = backupFrequencyRaw === 'daily' ? 'daily' : backupFrequencyRaw === 'weekly' ? 'weekly' : null;
+  const backupRetentionRaw = backupRaw !== null ? backupRaw['retention'] : null;
+  const backupRetention =
+    typeof backupRetentionRaw === 'number' &&
+    Number.isInteger(backupRetentionRaw) &&
+    backupRetentionRaw >= 1 &&
+    backupRetentionRaw <= 99
+      ? backupRetentionRaw
+      : null;
+  const backupDirRaw = backupRaw !== null ? backupRaw['dir'] : null;
+  const backupDir = typeof backupDirRaw === 'string' && backupDirRaw.trim().length > 0 ? backupDirRaw.trim() : null;
+  // 显式类型标注（字面量联合防 widening——条件展开无上下文时 'daily'|'weekly' 会扩为 string）
+  const backupSegment: BackupScheduleConfig | null =
+    backupRaw === null
+      ? null
+      : {
+          ...(backupEnabled !== null ? { enabled: backupEnabled } : {}),
+          ...(backupFrequency !== null ? { frequency: backupFrequency } : {}),
+          ...(backupRetention !== null ? { retention: backupRetention } : {}),
+          ...(backupDir !== null ? { dir: backupDir } : {})
+        };
+  // AI 问答段字段级宽容归一（0.19.0 批 3 C95——backup 段同款纪律：非法字段省略键不抛错；
+  // 段缺失/全非法/非对象 → 整段键省略（零键增量——window/templates 段同纪律）。
+  // apiKey 例外：密钥传输面字段绝不从 config.json 读取（OQ4/safeStorage 专档
+  // userData/ai-secret.enc 面——盘上残留 apiKey 读侧零摄取，写侧剥离为第二闸）
+  const aiRaw = isPlainObject(raw['ai']) ? raw['ai'] : null;
+  const aiEnabled = aiRaw !== null && typeof aiRaw['enabled'] === 'boolean' ? aiRaw['enabled'] : null;
+  const aiBaseUrlRaw = aiRaw !== null ? aiRaw['baseUrl'] : null;
+  const aiBaseUrl = typeof aiBaseUrlRaw === 'string' && aiBaseUrlRaw.trim().length > 0 ? aiBaseUrlRaw.trim() : null;
+  const aiModelRaw = aiRaw !== null ? aiRaw['model'] : null;
+  const aiModel = typeof aiModelRaw === 'string' && aiModelRaw.trim().length > 0 ? aiModelRaw.trim() : null;
+  const aiSegment: AiConfig | null =
+    aiRaw === null
+      ? null
+      : {
+          ...(aiEnabled !== null ? { enabled: aiEnabled } : {}),
+          ...(aiBaseUrl !== null ? { baseUrl: aiBaseUrl } : {}),
+          ...(aiModel !== null ? { model: aiModel } : {})
+        };
   // window 段坐标合法性（0.16.0 批次 5 T04 C79——数值有限即合法；负坐标为多屏语义如实保留，clamp 兜底）
   const isValidCoordinate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   return {
@@ -106,7 +153,10 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
         typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65536
           ? port
           : defaults.mcp.port,
-      autoStart: mcp['autoStart'] === true
+      autoStart: mcp['autoStart'] === true,
+      // C94 读写权限开关零键增量（ADR-006）：仅布尔值拾取——键缺失/非布尔 = 键省略
+      // （消费端 ?? true 兜底 = 缺省允许写；backup 段读侧宽容同款纪律——重启往返存活前提）
+      ...(typeof mcp['allowWrites'] === 'boolean' ? { allowWrites: mcp['allowWrites'] } : {})
     },
     siyuan: {
       // 旧版本配置文件缺失 siyuan 段时整体补默认值，不改动已有设置（设计 1.14）
@@ -182,7 +232,13 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
     // 段缺失或 defaultTemplate 非「非空 trim 字符串」→ 键整体省略（undefined/空串 = 无默认零回归）
     ...(templatesRaw !== null && typeof templatesRaw['defaultTemplate'] === 'string' && templatesRaw['defaultTemplate'].trim().length > 0
       ? { templates: { defaultTemplate: (templatesRaw['defaultTemplate'] as string).trim() } }
-      : {})
+      : {}),
+    // 定时备份段（0.17.0 批次 1 C91——可选段零键增量同款纪律）：段缺失/空对象/全字段非法/非对象
+    // → 键整体省略（不落空对象——「无记录」以键不存在表达，naive 补默认即违规）
+    ...(backupSegment !== null && Object.keys(backupSegment).length > 0 ? { backup: backupSegment } : {}),
+    // AI 问答段（0.19.0 批 3 C95——可选段零键增量同款纪律：段缺失/全非法 → 键整体省略；
+    // 缺省 = 未启用（EARS「默认关闭」）现状本地特性行为零回归）
+    ...(aiSegment !== null && Object.keys(aiSegment).length > 0 ? { ai: aiSegment } : {})
   };
 }
 
@@ -190,6 +246,21 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
 export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppConfig {
   const kbRoot = typeof patch.kbRoot === 'string' ? patch.kbRoot.trim() : '';
   const siyuanPatch = patch.siyuan ?? {};
+  // AI 段按字段合并（0.19.0 批 3 C95——templates/backup 段同款语义：未提供的字段沿用当前值；
+  // apiKey = IPC 传输面字段在此剥离不落盘（密钥 → ai-key-store 专档 ai-secret.enc——config.json
+  // 零密钥红线 OQ4 终裁；传输面三分支「省略=保持、空串=清除」语义在 ConfigSet handler 前置
+  // resolveAiKeyPatch 完成）；两侧均无 → 键省略保持「未启用」干净形态，不落空对象）
+  const aiPatchRaw = patch.ai;
+  const aiPatch: Partial<AiConfig> | undefined =
+    aiPatchRaw === undefined
+      ? undefined
+      : {
+          ...(aiPatchRaw.enabled !== undefined ? { enabled: aiPatchRaw.enabled } : {}),
+          ...(aiPatchRaw.baseUrl !== undefined ? { baseUrl: aiPatchRaw.baseUrl } : {}),
+          ...(aiPatchRaw.model !== undefined ? { model: aiPatchRaw.model } : {})
+        };
+  const aiMerged: AiConfig | undefined =
+    current.ai === undefined && aiPatch === undefined ? undefined : { ...current.ai, ...aiPatch };
   return {
     kbRoot: kbRoot.length > 0 ? kbRoot : current.kbRoot,
     mediaLayout: patch.mediaLayout ?? current.mediaLayout,
@@ -218,7 +289,15 @@ export function mergeConfigPatch(current: AppConfig, patch: ConfigPatch): AppCon
     // 两侧均无 → 键省略保持「无默认」干净形态，不落空对象）
     ...((current.templates !== undefined || patch.templates !== undefined)
       ? { templates: { ...current.templates, ...(patch.templates ?? {}) } }
-      : {})
+      : {}),
+    // 定时备份段按字段合并（0.17.0 批次 1 C91——templates 段同款语义：未提供的字段沿用当前值；
+    // 两侧均无 → 键省略保持「定时关闭」干净形态，不落空对象（零键增量惯例））
+    ...((current.backup !== undefined || patch.backup !== undefined)
+      ? { backup: { ...current.backup, ...(patch.backup ?? {}) } }
+      : {}),
+    // AI 问答段按字段合并（0.19.0 批 3 C95——aiMerged 已剥离 apiKey 传输面字段；
+    // 两侧均无/合并后空段 → 键省略（零键增量惯例——apiKey-only 补丁不落空对象））
+    ...(aiMerged !== undefined && Object.keys(aiMerged).length > 0 ? { ai: aiMerged } : {})
   };
 }
 
@@ -339,6 +418,16 @@ export function loadConfig(dir: string, defaults: AppConfig, fs: ConfigFs = node
 }
 
 /**
+ * AI 段 raw 子键 apiKey 剥离（写侧防御——0.19.0 批 3 C95/OQ4 红线：密钥传输面字段
+ * 绝不落 config.json；其余未知子键保留同 mcp/siyuan/backup 段纪律不丢设置）。
+ */
+function stripRawAiKey(rawAi: Record<string, unknown>): Record<string, unknown> {
+  const rest: Record<string, unknown> = { ...rawAi };
+  delete rest['apiKey'];
+  return rest;
+}
+
+/**
  * 持久化：已知键取 config，本版本不认识的键从 raw 原样带回（含 mcp 对象内的未知子键）。
  * 覆盖前把当前主文件留作备份（尽力而为，失败不阻断保存）。返回写回后的原始对象。
  */
@@ -350,6 +439,8 @@ export function writeConfig(
 ): Record<string, unknown> {
   const file = join(dir, CONFIG_FILE_NAME);
   const rawSiyuan = isPlainObject(raw['siyuan']) ? raw['siyuan'] : {};
+  const rawBackup = isPlainObject(raw['backup']) ? raw['backup'] : null;
+  const rawAi = isPlainObject(raw['ai']) ? stripRawAiKey(raw['ai']) : null;
   const merged: Record<string, unknown> = {
     ...raw,
     ...config,
@@ -366,7 +457,19 @@ export function writeConfig(
         ...(isPlainObject(rawSiyuan['connection']) ? rawSiyuan['connection'] : {}),
         ...config.siyuan.connection
       }
-    }
+    },
+    // backup 段保留未知子键（0.17.0 批次 1 C91——mcp/siyuan 段同款纪律：raw 未知子键 + config 已知字段合并，
+    // 版本升降级不丢设置；两侧均无 → 键省略（零键增量——不落空对象））
+    ...(rawBackup !== null || config.backup !== undefined
+      ? { backup: { ...(rawBackup ?? {}), ...(config.backup ?? {}) } }
+      : {}),
+    // ai 段（0.19.0 批 3 C95——未知子键保留同 mcp/siyuan/backup 段纪律，唯 apiKey 例外：
+    // 密钥绝不落 config.json（OQ4 专档 ai-secret.enc 面）——rawAi 已经 stripRawAiKey 剥离
+    // （外部篡改/旧版残留盘上 apiKey 写侧防御）；config.ai 经 mergeConfigPatch 剥离同源保证；
+    // 两侧均无 → 键省略（零键增量——不落空对象）
+    ...(rawAi !== null || config.ai !== undefined
+      ? { ai: { ...(rawAi ?? {}), ...(config.ai ?? {}) } }
+      : {})
   };
   fs.mkdir(dir);
   if (fs.exists(file)) {
@@ -383,8 +486,15 @@ export function writeConfig(
 /**
  * 渲染层可见的配置视图（S7 / 设计 1.14）：siyuan.token 恒为空串，另附 hasToken。
  * 真实 Token 只存在于主进程内存与磁盘，永不回渲染层。
+ * 0.19.0 批 3 C95：ai 段同款掩码派生（toAiConfigPublic——apiKey 恒空串 + hasKey 布尔；
+ * 真实密钥只存在于主进程 safeStorage 专档 userData/ai-secret.enc，永不回渲染层）。
+ * @param aiKeys 密钥面结构收窄（AiKeyStore 注入——load 解密现值 + encryptionDegraded
+ *  降级标志；缺省 = 无密钥面「未配置」形态，ConfigGet/ConfigSet handler 注入生产面）
  */
-export function toPublicConfig(config: AppConfig): AppConfigPublic {
+export function toPublicConfig(
+  config: AppConfig,
+  aiKeys?: { load(): string | null; readonly encryptionDegraded: boolean }
+): AppConfigPublic {
   const { baseUrl, token, connection } = config.siyuan;
   // 已保存 Token 且指纹与当前「地址 + Token」一致才算通过；只读实例同样视为未通过（P0-02/P0-03）
   const connectionPassed =
@@ -393,6 +503,12 @@ export function toPublicConfig(config: AppConfig): AppConfigPublic {
     !connection.readonly;
   return {
     ...config,
+    // ai 段掩码派生（keyDegraded 附加面：系统加密不可用降级登记——零静默降级披露，
+    // system-design §8 终裁建议第 4 条；Windows DPAPI 常态缺席）
+    ai: {
+      ...toAiConfigPublic({ ...(config.ai ?? {}), apiKey: aiKeys?.load() ?? '' }),
+      ...(aiKeys?.encryptionDegraded === true ? { keyDegraded: true } : {})
+    },
     siyuan: {
       baseUrl,
       token: '',

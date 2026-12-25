@@ -33,7 +33,12 @@ export function ShortcutHelpDialog(): JSX.Element {
               <div className="form-inline" key={d.id}>
                 <span>{d.label}</span>
                 <span className="status-spacer" />
-                <span className="tag-chip">{formatCombo(d.keys, IS_MAC)}</span>
+                {/* R12 迁移（0.21.0 expert-team-21 iter-1 C122——DESIGN §2.3③ 单点）：tag-chip →
+                    kbd.kbd 键帽语义元素升级（SearchBar kbd 先例同谱——屏幕阅读器键位记号语义
+                    通道）；formatCombo 文本零改动；tag-chip 类零删（标签面 ItemList :379 /
+                    global.css :1048 零触）；同键同语言 = 同键位记号跨 palette 徽章与帮助表面
+                    同视觉（.kbd 类族三处一致性锚） */}
+                <kbd className="kbd">{formatCombo(d.keys, IS_MAC)}</kbd>
               </div>
             ))}
           </div>

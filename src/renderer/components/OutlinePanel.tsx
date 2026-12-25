@@ -4,7 +4,7 @@
  * 阶梯登记见共享约定 §8）。
  * 条目按层级缩进（--outline-level 自定义属性传入，零字面量）；点击跳转定位
  * （目标处于折叠隐藏区间时先自动展开包含它的折叠 key——UNCLEAR-4：点击即意图到达）；
- * ‣/▾ 折叠控件（stopPropagation 防触发行点击跳转）；
+ * U+2023/U+25BE 折叠控件（批 2 iter-1g 迁 Icon caret-right/chevron-down——stopPropagation 防触发行点击跳转）；
  * scroll spy：.viewer 滚动监听 + rAF 节流 + 纯函数判定（computeActiveHeadingIndex，
  * 不选 IntersectionObserver——折叠隐藏会使 IO 根边距语义复杂化，UNCLEAR-5）。
  */
@@ -16,6 +16,7 @@ import {
   findContainingCollapsedKeys,
   type HeadingInfo
 } from '../lib/headings';
+import { Icon } from './Icon';
 
 /** scroll spy 判定阈值（px）：标题顶 ≤ 视口顶 + 阈值即视为「已读到」 */
 const SPY_THRESHOLD = 24;
@@ -87,14 +88,16 @@ export function OutlinePanel({ headings }: { headings: HeadingInfo[] }): JSX.Ele
           >
             <span className="outline-item-text">{h.text.length > 0 ? h.text : '（空标题）'}</span>
             <button
-              className="outline-collapse-btn"
+              className="outline-collapse-btn btn-icon"
               title={isCollapsed ? '展开本节' : '折叠本节'}
               onClick={(e) => {
                 e.stopPropagation();
                 toggleCollapse(h.key);
               }}
             >
-              {isCollapsed ? '‣' : '▾'}
+              {/* C110 批 2 治理站点：折叠/展开双态 Icon caret-right/chevron-down 16px sm 档
+                  （原 U+2023/U+25BE 字符形退役——C-13 单名收敛：caret-right 折叠前缀/chevron-down 展开） */}
+              {isCollapsed ? <Icon name="caret-right" size="sm" /> : <Icon name="chevron-down" size="sm" />}
             </button>
           </div>
         );

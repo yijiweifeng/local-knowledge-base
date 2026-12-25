@@ -262,6 +262,12 @@ export class BackupService {
     this.controller?.abort();
   }
 
+  /** 单任务锁只读查询面（0.17.0 批次 1 C91——BackupScheduler 门1 避让判定；busy 语义与
+   *  start/restore 互斥锁同源，零新状态零行为变更） */
+  isBusy(): boolean {
+    return this.busy;
+  }
+
   // ---- 运行骨架 ----
 
   /** 载荷校验（dir 非空；占用检查与任务级前置在 withLock/inner 内） */

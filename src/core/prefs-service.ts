@@ -27,7 +27,7 @@ import {
   UUID_PATTERN
 } from '../shared/constants';
 import { pushQuery, removeQuery } from '../shared/query-history';
-import type { PrefsData } from '../shared/types';
+import type { DbSubView, ListViewMode, PrefsData } from '../shared/types';
 import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
@@ -103,6 +103,109 @@ function normalizeMediaVolume(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : 1;
 }
 
+// ---- 视图态 viewState 字段级 normalize（0.18.0 批 2 C85/C84，batch2 设计 §1.2；PREFS_VERSION 2→3；
+//      0.20.0 批 4 C99 split 子键扩展——批 4 system-design §2.4 键设计锁定；PREFS_VERSION 3→4）----
+
+/** 视图态默认值（零键增量惯例：键缺失 = list/table 现状零回归——C46 tagColors 先例口径） */
+const DEFAULT_VIEW_MODE: ListViewMode = 'list';
+const DEFAULT_DB_SUB_VIEW: DbSubView = 'table';
+
+/** split 规范化值形态（0.20.0 批 4 C99——§2.4 键设计规范化面：盘上/载荷面可选字段经 normalize
+ *  后必填形态；renderer/lib/tab-state.ts TabSplitState 同构副本——渲染层不得反向 import core） */
+interface SplitLayout {
+  enabled: boolean;
+  ratio: number;
+}
+
+/** split ratio 界值（§2.3 分隔条拖拽 0.2-0.8 clamp + §2.4 缺省/非法 0.5——键设计锁定） */
+const SPLIT_RATIO_MIN = 0.2;
+const SPLIT_RATIO_MAX = 0.8;
+const SPLIT_RATIO_DEFAULT = 0.5;
+
+/** ratio 有限数钳制 [0.2, 0.8]（越界钳制非拒绝——§2.3 分隔条拖拽界） */
+function clampSplitRatio(ratio: number): number {
+  return Math.min(SPLIT_RATIO_MAX, Math.max(SPLIT_RATIO_MIN, ratio));
+}
+
+/** split 盘读面 normalize（0.20.0 批 4 C99——§2.4 ②「version===4 字段级 normalize：split 键在
+ *  则读齐」；v3 迁移分支同款）：enabled 非布尔回落 false / ratio 非有限数回落 0.5 / 有限数
+ *  clamp [0.2,0.8]——C46 宽容口径静默回落非 ValidationError 中断（normalize 族头注 L48-102
+ *  同构）；非对象输入 → 全回落默认（mediaPositions 同款防御）。零键增量惯例：split 键缺失
+ *  时调用方（normalizeViewState）不触本函数——getData 读齐回落默认面。 */
+function normalizeSplitFromDisk(value: unknown): SplitLayout {
+  if (!isPlainObject(value)) return { enabled: false, ratio: SPLIT_RATIO_DEFAULT };
+  const enabled = value['enabled'];
+  const ratio = value['ratio'];
+  return {
+    enabled: typeof enabled === 'boolean' ? enabled : false,
+    ratio: typeof ratio === 'number' && Number.isFinite(ratio) ? clampSplitRatio(ratio) : SPLIT_RATIO_DEFAULT
+  };
+}
+
+/** split 写合并面 normalize（setViewState split 子载荷——部分合并语义：提供字段规范化写入 /
+ *  省略字段保持现值（viewMode 同频道 provided 判定先例同构 §2.4）；提供非法值回落默认非保持
+ *  （非有限 ratio → 0.5 / 非布尔 enabled → false——C46 宽容口径测试契约面）；current 缺省 =
+ *  默认面 {false, 0.5}；非对象输入 → 保持现值/默认（无可用字段——setMediaState 宽松同款）。
+ *  current 入参容 PrefsData 盘形可选字段（内存不变式下恒为规范化全字段形态——防御性宽容）。 */
+function normalizeSplitPatch(
+  patch: { enabled?: boolean; ratio?: number } | undefined,
+  current: { enabled?: boolean; ratio?: number } | undefined
+): SplitLayout {
+  const curRatio =
+    current !== undefined && typeof current.ratio === 'number' && Number.isFinite(current.ratio) ? current.ratio : undefined;
+  const base: SplitLayout = {
+    enabled: current !== undefined && current.enabled === true,
+    ratio: curRatio !== undefined ? clampSplitRatio(curRatio) : SPLIT_RATIO_DEFAULT
+  };
+  if (!isPlainObject(patch)) return { ...base }; // split 子载荷非对象：无可用字段 → 保持现值/默认
+  const enabled = patch.enabled;
+  const ratio = patch.ratio;
+  return {
+    enabled: enabled === undefined ? base.enabled : typeof enabled === 'boolean' ? enabled : false,
+    ratio:
+      ratio === undefined
+        ? base.ratio
+        : typeof ratio === 'number' && Number.isFinite(ratio)
+          ? clampSplitRatio(ratio)
+          : SPLIT_RATIO_DEFAULT
+  };
+}
+
+/** viewMode 字段级 normalize：∉ {list,calendar,database,weekly,review} → 回落 list（宽松静默——零
+ *  VALIDATION 面，setMediaState 同款纪律；写路径「回落默认 vs 保持现值」两读在现值=默认下观测等价
+ *  test-plan §7.2-5）。0.21.0 expert-team-21 iter-2 F-2 修复（system-design §2.5）：值域三→五值
+ *  （'weekly'/'review' 同入——与 shared/types.ts:189 ListViewMode 类型域对齐，normalize 校验收敛
+ *  类型域单一来源语义）；越界值仍回落 DEFAULT_VIEW_MODE='list' 宽容口径不变；PREFS_VERSION=4 零
+ *  bump（值域放宽 = 读侧 normalize 松弛非结构增量——batch4-contract-guards 三理由钉零触碰面）；
+ *  iter-3 review 值已同谱落地，零再触此面（同函数域串行纪律）。 */
+function normalizeViewMode(value: unknown): ListViewMode {
+  return value === 'list' || value === 'calendar' || value === 'database' || value === 'weekly' || value === 'review' ? value : DEFAULT_VIEW_MODE;
+}
+
+/** dbSubView 字段级 normalize：∉ {table,board} → 回落 table（C84 表格/看板子视图缺省表格 §2.1） */
+function normalizeDbSubView(value: unknown): DbSubView {
+  return value === 'table' || value === 'board' ? value : DEFAULT_DB_SUB_VIEW;
+}
+
+/** viewState 字段级 normalize（读齐）：非对象/缺失 → 默认 {list,table}；对象 → 逐字段 normalize
+ *  （v2 文件缺 viewState 键 → normalizeViewState(undefined) = 默认，零键增量语义天然达成）。
+ *  split 子键（0.20.0 批 4 C99）：键在 → normalizeSplitFromDisk 读齐（v3 迁移/v4 路径同款）；
+ *  键缺 → 零键增量不补（getData 读齐回落默认 {false,0.5}——§2.4 ③「v3 文件迁移零主动补写」
+ *  惯例同款；首次 setViewState({split}) 写即自然落盘） */
+function normalizeViewState(value: unknown): { viewMode: ListViewMode; dbSubView: DbSubView; split?: SplitLayout } {
+  if (!isPlainObject(value)) {
+    return { viewMode: DEFAULT_VIEW_MODE, dbSubView: DEFAULT_DB_SUB_VIEW };
+  }
+  const result: { viewMode: ListViewMode; dbSubView: DbSubView; split?: SplitLayout } = {
+    viewMode: normalizeViewMode(value['viewMode']),
+    dbSubView: normalizeDbSubView(value['dbSubView'])
+  };
+  if (value['split'] !== undefined) {
+    result.split = normalizeSplitFromDisk(value['split']);
+  }
+  return result;
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -135,13 +238,22 @@ export class PrefsService {
   }
 
   /**
-   * 加载判定链（0.13.0 批次 5-2 C46，D3 定夺）：缺失 → 空态；JSON 解析失败/顶层非对象 →
-   * 隔离 *.corrupt-<时间戳> + 空态（不变）；version===1 → 迁移分支：pins/recent 经既有
-   * toStringArray 原样读入、tagColors 回落 {}、内存置 v2 → 立即 save() 回写（best-effort：
-   * 回写失败不阻断——内存已 v2，下次写操作自然落盘）；version===2 → 字段级 normalize；
-   * 其余版本（0/3/99/缺失）→ 隔离 + 空态（不变）。
+   * 加载判定链（0.13.0 批次 5-2 C46，D3 定夺；0.18.0 批 2 C85 扩展 v2 迁移分支；0.20.0 批 4 C99
+   * 扩展 v3 迁移分支）：缺失 → 空态；JSON 解析失败/顶层非对象 → 隔离 *.corrupt-<时间戳> + 空态
+   * （不变）；version===1 → 迁移分支：pins/recent 经既有 toStringArray 原样读入、tagColors 回落 {}、
+   * 内存置当前版本 → 立即 save() 回写（best-effort：回写失败不阻断——内存已升级，下次写操作自然落盘）；
+   * version===2 → 迁移分支（0.18.0 批 2 C85，batch2 设计 §1.2）：既有字段 normalize 照旧读齐 +
+   * viewState 键不主动补写（零键增量惯例——键缺失 = 默认 list/table 天然成立）+ version 回写 3 +
+   * 回写失败非阻塞；version===3 → 迁移分支（0.20.0 批 4 C99，批 4 system-design §2.4 迁移四件套）：
+   * 既有字段 normalize 照旧读齐 + viewState.split 子键零主动补写（键缺失 = 默认 false/0.5 天然成立，
+   * getData 读齐回落）+ version 回写 4 + 回写失败非阻塞；version===PREFS_VERSION（4）→ 字段级
+   * normalize（含 viewState 键在则读齐——split 子键在则 normalizeSplitFromDisk）；其余版本
+   * （0/99/5/缺失）→ 隔离 + 空态（不变）。
    * 其余 IO 错误（占用/权限）向上抛（不猜测内容，sync-store 同款分层）。
-   * quarantine 红线：迁移分支必须先于版本等值判定——v1 文件零 *.corrupt-* 产生。
+   * quarantine 红线：迁移分支（v1/v2/v3）必须先于版本等值判定——v1/v2/v3 文件零 *.corrupt-* 产生
+   * （OQ3 用户置顶/最近/视图态丢失红线族）。降级面诚实登记：v0.17.0（PREFS_VERSION=2）读 v4 文件
+   * → version!==2 → 隔离 + 空档；v0.19.0（PREFS_VERSION=3）读 v4 文件 → version!==3 → 隔离 + 空档
+   * （批 2 先例同族已接受口径——备份白名单已含 prefs.json 可恢复 + CHANGELOG 登记）。
    */
   async load(): Promise<void> {
     let text: string | null = null;
@@ -167,7 +279,10 @@ export class PrefsService {
       return;
     }
     if (parsed['version'] === 1) {
-      // v1 → v2 迁移分支（先于版本等值判定——quarantine 不得误伤 v1 读路径，OQ3 红线）
+      // v1 → 当前版本迁移分支（0.18.0 批 2 C85 扩展至 v3 形状直达读齐；0.20.0 批 4 C99 承先例
+      // 扩展至 v4 形状直达读齐——version 回写 PREFS_VERSION 常量面；先于版本等值判定——quarantine
+      // 不得误伤 v1 读路径，OQ3 红线）。viewState 键不主动补写（零键增量惯例同 v2 分支——getData
+      // 读齐回落默认 list/table），既有字段读齐照旧。
       this.data = {
         version: PREFS_VERSION,
         pins: toStringArray(parsed['pins']),
@@ -179,11 +294,67 @@ export class PrefsService {
         mediaPositions: {}, // iter50-post5：v1 迁移回落默认 {}（同上——字段补齐）
         mediaVolume: 1 // iter50-post5：v1 迁移回落默认 1（同上——字段补齐）
       };
-      // 立即回写 v2（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
+      // 立即回写当前版本（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
         await this.save();
       } catch {
-        // 静默：内存已 v2，功能不受影响
+        // 静默：内存已升级，功能不受影响
+      }
+      return;
+    }
+    if (parsed['version'] === 2) {
+      // v2 → 当前版本迁移分支（0.18.0 批 2 C85，batch2 设计 §1.2 + PREFS_VERSION 2→3 bump；
+      // 0.20.0 批 4 C99 承先例扩展至 v4 形状直达读齐——version 回写 PREFS_VERSION 常量面）：读齐
+      // （既有字段 normalize 照旧——零损）+ viewState 键不主动补写（零键增量惯例优先——键缺失 =
+      // 默认 list/table 天然成立；首次 setViewState 写即自然落盘）+ version 字段回写当前版本 +
+      // 写回失败非阻塞（下次写操作自然落盘——C46 v1→v2 先例族）。quarantine 红线：迁移分支先于
+      // 版本等值判定——v2 文件零 *.corrupt-* 产生（OQ3 用户数据丢失红线族）。
+      this.data = {
+        version: PREFS_VERSION,
+        pins: toStringArray(parsed['pins']),
+        recent: toStringArray(parsed['recent']),
+        tagColors: normalizeTagColors(parsed['tagColors']),
+        queries: normalizeQueries(parsed['queries']),
+        lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt']),
+        locks: toStringArray(parsed['locks']),
+        mediaPositions: normalizeMediaPositions(parsed['mediaPositions']),
+        mediaVolume: normalizeMediaVolume(parsed['mediaVolume'])
+        // viewState 不主动补写：零键增量惯例（键缺失 = 默认读齐，getData 回落——首次 setViewState 落盘）
+      };
+      // 回写 version=当前版本（原地升级，不留备份副本——批 4 C99 承 PREFS_VERSION 常量面 = 4）；
+      // best-effort：失败不阻断，下次写操作自然落盘
+      try {
+        await this.save();
+      } catch {
+        // 静默：内存已当前版本，功能不受影响
+      }
+      return;
+    }
+    if (parsed['version'] === 3) {
+      // v3 → v4 迁移分支（0.20.0 批 4 C99，批 4 system-design §2.4 迁移四件套 + PREFS_VERSION
+      // 3→4 bump）：读齐（既有字段 normalize 照旧——零损）+ viewState.split 子键零主动补写（零键
+      // 增量惯例——键缺失 = 默认 false/0.5 天然成立，getData 读齐回落；首次 setViewState({split})
+      // 写即自然落盘——「v2 文件读齐迁移不主动补写 viewState 键」types.ts 先例口径同款）+ version
+      // 回写 4（best-effort：回写失败非阻塞——下次写操作自然落盘，C46 v1→v2 / 批 2 v2→v3 先例族）。
+      // quarantine 红线：迁移分支先于版本等值判定——v3 文件零 *.corrupt-* 产生（OQ3 用户数据丢失
+      // 红线族）。
+      this.data = {
+        version: PREFS_VERSION,
+        pins: toStringArray(parsed['pins']),
+        recent: toStringArray(parsed['recent']),
+        tagColors: normalizeTagColors(parsed['tagColors']),
+        queries: normalizeQueries(parsed['queries']),
+        lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt']),
+        locks: toStringArray(parsed['locks']),
+        mediaPositions: normalizeMediaPositions(parsed['mediaPositions']),
+        mediaVolume: normalizeMediaVolume(parsed['mediaVolume']),
+        viewState: parsed['viewState'] === undefined ? undefined : normalizeViewState(parsed['viewState'])
+      };
+      // 回写 version=4（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
+      try {
+        await this.save();
+      } catch {
+        // 静默：内存已 v4，功能不受影响
       }
       return;
     }
@@ -210,7 +381,12 @@ export class PrefsService {
       // mediaPositions/mediaVolume 字段级 normalize（iter50-post5 媒体播放增强）：
       // 键值合法性校验剔脏 + 非有限非负回落默认（老 v2 文件缺新键 → {} / 1 = 回落现状零回归）
       mediaPositions: normalizeMediaPositions(parsed['mediaPositions']),
-      mediaVolume: normalizeMediaVolume(parsed['mediaVolume'])
+      mediaVolume: normalizeMediaVolume(parsed['mediaVolume']),
+      // viewState 字段级 normalize（0.18.0 批 2 C85/C84；0.20.0 批 4 C99 split 子键读齐）：键在
+      //（前次 setViewState 落盘）→ 读齐（split 键在 → normalizeSplitFromDisk / 键缺 → 零键增量
+      // getData 读齐回落）；键缺（老文件/迁移后未设视图态）→ undefined（getData 读齐回落默认 +
+      // save 零键增量不主动补写）
+      viewState: parsed['viewState'] === undefined ? undefined : normalizeViewState(parsed['viewState'])
     };
   }
 
@@ -225,9 +401,15 @@ export class PrefsService {
     }
   }
 
-  /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证） */
+  /** 内存快照副本（不剪枝；选择器返回值引用稳定口径由调用方 set 时整体替换保证）；
+   *  viewState 零键增量读齐——键缺失（迁移分支不主动补写）时回落默认 {list,table}，
+   *  消费面恒得defined 视图态（C85 viewMode/dbSubView 读取零缺失防御）。
+   *  split 子键读齐（0.20.0 批 4 C99——§2.4 ③ 零键增量惯例消费面）：viewState 键在而 split
+   *  键缺 → 物化回落默认 {false,0.5}（v3 迁移文件零主动补写同族——消费面 split 读取零缺失
+   *  防御；normalizeSplitPatch(undefined, …) = 保持现值/默认单一口径，返回新对象引用隔离）；
+   *  viewState 整键缺回落面零 split 键（钉面 toEqual 形状零漂移——{viewMode,dbSubView} 现值） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks], mediaPositions: { ...this.data.mediaPositions }, mediaVolume: this.data.mediaVolume };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks], mediaPositions: { ...this.data.mediaPositions }, mediaVolume: this.data.mediaVolume, viewState: this.data.viewState === undefined ? { viewMode: DEFAULT_VIEW_MODE, dbSubView: DEFAULT_DB_SUB_VIEW } : { ...this.data.viewState, split: normalizeSplitPatch(undefined, this.data.viewState.split) } };
   }
 
   /**
@@ -373,6 +555,47 @@ export class PrefsService {
         ...(positions !== null ? { mediaPositions: positions } : {}),
         ...(volume !== null ? { mediaVolume: volume } : {})
       };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 设置视图态（0.18.0 批 2 C85/C84，batch2 设计 §1.2；批 2 唯一新增频道 prefs:setViewState 的
+   * 服务端入口；0.20.0 批 4 C99 split 子载荷扩展——批 4 system-design §2.4「setViewState 频道
+   * 扩展（零新频道）」spec §5 L101「分屏布局（字段级 normalize）」原文兑现）：部分合并语义——
+   * viewMode 提供 → normalizeViewMode 写入 / dbSubView 提供 → normalizeDbSubView 写入 / split
+   * 提供 → normalizeSplitPatch 写入（enabled 非布尔回落 false / ratio 非有限数回落 0.5、有限数
+   * clamp [0.2,0.8]——§2.3 分隔条拖拽界）；省略字段保持现值（PrefsSetMediaStatePayload 先例——
+   * 「省略 = 保持」）；三字段皆缺 → 原样返回不落盘（空写入零 IO——setMediaState 皆缺同款防御）。
+   * 非法值字段级回落默认（list/table + split false/0.5，宽松静默零 VALIDATION 面——setMediaState
+   * 同款纪律；「回落 vs 保持现值」两读在现值=默认下观测等价 test-plan §7.2-5）。split 零键增量：
+   * 省略且无现值 → 不写键（getData 读齐回落默认——§2.4 ③ 惯例）。enqueue 串行 + 原子写既有
+   * 纪律 → 返回 PrefsData 全量（setLock/setTagColor 同构）。视图态仅存本地 prefs——笔记 .md/
+   * 指纹/同步记录零触碰；浏览月份/选中日期为组件本地瞬态不落盘（uiux §5.4 纯 UI 瞬态档——
+   * 本方法不涉）。
+   */
+  async setViewState(patch: { viewMode?: ListViewMode; dbSubView?: DbSubView; split?: { enabled?: boolean; ratio?: number } }): Promise<PrefsData> {
+    const viewModeProvided = patch.viewMode !== undefined;
+    const dbSubViewProvided = patch.dbSubView !== undefined;
+    const splitProvided = patch.split !== undefined;
+    if (!viewModeProvided && !dbSubViewProvided && !splitProvided) {
+      return this.getData(); // 三字段皆缺：原样返回不落盘（零 IO——setMediaState 皆缺同款防御）
+    }
+    return this.enqueue(async () => {
+      const current: { viewMode?: ListViewMode; dbSubView?: DbSubView; split?: { enabled?: boolean; ratio?: number } } =
+        this.data.viewState ?? { viewMode: DEFAULT_VIEW_MODE, dbSubView: DEFAULT_DB_SUB_VIEW };
+      const nextViewState: { viewMode?: ListViewMode; dbSubView?: DbSubView; split?: { enabled?: boolean; ratio?: number } } = {
+        viewMode: viewModeProvided ? normalizeViewMode(patch.viewMode) : current.viewMode,
+        dbSubView: dbSubViewProvided ? normalizeDbSubView(patch.dbSubView) : current.dbSubView
+      };
+      // split 子载荷（0.20.0 批 4 C99）：提供 → normalizeSplitPatch 合并写入；省略但有现值 →
+      // 保持（部分合并——viewMode 同频道 provided 判定先例同构）；皆无 → 不写键（零键增量——
+      // getData 读齐回落默认）
+      if (splitProvided || current.split !== undefined) {
+        nextViewState.split = normalizeSplitPatch(patch.split, current.split);
+      }
+      this.data = { ...this.data, viewState: nextViewState };
       await this.save();
       return this.getData();
     });

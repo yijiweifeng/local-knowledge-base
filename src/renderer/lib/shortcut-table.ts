@@ -30,10 +30,68 @@
  *   同开态成先关对话框。修正：tagsManage 检查之前增同开态前置专检——先关色板留对话框
  *   （先关上层），第二次 Esc 关框；组末色板检查保留（侧栏色板与其他 z100 对话框同开
  *   仍先关对话框——正确）。
+ * → 0.17.0 批次 1 C88 Esc 分层插入相关笔记面板（hitsPreview 之后、captureOverlay 之前——
+ *   阅读区会话浮层族；非模态不入 overlayOpen；开合态组件本地瞬态 store.ts 零触碰——
+ *   开态经 lib/related-panel 信号源读取，注册即开态；DESIGN §4.5 四处同步之①②③
+ *   （④设计文档序表摘录已含本行——deliverables 禁触面，编排者侧同步）。
+ * → 0.18.0 批 2 C108 Esc 分层插入模板斜杠菜单（slashMenu tagColorPicker 之后组末——编辑态
+ *   作用域非模态浮层；不入 overlayOpen（非模态，inNoteFind/hitsPreview 同办）；无执行态、Esc
+ *   即关（hitsPreview 同口径）；开合态经 lib/slash-menu 信号源——注册即开态零 store 触达面；
+ *   DESIGN §5.9/§10 组末新插位，四处同步义务①头注（本行）②closeTopLayer 实现插位本文件
+ *   承载（③overlayOpen 零改动确认④DESIGN §10 摘录编排者侧同步）。
+ * → 0.19.0 批 3 C95 Esc 分层插入 AI 问答面板（hitsPreview 之后、relatedPanel 之前——
+ *   DESIGN §2.1 序表 D7 插位（任务书施工面 #8）；阅读区会话浮层族（hitsPreview/relatedPanel
+ *   同族）；非模态不入 overlayOpen（relatedPanel 先例同办）；无执行态、Esc 即关；开合态经
+ *   lib/ai-view-state 信号源——注册即开态（ViewerEditor 仅面板打开期间注册关闭通道）；
+ *   四处同步义务①头注（本行）②closeTopLayer 实现插位本文件承载③overlayOpen 零改动确认
+ *   ④DESIGN §2.1 序表摘录编排者侧同步）。
+ * → 0.19.0 批 3 C96 Esc 分层插入替换选区确认框（mergeConfirm 之后、tagColorPicker 之前——
+ *   确认框族相邻 DESIGN §11；模态入 overlayOpen 名单 18→19——C-19 模块级信号源裁定承接
+ *   App.tsx 消费 isAiReplaceConfirmOpen()；任务锁：写入运行中不关 renameConfirm 同纪律；
+ *   Esc = 取消语义）与选区 AI 浮层（slashMenu 之后浮层组末、焦点模式之前——菜单类瞬态面
+ *   同族段；非模态不入 overlayOpen slashMenu 同办；phase-aware 关闭：菜单态关菜单选区
+ *   保留/结果态关卡/自定义输入态回菜单清空——信号源注册通道承载；开合态经 lib/selection-ai
+ *   信号源——注册即开态）；四处同步义务①头注（本行 + 序表注释）②closeTopLayer 实现插位
+ *   本文件承载（双块）③overlayOpen 名单增项（App.tsx——aiReplaceConfirm 一枚；selectionAi
+ *   不入）④DESIGN §11 序表摘录编排者侧同步。
+ * → 0.19.0 批 3 iter-4 C109 Esc 分层插入网页剪藏对话框（importDialog 之后 lightbox 之前——
+ *   工具对话框族段末 DESIGN §11（importDialog 同「外部数据入库」语义；lightbox 展示族不
+ *   穿插）+ 插位理由登记；模态入 overlayOpen 名单 19→20——C-19 模块级信号源裁定承接
+ *   App.tsx isClipDialogOpen() 消费）；任务锁：抓取/保存运行中不关（importDialog/
+ *   backupDialog「锁定」族先例同口径——closeClipDialog busy 内部 no-op + 层消费语义
+ *   renameConfirm 先例）；Esc = 取消/关闭语义；开合态经 lib/clip-dialog 信号源（aiReplaceConfirm
+ *   同族——状态直持非注册即开态）；四处同步义务①头注（本行 + 序表注释）②closeTopLayer
+ *   实现插位本文件承载③overlayOpen 名单增项（App.tsx——clipDialog 一枚）④DESIGN §11 序表
+ *   摘录编排者侧同步。
+ * → 0.20.0 批 4 iter-5 C106 Esc 分层插入笔记密钥对话框（clipDialog 之后 lightbox 之前——
+ *   工具对话框族段末新插位 system-design §5.5 verbatim：importDialog → clipDialog →
+ *   noteKeyDialog → lightbox；模态入 overlayOpen 名单 20→21——C-19 模块级信号源裁定承接
+ *   App.tsx isNoteKeyDialogOpen() 消费——钉碰撞模板第六实例候选 L49 预登记在册）；任务锁：
+ *   密钥处理中不关（clipDialog/importDialog「锁定」族先例同口径——closeNoteKeyDialog busy
+ *   内部 no-op + 层消费语义 renameConfirm 先例）；Esc = 取消/关闭语义（零写面）；开合态经
+ *   lib/note-key-dialog 信号源（clip-dialog 同族——状态直持非注册即开态；NoteKeyDialog
+ *   组件施工轮承载）；四处同步义务①头注（本行 + 序表注释）②closeTopLayer 实现插位本文件
+ *   承载③overlayOpen 名单增项（App.tsx——noteKeyDialog 一枚）④DESIGN §11 序表摘录编排者侧同步。
+ * → 0.24.0 expert-team-22 iter-3 U03 Esc 分层插入溢出菜单（浮层组末 selectionAi 之后、焦点
+ *   模式之前——菜单类瞬态面同族段语义链 slashMenu/selectionAi 同纪律；Path A 模态受控终裁
+ *   DESIGN §3.5——overlayOpen 名单 21→22；零任务锁（OverflowMenu 零写面——hitsPreview/
+ *   slashMenu 同口径 Esc 即关）；Esc = 关闭 + 焦点回还「更多」钮（ViewerEditor 注册通道
+ *   承载）；开合态经 lib/overflow-menu 信号源——注册即开态（related-panel 同族）；四处同步
+ *   义务①信号源 lib/overflow-menu 新建注册即开态②App.tsx overlayOpen 名单增项
+ *   （isOverflowMenuOpen 一枚——keydown 时刻 plain 读取零订阅）③closeTopLayer 实现插位
+ *   本文件承载（头注本行 + 序表注释）④shortcuts.test :1145 计数钉受控更新 22 + :1128
+ *   标题链登记（期望值溯源 spec §5 契约面——反作弊禁④纪律同轮原子）。
  */
 import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeMergeConfirm, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
+import { tryCloseAiPanel } from './ai-view-state';
+import { tryCloseAiReplaceConfirm, tryCloseSelectionAi } from './selection-ai';
+import { isClipDialogOpen, tryCloseClipDialog } from './clip-dialog';
+import { isNoteKeyDialogOpen, tryCloseNoteKeyDialog } from './note-key-dialog';
 import { isDraftDirty } from './draft-guard';
+import { tryCloseRelatedPanel } from './related-panel';
+import { tryCloseSlashMenu } from './slash-menu';
+import { tryCloseOverflowMenu } from './overflow-menu';
 
 /**
  * Esc 分层处理器（单一事实源：注册表动作 overlay.close；设计 1.5.5 固定层序 + 批次 2 C20 焦点层插入
@@ -42,16 +100,31 @@ import { isDraftDirty } from './draft-guard';
  * 浮层（固定层序取最上层一个）→ 焦点模式（0.9.0 C20，OQ4 裁定）→ 编辑态退出 → 搜索态清空。
  * 浮层组件不得再添加自己的 window 级 Esc 监听（共享约定），Esc 关闭只走这一个入口；
  * 焦点模式不进 overlayOpen 口径（非浮层：浮层可在焦点模式上打开，Esc 仍按层序先关浮层）。
- * 完整终态序表（0.14.0 批次 3 T02 位移后——设计 D6/§8；批次 5-2 四层插入 + C62 色板组末）：
+ * 完整终态序表（0.14.0 批次 3 T02 位移后——设计 D6/§8；批次 5-2 四层插入 + C62 色板组末；
+ * 0.17.0 批 1 C88 relatedPanel 插位；0.18.0 批 2 C108 slashMenu 组末插位；0.19.0 批 3 C95
+ * aiPanel hitsPreview 后插位；0.19.0 批 3 iter-4 C109 clipDialog importDialog 后插位；
+ * 0.20.0 批 4 iter-5 C106 noteKeyDialog clipDialog 后插位；0.24.0 expert-team-22 iter-3
+ * U03 overflowMenu selectionAi 后插位）：
  * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
- * backupDialog（锁定）→ importDialog（锁定）→ lightbox →
+ * backupDialog（锁定）→ importDialog（锁定）→ clipDialog（锁定——C109 iter-4 工具对话框族段末
+ * 新插位：importDialog 之后 lightbox 之前）→ noteKeyDialog（锁定——C106 iter-5 工具对话框族段末
+ * 新插位：clipDialog 之后 lightbox 之前，DESIGN §5.5 verbatim）→ lightbox →
  * inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48）→
+ * aiPanel（非模态，C95——阅读区会话浮层族；关闭 = 互斥组第六成员语义 + 焦点回还「AI」按钮）→
+ * relatedPanel（非模态，C88——阅读区会话浮层族；关闭 = 互斥组语义 + 焦点回还「相关」按钮）→
  * captureOverlay（非模态，C44）→ unsavedChanges → tagsManage（锁定：执行中不关；
  * 与 tagColorPicker 同开态前置专检：先关色板留对话框——C62/D6 修复）→
  * renameConfirm（C43，锁定：执行中不关）→ mergeConfirm（0.16.0 批次 5 T10 C73 插入，锁定：
- * 执行中不关——确认框族相邻）→ tagColorPicker（非模态，C46——浮层组末：
- * 侧栏色板与其他层同开先关上层））→ 焦点模式 → 编辑态 → 搜索态。
+ * 执行中不关——确认框族相邻）→ aiReplaceConfirm（0.19.0 批 3 C96 插入，锁定：写入运行中
+ * 不关——确认框族相邻 DESIGN §11；模态入 overlayOpen 名单 18→19 信号源消费）→
+ * tagColorPicker（非模态，C46——浮层组末：
+ * 侧栏色板与其他层同开先关上层））→ slashMenu（非模态，C108——编辑态作用域浮层组末新插位：
+ * Esc 先关菜单再触发编辑态脏检查，DESIGN §5.9/§10）→ selectionAi（非模态，0.19.0 批 3
+ * C96——浮层组末 slashMenu 之后焦点模式之前：菜单类瞬态面同族段；phase-aware 关闭
+ * DESIGN §3.2/§3.4）→ overflowMenu（非模态，0.24.0 expert-team-22 iter-3 U03——浮层组末
+ * selectionAi 之后焦点模式之前：菜单类瞬态面同族段语义链；Path A 模态受控 DESIGN §3.5——
+ * overlayOpen 名单第 22 项；零任务锁 Esc 即关 + 焦点回还「更多」钮）→ 焦点模式 → 编辑态 → 搜索态。
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
@@ -118,6 +191,28 @@ function closeTopLayer(): void {
     closeImportDialog();
     return;
   }
+  // ---- 网页剪藏对话框（0.19.0 批 3 iter-4 C109 插入层：DESIGN §11——浮层（… backupDialog →
+  // importDialog → clipDialog）→ lightbox → …；工具对话框族段末（importDialog 同「外部数据
+  // 入库」语义，lightbox 展示族不穿插）+ 任务锁纪律；模态入 overlayOpen 名单 19→20——C-19
+  // 模块级信号源裁定承接（lib/clip-dialog 状态直持——aiReplaceConfirm 同族；App.tsx
+  // isClipDialogOpen() 消费）；任务锁：抓取/保存运行中不关（closeClipDialog busy 内部
+  // no-op——importDialog/backupDialog 同纪律；层消费语义 renameConfirm 同口径）；
+  // Esc = 取消/关闭语义 ----
+  if (isClipDialogOpen()) {
+    tryCloseClipDialog();
+    return;
+  }
+  // ---- 笔记密钥对话框（0.20.0 批 4 iter-5 C106 插入层：DESIGN §5.5——浮层（… backupDialog →
+  // importDialog → clipDialog → noteKeyDialog）→ lightbox → …；工具对话框族段末新插位
+  // （clipDialog 同族段——密钥输入敏感操作确认语义，lightbox 展示族不穿插）+ 任务锁纪律；
+  // 模态入 overlayOpen 名单 20→21——C-19 模块级信号源裁定承接（lib/note-key-dialog 状态直持
+  // ——clip-dialog 同族；App.tsx isNoteKeyDialogOpen() 消费）；任务锁：密钥处理中不关
+  // （closeNoteKeyDialog busy 内部 no-op——clipDialog/importDialog 同纪律；层消费语义
+  // renameConfirm 同口径）；Esc = 取消/关闭语义（零写面）----
+  if (isNoteKeyDialogOpen()) {
+    tryCloseNoteKeyDialog();
+    return;
+  }
   // ---- 图片放大浮层（0.12.0 批次 5-1 T02 插入层：设计 §8 序表同步——
   // 浮层（… backupDialog → importDialog → lightbox）→ 焦点模式 → 编辑态 → 搜索态）----
   if (s.lightboxSrc !== null) {
@@ -133,9 +228,28 @@ function closeTopLayer(): void {
   }
   // ---- 命中预览面板（0.13.0 批次 5-2 C48 插入层：设计 D6/§8 序表同步——
   // 浮层（… inNoteFind → hitsPreview）→ unsavedChanges → …；阅读区会话浮层族；
-  // 非模态不入 overlayOpen；无执行态、Esc 即关；与面板 ✕ 按钮双入口）----
+  // 非模态不入 overlayOpen；无执行态、Esc 即关；与面板 U+2715 关闭按钮（批 2 iter-1g 迁 Icon x）双入口）----
   if (s.hitsOpen) {
     closeHitsPreview();
+    return;
+  }
+  // ---- AI 问答面板（0.19.0 批 3 C95 插入层：DESIGN §2.1 序表 D7 插位——
+  // 浮层（… inNoteFind → hitsPreview → aiPanel → relatedPanel）→ captureOverlay → …；
+  // 阅读区会话浮层族（hitsPreview/relatedPanel 同族）；非模态不入 overlayOpen（relatedPanel
+  // 先例）；无执行态、Esc 即关；关闭 = 互斥组第六成员语义（开一必关其余）+ 焦点回还「AI」
+  // 按钮（DESIGN §2.5）。开合态组件本地瞬态（store.ts 零触碰——C83/C88 先例）：经
+  // lib/ai-view-state 信号源读开态（ViewerEditor 仅面板打开期间注册关闭通道——注册即开态；
+  // relatedPanel 同族模式）----
+  if (tryCloseAiPanel()) {
+    return;
+  }
+  // ---- 相关笔记面板（0.17.0 批次 1 C88 插入层：DESIGN §4.5/§7 序表——
+  // 浮层（… inNoteFind → hitsPreview → relatedPanel）→ captureOverlay → unsavedChanges → …；
+  // 阅读区会话浮层族（hitsPreview 同族）；非模态不入 overlayOpen（inNoteFind 先例）；
+  // 无执行态、Esc 即关；关闭 = 互斥组第五成员语义（开一必关其余）+ 焦点回还「相关」按钮
+  // （§4.6 P1 零顺延）。开合态组件本地瞬态（store.ts 零触碰——C83 先例）：经 lib/related-panel
+  // 信号源读开态（ViewerEditor 仅打开期间注册关闭通道——注册即开态；attributes-toggle 同族模式）----
+  if (tryCloseRelatedPanel()) {
     return;
   }
   // ---- 快速收集输入浮层（0.13.0 批次 5-2 C44 插入层：设计 D6/§8 序表同步——
@@ -183,6 +297,15 @@ function closeTopLayer(): void {
     closeMergeConfirm();
     return;
   }
+  // ---- C96 替换选区确认框（0.19.0 批 3 iter-3 插入层：DESIGN §11——浮层（… mergeConfirm →
+  // aiReplaceConfirm → tagColorPicker）→ 焦点模式 → …；确认框族相邻（renameConfirm/mergeConfirm
+  // 同族）+ 色板组末语义零扰动；模态入 overlayOpen 名单 18→19——C-19 模块级信号源裁定承接
+  // （App.tsx isAiReplaceConfirmOpen() 消费——本块经信号源 tryClose 承载，store 零触达）；
+  // 任务锁：写入运行中不关（closeReplaceConfirm running 内部 no-op——层消费语义 renameConfirm
+  // 同口径）；Esc = 取消语义 ----
+  if (tryCloseAiReplaceConfirm()) {
+    return;
+  }
   // ---- 标签色板浮卡（0.13.0 批次 5-2 C46 插入层；0.14.0 批次 3 C62/D6 移至浮层组末——
   // 浮层（… tagsManage → renameConfirm → tagColorPicker）→ 焦点模式 → …；tagManage 同开态
   // 已由前置专检处理（先关色板留对话框——C62/D6 修复）——本检查承接侧栏色板与其他层同开：
@@ -190,6 +313,33 @@ function closeTopLayer(): void {
   // 非模态不入 overlayOpen（inNoteFind 先例）；无执行态、Esc 即关）----
   if (s.tagColorPickerTag !== null) {
     closeTagColorPicker();
+    return;
+  }
+  // ---- 模板斜杠菜单（0.18.0 批 2 C108 插入层：DESIGN §5.9/§10 组末新插位——tagColorPicker 之后、
+  // 终态三段（焦点模式/编辑态/搜索态）之前；编辑态作用域非模态浮层不入 overlayOpen（inNoteFind 先例）；
+  // 无执行态、Esc 即关（hitsPreview 同口径）——「Esc 先关菜单再触发编辑态脏检查」前插语义；
+  // 开合态经 lib/slash-menu 信号源（注册即开态——closeTopLayer 零 store 触达面，C88 relatedPanel 同族）----
+  if (tryCloseSlashMenu()) {
+    return;
+  }
+  // ---- C96 选区 AI 浮层（0.19.0 批 3 iter-3 插入层：DESIGN §3.2/§3.4/§11——浮层组末
+  // slashMenu 之后、焦点模式之前；菜单类瞬态面组末（slashMenu 同族段——「Esc 先关菜单再
+  // 触发焦点/编辑态」语义链零扰动）；非模态不入 overlayOpen（slashMenu 同办）；phase-aware
+  // 关闭（SelectionAi 注册通道承载）：菜单态 Esc 关菜单选区保留 / 结果态 Esc 关卡 /
+  // 自定义输入态 Esc 回菜单清空输入（system-design §3.4「输入态 Esc 放行」注册表单一
+  // 入口——组件零自拦截共享约定）；处理中关闭 = 取消在途流（资源诚实登记裁定）；
+  // 开合态经 lib/selection-ai 信号源（注册即开态——closeTopLayer 零 store 触达面）----
+  if (tryCloseSelectionAi()) {
+    return;
+  }
+  // ---- U03 溢出菜单（0.24.0 expert-team-22 iter-3 插入层：DESIGN §3.5 Path A 模态受控终裁——
+  // 浮层组末 selectionAi 之后、焦点模式之前；菜单类瞬态面组末（slashMenu/selectionAi 同族段——
+  // 「Esc 先关菜单再触发焦点/编辑态」语义链零扰动）；Path A：overlayOpen 名单第 22 项
+  // （App.tsx isOverflowMenuOpen() 消费——键盘抑制真增益）；零任务锁（OverflowMenu 零写面——
+  // hitsPreview/slashMenu 同口径 Esc 即关）；Esc = 关闭 + 焦点回还「更多」钮（ViewerEditor
+  // onRequestOverflowMenuClose 注册通道承载——closeOverflowMenu 全路径统一触发）；开合态经
+  // lib/overflow-menu 信号源（注册即开态——closeTopLayer 零 store 触达面）----
+  if (tryCloseOverflowMenu()) {
     return;
   }
   // ---- 焦点模式（0.9.0 批次 2 C20 插入层：浮层 → 焦点 → 编辑态 → 搜索态，OQ4 裁定；设计 §8 固定序表同步）----
@@ -251,7 +401,7 @@ export function buildShortcutTable(): ShortcutDef[] {
     {
       id: 'overlay.close',
       keys: 'esc',
-      label: '关闭浮层/对话框（含备份与恢复/导入/图片放大/标签管理/重命名确认）/文内搜索栏/命中预览/快速收集/未保存更改确认框 / 过滤面板 / 标签色板 / 退出焦点模式 / 退出编辑 / 清空搜索',
+      label: '关闭浮层/对话框（含备份与恢复/导入/网页剪藏/笔记密钥/图片放大/标签管理/重命名确认）/文内搜索栏/命中预览/AI 问答面板/相关笔记面板/快速收集/未保存更改确认框 / 过滤面板 / 标签色板 / 模板斜杠菜单 / 选区 AI 菜单 / 替换选区确认 / 退出焦点模式 / 退出编辑 / 清空搜索',
       category: '其他',
       run: closeTopLayer
     },
@@ -325,4 +475,31 @@ export function buildShortcutTable(): ShortcutDef[] {
 export const shortcutRegistry = new ShortcutRegistry();
 for (const def of buildShortcutTable()) {
   shortcutRegistry.register(def);
+}
+
+// ---- C122 kbd 徽章数据源（0.21.0 expert-team-21 易用性专项 iter-1——system-design §1.7①
+// 落位裁定 = shortcut-table.ts 同域新导出：注册表域内聚（映射本质 = 注册表侧与动作侧跨域
+// 关系）；commands.ts 44 动作表零触碰 = iter-4 view.split 同文件碰撞规避（串行纪律红利）；
+// shortcut-table.test 守护面零触碰——新导出 additive 纪律；九枚注册面零增量——shortcuts
+// 131 例受保护基线零触） ----
+
+/** palette 动作 id → 注册表绑定 id 跨域映射（四枚——DESIGN §2.3① 语义映射表逐字承接：
+ *  注册表 id 空间与 palette 动作 id 空间（commands.ts 44 枚）非同构，仅 help.open 同 id
+ *  重合；其余三枚跨 id 映射；append-only 常量表——零注册表增量） */
+const ACTION_BINDING_MAP: ReadonlyMap<string, string> = new Map([
+  ['help.open', 'help.open'],
+  ['view.focus', 'focus.toggle'],
+  ['note.daily', 'daily.open'],
+  ['note.capture', 'capture.open']
+]);
+
+/** palette 动作 id → 键位绑定查询（C122——CommandPalette renderRow 徽章消费面；无绑定返回
+ *  null = 防通胀纪律①「有绑定者显徽章/无绑定者零渲染」数据面——假徽章禁令；keys 文本经
+ *  formatCombo 单一来源消费（零手写键位字符串——纪律③）；表-注册表失配防御 = null
+ *  （九枚单源 buildShortcutTable 同构不变面） */
+export function actionBindingFor(paletteActionId: string): { keys: string } | null {
+  const registryId = ACTION_BINDING_MAP.get(paletteActionId);
+  if (registryId === undefined) return null;
+  const def = shortcutRegistry.list().find((d) => d.id === registryId);
+  return def === undefined ? null : { keys: def.keys };
 }

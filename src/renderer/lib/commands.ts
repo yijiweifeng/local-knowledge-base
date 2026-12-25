@@ -18,6 +18,17 @@
  * 批次 5-2 T03 增量：note.reveal / note.copyPath（C52——与 ViewerEditor 操作行两按钮同动作，OQ9 双入口）。
  * 批次 5-2 T08 增量：note.capture / note.openInbox（C44 快速收集——浮层唤起与收件箱直达；29→31 动作）。
  * 批次 5 T05 增量：note.duplicate（C82 创建副本——与 ViewerEditor「创建副本」按钮同动作；33→34 动作，OQ9 双入口）。
+ * 批 1 增量：note.attributes（0.17.0 C83 属性分区开合——与 ViewerEditor「属性」按钮同信号源；34→35 动作，OQ9 双入口）。
+ * 批 1 增量：note.related（0.17.0 C88 相关面板开合——与 ViewerEditor「相关」按钮同信号源 lib/related-panel；35→36 动作，OQ9 双入口）。
+ * 批 2 增量：view.calendar（0.18.0 C85 日历视图——与 list-header 分段控件同信号源 lib/view-state setViewMode；36→37 动作，OQ9 双入口）。
+ * 批 2 增量：view.database（0.18.0 C84 数据库视图——与 list-header 分段控件同信号源 lib/view-state setViewMode；37→38 动作，OQ9 双入口）。
+ * 批 2 增量：template.insert（0.18.0 C108 模板斜杠——与编辑态行首「/」触发同信号源 lib/slash-menu requestSlashMenuOpen；38→39 动作，OQ9 双入口）。
+ * 批 3 增量：ai.ask（0.19.0 C95 AI 问答面板开合——与 ViewerEditor 动作行「AI」按钮同信号源 lib/ai-view-state；39→40 动作，OQ9 双入口；bulk-pdf-plan 计数守护随批受控更新②）。
+ * 批 3 增量：clip.open（0.19.0 C109 网页剪藏快照——与 LinkCollector「剪藏为笔记」旁路同信号源 lib/clip-dialog openClipDialog；40→41 动作；bulk-pdf-plan 计数守护随批受控更新③）。
+ * 批 4 iter-3 增量：view.weekly（0.20.0 C101 周度回顾视图——与 list-header 分段控件同信号源 lib/view-state setViewMode + weekly-stats.ts 聚合纯函数面；41→42 动作，OQ9 双入口；bulk-pdf-plan 计数守护随批受控更新）。
+ * 批 4 iter-4 增量：view.review（0.20.0 C105 复习视图——与 list-header 分段控件同信号源 lib/view-state setViewMode + shared/srs.ts SM-2 简化调度纯函数面；42→43 动作，OQ9 双入口；bulk-pdf-plan 计数守护随批受控更新）。
+ * 批 4 iter-5 增量：note.encrypt（0.20.0 C106 笔记加密——与 NoteKeyDialog 同信号源 lib/note-key-dialog openNoteKeyDialog；43→44 动作 D6 裁定顶格，任务书预登记；bulk-pdf-plan 计数守护随批受控更新）。
+ * 批 5 iter-4 增量：view.split（0.21.0 expert-team-21 C116 分屏布局——lib/view-state setSplitEnabled 编排单点同信号源 + TabBar 条尾按钮双入口 OQ9；44→45 动作任务书 D6 独立裁定纳入（spec §5「不得援引批 4 先例自动放行——架构师 advisory」独立登记纪律）；bulk-pdf-plan 计数钉 + kbd-hints 例7 顶格钉同轮受控登记三点套）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
@@ -26,6 +37,14 @@ import { copyNotePath, createBlankNote, deleteSelected, duplicateCurrentNote, ex
 import { extractHeadings } from './headings';
 import { pickRandomNote } from '../../shared/random-review';
 import { gateSiyuan } from './siyuan-gate';
+import { toggleAttributesSection } from './attributes-toggle';
+import { toggleRelatedPanel } from './related-panel';
+import { toggleAiPanel } from './ai-view-state';
+import { setSplitEnabled, setViewMode } from './view-state';
+import { getTabState } from './tab-state';
+import { requestSlashMenuOpen } from './slash-menu';
+import { openClipDialog } from './clip-dialog';
+import { openNoteKeyDialog } from './note-key-dialog';
 
 /** 侧栏「最近」分区 DOM id（Sidebar 渲染锚点；view.recent 动作 scrollIntoView 定位用） */
 export const SIDEBAR_RECENT_SECTION_ID = 'sidebar-recent-section';
@@ -107,6 +126,20 @@ export function buildCommandActions(): CommandAction[] {
       }
     },
     {
+      // 网页剪藏快照（0.19.0 批 3 iter-4 C109；DESIGN 提示词 4 入口——与 LinkCollector
+      // 「剪藏为笔记」旁路同信号源 lib/clip-dialog openClipDialog（OQ9 双入口原则防行为
+      // 分叉；外部数据入库族 link.collect/resource.save 邻位）；when 恒可见（对话框自带
+      // URL 输入——无选区/笔记前置，system-design §6.5 动作表 verbatim）；keywords 定稿
+      // 七枚 §6.5；动作表 40→41（bulk-pdf-plan 计数守护随批受控更新登记③——C95 先例同纪律）
+      id: 'clip.open',
+      label: '剪藏快照',
+      keywords: ['剪藏', '网页', '快照', '抓取', 'clip', 'snapshot', 'web'],
+      group: '动作',
+      run: () => {
+        openClipDialog();
+      }
+    },
+    {
       id: 'view.all',
       label: '显示全部笔记',
       keywords: ['全部', '所有', '笔记', 'all', '清除过滤'],
@@ -123,6 +156,82 @@ export function buildCommandActions(): CommandAction[] {
       group: '视图',
       run: () => {
         store.set({ viewTrash: true, viewTodos: false, showCompletedTodos: false }); // 互斥收敛（批次 5-1 T10）：进入回收站退出待办视图；C51 退出点重置
+      }
+    },
+    {
+      // 日历视图（0.18.0 批 2 C85；DESIGN §1.1 入口——与 list-header 分段控件同信号源 lib/view-state
+      // setViewMode（OQ9 双入口原则防行为分叉）；互斥收敛：进入日历退出回收站/待办/搜索态——view.trash
+      // 先例 commands.ts 同族；§1.3 setViewMode 编排单点）；动作表 36→37（bulk-pdf-plan 计数守护随批
+      // 受控更新登记——C88 先例同纪律）
+      id: 'view.calendar',
+      label: '日历视图',
+      keywords: ['日历', '日期', '月历', 'calendar', 'date'],
+      group: '视图',
+      run: () => {
+        setViewMode('calendar');
+      }
+    },
+    {
+      // 数据库视图（0.18.0 批 2 C84；DESIGN §2.1 入口——与 list-header 分段控件同信号源 lib/view-state
+      // setViewMode（OQ9 双入口原则防行为分叉）；互斥收敛：进入数据库退出回收站/待办/搜索态——view.trash
+      // 先例同族；§2.4 setViewMode 编排单点）；动作表 37→38（bulk-pdf-plan 计数守护随批受控更新
+      // 登记——C85 先例同纪律）
+      id: 'view.database',
+      label: '数据库视图',
+      keywords: ['数据库', '表格', '看板', '投影', 'database', 'table', 'kanban'],
+      group: '视图',
+      run: () => {
+        setViewMode('database');
+      }
+    },
+    {
+      // 周度回顾视图（0.20.0 批 4 iter-3 C101；DESIGN §3.3 入口——与 list-header 分段控件同信号源
+      // lib/view-state setViewMode（OQ9 双入口原则防行为分叉）；互斥收敛：进入周度退出回收站/待办/
+      // 搜索态——view.trash 先例同族；§3.3 setViewMode 编排单点 + weekly-stats.ts 聚合纯函数面承载
+      // 只读统计）；when 恒可见（§6.7 动作表「互斥收敛同族」）；keywords 定稿五枚 §6.7；动作表
+      // 41→42（bulk-pdf-plan 计数守护随批受控更新登记——C85/C84 先例同纪律）
+      id: 'view.weekly',
+      label: '周度回顾',
+      keywords: ['周度', '回顾', '周报', 'weekly', 'review'],
+      group: '视图',
+      run: () => {
+        setViewMode('weekly');
+      }
+    },
+    {
+      // 复习视图（0.20.0 批 4 iter-4 C105；system-design §4.5 入口——与 list-header 分段控件同
+      // 信号源 lib/view-state setViewMode（OQ9 双入口原则防行为分叉）；互斥收敛：进入复习退出
+      // 回收站/待办/搜索态——view.trash 先例同族；§4.5 setViewMode 编排单点 + shared/srs.ts
+      // SM-2 简化调度纯函数面承载（```srs 围栏载体 + .kbmeta/srs.json 侧车——ReviewView 组件 =
+      // 施工轮承载）；when 恒可见（§6.7 动作表「互斥收敛同族」）；keywords 定稿六枚 §6.7；
+      // 动作表 42→43（bulk-pdf-plan 计数守护随批受控更新登记——C85/C84/C101 先例同纪律）
+      id: 'view.review',
+      label: '复习视图',
+      keywords: ['复习', '闪卡', '卡片', 'review', 'flashcard', 'srs'],
+      group: '视图',
+      run: () => {
+        setViewMode('review');
+      }
+    },
+    {
+      // 分屏布局（0.21.0 expert-team-21 iter-4 C116——任务书 D6 独立裁定纳入：spec §5「view.split
+      // 若入批 = 44→45 受控更新 + 本轮独立 D6 裁定（不得援引批 4 先例自动放行——架构师
+      // advisory）」；system-design §4.6 推荐纳入四理由承接：可发现性主表面纪律/零标签退化面
+      // 入口保留（TabBar 隐藏态 palette 入口独立）/OQ9 双入口（条尾按钮同信号源）/受控成本
+      // 已登记三点套）；when 恒可见（零守卫——布局开关独立于选择态：零选中启 split = 双空态
+      // 退化合法面 §4.6 verbatim；互斥收敛面 = 非 viewMode 动作零 setViewMode 互斥——view.trash/
+      // viewTodos 收敛族不适用，C94 写权限开关同族「零确认——可逆非破坏开关」）；零键位绑定 →
+      // palette 行零 kbd 徽章（AC-03 防通胀纪律①——DESIGN §6.3 预登记承接；view.split 非注册表
+      // 面成员 = kbd-hints 例7 交集面 {help.open} 唯一枚零漂移）；信号源 = setSplitEnabled 编排
+      // 单点（§4.4——tab-state 会话镜像写 + prefs fire-and-forget 持久化；当前态 = 会话镜像
+      // 同步读取——反应式真值面）；动作表 44→45（三点套：本动作 + bulk-pdf-plan :57 计数钉 +
+      // kbd-hints 例7 顶格钉同轮受控登记——§6.2 协议① 独立登记纪律）
+      id: 'view.split',
+      label: '分屏',
+      keywords: ['分屏', '双栏', '窗格', 'pane', 'split'],
+      group: '视图',
+      run: () => {
+        setSplitEnabled({ enabled: !getTabState().split.enabled });
       }
     },
     {
@@ -213,6 +322,58 @@ export function buildCommandActions(): CommandAction[] {
       }
     },
     {
+      // 属性分区开合（0.17.0 批次 1 C83；DESIGN §3.1 双入口——与动作行「属性」按钮同信号源
+      // lib/attributes-toggle（OQ9 双入口原则防行为分叉）；when 守卫 = 有选中且非编辑态
+      // （note.exportHtml 同款先例；附录 C-2 裁定：编辑态属性入口本批不做，若需要另批评估）；
+      // 动作表 34→35（bulk-pdf-plan 计数守护随批受控更新登记——C82 先例同纪律）
+      id: 'note.attributes',
+      label: '编辑当前笔记属性',
+      keywords: ['属性', '自定义属性', 'frontmatter', 'attributes', 'properties'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        toggleAttributesSection();
+      }
+    },
+    {
+      // 相关面板开合（0.17.0 批次 1 C88；DESIGN §4.2 双入口——与动作行「相关」按钮同信号源
+      // lib/related-panel（OQ9 双入口原则防行为分叉；attributes-toggle 同族先例）；when 守卫 =
+      // 有选中且非编辑态（note.attributes 同款）；keywords 定稿 DESIGN §4.2；动作表 35→36
+      //（bulk-pdf-plan 计数守护随批受控更新登记——C83 先例同纪律）
+      id: 'note.related',
+      label: '切换相关笔记面板',
+      keywords: ['相关', '关联', '相似', 'related', 'similar'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        toggleRelatedPanel();
+      }
+    },
+    {
+      // AI 问答面板开合（0.19.0 批 3 C95；DESIGN §2.1/§2.7/§6.1 双入口——与动作行「AI」按钮
+      // 同信号源 lib/ai-view-state（OQ9 双入口原则防行为分叉；note.related 同族先例）；when
+      // 守卫 = 有选中且非编辑态（note.related 同款守卫 commands.ts:276-279 原行号口径——
+      // 编辑态面板让位会话存续于模块信号源）；keywords 定稿 DESIGN §2.7；动作表 39→40
+      //（bulk-pdf-plan 计数守护随批受控更新登记②——C83/C88 先例同纪律）
+      id: 'ai.ask',
+      label: 'AI 问答面板',
+      keywords: ['AI', '问答', '提问', '智能', 'ask', 'ai', 'chat'],
+      group: '动作',
+      when: () => {
+        const s = store.getSnapshot();
+        return s.selected !== null && !s.editing;
+      },
+      run: () => {
+        toggleAiPanel();
+      }
+    },
+    {
       id: 'note.delete',
       label: '删除当前笔记',
       keywords: ['删除', '移除', 'delete'],
@@ -235,6 +396,26 @@ export function buildCommandActions(): CommandAction[] {
         if (current.selected !== null) {
           const isLocked = current.locks.includes(current.selected.meta.id);
           void run(() => setLock(current.selected!.meta.id, !isLocked));
+        }
+      }
+    },
+    {
+      // 加密笔记（0.20.0 批 4 iter-5 C106；D6 裁定顶格——system-design §5.5④ 首案「零 palette
+      // 动作（低频敏感操作面——动作行+自动浮层承载）」vs 任务书 D6 裁定 note.encrypt 动作增量
+      // （批 4 预算 44 顶格位）：任务书权威承接，同信号源 lib/note-key-dialog openNoteKeyDialog
+      //（OQ9 双入口原则防行为分叉——clip.open 先例同构；阅读区动作行「加密」按钮施工轮承载
+      // 同信号源双入口）；when 守卫 = 有选中（加密前置目标笔记——note.lockToggle 同族）；
+      // NoteKeyDialog 组件 = 施工轮承载（信号源/Esc 层/overlayOpen 项/palette 入口本轮在位）；
+      // 动作表 43→44（bulk-pdf-plan 计数守护随批受控更新登记——D6 顶格；C101/C105/C109 先例同纪律）
+      id: 'note.encrypt',
+      label: '加密笔记',
+      keywords: ['加密', '密钥', '密文', 'encrypt', 'crypto', 'passphrase'],
+      group: '动作',
+      when: () => store.getSnapshot().selected !== null,
+      run: () => {
+        const current = store.getSnapshot();
+        if (current.selected !== null) {
+          openNoteKeyDialog('encrypt', current.selected.meta.id);
         }
       }
     },
@@ -342,11 +523,29 @@ export function buildCommandActions(): CommandAction[] {
       }
     },
     {
+      // 模板斜杠插入（0.18.0 批 2 iter-5 C108；DESIGN §5.2 命令面板双入口——与编辑态行首「/」触发
+      // 同信号源 lib/slash-menu requestSlashMenuOpen（OQ9 双入口原则防行为分叉）；语义 = 确保编辑态
+      // （非编辑态先 startEditing）+ 打开斜杠菜单（pending 槽位——编辑器挂载消费，system-design §5.4）；
+      // when 守卫 = 有选中笔记（note.attributes 同款先例）；keywords 定稿六枚 DESIGN §6.4（模板/插入/
+      // 斜杠/template/insert/slash——template.new 既有「模板」枚不具判别力，取 distinctive 枚）；
+      // 动作表 38→39（bulk-pdf-plan 计数守护随批受控更新登记——C85/C84 先例同纪律）
+      id: 'template.insert',
+      label: '从模板插入',
+      keywords: ['模板', '插入', '斜杠', 'template', 'insert', 'slash'],
+      group: '动作',
+      when: () => store.getSnapshot().selected !== null,
+      run: () => {
+        if (!store.getSnapshot().editing) startEditing(); // 确保编辑态（锁定拦截 → 状态栏已告知）
+        // 重读编辑态再发开信号：锁定拦截未进编辑态 → 零 pending 置位（防陈旧槽位——MarkdownEditor 不挂载）
+        if (store.getSnapshot().editing) requestSlashMenuOpen();
+      }
+    },
+    {
       id: 'adv.filter.toggle',
       label: '切换高级过滤',
       keywords: ['过滤', '高级', '筛选', 'filter', 'advanced'],
       group: '视图',
-      // P1（设计 1.8.2）：与 SearchBar「过滤 ▾」按钮同一动作入口（toggleAdvancedFilterPanel）
+      // P1（设计 1.8.2）：与 SearchBar「过滤」按钮（Icon chevron-down——原 U+25BE 字符形批 2 iter-1g 迁移）同一动作入口（toggleAdvancedFilterPanel）
       run: () => {
         toggleAdvancedFilterPanel();
       }

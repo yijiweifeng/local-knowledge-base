@@ -106,6 +106,11 @@ export class BulkManager {
     active.abort.abort();
   }
 
+  /** 运行态只读查询（0.17.0 批次 1 C91——自动备份避让门2 判定；current 单任务占用语义同源） */
+  isBusy(): boolean {
+    return this.current !== null;
+  }
+
   /**
    * 发起批量撤销（0.10.0 批次 3 C27，设计 1.7.2）：校验载荷与单任务约束（与 start 同一
    * current 占用——撤销与批量任务互斥），登记运行后立即返回 { runId, total }，执行异步。
