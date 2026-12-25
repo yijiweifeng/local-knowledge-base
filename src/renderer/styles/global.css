@@ -1325,7 +1325,7 @@ audio {
 }
 
 .markdown-body h1 {
-  font-size: 1.65em;
+  font-size: 1.45em;
 }
 
 .markdown-body h2 {
@@ -5609,3 +5609,256 @@ audio {
    锚五项 + 体感锚走查（四态视觉审计 / 双底逐主题对照截图 / 一家人感走查）= deferred Phase 4
    rig 轮承载（裁定 6——零单测冒充实测）；上一迭代分区（上方——iter-4 U04 主题分区）零触；
    边界标记 token 分区开始/结束五迭代冻结（tokens.test 边界守护 + ADR-22-02 §4 单写者制）。 ---- */
+
+/* ---- expert-team-23 iter-1 交互面焦点/字形族 主题分区（append-only——contract-design §1.2 归属表；上一迭代分区（上方）零触；边界标记 token 分区开始/结束冻结） ---- */
+/* U01+U02 交互面工艺收敛（v0.27.0）施工面登记（DESIGN §1.4/§1.5 定稿面消费 + design-tokens §1 映射声明对账）：
+   焦点面 = :focus-visible 全局规则（:440-443——outline 2px solid var(--accent) + outline-offset 2px）自动承载
+   四承载面（OutlinePanel 文本 span 升举 / HistoryPanel 行 div 本体 / StatusBar 快捷键 span 本体 / 视频任务
+   文本包裹层 status-video-task-text——派生类名不构成守护钉块首正则误匹配，design-tokens §5 硬纪律 5），
+   零新 CSS 零新 token（暗色覆盖分区 :259-360 自动随 --accent——双底可见性单规则保证；鼠标面零环噪 = :440
+   既有纪律）；高级面登记零施工（roving tabindex / 方向键 / listbox / aria-pressed / aria-current——spec §3
+   非目标清单；触发条件 = 独立 a11y 专项排期）；
+   字形面 = 三站点 U+00D7 文本退役至 Icon x sm 档 16px（--icon-size-sm :247 既有 token；icon-paths-core 'x'
+   既有名——30 名锁定零新增，icon-governance 20 例守护联动）；
+   色值面零触 = 三站点状态色词族既有消费（--text-faint/--text/--bg-hover/--accent-strong/--accent-deep/
+   --danger——design-tokens §1 映射表行锚对账；本分区零裸 hex 零新调色板动作）；
+   站点③ bulk-chip-remove 行盒基线候选 vertical-align:middle = 登记 rig 对照面默认零施工
+   （design-advisory-4——对照显零漂移则候选作废）；
+   纪律声明：零新 token 零新图标名零新调色板动作零 overlayOpen 槽零快捷键新增；几何零触（布局三件套
+   为唯一规则面——居中不改命中区不改色值）；DEF-1 注释平衡纪律（batch6 it10 :199-209 守护钉承载——
+   本分区注释文本禁相邻星号-斜杠序列；通配记法空格分隔 :243-244 先例）；
+   零插入面：token 分区 :12-250 / 暗色覆盖 :259-360 / 边界标记 :11/:361 全程冻结
+   （tokens.test 边界守护 :145-148 联动）。 */
+
+/* U02 站点① 复核面（DESIGN §1.5 追加评审面定稿）：Icon x sm 16px 于 22px 容器居中——命中区与绝对定位
+   面（:590-609）不变，居中三件套零几何漂移（inline 文本基线 → flex 居中，图标为容器唯一子元素） */
+.search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* U02 站点② 复核面（DESIGN §1.5 同族）：三件套同站点①——chip 容器 line-height 20px 豁免面（:3110）
+   不变，16px 图标低于 20px 行高零漂移预期（间距面 gap 2px 零触） */
+.search-chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- expert-team-23 iter-2 U03 阅读区排印层级精细化主题分区（append-only——contract-design §1.2 归属表；上一迭代分区（上方）零触；边界标记 token 分区开始/结束冻结） ---- */
+/* U03 阅读区排印层级精细化（v0.28.0）施工面登记（DESIGN §2.1-§2.5 定稿面消费 + design-tokens §2 映射声明对账 + audit-iter2.md 台账全量面承载）：
+   本分区 = 纯注释承载零规则零几何（台账注释 append 不参与渲染——理论上像素级等值；注释施工若意外触几何
+   = DEF-1 族事故面——batch6 it10 :199-209 平衡钉 + rig 对照双保险）；
+   双字阶体系映射（台账纲领导结构——audit-iter2.md §一登记卡）：界面侧绝对字阶 = 字号十档（:182-190——
+   micro 11 / caption 12 / caption-lg 12.5 / body 13 / body-lg 13.5 / base 14 / lg 15 / xl 16 / 2xl 22；
+   12.5/13.5 中间档等值红线禁就近取整 tokens.test:166-175 钉死）消费 chrome 面；阅读侧相对字阶 =
+   --reader-font-size 三档链（:205-207——compact 14px / 默认 = --font-size-lg 15px 精确等值 / large 16px）
+   × markdown-body em 相对族（:1315-1345）；衔接面 = viewer-title（2xl 22px / 650 / -0.015em / 1.35，
+   :1239-1248 界面侧顶档消费）↔ 正文 h1（1.65em × 三档 = 23.1/24.75/26.4px，:1327-1329）；分工原则 =
+   界面 chrome 绝对档 + 阅读正文相对制双体系并存 = 品类惯例非缺陷面（uiux §6.2.1 承接）；
+   块级节奏梯度（Gestalt 邻近同族 [I-2]）：标题 1.6em/0.6em → 引用/代码/表格 1.0em → 段落 0.8em →
+   列表 0.7em → hr 2.0em；列表 0.7 小于段落 0.8 = 组内紧原则（体感锚「层次一眼分明」工程判据面）； */
+
+/* 标题族 h1-h6 台账行（行集五骨架族之一——:1315-1345 实读锚）：共享面 650 / -0.01em / 行高 1.4 /
+   margin 1.6em 0 0.6em（:1321-1324）；分档 h1 1.65em（:1327-1329）/ h2 1.35em + padding-bottom 0.3em +
+   发丝 border-bottom var(--border)（:1331-1335）/ h3 1.15em（:1337-1339）/ h4-6 1em（:1341-1345）；
+   首子元素 margin-top 0（:1311-1313）；em 相对值引 reader 链——em 值不触静态检查字面量断言（:1348 先例
+   注释在册）；行高 1.4 vs 知识库基线 1.1-1.3 [I-2] = CJK 放宽档有意选择（登记理由不改值） */
+
+/* 代码块族台账行（行集五骨架族之一——:1454-1479 实读锚）：pre（--code-bg / 发丝 var(--border) /
+   padding var(--space-2xl) var(--space-3xl) = 14px 16px / margin 1em 0 / radius var(--radius) /
+   font-size var(--font-size-body) 13px 绝对档 / 行高 1.65 / overflow-x auto——:1454-1463）；
+   inline code（--bg-alt / --code-fg / padding var(--space-3xs) var(--space-sm) = 2px 6px /
+   radius var(--radius-xs) / --font-mono / 0.875em——:1465-1472）；pre code（零底色 none /
+   --code-fg-strong / padding 0 / font-size inherit——:1474-1479） */
+
+/* 表格族台账行（行集五骨架族之一——:1498-1514 实读锚）：table（collapse / margin 1em 0 /
+   font-size var(--font-size-body-lg) 13.5px 绝对档 / max-width 100%——:1498-1503）；th/td（发丝
+   var(--border) / padding 7px var(--space-xl)——7px = 表格单元格一次性结构值豁免（:1508 行内注释在册；
+   先例族：viewer padding :1135 / modal padding 22px :1637 / 间距头注 :209 登记面）——:1505-1509）；
+   th（--bg-alt / 600——:1511-1514） */
+
+/* 引用族台账行（行集五骨架族之一——:1481-1496 实读锚）：blockquote（margin 1em 0 /
+   padding var(--space-lg) var(--space-3xl) = 10px 16px / border-left 3px var(--accent) /
+   radius 0 var(--radius-sm) var(--radius-sm) 0 / --quote-bg / --text-dim——:1481-1488）；首尾子元素
+   零边距（:1490-1496）；侧条纹辨析登记：3px accent 左边框 = 引用语义惯例族（Markdown 渲染品类规范，
+   GitHub/Notion/思源同族）——语义非装饰，与「装饰性侧条纹边框」禁令判然两面，零改动登记（uiux §6.2.3） */
+
+/* 列表族台账行（行集五骨架族之一——:1352-1360 实读锚）：ul/ol（margin 0.7em 0 / padding-left 1.5em
+   ——:1352-1356）；li（margin 0.25em 0——:1358-1360）；列表 0.7em 小于段落 0.8em = 组内紧原则 */
+
+/* 补面族台账行（覆盖率 100% 验收补面——DESIGN §2.1 行集全量）：段落族 p（margin 0.8em 0——:1347-1350，
+   P1 中文排版微调 OQ3 授权 :1348 在册）；分隔族 hr（border-top 1px var(--border) / margin 2em 0——
+   :1362-1366）；媒体族 img（radius var(--radius) / --shadow-xs 唯一媒体消费——:1368-1372）+
+   img-fallback（虚线 --border-strong / --bg-alt / --text-dim / padding var(--space-xl) var(--space-3xl) /
+   margin var(--space-md) 0 / radius var(--radius-sm) / body 13——:1375-1385）+ video（radius /
+   --shadow-sm——:1387-1391）；链接族 a（--accent-strong / 发丝下划线 --accent-strong-border / hover
+   加深——:1516-1524 文本态深档色阶纪律 :28-29 头注消费面）；本体面 .markdown-body（reader 链字号 /
+   行高 1.8 P1 授权 :1303-1304 在册 / --text——:1302-1309）；viewer 族（viewer padding 28px 40px 64px
+   = 阅读区一次性结构内边距豁免 :1135 行内注释在册——漂移先例 :1134→:1135 当日复核确认；阅读列
+   max-width var(--layout-reader-width) 840px :1146；viewer-title/viewer-meta/sync-path/time/link/
+   favicon 逐项 :1239-1298）；强调面 strong/em = UA bold 默认零显式规则（A1 候选登记面——下段） */
+
+/* 层级倒挂发现登记（audit-iter2.md §三登记卡——默认零改动 + B1 候选）：正文 h1 三档 23.1/24.75/26.4px
+   全部 ≥ viewer-title 22px——文档标题小于正文主标题；B1 候选 = h1 1.65em → 1.45em（三档 20.3/21.75/
+   23.2px——默认档 15px 档落于 viewer-title 22px 之下；大档差距由 4.4px 收敛至 1.2px 残余登记）；触发
+   条件 = rig 六组合走查层级违和实证 → rig 三步标定（测先改后 [H-1]）+ 行高四常量联动预检（constants.
+   ts:274-280 邻接）；无实证则台账在册即可（默认零几何）；B2 viewer-title 字档调整 = C 类不做（触 2xl
+   消费面 + 双顶体系语义重裁 = 品类惯例面） */
+
+/* 受控精修候选三类登记（audit-iter2.md §四——默认姿态全登记零施工）：A 类零几何 A1 = strong/em 显式
+   650 统一登记（现状 UA bold 默认；Windows Segoe UI 650→700 近邻映射本机零渲染漂移；边际价值诚实
+   登记低——默认零落码）；B 类几何 B1 = 倒挂收敛（rig 实证驱动——几何参数触 = 停该面 + 登记 + 上报
+   [H-1]）；C 类不做 C1 viewer-title 字档改动 / C2 h1-h6 margin 节奏重排 / C3 正文行高 1.8（P1 授权
+   :1303-1304 CJK 长文阅读溢价档有意选择）/ C4 reader 三档常量（±20% 标定资产零触红线）——登记不做，
+   翻案须显式授权；优先级判据 = 状态色/阴影/透明度优先（A 类）> 几何面（B 类 rig 实证驱动）> 不做面 */
+
+/* 零改动边界声明（DESIGN §2.5 + spec §9.2 U03②）：reader 三档常数 14/15/16（:205-207）与行高四值
+   64/108/116/26（constants.ts:274-276/:280）零改动——±20% rig 标定资产（it5 单测面承载）；密度 ≠ 字号
+   （:1046 登记行逐字「字号不变（密度 ≠ 字号，阅读字号仅阅读区 0.9.0 边界延续）」——密度三档只动间距族
+   结构 token 作用于列表行非阅读区，台账与密度块 :1044-1059 零交叠）；ViewerEditor.tsx 零 TSX 触
+   （只读审计面——样式全在 global.css，审计发现面登记上报不施工）；暗色覆盖分区 :259-360 零触发登记
+   （排印族色值消费面暗色自动映射零施工） */
+
+/* 纪律声明：零新 token（token 分区 :12-250 全程零插入 / 暗色 :259-360 零触发 / 边界标记 :11/:361 冻结——
+   it3 计数钉 124/67 行首口径持续生效）；零几何触（本分区纯注释承载——唯一规则面为零）；DEF-1 注释平衡
+   纪律（batch6 it10 :199-209 守护钉承载——本分区注释文本禁相邻星号-斜杠序列；通配记法空格分隔 :243-244
+   先例）；色值以 token 变量名指称零裸 hex（design-tokens §5 硬纪律 3——纯白/纯黑豁免口径沿册零触发）；
+   零新图标名（30 名锁定）零 palette 动作（45 恒定）零 overlayOpen 槽（22 恒定）零快捷键新增（131 恒定）；
+   台账全量面 = deliverables/expert-team-23/docs/audit-iter2.md（17 行 × 八列全格对账——覆盖率 100% 或
+   逐格豁免；行集定义 = DESIGN §2.1 定稿依据；每格既有 token 引用或豁免登记三段式——零临场选型零新值提案）。 */
+
+/* ---- expert-team-23 iter-2 B1 微迭代施工轮——层级倒挂收敛施工登记（append-only——上方 iter-2 分区既有登记措辞零改；本块 = 纯追加新行面） ---- */
+/* B1 施工依据（编排者裁定登记——预登记触发条件全达成，rig 实证面）：rig 六组合走查（deliverables/expert-team-23/rig/iter-2/ +
+   iteration-2-notes.md §8.3）三档全量实测正文 h1 23.1/24.75/26.4px（1.65em × reader 三档 14/15/16——:1327-1329 × :205-207 换算链）
+   vs viewer-title 22px 三档恒定（:1239-1248——delta 1.1/2.75/4.4px 全档倒挂——数值通道 nominalConfirmed + inversionAllTiers 真；
+   视觉通道大档明确违和编排者亲证两截图；场景形态 = audit-iter2.md §三场景① 正文以 h1 作主标题重复——视觉冗余与层级倒挂同立）；
+   [H-1] 三步标定第一步「测」由 rig §8.3 承载（测先改后纪律）。 */
+/* B1 施工面（唯一几何行——单行改动面）：本块邻接面 :1328 h1 font-size 1.65em → 1.45em（三档换算 20.3/21.75/23.2px——
+   compact/默认档落于 viewer-title 22px 之下 = 倒挂收敛达成；大档残余 1.2px 按 audit-iter2.md §三登记卡在册，零越权补偿）；
+   邻接 h2-h6（:1331-1345）/ margin（:1324）/ line-height（:1323）零触；em 值调整有在档先例（:1348 em 值不触静态检查字面量断言 +
+   P1 微调 OQ3 授权面 :1303-1304）；reader 三档 14/15/16（:205-207）与行高四值 64/108/116/26（constants.ts:274-276/:280）零触——
+   ±20% 标定资产红线。 */
+/* 改后标定实测承载（[H-1] 三步标定第三步——GUI 实测面）：deliverables/expert-team-23/rig/iter-2-b1/（标定脚本 rig-iter2b1 walk 族 +
+   shots 明暗承载 + verdict-data-b1.json 结构化实测值——三档 computed h1 期望 20.3/21.75/23.2px ±0.05 容差 + viewer-title 22px 恒定 +
+   倒挂解除判定：compact/默认档 h1 小于 viewer-title 成立；大档残余 1.2px 在册；进程纪律承用——隔离 userData kb-rig-et23-iter2b1 +
+   CDP 独立端口 + 归属三证 + PID-scoped 树杀严禁 /IM + tasklist 失效改 PowerShell Get-Process 权威 + 单实例锁残留先树杀再重跑）。 */
+/* 四常量联动预检结果（constants.ts:274-276/:280 实读确认——零常量改动登记由 iteration-2-notes.md §9 承载）：h1 字号变化不触列表行几何——
+   阅读区 markdown-body 族不等于列表行 item-list 族（audit-iter2.md §五 密度不等于字号头注纪律同口径——密度三档只动间距族结构 token
+   作用于列表行，阅读区排印族与密度块零交叠）；it5 常量字面量断言面零漂移自证（batch7 it5——四常量 64/108/116/26 在位）。 */
+/* 锚保全纪律声明（it4 断言锚零自改权面——既有登记措辞零改）：本分区 toContain 倒挂 / B1 / audit-iter2.md + 词族 toMatch
+   标题族 / 代码块族 / 表格族 / 引用族 / 列表族 / 补面族全保全（只追加新行，旧行零改）；audit-iter2.md 状态更新面锚字符串保全
+   （23.1 / 26.4 / viewer-title 22px / B1 / 倒挂发现登记卡 / 双字阶体系映射——发现数值面作为历史登记保留）；
+   tokens.test C13① 口径自证——本块零 hex 字面量零 rgb 字面量（扫描含注释不剥除——豁免口径用词法记法纯白/纯黑，本轮零触发）；
+   DEF-1 注释平衡纪律（batch6 it10 node split 口径——本块注释开闭序列对数相等，注释内文避开相邻星号-斜杠序列）；
+   P0 三禁（零 emoji / 零紫粉渐变 / 零新增依赖）+ 零 git + 装机版 C:/Program Files 零触 + 真实库双根判定面零触
+   （.kbmeta 豁免口径时点登记）。 */
+
+/* ---- expert-team-23 iter-3 U04 动效规则表定稿与入场统一主题分区（append-only——contract-design §1.2 归属表；上一迭代分区（上方）零触；边界标记 token 分区开始/结束冻结） ---- */
+/* U04 动效规则表定稿与入场统一（v0.29.0）施工面登记（DESIGN §3.1-§3.7 定稿面消费 + design-tokens §3 映射声明对账 + audit-iter3.md 台账全量面承载）：
+   本分区 = 纯注释承载零规则零几何零 hex 零 rgb（规则表注释 append 不参与渲染——像素级等值；
+   注释施工若意外触几何 = DEF-1 族事故面——batch6 it10 :199-209 平衡钉 + rig 对照双保险）；
+   基线裁定出处 = uiux §7.1（OQ5 设计侧答案）——et22 uiux §6.3 草案 = 定稿基线（零改动落码），
+   复核性质 = 调整面登记非重造表；modal 族消费面 = 只读审计面（读多改少零结构触）；
+   体感锚 = 「有脾气但不出格」——开合/悬停/按压反馈节奏一致（Things 3 purposeful [H-6]——
+   每条动效回答「传达什么状态变化」：入场 = 来源感、hover = 状态过渡、按压 = tactile 即时反馈；
+   不出格 = 不做清单六项零引入 + C18 从简 + 150-250ms 区间收敛）。 */
+
+/* 定稿矩阵行 1 入场·浮层（mask 面 + 面板面 + fast 档次级面——触发面 = 当日消费面实读对齐；DESIGN §3.1 定稿表）：
+   mask 面：modal-mask :1630 / lightbox-mask :3288；面板面：modal :1643 / outline-panel :2446 /
+   link-panel :2629 / history-panel :2737 / overflow-menu :5491 / related-panel :3827 / ai-panel :4641 /
+   selection-ai :4851 / slash-menu :4591；fast 档次级面：hover-preview-card :2560 / filter-panel :3157；
+   时长档 = 面板/mask base 档 + 次级 fast 档；位移 = kb-rise-in = translateY(var(--motion-translate-md) 8px)
+   （:471）/ kb-rise-sm-in = translateY(var(--motion-distance-sm) 4px)（:472）/ mask 族 kb-fade-in = 零位移纯
+   opacity（:470）；缓动 = --ease-out（:235）——15 枚 kb-* 消费面当日实读全 var(--ease-out)（校正披露见下段）；
+   语义 = rise 有来源感入场（面板从来源方向浮起）/ fade 无方向出现（遮罩/次级）。 */
+
+/* 定稿矩阵行 2 入场·内联（search-chip :3112 / empty-state-icon :1202）：时长档 fast 档（--duration-fast :229，
+   0.15s）；位移 = kb-fade-in 零位移（:470）；缓动 = --ease-out（:235）；
+   语义 = 行内元素纯出现（无来源感——行内元素无「浮起」语义）。 */
+
+/* 定稿矩阵行 3 退场（全部面——React 条件渲染即卸载，零动效面）：时长/位移/缓动三 token 族零新声明；
+   :464-466 头注克制裁定在册（退出即时 + animationend 延迟卸载属复杂度倒挂不做）；偏离「退出快于入场」
+   通识基线 [C] 的理由登记 = CSS-only 零 JS 纪律优先（退场动画需 JS 时序配合，零 JS 纪律胜出）。 */
+
+/* 定稿矩阵行 4 hover/选择（过渡族六选择器 button/.list-item/.tag-chip/.search-input/.editor-input/
+   .editor-textarea :445-450）：时长 = --duration-fast（:229，五属性统一 :452）；过渡五属性 =
+   background-color/color/border-color/box-shadow/transform（:452）——transform 项承载按压/位移通道；
+   缓动 = 四属性 --ease-standard（:231）+ transform 项 --ease-out（:451 C18 ③⑥注释在册）；
+   语义 = 状态过渡（hover/active/focus 态色变与位移）。 */
+
+/* 定稿矩阵行 5 按压（.btn:active :475-477 / .list-item:active :480-482）：随过渡族（transform 项
+   fast 档）；位移 = scale(var(--motion-scale-press) 0.98)（:238）；缓动 = --ease-out（transform 项）；
+   语义 = 即时 tactile 反馈（:474/:479 头注「仅动 transform，克制——不新增大面积阴影过渡」）。 */
+
+/* 七枚 token 全引对账（矩阵零新声明侧证据——C18 从简纪律 :232-234 逐字在册）：
+   时长档二枚：fast 档 --duration-fast :229（0.15s）/ base 档 --duration-base :230（0.25s）；
+   缓动档二枚：标准档 --ease-standard :231（ease）/ out 档 --ease-out :235（cubic-bezier(0.16, 1, 0.3, 1)）；
+   位移档三枚：sm 档 --motion-distance-sm :236（4px）/ md 档 --motion-translate-md :237（8px）/
+   按压档 --motion-scale-press :238（0.98）——矩阵五行全部取值落此七枚 + 三枚 kb-* keyframes
+   （:470-472）+ 过渡族（:445-453），零新动效 token 零新 keyframes；C18 从简 :232-234 逐字
+   「不增 --duration-slow——六项入场全部落既有 fast/base 档（150–250ms 区间），从简」——
+   矩阵 15 枚入场消费面全落 fast/base 两档实证该立场零触。 */
+
+/* 分区外结构豁免登记（台账承载，不入四类族——DESIGN §3.1 豁免行）：progress-slide 消费 :1774
+   （1.2s ease-in-out infinite）/ sync-pulse 消费 :1943（1.2s ease-in-out infinite，:1943 行内豁免注释
+   「1.2s 为结构性时长」在册）= 功能性进度/状态动画面；定义面 :1777/:1961（architecture §1.4 口径——
+   消费/定义双口径澄清 DESIGN §5 披露 5）；豁免名单零扩张。 */
+
+/* 缓动面消费实读校正披露（DESIGN §3.1/§5 披露 4——施工侧注意面；test-ledger §2.6 登记）：
+   uiux §7.2 类 1 缓动栏旧述「--ease-standard（位移项 --ease-out）」——当日 15 枚 kb-* 消费面实读
+   全部 var(--ease-out)（grep 复核 :1202/:1630/:1643/:2446/:2560/:2629/:2737/:3112/:3157/:3288/:3827/
+   :4591/:4641/:4851/:5491），标准档缓动（--ease-standard）实际消费面 = 过渡族四属性（:452）——
+   定稿矩阵以消费面实读为准（表述校正非现状改动，零行为影响）。 */
+
+/* 新面选型决策树（定稿 ①-⑤——DESIGN §3.2；⑤ = 本轮细化落码面，U04④ 承载规范面）：
+   ①浮层开合 → 入场 keyframes 族：rise/fade 语义二选（有来源感 = rise；无方向出现/遮罩 = fade）；
+     位移档二选（面板 8px --motion-translate-md / 次级与行内 4px --motion-distance-sm 或零位移）；
+     时长档二选（主面板 base / 次级 fast）。
+   ②常驻面状态 → 过渡族（六选择器面 :445-450 同谱；新常驻面是否入过渡族 = 规则表登记裁定面）。
+   ③按压 → scale token（--motion-scale-press；:active 仅动 transform）。
+   ④大列表/长面 → 零动效（无 stagger 默认 :466 在册——P2 默认不做；推翻 = 显式登记不建议）。
+   ⑤reduced-motion 双通道（定稿细化面——编排者终裁 = 采纳设计侧建议双面承载，DESIGN §3.5）：
+     CSS 动效面 = :455-460 全局归零自动覆盖（唯一媒体查询，transition/animation 双 none !important——
+     零逐组件处理承诺沿册：零新面即零新核验义务）；
+     JS 动效面 = 组件侧 matchMedia 检查先例同纪律（OutlinePanel.tsx:66-67 在册——CSS 媒体查询
+     不覆盖 JS 动效 API 面，scrollIntoView smooth 类须组件侧检查；事实面 = 审计台账「JS 动效面」
+     登记栏——audit-iter3.md §四承载）；本轮零 JS 动效新增；后续任何 scrollIntoView/动画 API
+     新增面须带组件侧检查。 */
+
+/* 不做清单（六项零引入——[H-8] 词汇参照登记不引入；DESIGN §3.3 措辞定稿）：
+   spring 物理动效 / FLIP 布局过渡 / scroll-linked 滚动联动 / 退场状态机（animationend + 延迟卸载）/
+   stagger 交错入场 / 装饰性循环动画。依据三件：①零新增依赖红线（runtime 9 枚——[H-8] Motion 库
+   「Gestures, springs, layout transitions, scroll-linked effects, timelines」词汇面零承载库，参照登记
+   不引入）；②CSS-only 边界（退场状态机需 JS 时序——:464-466 克制裁定在册；布局属性动画触合成层
+   红线 :463）；③大列表零动效纪律（决策树④）。清单落码形态 = 本段（登记即终点，零施工面）。 */
+
+/* reduced-motion 零触面复核登记（U04③——spec §9.2 U04③ + DESIGN §3.6；U04④ 规范面联动见决策树⑤）：
+   :455-460 @media (prefers-reduced-motion: reduce) 唯一媒体查询当日复核锚在位（全文件唯一媒体查询，
+   零宽度断点现状延续——transition/animation 双 none !important 归零语义 :456-459 在位）；
+   零施工承诺沿册：本轮三迭代零新增 CSS 动效面（规则表轮 = 登记轮零施工）——既有 15+2 消费面全部在
+   :456-459 通配选择器覆盖语义内，reduced-motion 匹配态全局归零自动覆盖零逐组件处理（零新面即零新
+   核验义务）；合成层红线复核（:462-468 分区头注 / :463 逐字「只动 opacity/transform——合成层动画，
+   零布局属性动画红线」）：三枚 kb-*（:470-472）当日复核全只动 opacity/transform；按压两枚（:475-482）
+   仅动 transform——规则表注释族登记面以该红线为「新面准入判据」文案入表（决策树后续新面一律
+   opacity/transform 准入）；animation both 填充终态 = 自然静态值复核（:470-472 终态 opacity 1 /
+   translateY(0)——15 枚消费面全带 both 填充，当日 grep 复核）。JS 动效面走决策树⑤ matchMedia 通道
+   （CSS 媒体查询不覆盖 JS API 面——双通道语义）。 */
+
+/* JS 动效面 matchMedia 条款登记（U04④ 事实面——OutlinePanel.tsx:66-67 当日实读逐字：jumpTo 内
+   requestAnimationFrame 回调中 window.matchMedia('(prefers-reduced-motion: reduce)').matches 检查 →
+   el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }) 二选一——全渲染层唯一
+   JS 动效面；登记面零触（iter-1 独占写面后零触复核——本轮只读零 TSX 触）；本轮零 JS 动效新增；
+   双面承载事实面 = audit-iter3.md「JS 动效面」登记栏（规范面 = 决策树⑤条款化——编排者终裁采纳
+   设计侧建议）。 */
+
+/* 纪律声明：零新动效 token（token 分区 :12-250 全程零插入 / 暗色 :259-360 零触发 / 边界标记 :11/:361
+   冻结——it3 计数钉 124/67 行首口径持续生效；C18 增补面 :232-234 从简立场零触）；零规则零几何
+   （本分区纯注释承载——唯一规则面为零；零新 keyframes——三枚 kb-* :470-472 零触）；DEF-1 注释平衡
+   纪律（batch6 it10 :199-209 守护钉承载——本分区注释文本禁相邻星号-斜杠序列；通配记法空格分隔
+   :243-244 先例）；色值以 token 变量名指称零裸 hex 零 rgb（design-tokens §5 硬纪律 1/3——纯白/纯黑
+   豁免口径沿册零触发）；零新图标名（30 名锁定）零 palette 动作（45 恒定）零 overlayOpen 槽（22 恒定）
+   零快捷键新增（131 恒定）零依赖新增（runtime 9 枚）；台账全量面 = deliverables/expert-team-23/docs/
+   audit-iter3.md（18 组件 × 四栏逐格对账 + 三口径并列披露 + JS 动效面登记栏 + reduced-motion 零触
+   复核面——覆盖率 100% 或逐格豁免；读多改少零结构触——modal 族消费面只读审计面）。 */

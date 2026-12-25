@@ -14,6 +14,7 @@ import {
   run,
   useApp
 } from '../state/store';
+import { Icon } from './Icon';
 
 export function TagBatchDialog(): JSX.Element {
   const tagDialogMode = useApp((s) => s.tagDialogMode);
@@ -130,6 +131,9 @@ export function TagBatchDialog(): JSX.Element {
             <label className="form-label">已选标签</label>
             <div className="bulk-selected-tags">
               {selectedTags.map((tag) => (
+                // U02 站点③（expert-team-23 iter-1 字形纪律）：U+00D7 文本退役 → Icon x sm 档（button 容器
+                // 原生语义保留零结构触碰；aria-label 模板字面量「移除标签」逐字零触；行盒基线候选
+                // vertical-align:middle 登记 = rig 对照面默认零施工——design-advisory-4）
                 <span key={tag} className="tag-chip">
                   {tag}
                   <button
@@ -137,7 +141,7 @@ export function TagBatchDialog(): JSX.Element {
                     aria-label={`移除标签 ${tag}`}
                     onClick={() => setSelectedTags(selectedTags.filter((t) => t !== tag))}
                   >
-                    ×
+                    <Icon name="x" size="sm" />
                   </button>
                 </span>
               ))}

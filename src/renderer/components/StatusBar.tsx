@@ -56,7 +56,25 @@ export function StatusBar(): JSX.Element {
           点击重开对话框看任务态视图，内联按钮 stopPropagation 防触发重开 */}
       {videoTask !== null && videoTask.status === 'running' && (
         <span className="status-item status-video-task" title={VIDEO_TASK_VIEW_TITLE} onClick={() => store.set({ videoSaverOpen: true })}>
-          {buildDownloadStatusText(videoTask)}
+          {/* U01 承载面④（expert-team-23 iter-1 键盘语义）：文本包裹层 +1 inline span 承载三件套——外层含真 button
+              （取消控制）直接承载将构成 button-in-button；包裹层 = flex-item 化视觉等价（.status-item flex 容器，
+              gap 消耗面数不变——DESIGN §1.2 零视觉漂移声明）；派生类名 status-video-task-text 不构成守护钉
+              块首正则误匹配（design-tokens §5 硬纪律 5 派生名口径）；外层 className/onClick 两逐字钉串逐字零触
+              （video-task-indicator 联动面）；取消控制原生语义零触（stopPropagation 逐字）；键盘激活 = 与外层
+              onClick 同 store.set 信号；Space preventDefault 防页面滚动；焦点环 = :focus-visible 全局规则自动承载 */}
+          <span
+            className="status-video-task-text"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                store.set({ videoSaverOpen: true });
+              }
+            }}
+          >
+            {buildDownloadStatusText(videoTask)}
+          </span>
           <button
             className="btn btn-sm"
             title={VIDEO_TASK_CANCEL_TITLE}
@@ -102,7 +120,23 @@ export function StatusBar(): JSX.Element {
           登记（构造侧 button 语义可承载——两面合法设计侧登记）；落位 = summaryGen 条件块后
           MCP 状态项前（右组既有三位相对序零触——video-task-indicator T03 落位断言面）；
           恒在零条件（.status-item 既有族 + .status-link 单规则块——零新 token 零图标面） */}
-      <span className="status-item status-link" title="查看键盘快捷键（? 键）" onClick={() => store.set({ shortcutHelpOpen: true })}>
+      {/* U01 承载面③（expert-team-23 iter-1 键盘语义）：span 本体三件套——零子元素零嵌套面；上方 OBS-9 键盘缺口
+          登记（span 可点击面键盘不可达 = status-video-task 同状况）即本面施工落地；键盘激活 = 与 onClick 同
+          store.set 信号（EARS ④ 等价面）；title 词族逐字零触；Space preventDefault 防页面滚动；
+          焦点环 = :focus-visible 全局规则（global.css iter-1 分区登记面）自动承载——零新 CSS */}
+      <span
+        className="status-item status-link"
+        title="查看键盘快捷键（? 键）"
+        onClick={() => store.set({ shortcutHelpOpen: true })}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            store.set({ shortcutHelpOpen: true });
+          }
+        }}
+      >
         快捷键
       </span>
       <span className="status-item" title="MCP 服务状态">

@@ -1,7 +1,7 @@
 /**
  * 顶部搜索栏：输入防抖 300ms 后触发全文检索；清空则回到普通列表模式。
  * 高级过滤（0.10.0 批次 3 C28，设计 1.8.2）：输入行尾「过滤」按钮（Icon chevron-down——原 U+25BE 字符形批 2 iter-1g 迁移；激活态主色）+
- * 激活 chip 行（条件文本 + × 单独移除 + 清除全部，仅非空时渲染）+ FilterPanel
+ * 激活 chip 行（条件文本 + 单独移除按钮 Icon x——原 U+00D7 字符形 expert-team-23 iter-1 迁移退役 + 清除全部，仅非空时渲染）+ FilterPanel
  * 内联下挂浮层（绝对定位搜索栏下方、非模态、z-index 45 族；Esc 与按钮再点关闭）。
  * 最近搜索（0.13.0 批次 5-2 C47，设计 1.8.2）：搜索执行即记录（doSearch 防抖时机同源，
  * recordQuery fire-and-forget）；聚焦且查询为空且有历史 → 「最近搜索」下拉卡片
@@ -241,6 +241,9 @@ export function SearchBar(): JSX.Element {
         />
         {input.length === 0 && <kbd className="search-kbd">{formatCombo('mod+f', IS_MAC)}</kbd>}
         {input.length > 0 && (
+          // U02 站点①（expert-team-23 iter-1 字形纪律）：U+00D7 文本退役 → Icon x sm 档（同族先例
+          // search-recent-x C61 治理站点——button 容器原生语义保留零结构触碰；title「清除搜索」
+          // 逐字零触；22px 方形命中区面不变——居中三件套见 global.css iter-1 分区）
           <button
             className="search-clear"
             title="清除搜索"
@@ -249,7 +252,7 @@ export function SearchBar(): JSX.Element {
               store.set({ searchHits: null, searchQuery: '' });
             }}
           >
-            ×
+            <Icon name="x" size="sm" />
           </button>
         )}
         {/* 最近搜索下拉（0.13.0 批次 5-2 C47）：分区标题定稿「最近搜索」；容器 mousedown
@@ -306,12 +309,15 @@ export function SearchBar(): JSX.Element {
               {chips.map((chip) => (
                 <span key={chip.key} className="search-chip">
                   {chip.label}
+                  {/* U02 站点②（expert-team-23 iter-1 字形纪律）：U+00D7 文本退役 → Icon x sm 档（button
+                      容器原生语义保留零结构触碰；title 模板字面量「移除条件」逐字零触；chip 容器
+                      line-height 20px 豁免面不变——居中三件套见 global.css iter-1 分区） */}
                   <button
                     className="search-chip-x"
                     title={`移除条件：${chip.label}`}
                     onClick={() => removeFilterChip(chip.key)}
                   >
-                    ×
+                    <Icon name="x" size="sm" />
                   </button>
                 </span>
               ))}

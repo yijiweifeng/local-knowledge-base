@@ -86,7 +86,24 @@ export function OutlinePanel({ headings }: { headings: HeadingInfo[] }): JSX.Ele
             style={{ '--outline-level': String(h.level) } as CSSProperties}
             onClick={() => jumpTo(h.key)}
           >
-            <span className="outline-item-text">{h.text.length > 0 ? h.text : '（空标题）'}</span>
+            {/* U01 承载面①（expert-team-23 iter-1 键盘语义）：文本面升举三件套 role="button" + tabIndex={0} + onKeyDown——
+                键盘激活 = 与 div onClick 同 jumpTo(h.key)（EARS ④ 等价面）；鼠标走 div 冒泡 / 键盘走 span——互斥分工零双触发
+                （span 零 onClick）；Space preventDefault 防页面滚动；div 本体不加 role（内含真 button 折叠控制
+                outline-collapse-btn——button-in-button ARIA 嵌套规避，DESIGN §1.2）；
+                焦点环 = :focus-visible 全局规则（global.css iter-1 分区登记面）自动承载——零新 CSS */}
+            <span
+              className="outline-item-text"
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  jumpTo(h.key);
+                }
+              }}
+            >
+              {h.text.length > 0 ? h.text : '（空标题）'}
+            </span>
             <button
               className="outline-collapse-btn btn-icon"
               title={isCollapsed ? '展开本节' : '折叠本节'}

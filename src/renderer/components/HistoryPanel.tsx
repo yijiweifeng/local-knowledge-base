@@ -138,10 +138,21 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
           <EmptyState className="history-empty" iconNode={<Icon name="history" size="lg" />} title="暂无快照" description="保存笔记时会自动生成快照，也可点击「快照」手动保存" />
         )}
         {entries.map((entry) => (
+          // U01 承载面②（expert-team-23 iter-1 键盘语义）：div 本体三件套 role="button" + tabIndex={0} + onKeyDown——
+          // 键盘激活 = 与 onClick 同 selectEntry(entry.file)（EARS ④ 等价面）；子元素全非交互 span（三 span 零嵌套面，
+          // DESIGN §1.2 承载面②登记）；Space preventDefault 防页面滚动；焦点环 = :focus-visible 全局规则自动承载
           <div
             key={entry.file}
             className={`history-item${selectedFile === entry.file ? ' history-item-active' : ''}`}
             onClick={() => void selectEntry(entry.file)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                void selectEntry(entry.file);
+              }
+            }}
           >
             <span className="history-item-time">{formatTs(entry.ts)}</span>
             <span className={`badge badge-history-${entry.source}`}>{SOURCE_LABEL[entry.source]}</span>
