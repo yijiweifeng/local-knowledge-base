@@ -177,7 +177,7 @@
 
 ## 七、披露项
 
-1. **git 待补披露（口径修正）**：第四轮表述「零 git 环境」——本轮实测修正：源码仓库**有 .git**（GitHub: yijiweifeng/local-knowledge-base）但 git 命令全被 dubious ownership fatal 阻断（目录属主 SID S-1-5-21-3639355710-…-1001「(inconvertible)」≠ 当前用户 SID S-1-5-21-2477525394-1001）。修复路径 = `git config --global --add safe.directory 'E:/workspace/商城/knowledge-base'`——编排者裁定：**不静默修改用户全局配置**，是否执行与 git 提交补做待用户裁定。**快照 = 回滚锚点**（六轮镜像在册：五迭代 + DEF-1 修复轮）。
+1. **git 待补披露（口径修正·已闭合）**：第四轮表述「零 git 环境」——本轮实测修正：源码仓库**有 .git**（GitHub: yijiweifeng/local-knowledge-base）但 git 命令全被 dubious ownership fatal 阻断（目录属主 SID S-1-5-21-3639355710-…-1001「(inconvertible)」≠ 当前用户 SID S-1-5-21-2477525394-1001）。修复路径 = `git config --global --add safe.directory 'E:/workspace/商城/knowledge-base'`——编排者裁定不静默修改用户全局配置、披露留裁定；**2026-12-25 经用户指示已执行并完成 git 提交推送**：双提交 1c36c81（产品源码 v0.17.0→v0.26.1 全量）+ dd19097（交付物归档 expert-team-20/21/22）已推送 origin/main，第三~五轮 git 待补全量清零（release/ 产物按 .gitignore 在册不入库）。**快照 = 回滚锚点**纪律历史承载不变（六轮镜像在册：五迭代 + DEF-1 修复轮）。
 2. **DEF-1 潜伏披露**：该缺陷自 ≤v0.21.0 源（C110 注释引入期）潜伏——第四轮装机版 v0.21.0 与本轮初打包 v0.26.0 均携带（16 处 sm 图标不可见）；五轮门禁均为源文本正则口径全漏网，QA 轮真浏览器 CSSOM 探针首曝；**v0.26.1 已修复并装机**（当前装机版 = 无缺陷版）。
 3. **临界两枚豁免（用户否决面）**：badge-video 4.45 / badge-lock 4.15 低于 AA 常规线 4.5——编排者代理裁定豁免登记（路径 2；WCAG 复算三方吻合）；用户否决 = token append C18 登记制施工或无障碍维降回 Bronze。
 4. **工作区垃圾文件 2 件承继**：根目录「composed.includes(u)).length」「l.includes('capture-inbox'))」两件疑似残片文件——**决定提及不删**（非本轮产物，处置待用户裁定，承继第四轮口径）。
@@ -207,12 +207,13 @@
 ✅ 交付文档 119 件同步工作区 + 开发过程记忆第十节追加 + Cognee 双库终沉淀
 ✅ OQ 代理裁定汇总落册（OPEN 面待用户复核，否决 = 打回修正）
 ✅ 装机执行（v0.26.1 装机 + 启动——用户预授权；同日三装 v0.21.0→v0.26.0→v0.26.1）
+✅ git 补做完成（2026-12-25 用户指示——safe.directory 解锁 + 双提交 1c36c81/dd19097 推送 origin/main，第三~五轮待补清零）
 
 **关机已取消**（用户 2026-12-24 指令撤销）——以最终报告收尾，机器保持运行。
 
 **待用户复核面（否决 = 打回修正）**：
 1. **OQ 复核**——第五节 5.2 OPEN 面（定调三问 + PM OQ1/3/4/5/6 + 设计线四项 + 临界两枚豁免），可随时否决。
-2. **git 处置**——dubious ownership 修复路径已给（§七.1），是否执行 safe.directory 并补做 git 提交待用户裁定。
+2. ~~git 处置~~ **已闭合**——2026-12-25 经用户指示执行：safe.directory 解锁 + 双提交推送 origin/main（§七.1）。
 3. **垃圾文件 2 件处置**——§七.4 提及不删，删除与否待用户裁定。
 
 ---
