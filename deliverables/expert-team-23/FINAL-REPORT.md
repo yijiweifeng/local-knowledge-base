@@ -107,6 +107,7 @@ advisory 五处置：①export-html.ts 硬编码色治理 → 如实登记（治
 - NSIS /S 静默升级（powershell 启动面规避 MSYS /S 路径转换坑）：注册表翻转 0.26.1→0.29.0（约 9s，installer EXIT=0）。
 - 装机后六路核验全绿：①注册表单条目 GUID 388f1c6a… = 0.29.0 零重复零 HKCU ②装机版 app.asar 24,173,594 B SHA256 6d55d920… 与构建 win-unpacked 字节同一（cmp IDENTICAL）③快捷方式面公共桌面+开始菜单单条双指 C:\Program Files\LocalKnowledgeBase、用户桌面零重复 ④用户 config 零损（pre==post SHA256 422c3e7b…/815 B）⑤真实库 E:\tool\zsk 根 + data 联接窗零新增 ⑥进程面——**装机≠启动纪律合规：未启动，启动时机留用户**（桌面/开始菜单快捷方式就绪）。
 - 装机版 = **v0.29.0**（C:\Program Files\LocalKnowledgeBase 全用户位置）；DECISION-LOG :35 在册。
+- git 补做提交（用户裁定「提交到github」→ 零 git 提交阶段纪律解除）：两提交沿 et22 补做先例形态——cb4a9f3 feat 源码面（9 文件 +725/-9）+ 262e0db docs(deliverables) 交付物归档（97 文件 +39,097）已推送 origin/main（c942d1e..262e0db）；后置核验零脏（porcelain 0）+ 零 ahead；release/ 二进制按 .gitignore 先例不入库；LF→CRLF 规整提示 = Windows 默认行尾口径信息级零处置。DECISION-LOG :36 在册。
 
 ---
 
