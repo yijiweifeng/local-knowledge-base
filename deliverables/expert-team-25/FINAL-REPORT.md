@@ -36,3 +36,7 @@
 4. 视觉细验（图谱交互/回顾弹窗/行色点观感/打字机淡出）归装机后用户会话；Backlog：笔记色 Sidebar/图谱着色（it5 非目标登记）、笔记本层级（OQ9 缓做延续）。
 
 **工作区镜像**：deliverables/expert-team-25 按先例同步 E:\workspace\笔记本知识库\deliverables\；根 FINAL-REPORT.md 更新为第八轮。
+
+## 轮后修复轮附记（2026-12-29）
+
+- **v0.36.0**：装机后用户实测报两症修复轮闭合——①分屏无效（paneBNoteId 零生产写入面致守卫恒假退化单栏）→ PaneBPicker 右窗格独立选择器接通双窗格 + divider 常驻；②分段控件窄窗 CJK 竖排 → 容器横滚 + 段 nowrap。typecheck 零错 / 2410 守恒 / DEF-1 436=436；装机三证全绿（注册表 0.36.0 / asar 148C0599… 字节同一）；git b519c79 推送 origin/main。**装机版 = v0.36.0**。详见 DECISION-LOG 修复轮条目。
