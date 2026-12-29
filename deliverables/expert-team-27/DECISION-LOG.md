@@ -30,3 +30,10 @@
 - #6（2026-12-29，it3 施工）：CR-03 仓库 URL 定位=**git remote origin 实读** `github.com/yijiweifeng/local-knowledge-base`（定位成功，占位常量免设）；单一来源 shared/constants KB_REPO_OWNER/KB_REPO_NAME 三端同源消费（main/update-check + AboutDialog 降级回落 + site/index.html）。
 - #7（2026-12-29，it3 施工）：CR-06 CI 范围=**测试门禁三步**（npm ci + typecheck + vitest）；**pack 不上 CI**（重且签名基建缺位——signAndEditExecutable false 回退在册 it2 test-report §3）；ELECTRON_SKIP_BINARY_DOWNLOAD=1 轻量（vitest 纯 node 面零启动 electron）。
 - #8（2026-12-29，it3 施工）：新频道清单=**两枚** kb:reportError（渲染层报错通道 CR-05）/ update:check（更新检查 CR-03）——频道总数钉 **95→97** batch3/batch4 双钉同轮受控同步（五次受控登记实例，沿 C106 体例）；零推送频道（batch1 推送钉 8 枚零触）；preload 白名单同步两枚。
+
+## 裁定执行（2026-12-29，收官后用户「按推荐」四项）
+
+- **#9 装机 v0.39.0：完成**——Stop-Process 实例清零（3 进程）→ NSIS /S 静默 → 三证全绿（注册表 DisplayName/DisplayVersion 0.36.0→0.39.0 / asar 4f738baf… 与 win-unpacked 字节同一 / config 811B 在册零损）；装机≠启动，启动留用户。装机版=**v0.39.0**。
+- **#10 git：完成**——908b48d（源码面 v0.37.0→v0.39.0）+ 5933f80（et26+et27 交付物归档）+ 06bb15e（官网目录迁移）推送 origin/main（ab35be0..06bb15e）；tag v0.39.0 推送；后置零脏零 ahead；release/ 不入库先例延续。
+- **#11 GitHub Releases：已创建但受 private 制约**——v0.39.0 release（id 502435827）经 API 创建，双产物上传 201（setup 85,309,025B / portable 85,107,841B，与本地字节一致）。**关键发现：仓库 private（免费计划）**——release 页面对公众不可见；更新检查 API 对私仓未认证请求 404 → 应用内检查必然走降级路径且下载页同样不可见。**仓库转公开 = 免费分发定位的前置条件，待用户裁定**（未擅自变更可见性）。
+- **#12 官网部署：受阻同因**——site/ → docs/ 迁移已提交推送（GitHub Pages /docs 标准路径，README 三处引用同步；D4「附 site/」口径以本条为准偏差登记）；Pages 启用 API 拒绝 **422（private 仓库 + 免费计划不支持）**。转公开后可一键启用（source: main /docs）。
