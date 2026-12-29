@@ -132,8 +132,9 @@ function defaultConfig(): AppConfig {
     },
     // 全局快捷键默认值（0.8.0 C23 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置
     shortcuts: { enabled: true },
-    // 阅读排版默认值（0.9.0 批次 2 C19 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置
-    reading: { fontSize: 'medium' },
+    // 阅读排版默认值（0.9.0 批次 2 C19 新增）：旧版本配置文件缺失该段时由此补位，不改动已有设置；
+    // expert-team-25 it4：lineWidth 字段只增（medium = 840px 现状零回归，C50 density 先例同款）
+    reading: { fontSize: 'medium', lineWidth: 'medium' },
     // 主题默认值（0.9.0 批次 2 C14 新增）：默认浅色 = 与现状一致；旧 config 无 theme 字段行为不变
     theme: { mode: 'light' },
     // 列表排序/密度默认值（0.12.0 批次 5-1 C33 + 0.13.0 批次 5-2 C50 新增）：默认 updated/standard = 现状零回归；

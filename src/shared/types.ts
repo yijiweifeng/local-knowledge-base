@@ -156,10 +156,15 @@ export interface ShortcutsConfig {
 /** 阅读字号档位（0.9.0 批次 2 C19 新增）：compact=14px / medium=15px（默认，与 --font-size-lg 精确等值零回归）/ large=16px */
 export type ReadingFontSize = 'compact' | 'medium' | 'large';
 
+/** 阅读行宽档位（expert-team-25 it4 v0.34.0 新增——C19 ReadingFontSize 家族同款）：compact=680px / medium=840px（默认，--layout-reader-width 现值精确等值零回归）/ wide=980px */
+export type ReadingLineWidth = 'compact' | 'medium' | 'wide';
+
 /** 阅读排版配置（config.json 的 reading 段；旧版本配置文件缺失该段时 normalizeConfig 补默认，只新增不改旧） */
 export interface ReadingConfig {
   /** 阅读区正文字号档位（标题体系为 em 相对制，根值一变全链等比） */
   fontSize: ReadingFontSize;
+  /** 阅读区行宽档位（expert-team-25 it4——字段只增不 bump：老 config 缺该字段由 normalizeConfig 补默认 medium，C19 段同款纪律） */
+  lineWidth: ReadingLineWidth;
 }
 
 /** 主题模式（0.9.0 批次 2 C14 新增；默认 light = 与现状一致，旧 config 无 theme 字段行为不变） */
@@ -185,8 +190,10 @@ export type ListDensityMode = 'compact' | 'standard' | 'loose';
  *  §3.3 值域扩展零 bump——weekly-stats.ts 聚合纯函数面承载；WeeklyView 组件 = 施工轮承载，本周
  *  新增/编辑计数只读聚合零新存储零新频道）/ review=复习视图（C105，system-design §4.5 值域扩展
  *  零 bump——shared/srs.ts SM-2 简化调度纯函数面承载；ReviewView 组件 = 施工轮承载，```srs 围栏
- *  载体 + .kbmeta/srs.json 侧车零 front-matter 新键零笔记写入） */
-export type ListViewMode = 'list' | 'calendar' | 'database' | 'weekly' | 'review';
+ *  载体 + .kbmeta/srs.json 侧车零 front-matter 新键零笔记写入）/ graph=图谱视图
+ *  （expert-team-25 it1 v0.31.0——research Cand-1；canvas 手写力导引 graph-layout.ts 纯函数层 +
+ *  GraphView.tsx 组件层承载——零新增依赖零新增 token 零新增图标） */
+export type ListViewMode = 'list' | 'calendar' | 'database' | 'weekly' | 'review' | 'graph';
 
 /** 数据库子视图（0.18.0 批 2 C84 新增；prefs viewState.dbSubView 值域——字段级 normalize 缺键/
  *  非法值回落 table：table=表格投影（默认）/ board=看板（类型固定四列）；C85 不消费仅同频道持久化 */
@@ -196,6 +203,22 @@ export type DbSubView = 'table' | 'board';
 export interface ListConfig {
   sort: ListSortMode;
   density: ListDensityMode;
+}
+
+/**
+ * 智能文件夹（expert-team-25 it3 v0.33.0——探针门控降级执行 OQ-25-01 落册；Apple Notes
+ * 智能文件夹/Bear 智能分组对标）：命名过滤快照——类型/标签/搜索三元组与列表过滤态同口径
+ * （应用 = 过滤三元组写入）；id 唯一键（渲染层生成）；存 prefs.smartFolders 列表。
+ */
+export interface SmartFolder {
+  id: string;
+  name: string;
+  /** 类型过滤（null = 不限——store filterType 值域同口径） */
+  type: NoteType | null;
+  /** 标签过滤（null = 不限） */
+  tag: string | null;
+  /** 搜索词（空串 = 不限） */
+  query: string;
 }
 
 /**
@@ -211,6 +234,9 @@ export interface PrefsData {
   /** 标签名 → 色键（TAG_COLOR_KEYS 值域；0.13.0 批次 5-2 C46 新增；v1 文件迁移回落 {}；
    *  非法色键读取时剔除；陈旧标签色项不剪枝——标签回归即恢复颜色，克制） */
   tagColors: Record<string, string>;
+  /** 笔记 id → 色键（TAG_COLOR_KEYS 值域；0.35.0 expert-team-25 it5 新增；v1 文件迁移回落 {}；
+   *  非法色键读取时剔除；陈旧笔记色项不剪枝——笔记回归即恢复颜色，克制） */
+  noteColors: Record<string, string>;
   /** 最近搜索词（MRU 序，上限 QUERY_HISTORY_MAX=10；0.13.0 批次 5-2 C47 新增，同 v2 版本追加
    *  不再 bump；v2 文件缺字段补默认 []；pushQuery 单一口径——trim/去重/截断/不可变） */
   queries: string[];
@@ -254,6 +280,11 @@ export interface PrefsData {
       ratio?: number;
     };
   };
+  /** 智能文件夹列表（expert-team-25 it3 v0.33.0 新增——字段只增不 bump C46/C47/C55/
+   *  iter50-post5 先例族同口径：老 v4 文件缺字段由 normalizeSmartFolders 补默认 []；
+   *  写通道 prefs:setSmartFolders 全量替换（PrefsSetSmartFoldersPayload）；仅存本地 prefs——
+   *  笔记 .md/指纹/思源同步记录零接触） */
+  smartFolders: SmartFolder[];
 }
 
 /** 应用配置（userData/config.json 持久化结构） */

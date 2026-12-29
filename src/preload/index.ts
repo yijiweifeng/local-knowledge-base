@@ -76,6 +76,8 @@ const kbApi: KbApi = {
   prefsRecordRecent: (id) => invoke(IPC.PrefsRecordRecent, { id }),
   // ---- 标签颜色（0.13.0 批次 5-2 C46）----
   prefsSetTagColor: (payload) => invoke(IPC.PrefsSetTagColor, payload),
+  // ---- 笔记颜色（0.35.0 expert-team-25 it5）----
+  prefsSetNoteColor: (payload) => invoke(IPC.PrefsSetNoteColor, payload),
   // ---- 搜索历史（0.13.0 批次 5-2 C47）----
   prefsRecordQuery: (payload) => invoke(IPC.PrefsRecordQuery, payload),
   // ---- 搜索历史单项删除（0.14.0 批次 3 C61）----
@@ -86,6 +88,8 @@ const kbApi: KbApi = {
   prefsSetMediaState: (payload) => invoke(IPC.PrefsSetMediaState, payload),
   // ---- prefs:setViewState 视图态（0.18.0 批 2 C85/C84；批 2 唯一新增频道，batch2 §7.1 受控登记）----
   prefsSetViewState: (payload) => invoke(IPC.PrefsSetViewState, payload),
+  // ---- prefs:setSmartFolders 智能文件夹（expert-team-25 it3 v0.33.0——受控新频道，PrefsSetViewState 先例族登记）----
+  prefsSetSmartFolders: (payload) => invoke(IPC.PrefsSetSmartFolders, payload),
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   historyList: (payload) => invoke(IPC.HistoryList, payload),
   historyRead: (payload) => invoke(IPC.HistoryRead, payload),

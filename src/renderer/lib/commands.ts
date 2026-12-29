@@ -29,6 +29,7 @@
  * 批 4 iter-4 增量：view.review（0.20.0 C105 复习视图——与 list-header 分段控件同信号源 lib/view-state setViewMode + shared/srs.ts SM-2 简化调度纯函数面；42→43 动作，OQ9 双入口；bulk-pdf-plan 计数守护随批受控更新）。
  * 批 4 iter-5 增量：note.encrypt（0.20.0 C106 笔记加密——与 NoteKeyDialog 同信号源 lib/note-key-dialog openNoteKeyDialog；43→44 动作 D6 裁定顶格，任务书预登记；bulk-pdf-plan 计数守护随批受控更新）。
  * 批 5 iter-4 增量：view.split（0.21.0 expert-team-21 C116 分屏布局——lib/view-state setSplitEnabled 编排单点同信号源 + TabBar 条尾按钮双入口 OQ9；44→45 动作任务书 D6 独立裁定纳入（spec §5「不得援引批 4 先例自动放行——架构师 advisory」独立登记纪律）；bulk-pdf-plan 计数钉 + kbd-hints 例7 顶格钉同轮受控登记三点套）。
+ * 0.32.0 增量：recall.open（expert-team-25 it2 回顾面板——与侧栏「回顾」分区按钮同信号源 lib/recall-dialog openRecallDialog；46→47 动作，OQ9 双入口；bulk-pdf-plan 计数钉 + kbd-hints 例7 顶格钉同轮受控登记三点套）。
  */
 import type { NoteType } from '../../shared/types';
 import { sanitizeTemplateFileName } from '../../shared/template-name';
@@ -45,6 +46,7 @@ import { getTabState } from './tab-state';
 import { requestSlashMenuOpen } from './slash-menu';
 import { openClipDialog } from './clip-dialog';
 import { openNoteKeyDialog } from './note-key-dialog';
+import { openRecallDialog } from './recall-dialog';
 
 /** 侧栏「最近」分区 DOM id（Sidebar 渲染锚点；view.recent 动作 scrollIntoView 定位用） */
 export const SIDEBAR_RECENT_SECTION_ID = 'sidebar-recent-section';
@@ -214,6 +216,20 @@ export function buildCommandActions(): CommandAction[] {
       }
     },
     {
+      // 图谱视图（expert-team-25 it1 v0.31.0——research Cand-1：view.graph 唯一增量 45→46 受控更新
+      // （bulk-pdf-plan :57 计数钉 + kbd-hints 例7 顶格钉同轮登记——C116 三点套先例同纪律）；
+      // OQ9 双入口（分段控件 + 命令面板同信号源 setViewMode——view.calendar 同谱）；零键位绑定
+      // 诚实登记（kbd-hints actionBindingFor null 同族——view.weekly/review 先例）；互斥收敛 =
+      // setViewMode 编排单点既有（进入图谱退出回收站/待办——覆盖层优先链零新逻辑）
+      id: 'view.graph',
+      label: '图谱视图',
+      keywords: ['图谱', '关系', '连接', '网络', 'graph', 'network'],
+      group: '视图',
+      run: () => {
+        setViewMode('graph');
+      }
+    },
+    {
       // 分屏布局（0.21.0 expert-team-21 iter-4 C116——任务书 D6 独立裁定纳入：spec §5「view.split
       // 若入批 = 44→45 受控更新 + 本轮独立 D6 裁定（不得援引批 4 先例自动放行——架构师
       // advisory）」；system-design §4.6 推荐纳入四理由承接：可发现性主表面纪律/零标签退化面
@@ -284,6 +300,21 @@ export function buildCommandActions(): CommandAction[] {
         }
         // 走既有 selectNote 单一入口（最近访问记录为预期联动——L316-320 单一记录点天然覆盖）
         void run(() => selectNote(id));
+      }
+    },
+    {
+      // 回顾面板（expert-team-25 it2 v0.32.0——research Cand-3 对标 flomo 随机回顾/Readwise
+      // Daily Review；侧栏「回顾」分区按钮同信号源 lib/recall-dialog openRecallDialog（OQ9
+      // 双入口原则防行为分叉）；when 恒可见（对话框自带空态轻提示——无笔记前置，
+      // view.randomReview 同族口径）；与 view.randomReview（单次随机直开 1 篇）并存不替换
+      // （零回归——标签「回顾面板」vs「随机回顾」区分）；动作表 46→47（bulk-pdf-plan 计数
+      // 守护随批受控更新登记——view.graph 同轮三点套纪律）
+      id: 'recall.open',
+      label: '回顾面板',
+      keywords: ['回顾', '面板', '随机', '当天', '历史上', 'recall'],
+      group: '动作',
+      run: () => {
+        openRecallDialog();
       }
     },
     ...TYPE_FILTER_LABELS.map(

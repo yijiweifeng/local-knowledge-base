@@ -2,6 +2,89 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.35.0] - 2026-12-29
+
+### Added
+- 笔记彩色标签 + 空态行动引导（expert-team-25 调研驱动末迭代 it5，对标 Trilium 笔记色/Craft 空态引导；悬停链接预览 Cand-7 经去重核验 = 伪候选排除——HoverPreviewCard C31 + 文内链悬停预览 C01 已在册，登记 PRD §1）：溢出菜单「笔记颜色」组（8 色 + 清除，零新图标——icon 可选属性承载）；列表行题前色点（tag-color-dot 族类复用零新 CSS，行高恒定纪律 v0.30.7 口径）；阅读区空态补「新建笔记」CTA（createBlankNote 既有触发面同源）。持久化 prefs.noteColors 字段（字段只增不 bump C46 tagColors 先例族，老文件缺键回落 {}）+ 受控新频道 prefs:setNoteColor（PrefsSetTagColor 先例族镜像，频道总数钉 94→95 受控登记）。
+
+## [0.34.0] - 2026-12-29
+
+### Added
+- 沉浸阅读面（expert-team-25 调研驱动迭代 it4，对标 Bear focus/MarkText typewriter/Readwise）：焦点模式增强——打字机淡出面（滚动驱动 rAF 重选活跃段，阅读线 = 视口中心判据；非活跃段 --tw-dim-opacity 0.35 淡出，仅 .app.focus-mode 作用域零回归）；阅读行宽三档（窄 680px/标准 840px=默认零回归/宽 980px——设置「阅读行宽」新行 + config.reading.lineWidth 字段只增不 bump + data-line-width 属性接线 C19 同款）。阅读字号三档（C19）与焦点 chrome 隐藏（C20）经调研去重已在册——排除/收敛登记 PRD §1。
+
+## [0.33.0] - 2026-12-29
+
+### Added
+- 智能文件夹（expert-team-25 调研驱动迭代 it3，对标 Apple Notes 智能文件夹/Bear 智能分组；原主题视频转录笔记经 yt-dlp 真链路探针门控降级——YouTube 网络阻断/B站字幕需登录态，裁定落 OPEN-DECISIONS OQ-25-01）：侧栏「智能文件夹」分区——当前类型/标签/搜索过滤命名保存（内联命名行，无活跃过滤禁用），一键应用（过滤三元组写入 + 退出回收站/待办），行尾即删；当前过滤全等行高亮。持久化 prefs.smartFolders 字段（字段只增不 bump，老文件缺键回落 []）+ 受控新频道 prefs:setSmartFolders（PrefsSetViewState 先例族，频道总数钉 93→94 受控登记）。
+
+## [0.32.0] - 2026-12-29
+
+### Added
+- 回顾面板（expert-team-25 调研驱动迭代 it2，对标 flomo 随机回顾/Readwise Daily Review）：侧栏「回顾」分区 + 命令面板 recall.open 动作双入口（46→47 受控更新）——「当天在历史上」（往年同月同日笔记，最近年份优先）+ 随机回顾 6 篇（换一批重抽，排除当天段防双显）；行点击跳转阅读区；Esc 即关（工具对话框族段末插位，overlayOpen 22→23 受控同步）。
+- 状态栏字数位（对标 Zettlr 字数统计）：选中笔记显示「X 字 · 约 Y 分钟阅读」（非空白字符计数，400 字/分钟估算；零字/无选中不渲染）。
+
+## [0.31.0] - 2026-12-29
+
+### Added
+- 图谱视图（expert-team-25 调研驱动迭代 it1，对标 Obsidian/Logseq/siyuan）：视图分段控件新增「图谱」段 + 命令面板 view.graph 动作（45→46 受控更新）；canvas 手写力导引布局（网格斥力+弹簧+向心+阻尼，确定性零随机）——节点色=类型徽标 token（暗色自动适配）、半径=度数映射、边=去重内部链接（自环排除、重名歧义标题自动不建链）；交互=滚轮缩放（光标锚点）/空白平移/节点拖拽/悬停邻接高亮余者淡出/单击跳转阅读区（图谱驻留）；过滤语义继承列表（类型/标签/搜索）；空态 EmptyState（network 图标）；prefs viewMode 值域五→六持久化。
+
+## [0.30.7] - 2026-12-26
+
+### Fixed
+- 笔记列表超长标题致滚动条持续回弹：列表行标题此前为裸文本节点，`.list-item-title > span` 的单行省略规则从未命中，超长标题在 flex 容器内换行撑成几十行高、破坏虚拟列表固定行高假设。标题包进 `.list-item-title-text`（flex:1 + min-width:0 + nowrap + ellipsis），行高恒定、长标题单行省略（主列表与回收站两处）。
+
+## [0.30.6] - 2026-12-26
+
+### Fixed
+- 抖音验证后 `bytedance://` 外部协议弹窗仍在（主框架 will-navigate 未覆盖）：补子框架导航拦截（will-frame-navigate）+ 会话级 webRequest 取消 bytedance/snssdk/douyin/aweme 自定义协议请求，多路兜底。
+
+## [0.30.5] - 2026-12-26
+
+### Fixed
+- 抖音 modal 链归一放宽：任意 douyin.com 路径带 `?modal_id=<id>`（/user/self、/discover、/jingxuan 等）均归一为 `/video/<id>`，此前仅 /jingxuan 放行，其余形态报 Unsupported URL。
+- 抖音验证通过后页面尝试唤起抖音客户端（`bytedance://` 自定义协议），Windows 弹「获取打开此链接的应用」系统框：解析窗口拦截非 http(s) 导航（will-navigate preventDefault）并拒绝 window.open。
+
+## [0.30.4] - 2026-12-26
+
+### Fixed
+- 抖音风控「验证码中间页」（需人工过滑块，不自动跳转）：检测到即显示隐窗交用户完成验证并延长等待（会话 cookie 持久化，后续少触发），验证后 detail 照常捕获；期间推送「请在弹出窗口完成验证」提示。
+- 抖音解析结果缓存 10 分钟：parse/download 复用同一次加载，请求次数减半，降低风控触发。
+
+## [0.30.3] - 2026-12-26
+
+### Added
+- 抖音自写解析（`video-douyin.ts`）：隐窗加载真实视频页 + preload hook 捕获页面自身收到的 detail 响应，取 play_addr 无水印直链，绕过 x-secsdk-web-signature 签名与 TLS 指纹校验；下载走 yt-dlp generic + Referer，复用既有进度/取消/临时目录。失败回退 yt-dlp + cookie 引导。解析器经构造注入，`video-fetcher.ts` 保持零 Electron 依赖。
+
+### Fixed
+- cookie 引导仅抖音回退路径启用：非抖音链接（B 站/YouTube 等）不再无谓开隐窗等待。
+
+## [0.30.2] - 2026-12-26
+
+### Fixed
+- 抖音 cookie 隐窗引导：did-finish-load 后轮询等待 Argus 关键 cookie（s_v_web_id/ttwid）落地再导出，防导出太早拿不到 JS cookie 致 Fresh cookies。
+
+## [0.30.1] - 2026-12-26
+
+### Fixed
+- 抖音精选页 modal 链 `www.douyin.com/jingxuan?modal_id=<id>` 归一为 `www.douyin.com/video/<id>`（DouyinIE 仅匹配后者，此前直递报 Unsupported URL）；新增纯函数 normalizeDouyinUrl + 3 单测，接 parseVideo/downloadMedia 两入口。
+
+## [0.30.0] - 2026-12-26
+
+### Added
+
+- **抖音/小红书多平台链接下载（expert-team-24 F1-F3）**：在既有 yt-dlp 链接下载链路上扩展多平台——抖音短链（v.douyin.com）/长链（www.douyin.com/video/）经 DouyinIE 提取器解析入库（标题/作者/时长/简介，标题预填条目名）；小红书经引擎内置 XiaoHongShu 提取器（带 xsec_token 分享链；匿名链 300031、画质上限 1080p 如实披露）；平台识别与中文失败提示语义化（不支持平台/抖音风控/非法链接三分支，AC-4/AC-5/AC-6/AC-7）。
+- **抖音无水印下载入库（AC-3）**：成品取自 play_addr 无水印源——入库即无水印版，抽帧对比抖音 App 下载水印版判定通过。
+- **抖音 cookie 隐窗引导（P1 方案 B）**：src/main/video-cookies.ts 新建——隐藏 BrowserWindow（show:false，不弹用户窗）加载 douyin.com 待就绪（did-finish-load / did-fail-load / loadURL 拒绝三者先到为准 + 20s 超时定时器兜底），session.cookies 导出 Netscape cookies.txt 至临时路径供 yt-dlp --cookies 透传；ipc-handlers.ts:727 装配点以第 4 参注入（cookieProvider 内部依赖注入，零新增 IPC 通道对外暴露，renderer 无感知）；失败/超时/无 cookie 一律返回 null 交降级——不阻断主路线。Argus 校验需真实浏览器 JS cookie（ttwid/UIFID 等），纯 HTTP 引导不过（spec §11 在册坑）；Edge cookie 库锁（#7271）仅作降级兜底非主路线。本模块依赖 Electron 故独立成文件，video-fetcher.ts 保持零 Electron 依赖可直单测。
+- **FORMAT_SPEC avc1 优先护栏（P1）**：格式串单文件档前插 b[vcodec^=avc1][ext=mp4] 档——抖音 play_addr 为单文件流且 vcodec 可能 h265/bytevc1，Electron <video> 无 h265 解码（下载成功但预览黑屏），单文件档亦优先 avc1（AC-2 预览可播）。
+- **中文错误映射单点 mapVideoError**：yt-dlp 英文原始报错单点映射为中文可行动文案——fresh cookies 族→「抖音暂时需要登录校验，请稍后重试，或更换一条视频链接」/ signature expired 族→「视频链接签名已过期，请重新复制抖音分享链接再试」/ 短链跳转失败→「抖音短链接跳转失败，请检查网络后重试，或改用 www.douyin.com 长链接」/ 不支持平台（快手/微信视频号）→「暂不支持…链接，抖音 / 小红书 / B 站 链接可正常下载」；分支顺序即优先级（小红书 300031 报错含「302」，先于抖音短链 redirect 分支判定防误归）；下载期失败同走映射单点（uiux §2.2 风控/签名过期下载期复现分支）；未命中返回 null 保留原文不吞错。
+- **placeholder 文案更新（AC-11 唯一 UI 改动）**：VideoSaver 保存资源弹窗·链接一键下载分支视频/音乐两分支 placeholder 改「粘贴 B 站 / 抖音 / 小红书 等视频链接」/「粘贴 B 站 / 抖音 / 小红书 等音乐、MV 链接」——零新增 UI 面、零新图标、零新对话框、零新快捷键。
+- **测试面三文件新建**：video-cookies.test.ts（隐窗引导/超时降级/Netscape 格式）/ video-fetcher-error-map.test.ts（中文映射分支序与词族）/ video-saver-v030.test.ts（placeholder 词族钉）。测试基线 136 文件/2324 例 → 139 文件/2345 例（+3 文件/+21 例 = 三新测试文件承载），零弱化。
+
+### 批末收官对账与评级披露
+
+- **批末收官对账**：vitest **139 文件 / 2345 收集 / 2345 通过 / 0 失败 / 0 pending**（本轮 ops 轮独立复跑实证 10.24s）+ typecheck 净 + build 通过；受保护面改动清单（本轮全量）：IPC 通道零新增（video:parse/video:download 契约不变，cookie 为 main 内部注入）/ palette 动作 45 恒定 / overlayOpen 22 恒定 / shortcuts 131 恒定 / icon-paths 30 零新增 / tokens 13 零新增 / electron-builder.yml 零触（AC-12）/ package-lock 零触；零新增依赖（runtime 9 / devDeps 12 实测完形）；version 0.29.0→0.30.0 bump（ops 轮承载——单行 diff 自证）。
+- **生产就绪评级披露（沿用 v0.21.0 承载面）**：评分卡七维总档 **Bronze**（最低档纪律）——短板二维在册：可观测（埋点面默认不建 = spec 范围纪律产物）与发布安全（零 git 提交纪律——回滚锚点 = release/ 历史产物全量在册）。本轮仅打包不装机（装机需用户另行确认）。
+
 ## [0.29.0] - 2026-12-25
 
 ### Added

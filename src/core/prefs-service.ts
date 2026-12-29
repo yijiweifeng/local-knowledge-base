@@ -27,7 +27,7 @@ import {
   UUID_PATTERN
 } from '../shared/constants';
 import { pushQuery, removeQuery } from '../shared/query-history';
-import type { DbSubView, ListViewMode, PrefsData } from '../shared/types';
+import type { DbSubView, ListViewMode, PrefsData, SmartFolder } from '../shared/types';
 import { SafeFs, ValidationError } from './safe-fs';
 
 /** 空态数据（缺失/损坏降级共用） */
@@ -37,11 +37,13 @@ function emptyPrefs(): PrefsData {
     pins: [],
     recent: [],
     tagColors: {},
+    noteColors: {},
     queries: [],
     lastBackupAt: null,
     locks: [],
     mediaPositions: {}, // iter50-post5：媒体播放位置记忆（v2 只增不 bump——字段补齐）
-    mediaVolume: 1 // iter50-post5：上次媒体音量（默认 1=现状零回归）
+    mediaVolume: 1, // iter50-post5：上次媒体音量（默认 1=现状零回归）
+    smartFolders: [] // expert-team-25 it3：智能文件夹（字段只增不 bump——C46/C55 先例族）
   };
 }
 
@@ -55,6 +57,21 @@ function normalizeLastBackupAt(value: unknown): string | null {
  *  键为非空字符串原样保留（陈旧标签色项不剪枝——标签回归即恢复颜色，克制）；
  *  值 ∉ TAG_COLOR_KEYS → 剔除该键（回落无色）；非对象/缺失 → 空 {} */
 function normalizeTagColors(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (key.length === 0) continue;
+    if (typeof val === 'string' && (TAG_COLOR_KEYS as readonly string[]).includes(val)) {
+      result[key] = val;
+    }
+  }
+  return result;
+}
+
+/** noteColors 字段级 normalize（0.35.0 expert-team-25 it5）：normalizeTagColors 镜像——
+ *  键 = 笔记 id（非空字符串原样保留；陈旧笔记色项不剪枝——笔记回归即恢复颜色，克制）；
+ *  值 ∉ TAG_COLOR_KEYS → 剔除该键（回落无色）；非对象/缺失 → 空 {} */
+function normalizeNoteColors(value: unknown): Record<string, string> {
   if (!isPlainObject(value)) return {};
   const result: Record<string, string> = {};
   for (const [key, val] of Object.entries(value)) {
@@ -107,6 +124,32 @@ function normalizeMediaVolume(value: unknown): number {
 //      0.20.0 批 4 C99 split 子键扩展——批 4 system-design §2.4 键设计锁定；PREFS_VERSION 3→4）----
 
 /** 视图态默认值（零键增量惯例：键缺失 = list/table 现状零回归——C46 tagColors 先例口径） */
+/** 智能文件夹项 normalize（expert-team-25 it3——字段只增不 bump C46/C47/C55/iter50-post5
+ *  先例族宽松口径：非数组回落 []；项形态非法（id/name trim 空）剔除；name trim；type 域外
+ *  →null；tag 非字符串/空串→null；query 非字符串→''（静默回落非报错中断——normalizeTagColors
+ *  同族纪律）；读取侧保序零重排（MRU 序心智——写入侧顶插） */
+function normalizeSmartFolders(value: unknown): SmartFolder[] {
+  if (!Array.isArray(value)) return [];
+  const folders: SmartFolder[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item)) continue;
+    const id = typeof item['id'] === 'string' ? item['id'] : '';
+    const name = typeof item['name'] === 'string' ? item['name'].trim() : '';
+    if (id.length === 0 || name.length === 0) continue;
+    const type = item['type'];
+    const tag = item['tag'];
+    const query = item['query'];
+    folders.push({
+      id,
+      name,
+      type: type === 'note' || type === 'link' || type === 'video' || type === 'music' ? type : null,
+      tag: typeof tag === 'string' && tag.length > 0 ? tag : null,
+      query: typeof query === 'string' ? query : ''
+    });
+  }
+  return folders;
+}
+
 const DEFAULT_VIEW_MODE: ListViewMode = 'list';
 const DEFAULT_DB_SUB_VIEW: DbSubView = 'table';
 
@@ -171,15 +214,16 @@ function normalizeSplitPatch(
   };
 }
 
-/** viewMode 字段级 normalize：∉ {list,calendar,database,weekly,review} → 回落 list（宽松静默——零
+/** viewMode 字段级 normalize：∉ {list,calendar,database,weekly,review,graph} → 回落 list（宽松静默——零
  *  VALIDATION 面，setMediaState 同款纪律；写路径「回落默认 vs 保持现值」两读在现值=默认下观测等价
  *  test-plan §7.2-5）。0.21.0 expert-team-21 iter-2 F-2 修复（system-design §2.5）：值域三→五值
  *  （'weekly'/'review' 同入——与 shared/types.ts:189 ListViewMode 类型域对齐，normalize 校验收敛
  *  类型域单一来源语义）；越界值仍回落 DEFAULT_VIEW_MODE='list' 宽容口径不变；PREFS_VERSION=4 零
  *  bump（值域放宽 = 读侧 normalize 松弛非结构增量——batch4-contract-guards 三理由钉零触碰面）；
- *  iter-3 review 值已同谱落地，零再触此面（同函数域串行纪律）。 */
+ *  iter-3 review 值已同谱落地，零再触此面（同函数域串行纪律）；expert-team-25 it1（v0.31.0）
+ *  值域五→六（'graph' 同入——types.ts:189 类型域单一来源语义对齐；PREFS_VERSION 零 bump 同族）。 */
 function normalizeViewMode(value: unknown): ListViewMode {
-  return value === 'list' || value === 'calendar' || value === 'database' || value === 'weekly' || value === 'review' ? value : DEFAULT_VIEW_MODE;
+  return value === 'list' || value === 'calendar' || value === 'database' || value === 'weekly' || value === 'review' || value === 'graph' ? value : DEFAULT_VIEW_MODE;
 }
 
 /** dbSubView 字段级 normalize：∉ {table,board} → 回落 table（C84 表格/看板子视图缺省表格 §2.1） */
@@ -288,11 +332,13 @@ export class PrefsService {
         pins: toStringArray(parsed['pins']),
         recent: toStringArray(parsed['recent']),
         tagColors: {},
+        noteColors: {}, // 0.35.0 expert-team-25 it5：v1 迁移回落默认 {}（字段只增不 bump）
         queries: [], // T05 queries 同版本追加：v1 迁移回落默认 []
         lastBackupAt: null, // 0.14.0 批次 3 C58：v1 迁移回落默认 null（迁移语义零改动——字段补齐）
         locks: [], // 0.14.0 批次 3 C55：v1 迁移回落默认 []（同上——字段补齐）
         mediaPositions: {}, // iter50-post5：v1 迁移回落默认 {}（同上——字段补齐）
-        mediaVolume: 1 // iter50-post5：v1 迁移回落默认 1（同上——字段补齐）
+        mediaVolume: 1, // iter50-post5：v1 迁移回落默认 1（同上——字段补齐）
+        smartFolders: [] // it3 字段补齐（字段只增不 bump——v1 迁移同族）
       };
       // 立即回写当前版本（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
@@ -314,11 +360,13 @@ export class PrefsService {
         pins: toStringArray(parsed['pins']),
         recent: toStringArray(parsed['recent']),
         tagColors: normalizeTagColors(parsed['tagColors']),
+        noteColors: normalizeNoteColors(parsed['noteColors']),
         queries: normalizeQueries(parsed['queries']),
         lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt']),
         locks: toStringArray(parsed['locks']),
         mediaPositions: normalizeMediaPositions(parsed['mediaPositions']),
-        mediaVolume: normalizeMediaVolume(parsed['mediaVolume'])
+        mediaVolume: normalizeMediaVolume(parsed['mediaVolume']),
+        smartFolders: [], // it3 字段补齐（字段只增不 bump——v2 迁移同族）
         // viewState 不主动补写：零键增量惯例（键缺失 = 默认读齐，getData 回落——首次 setViewState 落盘）
       };
       // 回写 version=当前版本（原地升级，不留备份副本——批 4 C99 承 PREFS_VERSION 常量面 = 4）；
@@ -343,12 +391,14 @@ export class PrefsService {
         pins: toStringArray(parsed['pins']),
         recent: toStringArray(parsed['recent']),
         tagColors: normalizeTagColors(parsed['tagColors']),
+        noteColors: normalizeNoteColors(parsed['noteColors']),
         queries: normalizeQueries(parsed['queries']),
         lastBackupAt: normalizeLastBackupAt(parsed['lastBackupAt']),
         locks: toStringArray(parsed['locks']),
         mediaPositions: normalizeMediaPositions(parsed['mediaPositions']),
         mediaVolume: normalizeMediaVolume(parsed['mediaVolume']),
-        viewState: parsed['viewState'] === undefined ? undefined : normalizeViewState(parsed['viewState'])
+        viewState: parsed['viewState'] === undefined ? undefined : normalizeViewState(parsed['viewState']),
+        smartFolders: [] // it3 字段补齐（字段只增不 bump——v3 迁移同族）
       };
       // 回写 version=4（原地升级，不留备份副本）；best-effort：失败不阻断，下次写操作自然落盘
       try {
@@ -368,6 +418,7 @@ export class PrefsService {
       pins: toStringArray(parsed['pins']),
       recent: toStringArray(parsed['recent']),
       tagColors: normalizeTagColors(parsed['tagColors']),
+      noteColors: normalizeNoteColors(parsed['noteColors']),
       // queries 字段级 normalize（0.13.0 批次 5-2 C47）：pushQuery 同口径（trim/去重/截断）
       //（v2 文件缺字段补默认 []——toStringArray 非数组返回空天然达成）
       queries: normalizeQueries(parsed['queries']),
@@ -386,7 +437,10 @@ export class PrefsService {
       //（前次 setViewState 落盘）→ 读齐（split 键在 → normalizeSplitFromDisk / 键缺 → 零键增量
       // getData 读齐回落）；键缺（老文件/迁移后未设视图态）→ undefined（getData 读齐回落默认 +
       // save 零键增量不主动补写）
-      viewState: parsed['viewState'] === undefined ? undefined : normalizeViewState(parsed['viewState'])
+      viewState: parsed['viewState'] === undefined ? undefined : normalizeViewState(parsed['viewState']),
+      // smartFolders 字段级 normalize（expert-team-25 it3——字段只增不 bump 先例族：
+      // 老 v4 文件缺新键 → 非数组回落 [] = 现状零回归）
+      smartFolders: normalizeSmartFolders(parsed['smartFolders'])
     };
   }
 
@@ -409,7 +463,7 @@ export class PrefsService {
    *  防御；normalizeSplitPatch(undefined, …) = 保持现值/默认单一口径，返回新对象引用隔离）；
    *  viewState 整键缺回落面零 split 键（钉面 toEqual 形状零漂移——{viewMode,dbSubView} 现值） */
   getData(): PrefsData {
-    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks], mediaPositions: { ...this.data.mediaPositions }, mediaVolume: this.data.mediaVolume, viewState: this.data.viewState === undefined ? { viewMode: DEFAULT_VIEW_MODE, dbSubView: DEFAULT_DB_SUB_VIEW } : { ...this.data.viewState, split: normalizeSplitPatch(undefined, this.data.viewState.split) } };
+    return { version: this.data.version, pins: [...this.data.pins], recent: [...this.data.recent], tagColors: { ...this.data.tagColors }, noteColors: { ...this.data.noteColors }, queries: [...this.data.queries], lastBackupAt: this.data.lastBackupAt, locks: [...this.data.locks], mediaPositions: { ...this.data.mediaPositions }, mediaVolume: this.data.mediaVolume, smartFolders: [...this.data.smartFolders], viewState: this.data.viewState === undefined ? { viewMode: DEFAULT_VIEW_MODE, dbSubView: DEFAULT_DB_SUB_VIEW } : { ...this.data.viewState, split: normalizeSplitPatch(undefined, this.data.viewState.split) } };
   }
 
   /**
@@ -471,6 +525,35 @@ export class PrefsService {
         next[name] = colorKey;
       }
       this.data = { ...this.data, tagColors: next };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 设置笔记颜色（0.35.0 expert-team-25 it5）：setTagColor 镜像——id trim 后空 → ValidationError
+   * 「笔记 id 不能为空」；color null/空串 → 删除该键（清除无色）；非空且 ∉ TAG_COLOR_KEYS →
+   * ValidationError「无效的颜色键」；enqueue 串行化 + 原子写既有纪律 → 返回 PrefsData 全量。
+   * 笔记 .md / 思源指纹 / 同步记录零触碰（颜色仅存本地 prefs）。
+   */
+  async setNoteColor(id: string, color: string | null): Promise<PrefsData> {
+    const noteId = typeof id === 'string' ? id.trim() : '';
+    if (noteId.length === 0) {
+      throw new ValidationError('笔记 id 不能为空');
+    }
+    if (color !== null && color !== '') {
+      if (!(TAG_COLOR_KEYS as readonly string[]).includes(color)) {
+        throw new ValidationError('无效的颜色键');
+      }
+    }
+    return this.enqueue(async () => {
+      const next: Record<string, string> = { ...this.data.noteColors };
+      if (color === null || color === '') {
+        delete next[noteId];
+      } else {
+        next[noteId] = color;
+      }
+      this.data = { ...this.data, noteColors: next };
       await this.save();
       return this.getData();
     });
@@ -596,6 +679,22 @@ export class PrefsService {
         nextViewState.split = normalizeSplitPatch(patch.split, current.split);
       }
       this.data = { ...this.data, viewState: nextViewState };
+      await this.save();
+      return this.getData();
+    });
+  }
+
+  /**
+   * 设置智能文件夹（expert-team-25 it3 v0.33.0——探针门控降级执行 OQ-25-01；受控新频道
+   * prefs:setSmartFolders 服务端入口，PrefsSetViewState/PrefsSetMediaState 先例族登记）：
+   * 全量替换语义（渲染层 lib/smart-folders 增删两面皆全量写——部分合并零收益）；服务端
+   * normalizeSmartFolders 宽松 normalize（非法项剔除/trim——C46 宽容口径同族）；空数组合法
+   * （= 清空全部——全量替换语义空数组为有效终态，零 IO 防御不适用）；enqueue 串行 + 原子写
+   * 既有纪律 → 返回 PrefsData 全量。智能文件夹仅存本地 prefs——笔记 .md/指纹/同步记录零接触。
+   */
+  async setSmartFolders(folders: SmartFolder[]): Promise<PrefsData> {
+    return this.enqueue(async () => {
+      this.data = { ...this.data, smartFolders: normalizeSmartFolders(folders) };
       await this.save();
       return this.getData();
     });

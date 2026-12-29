@@ -27,6 +27,7 @@ import type {
   NoteListFilter,
   NoteListPayload,
   NoteReadResult,
+  PrefsSetSmartFoldersPayload,
   PrefsViewStatePayload,
   SiyuanConfirmPayload,
   SiyuanGetAssociationsPayload,
@@ -418,6 +419,10 @@ export const kb = {
   prefsSetTagColor(tag: string, colorKey: string | null): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsSetTagColor({ tag, colorKey }));
   },
+  /** 设置笔记颜色（0.35.0 expert-team-25 it5；color null/空串 = 清除；返回更新后的数据） */
+  prefsSetNoteColor(id: string, color: string | null): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsSetNoteColor({ id, color }));
+  },
   /** 记录搜索词（0.13.0 批次 5-2 C47；trim 空不写入；返回更新后的数据） */
   recordQuery(query: string): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsRecordQuery({ query }));
@@ -444,6 +449,12 @@ export const kb = {
    *  返回更新后的数据。lib/view-state setViewMode/setDbSubView fire-and-forget 调用面） */
   prefsSetViewState(payload: PrefsViewStatePayload): Promise<PrefsData> {
     return unwrap<PrefsData>(api().prefsSetViewState(payload));
+  },
+  /** 设置智能文件夹（expert-team-25 it3 v0.33.0——全量替换；服务端 normalizeSmartFolders 宽松
+   *  normalize；受控新频道 prefs:setSmartFolders，PrefsSetViewState 先例族登记；返回更新后的
+   *  数据。lib/smart-folders addSmartFolder/removeSmartFolders fire-and-forget 调用面） */
+  prefsSetSmartFolders(payload: PrefsSetSmartFoldersPayload): Promise<PrefsData> {
+    return unwrap<PrefsData>(api().prefsSetSmartFolders(payload));
   },
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----

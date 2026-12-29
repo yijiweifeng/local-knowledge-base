@@ -43,8 +43,9 @@ const DEFAULTS: AppConfig = {
     connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
   },
   shortcuts: { enabled: true },
-  // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及源文件，shortcuts 段先例同款）
-  reading: { fontSize: 'medium' },
+  // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及源文件，shortcuts 段先例同款）；
+  // expert-team-25 it4：reading 段新增必选 lineWidth 字段，夹具同步补默认（medium = 现状零回归，C50 density 先例同款）
+  reading: { fontSize: 'medium', lineWidth: 'medium' },
   // 0.9.0 批次 2 C14：AppConfig 新增必选 theme 段，测试夹具补默认值（不触及源文件，同款先例）
   theme: { mode: 'light' },
   // 0.12.0 批次 5-1 C33：AppConfig 新增必选 list 段，测试夹具补默认值（同款先例；默认 updated = 现状零回归）；
@@ -515,11 +516,11 @@ describe('shortcuts 段合并与规范化（0.8.0 C23：全局快捷键总开关
   });
 });
 
-describe('reading 段合并与规范化（0.9.0 批次 2 C19：阅读字号三档，只新增不改旧）', () => {
-  it('旧配置缺失 reading 段：规范化补 { fontSize: medium } 且既有字段原样', () => {
+describe('reading 段合并与规范化（0.9.0 批次 2 C19：阅读字号三档，只新增不改旧；expert-team-25 it4：lineWidth 行宽三档字段只增）', () => {
+  it('旧配置缺失 reading 段：规范化补 { fontSize: medium, lineWidth: medium }（it4 字段只增）且既有字段原样', () => {
     writeMain({ kbRoot: USER_ROOT, mcp: { port: 40000, autoStart: true } });
     const loaded = loadConfig(dir, DEFAULTS);
-    expect(loaded.config.reading).toEqual({ fontSize: 'medium' });
+    expect(loaded.config.reading).toEqual({ fontSize: 'medium', lineWidth: 'medium' });
     expect(loaded.config.kbRoot).toBe(USER_ROOT);
     expect(loaded.config.mcp).toEqual({ transport: 'stdio', port: 40000, autoStart: true });
     expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
@@ -546,8 +547,24 @@ describe('reading 段合并与规范化（0.9.0 批次 2 C19：阅读字号三�
     expect(next.kbRoot).toBe(USER_ROOT);
     expect(next.siyuan).toEqual(current.siyuan);
     expect(next.shortcuts).toEqual(current.shortcuts);
-    // 未提供 reading 补丁时沿用当前值
-    expect(mergeConfigPatch(next, {}).reading).toEqual({ fontSize: 'compact' });
+    // 未提供 reading 补丁时沿用当前值（lineWidth 沿用 DEFAULTS medium——it4 字段合并语义）
+    expect(mergeConfigPatch(next, {}).reading).toEqual({ fontSize: 'compact', lineWidth: 'medium' });
+  });
+
+  it('lineWidth 三档（expert-team-25 it4 字段只增不 bump）：合法保留；非法回落 medium；老 config 缺键补默认；patch 字段合并沿用', () => {
+    writeMain({ reading: { fontSize: 'medium', lineWidth: 'wide' } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.lineWidth).toBe('wide');
+    writeMain({ reading: { fontSize: 'medium', lineWidth: 'compact' } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.lineWidth).toBe('compact');
+    writeMain({ reading: { fontSize: 'medium', lineWidth: 'ultra' } });
+    expect(loadConfig(dir, DEFAULTS).config.reading.lineWidth).toBe('medium'); // 非法档位回落默认
+    writeMain({ reading: { fontSize: 'medium' } }); // 老 config 缺 lineWidth 键
+    expect(loadConfig(dir, DEFAULTS).config.reading).toEqual({ fontSize: 'medium', lineWidth: 'medium' });
+    // patch 只动 lineWidth 时 fontSize 沿用当前值（字段合并——C19 :280 既有语义）
+    expect(mergeConfigPatch(DEFAULTS, { reading: { lineWidth: 'compact' } }).reading).toEqual({
+      fontSize: 'medium',
+      lineWidth: 'compact'
+    });
   });
 
   it('writeConfig 往返：reading 段落盘生效，顶层未知键原样保留', () => {
@@ -556,14 +573,14 @@ describe('reading 段合并与规范化（0.9.0 批次 2 C19：阅读字号三�
     store.replace(mergeConfigPatch(store.get(), { reading: { fontSize: 'compact' } }));
     const onDisk = readMain();
     expect(onDisk['futureFlag']).toBe(1);
-    expect(onDisk['reading']).toEqual({ fontSize: 'compact' });
+    expect(onDisk['reading']).toEqual({ fontSize: 'compact', lineWidth: 'medium' });
     // 重新加载：落盘值生效
     expect(loadConfig(dir, DEFAULTS).config.reading.fontSize).toBe('compact');
   });
 
   it('toPublicConfig 直通 reading 段（无敏感字段，顶层 spread 透出）', () => {
     const config = mergeConfigPatch(DEFAULTS, { reading: { fontSize: 'large' } });
-    expect(toPublicConfig(config).reading).toEqual({ fontSize: 'large' });
+    expect(toPublicConfig(config).reading).toEqual({ fontSize: 'large', lineWidth: 'medium' });
   });
 });
 
@@ -574,7 +591,7 @@ describe('theme 段合并与规范化（0.9.0 批次 2 C14：主题三态，只�
     expect(loaded.config.theme).toEqual({ mode: 'light' });
     expect(loaded.config.kbRoot).toBe(USER_ROOT);
     expect(loaded.config.mcp).toEqual({ transport: 'stdio', port: 40000, autoStart: true });
-    expect(loaded.config.reading).toEqual({ fontSize: 'large' });
+    expect(loaded.config.reading).toEqual({ fontSize: 'large', lineWidth: 'medium' });
     expect(loaded.config.siyuan).toEqual(DEFAULTS.siyuan);
     expect(loaded.config.shortcuts).toEqual(DEFAULTS.shortcuts);
   });
@@ -597,7 +614,7 @@ describe('theme 段合并与规范化（0.9.0 批次 2 C14：主题三态，只�
     const next = mergeConfigPatch(current, { theme: { mode: 'system' } });
     expect(next.theme.mode).toBe('system');
     expect(next.kbRoot).toBe(USER_ROOT);
-    expect(next.reading).toEqual({ fontSize: 'compact' });
+    expect(next.reading).toEqual({ fontSize: 'compact', lineWidth: 'medium' }); // it4 字段只增——lineWidth 沿用 DEFAULTS
     expect(next.siyuan).toEqual(current.siyuan);
     expect(next.shortcuts).toEqual(current.shortcuts);
     // 未提供 theme 补丁时沿用当前值

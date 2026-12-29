@@ -16,6 +16,7 @@ import type {
   McpStatus,
   McpTransport,
   ReadingFontSize,
+  ReadingLineWidth,
   SiyuanConnectionResult,
   StorageReport,
   ThemeMode
@@ -265,6 +266,11 @@ export function SettingsDialog(): JSX.Element {
   /** 更新阅读字号档位（0.9.0 批次 2 C19；变更即持久化，App 的 data-font-size 属性接线即时生效） */
   const changeFontSize = useCallback((fontSize: ReadingFontSize): void => {
     void run(async () => { await applyPatch({ reading: { fontSize } }); });
+  }, [applyPatch]);
+
+  /** 更新阅读行宽档位（expert-team-25 it4——changeFontSize 同构；变更即持久化，App 的 data-line-width 属性接线即时生效） */
+  const changeLineWidth = useCallback((lineWidth: ReadingLineWidth): void => {
+    void run(async () => { await applyPatch({ reading: { lineWidth } }); });
   }, [applyPatch]);
 
   /** 更新主题模式（0.9.0 批次 2 C14；变更即持久化，App 的 data-theme + matchMedia 接线即时生效免重启） */
@@ -694,6 +700,46 @@ export function SettingsDialog(): JSX.Element {
                 disabled={busy}
               />
               大（16px）
+            </label>
+          </div>
+          <div className="form-hint">切换立即生效，重启后仍然有效。</div>
+        </div>
+        )}
+
+        {/* 阅读行宽档位（expert-team-25 it4——reading-font-size 行块同构镜像；C81 行注册 settings-search.ts） */}
+        {show('reading-line-width') && (
+        <div className="form-row">
+          <label className="form-label">阅读行宽</label>
+          <div className="radio-group">
+            <label>
+              <input
+                type="radio"
+                name="reading-line-width"
+                checked={config.reading.lineWidth === 'compact'}
+                onChange={() => changeLineWidth('compact')}
+                disabled={busy}
+              />
+              窄（680px）
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="reading-line-width"
+                checked={config.reading.lineWidth === 'medium'}
+                onChange={() => changeLineWidth('medium')}
+                disabled={busy}
+              />
+              标准（840px，与当前观感一致）
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="reading-line-width"
+                checked={config.reading.lineWidth === 'wide'}
+                onChange={() => changeLineWidth('wide')}
+                disabled={busy}
+              />
+              宽（980px）
             </label>
           </div>
           <div className="form-hint">切换立即生效，重启后仍然有效。</div>

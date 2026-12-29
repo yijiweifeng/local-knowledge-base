@@ -25,6 +25,7 @@ export const SETTINGS_ROWS: ReadonlyArray<SettingsRowMeta> = [
   { id: 'list-density', label: '列表密度', section: '外观' },
   { id: 'default-template', label: '默认模板', section: '外观' },
   { id: 'reading-font-size', label: '阅读字号', section: '阅读' },
+  { id: 'reading-line-width', label: '阅读行宽', section: '阅读' }, // expert-team-25 it4（分区名复用「阅读」零钉碰）
   { id: 'shortcuts-enabled', label: '启用全局快捷键', section: '通用' },
   { id: 'siyuan-url', label: '思源地址', section: '思源笔记同步' },
   { id: 'siyuan-token', label: 'API Token', section: '思源笔记同步' },

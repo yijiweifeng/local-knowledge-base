@@ -341,7 +341,7 @@ export function VideoSaver(): JSX.Element {
                     setUrl(e.target.value);
                     setParseError(null);
                   }}
-                  placeholder={linkKind === 'music' ? '粘贴 B 站 / YouTube 等音乐、MV 链接' : '粘贴 B 站 / YouTube 等视频链接'}
+                  placeholder={linkKind === 'music' ? '粘贴 B 站 / 抖音 / 小红书 等音乐、MV 链接' : '粘贴 B 站 / 抖音 / 小红书 等视频链接'}
                   disabled={busy}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !busy) void run(doParse);

@@ -63,7 +63,7 @@ const DEFAULTS: AppConfig = {
     connection: { testedFp: '', version: '', notebookCount: 0, readonly: false, testedAt: '' }
   },
   shortcuts: { enabled: true },
-  reading: { fontSize: 'medium' },
+  reading: { fontSize: 'medium', lineWidth: 'medium' }, // it4 字段只增——夹具补默认（C50 density 先例同款）
   theme: { mode: 'light' },
   list: { sort: 'updated', density: 'standard' }
 };

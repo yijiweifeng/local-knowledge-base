@@ -1125,7 +1125,7 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     expect(store.getSnapshot().renameRefsResult).toBeNull(); // 关闭即清
   });
 
-  it('overlayOpen 布尔名单 22 项（源码级静态断言——批次 5 T10 C73 mergeConfirm 受控更新 17→18 + 批 3 iter-3 C96 aiReplaceConfirm 受控同步 18→19 + 批 3 iter-4 C109 clipDialog 受控同步 19→20 + 批 4 iter-5 C106 noteKeyDialog 受控同步 20→21 + expert-team-22 iter-3 U03 overflowMenu 受控同步 21→22）+ label 含重命名确认文案', async () => {
+  it('overlayOpen 布尔名单 23 项（源码级静态断言——批次 5 T10 C73 mergeConfirm 受控更新 17→18 + 批 3 iter-3 C96 aiReplaceConfirm 受控同步 18→19 + 批 3 iter-4 C109 clipDialog 受控同步 19→20 + 批 4 iter-5 C106 noteKeyDialog 受控同步 20→21 + expert-team-22 iter-3 U03 overflowMenu 受控同步 21→22 + expert-team-25 it2 recallDialog 受控同步 22→23）+ label 含重命名确认文案', async () => {
     const close = buildShortcutTable().find((d) => d.id === 'overlay.close')!;
     expect(close.label).toContain('重命名确认');
     const { readFile } = await import('node:fs/promises');
@@ -1141,8 +1141,9 @@ describe('renameConfirm 层序与登记（0.13.0 批次 5-2 T10）', () => {
     const block = src.slice(start, end);
     expect(block).toContain('s.renameConfirm !== null'); // 17 项成员
     expect(block).toContain('s.mergeConfirm !== null'); // 18 项之新增成员（0.16.0 批次 5 T10 C73——受控更新登记）
+    expect(block).toContain('isRecallDialogOpen()'); // 23 项之新增成员（expert-team-25 it2 回顾面板——受控同步登记）
     const count = (block.match(/\|\|/g) ?? []).length + 1;
-    expect(count).toBe(22); // 既有 21 项 + overflowMenu = 22（expert-team-22 iter-3 U03 受控同步——C106 同类第四实例；DESIGN §3.5 Path A 模态受控终裁四处同步义务④计数钉受控更新；期望值溯源 spec §5 契约面「21→22 受控（唯一增量=U03 溢出容器）」反作弊禁④纪律；判别力零弱化精确计数保持）
+    expect(count).toBe(23); // 既有 22 项 + recallDialog = 23（expert-team-25 it2 受控同步——C106 同类第五实例；design §3 四处同步义务④计数钉受控更新；期望值溯源 it2 PRD AC-3「22→23 受控（唯一增量=回顾面板）」反作弊禁④纪律；判别力零弱化精确计数保持）
     // 三非模态浮层不入名单（inNoteFind 先例——tagColorPicker/hitsPreview/captureOverlay）
     expect(src).not.toContain('s.tagColorPickerTag !== null ||');
     expect(src).not.toContain('s.hitsOpen ||');

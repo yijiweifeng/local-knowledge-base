@@ -102,14 +102,17 @@ describe('C85/C84 视图态切片基线面（补测——现值行为即绿；�
     expect(capturedPayloads[capturedPayloads.length - 1], '载荷捕获 {viewMode}（setViewMode :79 同谱）').toEqual({ viewMode: 'calendar' });
   });
 
-  it('例6 setViewMode(weekly/review) 值域对齐：AC-04/AC-05 入口编排面 + 载荷逐枚捕获', () => {
-    // ListViewMode 五值域 'list'/'calendar'/'database'/'weekly'/'review'（shared/types.ts:189 实读）
+  it('例6 setViewMode(weekly/review/graph) 值域对齐：AC-04/AC-05 + expert-team-25 it1 入口编排面 + 载荷逐枚捕获', () => {
+    // ListViewMode 六值域 'list'/'calendar'/'database'/'weekly'/'review'/'graph'（shared/types.ts:189 实读；graph = expert-team-25 it1 增量）
     setViewMode('weekly');
     expect(getViewState().viewMode, 'weekly 值域在位（C101 入口编排面）').toBe('weekly');
     expect(capturedPayloads[capturedPayloads.length - 1], 'weekly 写载荷').toEqual({ viewMode: 'weekly' });
     setViewMode('review');
     expect(getViewState().viewMode, 'review 值域在位（C105 入口编排面）').toBe('review');
     expect(capturedPayloads[capturedPayloads.length - 1], 'review 写载荷').toEqual({ viewMode: 'review' });
+    setViewMode('graph');
+    expect(getViewState().viewMode, 'graph 值域在位（expert-team-25 it1 图谱视图入口编排面）').toBe('graph');
+    expect(capturedPayloads[capturedPayloads.length - 1], 'graph 写载荷').toEqual({ viewMode: 'graph' });
   });
 
   it('例7 split 写面：setSplitEnabled 编排单点——tab-state 镜像写 + prefs {split:{enabled,ratio}} 载荷捕获', () => {

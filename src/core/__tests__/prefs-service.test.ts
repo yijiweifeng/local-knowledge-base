@@ -60,7 +60,7 @@ describe('PrefsService 加载与空态', () => {
   it('文件缺失 → 空态（version/pins/recent 默认）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [], viewState: { viewMode: 'list', dbSubView: 'table' } });
   });
 
   it('getData 返回副本：调用方改动不影响内部状态', async () => {
@@ -78,7 +78,7 @@ describe('PrefsService 加载与空态', () => {
     await fsp.writeFile(prefsPath(), '{ broken json', 'utf8');
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [], viewState: { viewMode: 'list', dbSubView: 'table' } });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
     expect(files).not.toContain(PREFS_FILE_NAME); // 现场已隔离，原路径让位
@@ -103,7 +103,7 @@ describe('PrefsService 加载与空态', () => {
     );
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [], viewState: { viewMode: 'list', dbSubView: 'table' } });
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe('PrefsService 加载与空态', () => {
 
     const reader = new PrefsService(env.root);
     await reader.load();
-    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+    expect(reader.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [], viewState: { viewMode: 'list', dbSubView: 'table' } });
   });
 });
 
@@ -304,10 +304,10 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
     await writePrefsRaw({ version: 1, pins: [id], recent: [id] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
-    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+    expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [], viewState: { viewMode: 'list', dbSubView: 'table' } });
     // 立即回写当前版本（原地升级——0.18.0 批 2 C85 PREFS_VERSION=3；viewState 零键增量不主动补写，盘上无此键 → getData 读齐回落）
     const onDisk = JSON.parse(await fsp.readFile(prefsPath(), 'utf8')) as Record<string, unknown>;
-    expect(onDisk).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1 });
+    expect(onDisk).toEqual({ version: PREFS_VERSION, pins: [id], recent: [id], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [] });
     // quarantine 红线：v1 读路径零 *.corrupt-* 产生
     const files = await fsp.readdir(join(env.root, '.kbmeta'));
     expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`))).toHaveLength(0);
@@ -347,7 +347,7 @@ describe('Prefs v2 迁移（0.13.0 批次 5-2 C46，D3 红线：v1 读齐零丢�
       await writePrefsRaw(version === undefined ? { pins: [], recent: [] } : { version, pins: [], recent: [] });
       const prefs = new PrefsService(env.root);
       await prefs.load();
-      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, viewState: { viewMode: 'list', dbSubView: 'table' } });
+      expect(prefs.getData()).toEqual({ version: PREFS_VERSION, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [], mediaPositions: {}, mediaVolume: 1, smartFolders: [], viewState: { viewMode: 'list', dbSubView: 'table' } });
       const files = await fsp.readdir(join(env.root, '.kbmeta'));
       expect(files.filter((f) => f.startsWith(`${PREFS_FILE_NAME}.corrupt-`)).length).toBeGreaterThanOrEqual(1);
     }
@@ -420,7 +420,7 @@ describe('PrefsService queries 搜索历史（0.13.0 批次 5-2 C47，设计 1.8
 
   it('queries 字段级 normalize：trim 空项剔除、大小写敏感去重（首见保留）、上限截断', async () => {
     const many = Array.from({ length: 15 }, (_, i) => `q${i}`);
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [' 报销 ', '', '报销', 'ABC', 'abc', ...many] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [' 报销 ', '', '报销', 'ABC', 'abc', ...many] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     const queries = prefs.getData().queries;
@@ -496,7 +496,7 @@ describe('PrefsService.removeQuery 单项删除（0.14.0 批次 3 C61，设计 1
   });
 
   it('不存在项：原样返回不落盘（零 IO——文件内容不变）', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销'] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: ['报销'] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     const before = await fsp.readFile(prefsPath(), 'utf8');
@@ -514,7 +514,7 @@ describe('PrefsService.removeQuery 单项删除（0.14.0 批次 3 C61，设计 1
   });
 
   it('大小写敏感：不同大小写视为不同词（仅剔全等项）', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['ABC', 'abc'] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: ['ABC', 'abc'] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     await prefs.removeQuery('abc');
@@ -522,7 +522,7 @@ describe('PrefsService.removeQuery 单项删除（0.14.0 批次 3 C61，设计 1
   });
 
   it('trim 空串/纯空白：no-op 原样返回不落盘', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销'] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: ['报销'] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     const before = await fsp.readFile(prefsPath(), 'utf8');
@@ -532,7 +532,7 @@ describe('PrefsService.removeQuery 单项删除（0.14.0 批次 3 C61，设计 1
   });
 
   it('串行化：并发删除与记录收敛（同词后写覆盖先删语义一致，无中间态残留）', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销'] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: ['报销'] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     await Promise.all([prefs.removeQuery('报销'), prefs.recordQuery('季度'), prefs.removeQuery('报销')]);
@@ -544,7 +544,7 @@ describe('PrefsService.removeQuery 单项删除（0.14.0 批次 3 C61，设计 1
 
   it('写路径字段保全：removeQuery 不丢 pins/recent/tagColors', async () => {
     const note = await env.notes.create(draftNote('保全删'));
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: ['报销', '季度'] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: ['报销', '季度'] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     await prefs.togglePin(note.meta.id);
@@ -562,18 +562,18 @@ describe('PrefsService lastBackupAt 备份状态字段（0.14.0 批次 3 C58，D
   }
 
   it('v2 文件缺 lastBackupAt 字段：补默认 null（字段级 normalize 惯例——C46/C47 模式复用）', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     expect(prefs.getData().lastBackupAt).toBeNull();
   });
 
   it('非法 lastBackupAt（非字符串：数字/对象/数组）回落 null（宽松口径——时间串格式不校验）', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: 12345 });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: 12345 });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     expect(prefs.getData().lastBackupAt).toBeNull();
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: { iso: 'x' } });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: { iso: 'x' } });
     const prefs2 = new PrefsService(env.root);
     await prefs2.load();
     expect(prefs2.getData().lastBackupAt).toBeNull();
@@ -581,7 +581,7 @@ describe('PrefsService lastBackupAt 备份状态字段（0.14.0 批次 3 C58，D
 
   it('合法时间串原样保留（ISO 8601 UTC 读回往返一致）', async () => {
     const iso = '2026-12-18T01:30:00.000Z';
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: iso });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: iso });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     expect(prefs.getData().lastBackupAt).toBe(iso);
@@ -641,7 +641,7 @@ describe('PrefsService locks 笔记锁定字段（0.14.0 批次 3 C55，设计 1
   }
 
   it('v2 文件缺 locks 字段：补默认 []（字段级 normalize 惯例——默认未锁定零回归）', async () => {
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     expect(prefs.getData().locks).toEqual([]);
@@ -649,7 +649,7 @@ describe('PrefsService locks 笔记锁定字段（0.14.0 批次 3 C55，设计 1
 
   it('locks 字段级 normalize：非字符串项剔除；陈旧 id 无害保留不剪枝（口径单测钉死）', async () => {
     const staleId = randomUUID(); // 模拟已删笔记的陈旧锁定 id（不剪枝——剪枝需删除路径挂钩收益低）
-    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], locks: [staleId, '合法id', 42, null, ''] });
+    await writePrefsRaw({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], locks: [staleId, '合法id', 42, null, ''] });
     const prefs = new PrefsService(env.root);
     await prefs.load();
     // toStringArray 同款：非字符串与空串剔除；陈旧 id 原样保留
@@ -797,7 +797,7 @@ describe('PrefsService 媒体播放状态（iter50-post5：setMediaState + 字�
     await fsp.mkdir(join(env.root, '.kbmeta'), { recursive: true });
     await fsp.writeFile(
       prefsPath(),
-      JSON.stringify({ version: 2, pins: [], recent: [], tagColors: {}, queries: [], lastBackupAt: null, locks: [] }),
+      JSON.stringify({ version: 2, pins: [], recent: [], tagColors: {}, noteColors: {}, queries: [], lastBackupAt: null, locks: [] }),
       'utf8'
     );
     const prefs = new PrefsService(env.root);

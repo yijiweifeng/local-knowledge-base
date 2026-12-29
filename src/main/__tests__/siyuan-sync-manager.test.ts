@@ -45,8 +45,9 @@ function baseConfig(root: string, overrides: Partial<SiyuanConfig> = {}): AppCon
     mcp: { transport: 'stdio', port: 16810, autoStart: false },
     // 0.8.0 C23：AppConfig 新增必选 shortcuts 段，测试夹具补默认值（不触及同步源文件）
     shortcuts: { enabled: true },
-    // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及同步源文件，同款先例）
-    reading: { fontSize: 'medium' },
+    // 0.9.0 批次 2 C19：AppConfig 新增必选 reading 段，测试夹具补默认值（不触及同步源文件，同款先例）；
+    // expert-team-25 it4：lineWidth 字段只增，夹具同步补默认（medium = 现状零回归）
+    reading: { fontSize: 'medium', lineWidth: 'medium' },
     // 0.9.0 批次 2 C14：AppConfig 新增必选 theme 段，测试夹具补默认值（不触及同步源文件，同款先例）
     theme: { mode: 'light' },
     // 0.12.0 批次 5-1 C33：AppConfig 新增必选 list 段，测试夹具补默认值（不触及同步源文件，同款先例）；

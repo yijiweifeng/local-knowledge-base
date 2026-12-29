@@ -35,6 +35,10 @@ import { isNoteKeyDialogOpen, useNoteKeyDialogState } from './lib/note-key-dialo
 // 裁定承接 note-key-dialog 同族——overlayOpen 名单第 22 项 keydown 时刻 plain 读取消费面 +
 // 挂载区尾挂载条件同源 useOverflowMenuState）
 import { isOverflowMenuOpen, useOverflowMenuState } from './lib/overflow-menu';
+// 回顾面板（expert-team-25 it2 v0.32.0——开合态模块级信号源；C-19 裁定承接 note-key-dialog
+// 同族——overlayOpen 名单第 23 项 keydown 时刻 plain 读取消费面 + 挂载条件同源
+// useRecallDialogState；零任务锁纯浏览面）
+import { isRecallDialogOpen, useRecallDialogState } from './lib/recall-dialog';
 // C99 标签会话镜像 + split 编排（0.21.0 expert-team-21 iter-4——system-design §4.4：右区双 pane
 // 容器唯一订阅点 useTabState().split + 挂载镜像同步 setSplitInSession(getViewState().split)；
 // lib→组件方向 = 消费合法（view-state setSplitEnabled 同族消费面先例））
@@ -69,6 +73,8 @@ import { AiReplaceConfirmDialog } from './components/AiReplaceConfirmDialog';
 import { ClipDialog } from './components/ClipDialog';
 // C106 笔记密钥对话框组件（0.21.0 expert-team-21 iter-1——R1 死入口修复承载件；DESIGN §1.2）
 import { NoteKeyDialog } from './components/NoteKeyDialog';
+// 回顾面板组件（expert-team-25 it2 v0.32.0——工具对话框族段末挂载；零 props = 信号源内部读取面）
+import { RecallDialog } from './components/RecallDialog';
 // U03 溢出菜单组件（0.24.0 expert-team-22 iter-3——纯展示组件；挂载区尾 = DOM 尾 z45 族最上
 // paint 层承载 contract-design §2.2 ③；零 props 挂载 = 信号源内部读取面）
 import { OverflowMenu } from './components/OverflowMenu';
@@ -210,6 +216,9 @@ export default function App(): JSX.Element {
   // 信号源 C-19 裁定承接；overlayOpen 名单第 21 项既有零增量——挂载条件消费面，
   // system-design §1.2「挂载即用既有槽位」）
   const noteKeyDialog = useNoteKeyDialogState();
+  // 回顾面板开合态（expert-team-25 it2 v0.32.0——lib/recall-dialog 模块级信号源 C-19 裁定
+  // 承接 noteKeyDialog 同族；overlayOpen 名单第 23 项）
+  const recallDialog = useRecallDialogState();
   // U03 溢出菜单开合态（0.24.0 expert-team-22 iter-3——lib/overflow-menu 模块级信号源 C-19
   // 裁定承接 C106 同族；overlayOpen 名单第 22 项 isOverflowMenuOpen() keydown 时刻 plain
   // 读取零订阅同源；挂载条件消费面——三面同源零漂移）
@@ -243,6 +252,13 @@ export default function App(): JSX.Element {
   useEffect(() => {
     document.documentElement.setAttribute('data-font-size', fontSize ?? 'medium');
   }, [fontSize]);
+
+  // 根属性接线（expert-team-25 it4）：阅读行宽档位 → data-line-width 属性（C19 data-font-size
+  // 同款惯例；medium 为分区默认值——CSS 覆盖块仅 compact/wide 两块，medium 惰性零回归）。
+  const lineWidth = useApp((s) => s.config?.reading?.lineWidth);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-line-width', lineWidth ?? 'medium');
+  }, [lineWidth]);
 
   // 主题接线（0.9.0 批次 2 C14，设计 1.3-D2/1.8.2）：theme.mode → document.documentElement 的
   // data-theme 属性（恒设置 light/dark 二值——light 无对应覆盖块完全惰性 → 浅色零回归）。
@@ -308,7 +324,11 @@ export default function App(): JSX.Element {
           // U03 溢出菜单（0.24.0 expert-team-22 iter-3——overlayOpen 名单第 22 项：Path A 模态
           // 受控终裁 DESIGN §3.5——lib/overflow-menu 模块级信号源 C-19 裁定承接 C106 同类
           // 第四实例；keydown 时刻 plain 读取零订阅；四处同步义务③）
-          isOverflowMenuOpen(),
+          isOverflowMenuOpen() ||
+          // 回顾面板（expert-team-25 it2 v0.32.0——overlayOpen 名单第 23 项：模态纪律
+          // noteKeyDialog 同族工具对话框；lib/recall-dialog 模块级信号源 C-19 裁定承接——
+          // keydown 时刻 plain 读取零订阅；零任务锁 Esc 即关——design §3 四处同步之③）
+          isRecallDialogOpen(),
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -556,6 +576,10 @@ export default function App(): JSX.Element {
           （clipDialog 之后 lightbox 之前——工具对话框族段末 DESIGN §11；任务锁：密钥处理中
           不关）；开合态 = lib/note-key-dialog 模块级信号源 */}
       {noteKeyDialog.open && <NoteKeyDialog />}
+      {/* 回顾面板（expert-team-25 it2 v0.32.0）：overlayOpen 名单第 23 项（信号源消费
+          C-19 裁定承接）与 Esc 层序（noteKeyDialog 之后 lightbox 之前——工具对话框族段末；
+          零任务锁 Esc 即关）；开合态 = lib/recall-dialog 模块级信号源 */}
+      {recallDialog.open && <RecallDialog />}
       {/* U03 溢出菜单（0.24.0 expert-team-22 iter-3）：挂载区尾 = DOM 尾（z45 族最上 paint
           层——contract-design §2.2 ③/§2.4）；开合态 = lib/overflow-menu 信号源（挂载条件与
           overlayOpen 名单第 22 项同源）；Esc = closeTopLayer 浮层组末插位（shortcut-table

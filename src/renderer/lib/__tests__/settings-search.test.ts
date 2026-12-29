@@ -66,8 +66,8 @@ describe('SETTINGS_ROWS 元数据完整性（C81 钉死）', () => {
     expect(sections).toEqual(['知识库与媒体', '外观', '阅读', '通用', '思源笔记同步', 'MCP 服务', 'AI 问答', '存储体检', '备份', '客户端接入']);
   });
 
-  it('行数 = 32（与 SettingsDialog form-row 一一对应——顺序 = 渲染序；23 + C91 备份分区 4 行 + iter-1 C94 MCP 服务分区 mcp-write-permission 1 行 + C95 AI 问答分区 4 行，DESIGN §2.8/§1.2/§2.7 随批同步）', () => {
-    expect(SETTINGS_ROWS).toHaveLength(32);
+  it('行数 = 33（与 SettingsDialog form-row 一一对应——顺序 = 渲染序；23 + C91 备份分区 4 行 + iter-1 C94 MCP 服务分区 mcp-write-permission 1 行 + C95 AI 问答分区 4 行，DESIGN §2.8/§1.2/§2.7 随批同步；+1 = expert-team-25 it4 阅读分区 reading-line-width 行随批同步）', () => {
+    expect(SETTINGS_ROWS).toHaveLength(33);
   });
 
   it('label 全部非空（匹配源完整性）', () => {

@@ -88,6 +88,7 @@ import { tryCloseAiPanel } from './ai-view-state';
 import { tryCloseAiReplaceConfirm, tryCloseSelectionAi } from './selection-ai';
 import { isClipDialogOpen, tryCloseClipDialog } from './clip-dialog';
 import { isNoteKeyDialogOpen, tryCloseNoteKeyDialog } from './note-key-dialog';
+import { isRecallDialogOpen, tryCloseRecallDialog } from './recall-dialog';
 import { isDraftDirty } from './draft-guard';
 import { tryCloseRelatedPanel } from './related-panel';
 import { tryCloseSlashMenu } from './slash-menu';
@@ -104,12 +105,13 @@ import { tryCloseOverflowMenu } from './overflow-menu';
  * 0.17.0 批 1 C88 relatedPanel 插位；0.18.0 批 2 C108 slashMenu 组末插位；0.19.0 批 3 C95
  * aiPanel hitsPreview 后插位；0.19.0 批 3 iter-4 C109 clipDialog importDialog 后插位；
  * 0.20.0 批 4 iter-5 C106 noteKeyDialog clipDialog 后插位；0.24.0 expert-team-22 iter-3
- * U03 overflowMenu selectionAi 后插位）：
+ * U03 overflowMenu selectionAi 后插位；expert-team-25 it2 recallDialog noteKeyDialog 后
+ * 插位）：
  * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
  * backupDialog（锁定）→ importDialog（锁定）→ clipDialog（锁定——C109 iter-4 工具对话框族段末
  * 新插位：importDialog 之后 lightbox 之前）→ noteKeyDialog（锁定——C106 iter-5 工具对话框族段末
- * 新插位：clipDialog 之后 lightbox 之前，DESIGN §5.5 verbatim）→ lightbox →
+ * 新插位：clipDialog 之后 lightbox 之前，DESIGN §5.5 verbatim）→ recallDialog（expert-team-25 it2 v0.32.0 工具对话框族段末新插位：noteKeyDialog 之后 lightbox 之前；零任务锁 Esc 即关——overlayOpen 名单第 23 项）→ lightbox →
  * inNoteFind（非模态，不入 overlayOpen）→ hitsPreview（非模态，C48）→
  * aiPanel（非模态，C95——阅读区会话浮层族；关闭 = 互斥组第六成员语义 + 焦点回还「AI」按钮）→
  * relatedPanel（非模态，C88——阅读区会话浮层族；关闭 = 互斥组语义 + 焦点回还「相关」按钮）→
@@ -211,6 +213,15 @@ function closeTopLayer(): void {
   // renameConfirm 同口径）；Esc = 取消/关闭语义（零写面）----
   if (isNoteKeyDialogOpen()) {
     tryCloseNoteKeyDialog();
+    return;
+  }
+  // ---- 回顾面板（expert-team-25 it2 v0.32.0 插入层：浮层（… importDialog → clipDialog →
+  // noteKeyDialog → recallDialog）→ lightbox → …；工具对话框族段末新插位（noteKeyDialog
+  // 同族段——纯浏览面零任务锁 Esc 即关，lightbox 展示族不穿插）；overlayOpen 名单 22→23——
+  // C-19 模块级信号源裁定承接（lib/recall-dialog 状态直持——clip-dialog 同族；App.tsx
+  // isRecallDialogOpen() 消费）；Esc = 关闭语义 ----
+  if (isRecallDialogOpen()) {
+    tryCloseRecallDialog();
     return;
   }
   // ---- 图片放大浮层（0.12.0 批次 5-1 T02 插入层：设计 §8 序表同步——

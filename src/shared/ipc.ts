@@ -20,6 +20,7 @@ import type {
   ReadingConfig,
   SearchHit,
   ShortcutsConfig,
+  SmartFolder,
   StorageReport,
   SiyuanConfig,
   SiyuanConnectionResult,
@@ -196,6 +197,8 @@ export const IPC = {
   PrefsRecordRecent: 'prefs:recordRecent',
   /** 设置标签颜色（0.13.0 批次 5-2 C46；载荷 PrefsTagColorPayload，colorKey 空 = 清除；返回更新后的 PrefsData） */
   PrefsSetTagColor: 'prefs:setTagColor',
+  /** 设置笔记颜色（0.35.0 expert-team-25 it5；载荷 PrefsSetNoteColorPayload，color null/空串 = 清除；返回更新后的 PrefsData） */
+  PrefsSetNoteColor: 'prefs:setNoteColor',
   /** 记录搜索词/清除历史（0.13.0 批次 5-2 C47；载荷 PrefsQueryPayload 一频道两态——clear=true 置空；返回更新后的 PrefsData） */
   PrefsRecordQuery: 'prefs:recordQuery',
   /** 删除单条搜索历史（0.14.0 批次 3 C61；载荷 PrefsRemoveQueryPayload；trim 空/不存在项原样返回不落盘；返回更新后的 PrefsData） */
@@ -213,6 +216,11 @@ export const IPC = {
    *  ratio 0.5；全字段皆缺原样返回不落盘；返回更新后的 PrefsData。主进程 ipc-handlers 委托
    *  prefs-service.setViewState(payload) 部分合并落盘；prefs 写权限仍归 PrefsService 独占） */
   PrefsSetViewState: 'prefs:setViewState',
+  /** 设置智能文件夹（expert-team-25 it3 v0.33.0——探针门控降级执行 OQ-25-01 落册；受控新
+   *  频道（PrefsSetViewState/PrefsSetMediaState 先例族登记口径）；载荷 PrefsSetSmartFoldersPayload
+   *  全量替换语义（服务端 normalizeSmartFolders 宽松 normalize）；返回更新后的 PrefsData；
+   *  prefs 写权限仍归 PrefsService 独占） */
+  PrefsSetSmartFolders: 'prefs:setSmartFolders',
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（载荷 HistoryNotePayload；返回 HistoryEntry[] 倒序新→旧；目录缺失/损坏 → 空列表） */
   HistoryList: 'history:list',
@@ -542,6 +550,13 @@ export interface PrefsTagColorPayload {
   colorKey: string | null;
 }
 
+/** prefs:setNoteColor 载荷（0.35.0 expert-team-25 it5；PrefsTagColorPayload 镜像——id trim 后空 →
+ *  ValidationError「笔记 id 不能为空」；color null/空串 = 清除该笔记颜色，非空须 ∈ TAG_COLOR_KEYS 否则 VALIDATION） */
+export interface PrefsSetNoteColorPayload {
+  id: string;
+  color: string | null;
+}
+
 /** note:rewriteRefs 载荷（0.13.0 批次 5-2 C43；ids = 引用旧标题的笔记 id 清单（渲染层检测产出，
  *  含被改名笔记自身）；oldTitle/newTitle trim 后空或相同 → ValidationError；busy 占用 → ValidationError 中文） */
 export interface RenameRefsPayload {
@@ -596,6 +611,12 @@ export interface PrefsViewStatePayload {
   /** 分屏布局（0.20.0 批 4 C99——§2.4 键设计：enabled 缺省 false = 现状单 pane 零回归；
    *  ratio 缺省/非法 0.5、clamp [0.2,0.8]；服务端字段级 normalize C46 宽容口径） */
   split?: { enabled?: boolean; ratio?: number };
+}
+
+/** prefs:setSmartFolders 载荷（expert-team-25 it3——全量替换语义；服务端 normalizeSmartFolders
+ *  宽松 normalize：非数组回落 []/非法项剔除/name trim/type 域外 null——C46 宽容口径同族） */
+export interface PrefsSetSmartFoldersPayload {
+  folders: SmartFolder[];
 }
 
 // ---- 本地版本历史频道载荷（0.10.0 批次 3 C05）----
@@ -1027,6 +1048,8 @@ export interface KbApi {
   prefsRecordRecent(id: string): Promise<IpcResult<PrefsData>>;
   /** 设置标签颜色（0.13.0 批次 5-2 C46；colorKey null/空串 = 清除；返回更新后的数据） */
   prefsSetTagColor(payload: PrefsTagColorPayload): Promise<IpcResult<PrefsData>>;
+  /** 设置笔记颜色（0.35.0 expert-team-25 it5；color null/空串 = 清除；返回更新后的数据） */
+  prefsSetNoteColor(payload: PrefsSetNoteColorPayload): Promise<IpcResult<PrefsData>>;
   /** 记录搜索词/清除历史（0.13.0 批次 5-2 C47；query trim 空不写入；clear=true 置空；返回更新后的数据） */
   prefsRecordQuery(payload: PrefsQueryPayload): Promise<IpcResult<PrefsData>>;
   /** 删除单条搜索历史（0.14.0 批次 3 C61；trim 空/不存在项原样返回；返回更新后的数据） */
@@ -1039,6 +1062,9 @@ export interface KbApi {
   /** 设置视图态（0.18.0 批 2 C85/C84；部分合并——viewMode/dbSubView 省略 = 保持；非法值字段级回落
    *  list/table；皆缺原样返回；返回更新后的数据；批 2 唯一新增频道，batch2 设计 §7.1 受控登记） */
   prefsSetViewState(payload: PrefsViewStatePayload): Promise<IpcResult<PrefsData>>;
+  /** 设置智能文件夹（expert-team-25 it3 v0.33.0——受控新频道，PrefsSetViewState 先例族登记；
+   *  全量替换语义，服务端 normalizeSmartFolders 宽松 normalize） */
+  prefsSetSmartFolders(payload: PrefsSetSmartFoldersPayload): Promise<IpcResult<PrefsData>>;
   // ---- 本地版本历史（0.10.0 批次 3 C05）----
   /** 快照列表（倒序新→旧；目录缺失/损坏 → 空列表；noteId 非法 → VALIDATION） */
   historyList(payload: HistoryNotePayload): Promise<IpcResult<HistoryEntry[]>>;

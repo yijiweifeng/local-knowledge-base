@@ -85,16 +85,18 @@ describe('C122 键位提示映射面（AC-03——actionBindingFor × shortcut-t
     // 审计表缺口面显式登记（诚实口径 D-1——覆盖率审计结果入迭代笔记；缺口 = 设计定稿非失败）
     expect(actionBindingFor('view.weekly'), '视图切换面 = 零键位绑定（分段控件指针承载——诚实登记）').toBeNull();
     expect(actionBindingFor('view.review'), '复习面 = 会话局部键非注册面（屏上披露优于静态表——诚实登记）').toBeNull();
+    expect(actionBindingFor('view.graph'), '图谱面 = 零键位绑定（分段控件指针承载——expert-team-25 it1 诚实登记，view.weekly 同族）').toBeNull();
   });
 
-  it('例7 palette 动作 id × 注册表 def id 交集面钉 = {help.open}（45 枚同源口径 + 跨 id 映射面登记）', async () => {
-    // commands.ts 45 枚 id 源码正则抽取（bulk-pdf-plan.test.ts:56 /id: '/g 同源口径——44→45
-    // 受控更新 expert-team-21 iter-4 view.split 唯一增量（任务书 D6 独立裁定 + system-design
-    // §4.6）；双钉联动同轮登记（iter-1 handoff 纪律：bulk-pdf :57 守护钉 + 本顶格钉两文件同轮）；
-    // view.split 零键位绑定 → 非注册表成员 → 交集面 {help.open} 唯一枚零漂移）
+  it('例7 palette 动作 id × 注册表 def id 交集面钉 = {help.open}（47 枚同源口径 + 跨 id 映射面登记）', async () => {
+    // commands.ts 47 枚 id 源码正则抽取（bulk-pdf-plan.test.ts:56 /id: '/g 同源口径——46→47
+    // 受控更新 expert-team-25 it2 recall.open 唯一增量（research Cand-3；前序 45→46 =
+    // expert-team-25 it1 view.graph，research Cand-1）；双钉联动同轮登记（it1 handoff 纪律：
+    // bulk-pdf :57 守护钉 + 本顶格钉两文件同轮）；recall.open 零键位绑定 → 非注册表成员 →
+    // 交集面 {help.open} 唯一枚零漂移）
     const commandsSrc = await readFile(join(here, '..', 'commands.ts'), 'utf8');
     const paletteIds = (commandsSrc.match(/id: '([^']+)'/g) ?? []).map((m) => m.slice("id: '".length, -1));
-    expect(paletteIds, 'palette 动作 45 枚顶格（view.split 受控增量——D6 独立裁定登记）').toHaveLength(45);
+    expect(paletteIds, 'palette 动作 47 枚顶格（recall.open 受控增量——expert-team-25 it2 登记）').toHaveLength(47);
     const registryIds = buildShortcutTable().map((d) => d.id);
     expect(registryIds, '注册表面九枚').toHaveLength(9);
     // 交集现值 = {help.open} 唯一同 id 重合（architecture 实读核定在册）；view.focus↔focus.toggle

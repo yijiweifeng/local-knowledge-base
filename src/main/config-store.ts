@@ -192,7 +192,15 @@ export function normalizeConfig(raw: Record<string, unknown>, defaults: AppConfi
         readingRaw['fontSize'] === 'medium' ||
         readingRaw['fontSize'] === 'large'
           ? readingRaw['fontSize']
-          : defaults.reading.fontSize
+          : defaults.reading.fontSize,
+      // 阅读行宽档位（expert-team-25 it4——字段只增不 bump：老 config 缺该键/非法档位回落默认
+      // medium = 840px 现状零回归；fontSize 同款三值枚举写法，C50 density 第二字段先例同构）
+      lineWidth:
+        readingRaw['lineWidth'] === 'compact' ||
+        readingRaw['lineWidth'] === 'medium' ||
+        readingRaw['lineWidth'] === 'wide'
+          ? readingRaw['lineWidth']
+          : defaults.reading.lineWidth
     },
     theme: {
       // 旧版本配置文件缺失 theme 段（或 mode 非法）时回落 light（0.9.0 批次 2 C14：只新增不改旧，

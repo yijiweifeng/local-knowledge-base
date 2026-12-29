@@ -223,12 +223,15 @@
   --layout-list-width: 340px;
   --layout-topbar-height: 52px;
   --layout-reader-width: 840px;
+  --layout-reader-width-compact: 680px; /* 阅读行宽档位端点（expert-team-25 it4——C19 端点字面量分区内合法先例） */
+  --layout-reader-width-wide: 980px;
   --layout-modal-width: 480px;
   --layout-palette-width: 560px;
   --layout-outline-width: 240px; /* 大纲悬浮面板宽度（0.9.0 C03；--layout-palette-width 先例入分区） */
   --duration-fast: 0.15s;
   --duration-base: 0.25s;
   --ease-standard: ease;
+  --tw-dim-opacity: 0.35; /* 打字机淡出面透明度（expert-team-25 it4——C18 动效 token 增补先例） */
   /* C18 动效 token 增补（0.11.0 批次 4，设计 1.8.1——只增不改；不列入 tokens.test 必备名单，
      C19 --reader-font-size 家族先例：必备名单是最小集，分区内新增 token 天然合法）。
      不增 --duration-slow——六项入场全部落既有 fast/base 档（150–250ms 区间），从简 */
@@ -369,6 +372,17 @@ html[data-font-size='compact'] {
 
 html[data-font-size='large'] {
   --reader-font-size: var(--reader-font-size-large);
+}
+
+/* 阅读行宽档位覆盖（expert-team-25 it4——C19 data-font-size 家族同款）：挂载
+   document.documentElement 的 data-line-width 属性（App.tsx 接线）；两块仅含 var()
+   引用零字面量，medium 为分区默认值无需块（840px 现状零回归）。 */
+html[data-line-width='compact'] {
+  --layout-reader-width: var(--layout-reader-width-compact);
+}
+
+html[data-line-width='wide'] {
+  --layout-reader-width: var(--layout-reader-width-wide);
 }
 
 * {
@@ -1010,6 +1024,17 @@ button,
 
 /* 标题过长时省略；badge 固定不缩 */
 .list-item-title > span:not(.badge) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 标题文本：flex 内可收缩 + 单行省略。此前标题是裸文本节点（非 span），上方规则从未命中，
+   超长标题在 flex 容器里按默认换行撑成几十行高，破坏虚拟列表固定行高假设 → 滚动回弹；
+   包进 span 后补 flex:1 + min-width:0 收缩面，行高恒定。 */
+.list-item-title-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5862,3 +5887,180 @@ audio {
    零快捷键新增（131 恒定）零依赖新增（runtime 9 枚）；台账全量面 = deliverables/expert-team-23/docs/
    audit-iter3.md（18 组件 × 四栏逐格对账 + 三口径并列披露 + JS 动效面登记栏 + reduced-motion 零触
    复核面——覆盖率 100% 或逐格豁免；读多改少零结构触——modal 族消费面只读审计面）。 */
+
+/* ============================ 图谱视图分区（expert-team-25 it1 v0.31.0 — research Cand-1 图谱视图） ============================
+   承载：GraphView canvas 面两类 + 计数披露 + 空态槽（design §4）。色值零裸 hex 零 rgb——canvas 着色
+   由组件运行时读同名 token 变量（badge 族/accent/border/text，design-tokens §5 硬纪律同口径）；零新
+   keyframes 零动效面（reduced-motion 零触——U04 决策树条款「零新面零核验义务」先例）；DEF-1 注释平衡
+   纪律（batch6 it10 守护钉承载——本分区注释文本禁相邻星号-斜杠序列）；零新图标名（network 既有 30 名
+   锁定）；零 overlayOpen 槽（22 恒定——非模态视图面）；零快捷键新增（131 恒定——view.graph 零键位绑定
+   诚实登记 kbd-hints 同族）。 */
+
+.graph-view {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.graph-canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.graph-count {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-md);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.graph-empty {
+  flex: 1;
+}
+
+/* ============================================================
+ * 回顾面板分区（expert-team-25 it2 v0.32.0——design §5；DEF-1 注释平衡纪律：本分区恰贡献
+ * 一对开闭标记，全局计数守恒；按钮 reset = type-item 同族口径；类面：recall-section/
+ * recall-section-head/recall-section-title/recall-list/recall-item/recall-item-title/
+ * recall-year——零裸 hex 全 token 变量）
+ * ============================================================ */
+.recall-section {
+  margin-top: var(--space-md);
+}
+
+.recall-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.recall-section-title {
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+  margin-bottom: var(--space-sm);
+}
+
+.recall-section-head .recall-section-title {
+  margin-bottom: 0;
+}
+
+.recall-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.recall-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--font-size-body);
+}
+
+.recall-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.recall-item-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.recall-year {
+  flex-shrink: 0;
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+/* ============================================================
+ * 智能文件夹分区（expert-team-25 it3 v0.33.0——design §5；DEF-1 注释
+ * 平衡纪律：本分区恰一对开闭标记，全局计数守恒；行面 = type-item 族
+ * 复用 + 删除按钮/命名行结构类——零裸 hex 全 token 变量）
+ * ============================================================ */
+.smart-folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.smart-folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.smart-folder-del {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.smart-folder-del:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.smart-folder-save {
+  width: 100%;
+}
+
+.smart-folder-save:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.smart-folder-save-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0 var(--space-lg);
+}
+
+.smart-folder-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ============================================================
+ * 打字机淡出分区（expert-team-25 it4 v0.34.0——design §2；DEF-1 注释
+ * 平衡纪律：本分区恰一对开闭标记，全局计数守恒；仅 .app.focus-mode
+ * 作用域——非焦点模式零作用零回归（PRD AC-2）；.tw-active 标记归
+ * ViewerEditor rAF 滚动驱动（lib/typewriter 纯核选择）
+ * ============================================================ */
+.app.focus-mode .viewer-body > * {
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+.app.focus-mode .viewer-body > *:not(.tw-active) {
+  opacity: var(--tw-dim-opacity);
+}

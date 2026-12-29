@@ -32,11 +32,13 @@ function makePrefs(overrides?: Partial<PrefsData>): PrefsData {
     pins: [],
     recent: [],
     tagColors: {},
+    noteColors: {},
     queries: [],
     lastBackupAt: null,
     locks: [],
     mediaPositions: {},
     mediaVolume: 1,
+    smartFolders: [], // it3 字段只增不 bump——makePrefs 夹具补齐（PrefsData 必填字段）
     ...overrides
   };
 }

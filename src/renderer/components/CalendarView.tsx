@@ -85,7 +85,8 @@ export function ViewModeSwitch(): JSX.Element {
     { mode: 'calendar', label: '日历' },
     { mode: 'database', label: '数据库' },
     { mode: 'weekly', label: '周度回顾' },
-    { mode: 'review', label: '复习视图' }
+    { mode: 'review', label: '复习视图' },
+    { mode: 'graph', label: '图谱' } // expert-team-25 it1 v0.31.0——research Cand-1（六段；OQ9 双入口=命令面板 view.graph 同信号源）
   ];
   return (
     <span className="list-view-switch" role="group" aria-label="视图切换">

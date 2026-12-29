@@ -53,6 +53,7 @@ import { filterHitsByAdvanced, filterNotesByAdvanced, isFilterEmpty } from '../l
 import { useSummaryViewState } from '../lib/summary-state';
 import { resolveSummaryDisplay, SUMMARY_AUTO_LABEL } from '../lib/summary-view';
 import { useViewState } from '../lib/view-state';
+import { useNoteColors, NOTE_COLOR_LABELS } from '../lib/note-colors';
 // C120 虚拟滚动行窗口化（0.21.0 expert-team-21 iter-5——system-design §5.3：computeWindow 纯核心
 // 零改动消费（virtual-list.test 16 例保护面）+ layoutRowWindow 编排层（lib/list-window.ts 落位
 // D-1 #6）+ 行高/置顶标题行常量承载面落位（constants 施工轮段）；增量 ≤50 行纪律承载）
@@ -66,6 +67,7 @@ import { CalendarView, ViewModeSwitch } from './CalendarView';
 import { DatabaseView, DbSubViewSwitch } from './DatabaseView';
 import { WeeklyView } from './WeeklyView';
 import { ReviewView } from './ReviewView';
+import { GraphView } from './GraphView';
 
 /** 类型徽标文案 */
 const TYPE_LABEL: Record<Note['meta']['type'], string> = {
@@ -166,6 +168,8 @@ function Highlighted({ text, query }: { text: string; query: string }): JSX.Elem
 }
 
 export function ItemList(): JSX.Element {
+  /* 笔记颜色信号源（0.35.0 expert-team-25 it5——模块级单载与 ViewerEditor 共享；行色点仅命中渲染） */
+  const noteColors = useNoteColors();
   const notes = useApp((s) => s.notes);
   const filterType = useApp((s) => s.filterType);
   const filterTag = useApp((s) => s.filterTag);
@@ -400,6 +404,11 @@ export function ItemList(): JSX.Element {
       >
         <div className="list-item-title">
           {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
+          {/* 笔记色点（0.35.0 expert-team-25 it5——tag-color-dot 族类复用零新 CSS；行高恒定纪律
+              v0.30.7 口径：行内 8px 点零行高扰动；title 披露「笔记颜色：X」（design §4 verbatim） */}
+          {noteColors[note.meta.id] && (
+            <span className={`tag-color-dot tag-color-${noteColors[note.meta.id]}`} title={`笔记颜色：${NOTE_COLOR_LABELS[noteColors[note.meta.id]] ?? noteColors[note.meta.id]}`} />
+          )}
           {/* C110 批 1 站点 C1（置顶行标随行迁移，附录 C-1 批准）：Icon star 16px 行内档
               （原 U+2605 字符形退役）；title="已置顶" 提示基线不弱化；color var(--accent) 不变 */}
           {pinned && <span className="pin-star" title="已置顶"><Icon name="star" size="sm" /></span>}
@@ -409,7 +418,7 @@ export function ItemList(): JSX.Element {
               邻位链尾（类型 → 锁 → enc 链序）；badge-enc 独立结构类名——「接入点数=3」钉零触碰面；
               Note.encrypted 运行时派生零新 IPC + title 全披露面） */}
           {note.encrypted && <span className="badge badge-enc" title="已加密 · 已排除出思源同步 · 密文对外部工具与 MCP 不可读">已加密</span>}
-          {note.meta.title}
+          <span className="list-item-title-text">{note.meta.title}</span>
         </div>
         {/* C92 摘要行（降级形态隐藏 = 扫描面零噪音——「无摘要即无 snippet 行」既有行为零回归 C-3） */}
         {summaryDisplay.kind !== 'degraded' && (
@@ -473,7 +482,7 @@ export function ItemList(): JSX.Element {
               {isNoteLocked(locks, note.meta.id) && <span className="badge badge-lock">已锁定</span>}
               {/* 已加密徽标（同上四点②：回收站加密笔记面诚实披露——badge-lock 邻位链尾） */}
               {note.encrypted && <span className="badge badge-enc" title="已加密 · 已排除出思源同步 · 密文对外部工具与 MCP 不可读">已加密</span>}
-              {note.meta.title}
+              <span className="list-item-title-text">{note.meta.title}</span>
             </div>
             <div className="list-item-snippet">{note.meta.summary ?? note.body.slice(0, 60).replace(/\s+/g, ' ')}</div>
             <div className="list-item-meta">
@@ -702,6 +711,22 @@ export function ItemList(): JSX.Element {
           <ViewModeSwitch />
         </div>
         <ReviewView />
+      </section>
+    );
+  }
+
+  // ---- 图谱视图（expert-team-25 it1 v0.31.0——research Cand-1；分支体外提 GraphView.tsx：
+  //      WeeklyView/ReviewView 外提先例同族（坑 #12 纪律））---- header = ViewModeSwitch 单控件
+  // （图谱面零列表语义——weekly/review 分支形态同族）；节点/连接计数披露 = GraphView 内部
+  // .graph-count 浮层——ItemList 增量 ≤50 行纪律承载（分支 + import 两增量）；
+  // computeVisibleIds viewMode !== 'list' → [] 泛化分支自动覆盖（批量防御零新逻辑）----
+  if (viewMode === 'graph') {
+    return (
+      <section className={sectionClass} data-density={density}>
+        <div className="list-header">
+          <ViewModeSwitch />
+        </div>
+        <GraphView notes={filtered} />
       </section>
     );
   }

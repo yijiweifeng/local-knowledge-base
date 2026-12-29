@@ -46,14 +46,19 @@ const ENGINE_TIMEOUT_MS = 10 * 60_000;
 const ENGINE_STALL_TIMEOUT_MS = 20_000;
 /** 元数据解析超时 */
 const PARSE_TIMEOUT_MS = 120_000;
+/** 抖音解析结果缓存有效期（play_addr 直链有时效，取保守值） */
+const DOUYIN_CACHE_TTL_MS = 10 * 60_000;
 /** stdout 缓冲上限（-J 的 JSON 可能较大，防御性截断） */
 const STDOUT_CAP = 64 * 1024 * 1024;
 
 /**
  * 格式选择：优先 H.264+AAC 的 MP4（浏览器 <video> 兼容性最好），
- * 其次任意 best 合并转 MP4 容器，最后退回最佳单文件。
+ * 其次任意 best 合并转 MP4 容器，再退回 avc1 优先的单文件档，最后才是最佳单文件。
+ * 倒数第二档为 avc1 护栏：抖音 play_addr 是单文件流且 vcodec 可能 h265/bytevc1，
+ * Electron <video> 无 h265 解码（下载成功但预览黑屏），故单文件档也优先 avc1。
  */
-const FORMAT_SPEC = 'bv*[vcodec^=avc1][ext=mp4]+ba[acodec^=mp4a][ext=m4a]/bv*[ext=mp4]+ba[ext=m4a]/b';
+const FORMAT_SPEC =
+  'bv*[vcodec^=avc1][ext=mp4]+ba[acodec^=mp4a][ext=m4a]/bv*[ext=mp4]+ba[ext=m4a]/b[vcodec^=avc1][ext=mp4]/b';
 
 /** 从 yt-dlp 输出行解析出的进度更新（无进度信息返回 null） */
 export interface YtDlpLineUpdate {
@@ -130,10 +135,82 @@ export function validateHttpUrl(raw: string): string {
   }
 }
 
+/** 抖音 modal 链归一：任意 douyin.com 路径带 ?modal_id=<id>（如 /jingxuan、/user/self、/discover）
+ *  → www.douyin.com/video/<id>（DouyinIE _VALID_URL 仅匹配 /video/<id>，其余形态直递报 Unsupported URL）；
+ *  非该形态原样返回。 */
+export function normalizeDouyinUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    if (u.hostname === 'www.douyin.com' || u.hostname === 'douyin.com' || u.hostname === 'm.douyin.com') {
+      const mid = u.searchParams.get('modal_id');
+      if (mid && /^\d+$/.test(mid)) return `https://www.douyin.com/video/${mid}`;
+    }
+  } catch {
+    /* 非法 URL 交给 validateHttpUrl */
+  }
+  return raw;
+}
+
+/** 是否抖音域名链接（douyin.com 及子域；短链 v.douyin.com 同域） */
+export function isDouyinUrl(url: string): boolean {
+  try {
+    return /(^|\.)douyin\.com$/.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** 抖音自写解析结果（由注入的 douyinResolver 产出；video-fetcher 不依赖 Electron） */
+export interface DouyinResolved {
+  awemeId: string;
+  title: string;
+  author?: string;
+  durationSeconds?: number;
+  uploadDate?: string;
+  description?: string;
+  webpageUrl: string;
+  /** play_addr 无水印直链（可能多条 CDN，取首条） */
+  playUrls: string[];
+}
+
 /** 取文本尾部（错误信息展示用，避免超长 stderr 刷屏） */
 export function tail(text: string, max = 300): string {
   const t = text.trim();
   return t.length <= max ? t : `…${t.slice(-max)}`;
+}
+
+/**
+ * yt-dlp 英文报错 → 中文可行动文案（纯函数，导出供单测）。
+ * 文案与 uiux.md §2 定稿、architecture.md §3 表逐字一致；命中返回中文原因，
+ * 未命中返回 null（调用方保留原文，不吞错）。分支顺序即优先级：小红书 300031
+ * 的报错也含「302」，必须先于抖音短链 redirect 分支判定，避免误归抖音。
+ */
+export function mapVideoError(detail: string): string | null {
+  if (/may be deleted or geo-restricted/i.test(detail)) {
+    return '视频不存在、已删除，或受地区/登录限制，请更换其他视频链接试试';
+  }
+  if (/300031|当前笔记暂时无法浏览/i.test(detail)) {
+    return '该笔记暂无法浏览（链接缺少访问令牌或已下架），请粘贴 App 分享链接';
+  }
+  if (/No video formats/i.test(detail)) {
+    return '该链接没有可下载的视频（图文笔记或视频已下架）';
+  }
+  if (/kuaishou/i.test(detail)) {
+    return '暂不支持快手链接，抖音 / 小红书 / B 站 链接可正常下载';
+  }
+  if (/channels\.weixin|weixin\.qq\.com/i.test(detail)) {
+    return '暂不支持微信视频号链接，抖音 / 小红书 / B 站 链接可正常下载';
+  }
+  if (/fresh cookies|cookies are needed|cookies are required/i.test(detail)) {
+    return '抖音暂时需要登录校验，请稍后重试，或更换一条视频链接';
+  }
+  if (/signature expired|unable to refresh/i.test(detail)) {
+    return '视频链接签名已过期，请重新复制抖音分享链接再试';
+  }
+  if (/v\.douyin\.com[^\n]*(?:redirect|302|location)|(?:redirect|302|location)[^\n]*v\.douyin\.com/i.test(detail)) {
+    return '抖音短链接跳转失败，请检查网络后重试，或改用 www.douyin.com 长链接';
+  }
+  return null;
 }
 
 /** 递归查找文件（限深，防御异常目录树） */
@@ -192,13 +269,48 @@ export class VideoFetcher {
    * @param enginesDir 引擎目录（userData/engines）
    * @param emit 进度事件推送回调（由 IPC 层转发到渲染层）
    * @param treeOptions 进程树操作注入点（仅测试用；生产不传）
+   * @param cookieProvider 隐窗 cookie 引导（可选；返回 cookies.txt 路径，null 交降级。
+   *   生产由 ipc-handlers 注入 exportDouyinCookies，见 video-cookies.ts）
+   * @param douyinResolver 抖音自写解析（可选；隐窗抓页面 detail 取无水印直链，null 交回退。
+   *   生产由 ipc-handlers 注入 resolveDouyin，见 video-douyin.ts）
    */
   constructor(
     private readonly enginesDir: string,
     private readonly emit: (p: VideoProgress) => void,
-    treeOptions?: ProcessTreeOptions
+    treeOptions?: ProcessTreeOptions,
+    private readonly cookieProvider?: () => Promise<string | null>,
+    private readonly douyinResolver?: (
+      url: string,
+      opts?: { onCaptcha?: () => void }
+    ) => Promise<DouyinResolved | null>
   ) {
     this.tasks = new TaskCancellation(treeOptions);
+  }
+
+  /** 抖音解析结果缓存（play_addr 直链有时效；parse/download 复用一次加载，减半风控触发） */
+  private readonly douyinCache = new Map<string, { d: DouyinResolved; ts: number }>();
+
+  /** 取抖音解析结果（命中缓存直接用；否则经注入 resolver 加载，验证码时推送提示） */
+  private async resolveDouyinCached(url: string): Promise<DouyinResolved | null> {
+    if (!this.douyinResolver) return null;
+    const hit = this.douyinCache.get(url);
+    if (hit && Date.now() - hit.ts < DOUYIN_CACHE_TTL_MS) return hit.d;
+    const d = await this.douyinResolver(url, {
+      onCaptcha: () =>
+        this.emit({ phase: 'parse', percent: null, message: '抖音需要完成安全验证，请在弹出的窗口中完成验证…' })
+    });
+    if (d) this.douyinCache.set(url, { d, ts: Date.now() });
+    return d;
+  }
+
+  /** 取 cookie 路径供 yt-dlp --cookies 透传；无 provider / 返回 null / provider 抛错均降级为 null */
+  private async resolveCookiePath(): Promise<string | null> {
+    if (!this.cookieProvider) return null;
+    try {
+      return (await this.cookieProvider()) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private get ytdlpExe(): string {
@@ -479,21 +591,34 @@ export class VideoFetcher {
    * @throws CoreError 链接非法 / 引擎失败 / 解析失败
    */
   async parseVideo(rawUrl: string): Promise<VideoInfo> {
-    const url = validateHttpUrl(rawUrl);
+    const url = normalizeDouyinUrl(validateHttpUrl(rawUrl));
     await this.ensureEngines();
     this.emit({ phase: 'parse', percent: null, message: '正在解析视频信息…' });
-    const res = await this.runTask(
-      this.ytdlpExe,
-      ['-J', '--no-playlist', '--no-warnings', '--socket-timeout', '20', url],
-      undefined,
-      PARSE_TIMEOUT_MS
-    );
+    // 抖音：优先自写解析（隐窗抓页面 detail，绕签名/TLS）；失败回退 yt-dlp + cookie 引导
+    if (isDouyinUrl(url) && this.douyinResolver) {
+      const d = await this.resolveDouyinCached(url);
+      if (d) {
+        return {
+          url,
+          title: d.title,
+          uploader: d.author,
+          durationSeconds: d.durationSeconds,
+          uploadDate: d.uploadDate,
+          description: d.description,
+          webpageUrl: d.webpageUrl
+        };
+      }
+    }
+    // 抖音回退路径的 cookie 门槛：有隐窗导出路径则透传 --cookies（非抖音不开隐窗，避免无谓等待）
+    const cookiePath = isDouyinUrl(url) ? await this.resolveCookiePath() : null;
+    const args = ['-J', '--no-playlist', '--no-warnings', '--socket-timeout', '20'];
+    if (cookiePath) args.push('--cookies', cookiePath);
+    args.push(url);
+    const res = await this.runTask(this.ytdlpExe, args, undefined, PARSE_TIMEOUT_MS);
     if (res.code !== 0) {
       const detail = tail(res.stderr || res.stdout);
-      // 常见失败原因转成用户能看懂的中文（yt-dlp 原始报错为英文）
-      const friendly = /may be deleted or geo-restricted/i.test(detail)
-        ? '视频不存在、已删除，或受地区/登录限制，请更换其他视频链接试试'
-        : detail;
+      // 常见失败原因转成用户能看懂的中文（yt-dlp 原始报错为英文；映射单点 mapVideoError）
+      const friendly = mapVideoError(detail) ?? detail;
       throw new CoreError(`视频解析失败：${friendly}`, 'VALIDATION');
     }
     let info: Record<string, unknown>;
@@ -530,12 +655,18 @@ export class VideoFetcher {
     failLabel: string;
     /** 成品扩展名（.mp4 / .mp3） */
     finalExt: string;
+    /** 是否启用 cookie 引导（仅抖音回退路径为 true；非抖音不开隐窗） */
+    cookies?: boolean;
   }): Promise<string> {
+    opts = { ...opts, url: normalizeDouyinUrl(opts.url) };
     const tempDir = await fsp.mkdtemp(join(tmpdir(), opts.tempPrefix));
     this.emit({ phase: 'download', percent: null, message: opts.startMessage });
+    // 抖音回退路径的 cookie 门槛：有隐窗导出路径则透传 --cookies（非抖音不开隐窗）
+    const cookiePath = opts.cookies ? await this.resolveCookiePath() : null;
     const args = [
       '--no-playlist',
       '--no-warnings',
+      ...(cookiePath ? ['--cookies', cookiePath] : []),
       // --progress 必须显式传：非 TTY（应用内 spawn）下 yt-dlp 默认不输出进度行，
       // 进度条会整个下载过程冻结在「开始下载…」，看起来像卡死
       '--progress',
@@ -583,7 +714,9 @@ export class VideoFetcher {
         this.ytdlpExe
       );
       if (res.code !== 0) {
-        throw new CoreError(`${opts.failLabel}：${errors[0] ?? tail(res.stderr)}`, 'INTERNAL');
+        // 下载期失败同样走中文映射单点（uiux §2.2：风控/签名过期等下载期复现分支）
+        const raw = errors[0] ?? tail(res.stderr);
+        throw new CoreError(`${opts.failLabel}：${mapVideoError(raw) ?? raw}`, 'INTERNAL');
       }
       const finalPath =
         [...printed].reverse().find((p) => p.toLowerCase().endsWith(opts.finalExt)) ??
@@ -605,8 +738,35 @@ export class VideoFetcher {
    * @returns 成品 MP4 绝对路径（调用方负责复制入库后清理）
    */
   async downloadVideo(rawUrl: string): Promise<string> {
-    const url = validateHttpUrl(rawUrl);
+    const url = normalizeDouyinUrl(validateHttpUrl(rawUrl));
     await this.ensureEngines();
+    // 抖音：自写解析取 play_addr 无水印直链 → yt-dlp generic + Referer 下载（复用进度/取消/临时目录）
+    if (isDouyinUrl(url)) {
+      if (this.douyinResolver) {
+        this.emit({ phase: 'parse', percent: null, message: '正在解析视频信息…' });
+        const d = await this.resolveDouyinCached(url);
+        if (d && d.playUrls.length > 0) {
+          return this.downloadMedia({
+            url: d.playUrls[0],
+            args: ['--referer', 'https://www.douyin.com/'],
+            tempPrefix: 'kb-video-',
+            startMessage: '开始下载视频…',
+            failLabel: '视频下载失败',
+            finalExt: '.mp4'
+          });
+        }
+      }
+      // 回退：yt-dlp + cookie 引导（含未注入 resolver 的场景）
+      return this.downloadMedia({
+        url,
+        args: ['-f', FORMAT_SPEC, '--merge-output-format', 'mp4'],
+        tempPrefix: 'kb-video-',
+        startMessage: '开始下载视频…',
+        failLabel: '视频下载失败',
+        finalExt: '.mp4',
+        cookies: true
+      });
+    }
     return this.downloadMedia({
       url,
       args: ['-f', FORMAT_SPEC, '--merge-output-format', 'mp4'],

@@ -55,7 +55,9 @@ import {
   type PrefsRemoveQueryPayload,
   type PrefsSetLockPayload,
   type PrefsSetMediaStatePayload,
+  type PrefsSetSmartFoldersPayload,
   type PrefsTagColorPayload,
+  type PrefsSetNoteColorPayload,
   type PrefsViewStatePayload,
   type RenameRefsPayload,
   type SaveImagePayload,
@@ -104,6 +106,8 @@ import { filterDueCards, parseSrsCards, todayISO, type SrsDueCard, type SrsGrade
 import { extractSummary } from '../shared/summary';
 import { LinkFetcherImpl } from './link-fetcher';
 import { VideoFetcher } from './video-fetcher';
+import { exportDouyinCookies } from './video-cookies';
+import { resolveDouyin } from './video-douyin';
 import { isBackupDirValid } from './backup-scheduler';
 // C109 网页剪藏编排模块（坑 #12 新逻辑外提——本文件仅 clip 域 handle 注册行 + 头注；
 // 类型依赖 CoreServiceBundle 为 type-only import 零运行时环）
@@ -724,13 +728,20 @@ export function registerIpcHandlers(ctx: AppContext): void {
 
   // ---- 链接视频一键下载 ----
   // 进度事件统一广播到所有窗口（渲染层 VideoSaver 订阅展示）
-  const videoFetcher = new VideoFetcher(ctx.enginesDir, (progress) => {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send(IPC.VideoProgress, progress);
+  // 第 4 参注入隐窗 cookie 引导（抖音 Argus 凭证；失败/超时返回 null 交降级，不阻断）
+  const videoFetcher = new VideoFetcher(
+    ctx.enginesDir,
+    (progress) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send(IPC.VideoProgress, progress);
+        }
       }
-    }
-  });
+    },
+    undefined,
+    exportDouyinCookies,
+    resolveDouyin
+  );
   /** 「保存到知识库」阶段的取消控制器：下载与入库复制共用，video:cancel 一并取消 */
   let saveAbort: AbortController | null = null;
   ipcMain.handle(
@@ -988,6 +999,12 @@ export function registerIpcHandlers(ctx: AppContext): void {
       ctx.services.prefs.setTagColor(payload.tag, payload.colorKey)
     )
   );
+  ipcMain.handle(
+    IPC.PrefsSetNoteColor,
+    handle(async (_e, payload: PrefsSetNoteColorPayload) =>
+      ctx.services.prefs.setNoteColor(payload.id, payload.color)
+    )
+  );
   // 搜索历史（0.13.0 批次 5-2 C47）：query trim 空不写入；clear=true 置空（一频道两态）
   ipcMain.handle(
     IPC.PrefsRecordQuery,
@@ -1028,6 +1045,15 @@ export function registerIpcHandlers(ctx: AppContext): void {
     handle(async (_e, payload: PrefsViewStatePayload) =>
       ctx.services.prefs.setViewState({ viewMode: payload?.viewMode, dbSubView: payload?.dbSubView, split: payload?.split })
     )
+  );
+
+  // 智能文件夹（expert-team-25 it3 v0.33.0——探针门控降级执行 OQ-25-01；受控新频道
+  // prefs:setSmartFolders，PrefsSetViewState 先例族登记；全量替换语义在 PrefsService.
+  // setSmartFolders（服务端 normalizeSmartFolders 宽松 normalize——非法项剔除/trim）；
+  // 无 VALIDATION 面——智能文件夹为本地 best-effort 记忆，写失败渲染层静默 catch 不打扰主流程）
+  ipcMain.handle(
+    IPC.PrefsSetSmartFolders,
+    handle(async (_e, payload: PrefsSetSmartFoldersPayload) => ctx.services.prefs.setSmartFolders(payload?.folders ?? []))
   );
 
   // ---- 本地版本历史（0.10.0 批次 3 C05）----

@@ -46,7 +46,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { copyNotePath, createNoteFromUnresolved, deleteSelected, duplicateCurrentNote, exportCurrentHtml, exportCurrentPdf, openLightbox, openNoteAndLocate, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { copyNotePath, createBlankNote, createNoteFromUnresolved, deleteSelected, duplicateCurrentNote, exportCurrentHtml, exportCurrentPdf, openLightbox, openNoteAndLocate, revealNoteFile, run, saveSnapshot, selectNote, setLock, setViewerPanel, startEditing, store, toggleFocusMode, togglePin, useApp } from '../state/store';
+import { NOTE_COLOR_KEYS, NOTE_COLOR_LABELS, setNoteColor } from '../lib/note-colors';
 import { isAudioRelPath, isVideoRelPath, kb, toMediaUrl } from '../api/kb';
 import { rehypeCodeTables } from '../lib/rehype-code-tables';
 import { rehypeHeadingAnchors } from '../lib/rehype-heading-anchors';
@@ -61,6 +62,7 @@ import { splitHitParagraphs } from '../lib/hit-preview';
 import { kbSafeUrlTransform } from '../lib/url-sanitize';
 import { HOVER_DELAY_MS, extractPreviewText } from '../../shared/preview-text';
 import { countWords } from '../lib/word-count';
+import { pickActiveBlockIndex } from '../lib/typewriter'; // 打字机纯核（expert-team-25 it4——design §2）
 import { planTextMatches } from '../lib/viewer-find';
 import { reduceLocateIntent, type LocateIntent } from '../lib/locate-intent';
 import { onToggleAttributesSection, toggleAttributesSection } from '../lib/attributes-toggle';
@@ -723,7 +725,7 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
     // C110（批 1 站点 B8）：glyph = Icon book-open 24px 独立档（原 U+1F4D6 字符形退役）
     return (
       <main className="viewer">
-        <EmptyState className="viewer-empty" iconNode={<Icon name="book-open" size="lg" />} title="选择一条笔记" description="从左侧列表选择，或新建笔记" />
+        <EmptyState className="viewer-empty" iconNode={<Icon name="book-open" size="lg" />} title="选择一条笔记" description="从左侧列表选择，或新建笔记" actions={<button className="btn" onClick={() => void run(createBlankNote)}>新建笔记</button>} />
       </main>
     );
   }
@@ -920,8 +922,26 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
         run: () => void run(() => deleteSelected())
       }
     ];
+    /* 笔记颜色组（0.35.0 expert-team-25 it5——8 色 + 清除；零新图标（icon 可选属性承载）；
+       setNoteColor 信号源写面（lib/note-colors 乐观更新 + fire-and-forget）；batch6 canary
+       只钉机制不钉组内容——实证在册零碰） */
+    const colorItems: OverflowMenuItem[] = [
+      ...NOTE_COLOR_KEYS.map((key) => ({
+        id: `note-color-${key}`,
+        label: NOTE_COLOR_LABELS[key],
+        title: `标记为${NOTE_COLOR_LABELS[key]}色`,
+        run: () => void setNoteColor(meta.id, key)
+      })),
+      {
+        id: 'note-color-clear',
+        label: '清除颜色',
+        title: '清除笔记颜色',
+        run: () => void setNoteColor(meta.id, null)
+      }
+    ];
     const groups: OverflowMenuGroup[] = [];
     if (panelItems.length > 0) groups.push({ title: '面板', items: panelItems });
+    groups.push({ title: '笔记颜色', items: colorItems });
     groups.push({ title: '操作', items: actionItems });
     return groups;
   };
@@ -949,6 +969,52 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
     }
     setLinkPreview(null);
   };
+
+  // ---- 打字机淡出面（expert-team-25 it4——焦点模式增强 C20 族：阅读线 = 视口中心判据，
+  // PRD §4「居中」口径登记非自动滚动居中；滚动驱动 rAF 节流重选 .tw-active 标记——
+  // lib/typewriter 纯核选择，视口→内容坐标换算归本面；仅 .app.focus-mode CSS 作用域
+  // （非焦点零作用零回归）；编辑态 bodyRef null no-op；组件局部态零 store 零信号源）----
+  const viewerMainRef = useRef<HTMLElement | null>(null);
+  const twRaf = useRef<number | null>(null);
+  /** 重选活跃块：rects（内容坐标）+ 阅读线（scrollTop + clientHeight/2）→ 纯核选择 → classList 标记 */
+  const updateTypewriter = useCallback((): void => {
+    const main = viewerMainRef.current;
+    const bodyEl = bodyRef.current;
+    if (main === null || bodyEl === null || !focusMode) return; // 非焦点模式零标记（CSS 惰性双保险）
+    const mainRect = main.getBoundingClientRect();
+    const children = Array.from(bodyEl.children);
+    const rects = children.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top - mainRect.top + main.scrollTop, height: r.height };
+    });
+    const idx = pickActiveBlockIndex(rects, main.scrollTop + main.clientHeight / 2);
+    children.forEach((el, i) => {
+      el.classList.toggle('tw-active', i === idx);
+    });
+  }, [focusMode]);
+  /** rAF 节流调度（前置判空防重入——滚动高频面） */
+  const scheduleTypewriter = useCallback((): void => {
+    if (twRaf.current !== null) return;
+    twRaf.current = requestAnimationFrame(() => {
+      twRaf.current = null;
+      updateTypewriter();
+    });
+  }, [updateTypewriter]);
+  /** 阅读区滚动共用入口：内链预览隐藏（C01 既有）+ 打字机重选调度（it4） */
+  const handleViewerScroll = (): void => {
+    hideLinkPreview();
+    scheduleTypewriter();
+  };
+  // 焦点开关/正文变化 → 重选（C121 分片增量渲染增长期滚动兜底——design §6 登记）；卸载清 rAF
+  useEffect(() => {
+    scheduleTypewriter();
+  }, [focusMode, body, scheduleTypewriter]);
+  useEffect(
+    () => () => {
+      if (twRaf.current !== null) cancelAnimationFrame(twRaf.current);
+    },
+    []
+  );
 
   /** 内链悬停入口：HOVER_DELAY_MS 到期后以目标笔记 extractPreviewText + 事件目标 rect 出卡（纯文本零媒体） */
   const scheduleLinkPreview = (el: HTMLElement, targetId: string): void => {
@@ -1175,7 +1241,7 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
 
   return (
     <>
-      <main className="viewer" onScroll={hideLinkPreview}>
+      <main className="viewer" ref={viewerMainRef} onScroll={handleViewerScroll}>
         <header className="viewer-header">
           <h2 className="viewer-title">{meta.title}</h2>
           <div className="viewer-actions">

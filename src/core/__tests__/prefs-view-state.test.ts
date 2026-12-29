@@ -110,6 +110,16 @@ describe('C85-③ 视图态 prefs 持久化（spec §9 C85-③；DESIGN §1.1 vi
     expect(reloaded.getData().viewState!.viewMode, '落盘持久化：新实例读回 calendar（prefs 记忆视图态——EARS ③ 主体断言）').toBe('calendar');
   });
 
+  it('graph 值域往返（expert-team-25 it1——值域五→六同频道同口径）：set {viewMode graph} → getData 即时一致 + 新实例 load 读回一致', async () => {
+    const prefs = new PrefsService(env.root);
+    await prefs.load();
+    await prefs.setViewState({ viewMode: 'graph' });
+    expect(prefs.getData().viewState!.viewMode, 'graph 为合法视图值——写入即时生效（变更即存基线 §1.3）').toBe('graph');
+    const reloaded = new PrefsService(env.root);
+    await reloaded.load();
+    expect(reloaded.getData().viewState!.viewMode, '落盘持久化：新实例读回 graph（视图态记忆六值域对齐）').toBe('graph');
+  });
+
   it('dbSubView 同频道同口径：set {dbSubView board} → 往返 board 一致（C84 表格/看板子视图——§2.1 同频道持久化）', async () => {
     const prefs = new PrefsService(env.root);
     await prefs.load();

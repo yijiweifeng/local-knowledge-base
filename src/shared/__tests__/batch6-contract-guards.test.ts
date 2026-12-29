@@ -139,9 +139,9 @@ describe('批 6 iter-3 契约守护（OverflowMenu 全链 canary/ViewerEditor �
     expect(app, 'overlayOpen 第 22 项增项（isOverflowMenuOpen——spec §5 唯一受控增量 21→22；新项与 :1147-1149 三非模态负断言词法零交集 §2.4）').toContain('isOverflowMenuOpen()');
     // closeTopLayer 插位（浮层组末——selectionAi :319-321 后/焦点模式 :322-326 前 §2.2 ①）
     expect(table, 'closeTopLayer 插位（tryCloseOverflowMenu() 消费——浮层组末 selectionAi 后插位）').toContain('tryCloseOverflowMenu()');
-    // shortcuts :1145 受控更新后 22 自证（注册链核验非重复计数钉——期望值溯源 spec §5 契约面禁④）
+    // shortcuts :1145 受控更新后 23 自证（注册链核验非重复计数钉——期望值溯源 it2 PRD AC-3 禁④）
     const shortcutsTest = await readFile(join(SRC, 'renderer', 'lib', '__tests__', 'shortcuts.test.ts'), 'utf8');
-    expect(shortcutsTest, 'shortcuts :1145 计数钉受控更新 22（C106 同类第四实例——:1128 标题链登记联动；四处同步义务 §2.2 ⑤）').toContain('expect(count).toBe(22);');
+    expect(shortcutsTest, 'shortcuts :1145 计数钉受控更新 23（expert-team-25 it2 recallDialog——C106 同类第五实例；:1128 标题链登记联动；四处同步义务 §2.2 ⑤）').toContain('expect(count).toBe(23);');
   });
 
   it('it7 ViewerEditor 三段分组锚 + topbar 披露面锚（U03①②③——title 词族 verbatim 零改动声明 + 焦点回还；spec §7 ViewerEditor/App 行）', async () => {

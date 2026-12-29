@@ -9,6 +9,7 @@ import { useSummaryViewState } from '../lib/summary-state';
 import { summaryGenText } from '../lib/summary-view';
 import { fetchDueTotal, useReviewSession } from '../lib/review-session';
 import { buildDueHintText } from '../lib/srs-due-hint';
+import { computeReadingStats } from '../lib/reading-stats';
 
 export function StatusBar(): JSX.Element {
   const notes = useApp((s) => s.notes);
@@ -17,6 +18,9 @@ export function StatusBar(): JSX.Element {
   const statusMessage = useApp((s) => s.statusMessage);
   const filterTag = useApp((s) => s.filterTag);
   const videoTask = useApp((s) => s.videoDownloadTask);
+  /** 字数位数据源（expert-team-25 it2——选中笔记正文 → lib/reading-stats 纯函数；既有
+   *  notes/selectedId store 订阅面零新通道零新订阅） */
+  const selectedId = useApp((s) => s.selectedId);
   /** C92 首算进度切片（0.17.0 批次 1——lib/summary-state 模块级信号源；note:list 载荷
    *  summaryGen 经既有 kb:changed → refreshNotes 泵到达（零新频道 §5.4 进度泵口径）） */
   const summaryState = useSummaryViewState();
@@ -39,6 +43,9 @@ export function StatusBar(): JSX.Element {
   }, []);
 
   const running = mcpStatus?.running === true;
+  // 字数位（expert-team-25 it2——选中笔记存在且字数>0 渲染；零字/无选中零噪声 C-8 纪律）
+  const selectedNote = notes.find((n) => n.meta.id === selectedId) ?? null;
+  const readingStats = selectedNote !== null ? computeReadingStats(selectedNote.body) : null;
 
   return (
     <footer className="status-bar">
@@ -47,6 +54,14 @@ export function StatusBar(): JSX.Element {
       <span className="status-item status-path" title={config?.kbRoot ?? ''}>
         {config?.kbRoot ?? '…'}
       </span>
+      {/* 字数/阅读时长位（expert-team-25 it2 v0.32.0——左组路径位后 spacer 前：右组顺序钉
+          面零触（batch5 it10/batch7 钉面不涉）；条件渲染零值不显示（C-8 零噪声纪律）；
+          .status-item 既有族零新类零新 CSS；纯文本零点击语义 */}
+      {readingStats !== null && readingStats.chars > 0 && (
+        <span className="status-item" title="当前笔记字数与估算阅读时长（400 字/分钟）">
+          {readingStats.chars} 字 · 约 {readingStats.minutes} 分钟阅读
+        </span>
+      )}
       <span className="status-spacer" />
       {statusMessage && (
         <span className={`status-item status-msg status-msg-${statusMessage.kind}`}>{statusMessage.text}</span>
