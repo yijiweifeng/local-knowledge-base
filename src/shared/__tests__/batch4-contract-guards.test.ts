@@ -104,8 +104,8 @@ describe('批 4 新增频道线名钉（spec §5 契约清单 L105-106 受控登
     expect(ipcKey('NoteDecrypt'), 'IPC.NoteDecrypt 应为 note:decrypt（C106 解密——分类披露错误频道面）').toBe('note:decrypt');
   });
 
-  it('频道总数面：89 + 4 + 1 + 1 = 95（批 3 终态 89 编排者勘正在册 + 批 4 增量四枚 spec §5 L105-106 + expert-team-25 it3 三次受控登记 + it5 四次受控登记 1——prefs:setSmartFolders（PrefsSetViewState 先例族，OQ-25-01 降级执行在册）；C100/C101 零新频道裁定 L108「零 IPC 或只读复用」在案）', () => {
-    expect(Object.keys(IPC).length, '批 4 落地后频道总数 = 既有 89（批 3 终态——node 正则实测末键 ClipSave 亲验）+ 新增 4（srs:due/srs:grade/note:encrypt/note:decrypt）+ expert-team-25 it3 三次受控登记 1（prefs:setSmartFolders 智能文件夹——受控新频道，PrefsSetViewState 先例族登记；batch3-guards 同源钉同步更新）+ expert-team-25 it5 四次受控登记 1（prefs:setNoteColor 笔记颜色——PrefsSetTagColor 先例族镜像登记；it5 design §3 在册：94→95）= 95').toBe(95);
+  it('频道总数面：89 + 4 + 1 + 1 + 2 = 97（批 3 终态 89 编排者勘正在册 + 批 4 增量四枚 spec §5 L105-106 + et25 it3/it5 受控登记二 + expert-team-27 it3 五次受控登记两枚——kb:reportError/update:check 基建频道；C100/C101 零新频道裁定 L108「零 IPC 或只读复用」在案）', () => {
+    expect(Object.keys(IPC).length, 'expert-team-27 it3 落地后频道总数 = 既有 95（et25 it5 四次受控登记终态）+ expert-team-27 it3 五次受控登记 2（kb:reportError 渲染层报错通道 CR-05 + update:check 更新检查 CR-03——batch3-guards 同源钉同步更新；it3 design §3 在册：95→97）= 97').toBe(97);
   });
 });
 

@@ -81,6 +81,20 @@
  *   （isOverflowMenuOpen 一枚——keydown 时刻 plain 读取零订阅）③closeTopLayer 实现插位
  *   本文件承载（头注本行 + 序表注释）④shortcuts.test :1145 计数钉受控更新 22 + :1128
  *   标题链登记（期望值溯源 spec §5 契约面——反作弊禁④纪律同轮原子）。
+ * → expert-team-27 it1 v0.37.0 CR-08 Esc 分层插入通用确认对话框（浮层组首插位——通用确认面
+ *   可浮于任意流程（设置/备份/模板等皆可 raise）层序必须最顶；overlayOpen 名单 23→24——
+ *   C-19 模块级信号源裁定承接 App.tsx isConfirmDialogOpen() 消费；Esc/遮罩 = 取消语义
+ *   resolveConfirm(false)；四处同步义务①头注（本行 + 序表注释）②closeTopLayer 实现插位
+ *   本文件承载③overlayOpen 名单增项（App.tsx——isConfirmDialogOpen 一枚）④shortcuts.test
+ *   计数钉受控更新 23→24（期望值溯源 it1 PRD 唯一增量 = 通用确认对话框；反作弊禁④纪律同轮原子）。
+ * → expert-team-27 it2 v0.38.0 CR-04 Esc 分层插入关于对话框（settingsOpen 之前插位——主入口
+ *   在设置面「关于」分区（SettingsDialog about-entry 按钮），关于面浮于设置面之上：Esc 先关
+ *   关于再关设置（上层先关语义链）；确认对话框保持浮层组首零扰动（CR-08 通用确认面可浮于
+ *   任意流程既有裁定不动）；overlayOpen 名单 24→25——C-19 模块级信号源裁定承接 App.tsx
+ *   isAboutDialogOpen() 消费；零任务锁纯浏览面 Esc 即关（recallDialog 零锁族同口径）；四处同步
+ *   义务①头注（本行 + 序表注释）②closeTopLayer 实现插位本文件承载③overlayOpen 名单增项
+ *   （App.tsx——isAboutDialogOpen 一枚）④shortcuts.test 计数钉受控更新 24→25 + batch6 canary
+ *   :144 期望串同轮同步（C106 同类第七实例登记；期望值溯源 it2 PRD 唯一增量 = 关于对话框）。
  */
 import { closeBackupDialog, closeCaptureOverlay, closeExportDialog, closeHitsPreview, closeImportDialog, closeInNoteFind, closeLightbox, closeMergeConfirm, closeRenameConfirm, closeSyncPanel, closeTagColorPicker, closeTagDialog, closeTagManageDialog, closeUnsavedChanges, openCaptureOverlay, openDailyNote, openInNoteFind, run, store, toggleFocusMode } from '../state/store';
 import { ShortcutRegistry, type ShortcutDef } from './shortcuts';
@@ -89,6 +103,10 @@ import { tryCloseAiReplaceConfirm, tryCloseSelectionAi } from './selection-ai';
 import { isClipDialogOpen, tryCloseClipDialog } from './clip-dialog';
 import { isNoteKeyDialogOpen, tryCloseNoteKeyDialog } from './note-key-dialog';
 import { isRecallDialogOpen, tryCloseRecallDialog } from './recall-dialog';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——closeTopLayer 浮层组首插位消费面）
+import { isConfirmDialogOpen, resolveConfirm } from './confirm-dialog';
+// 关于对话框（expert-team-27 it2 v0.38.0 CR-04——closeTopLayer settingsOpen 之前插位消费面）
+import { tryCloseAboutDialog } from './about-dialog';
 import { isDraftDirty } from './draft-guard';
 import { tryCloseRelatedPanel } from './related-panel';
 import { tryCloseSlashMenu } from './slash-menu';
@@ -107,7 +125,9 @@ import { tryCloseOverflowMenu } from './overflow-menu';
  * 0.20.0 批 4 iter-5 C106 noteKeyDialog clipDialog 后插位；0.24.0 expert-team-22 iter-3
  * U03 overflowMenu selectionAi 后插位；expert-team-25 it2 recallDialog noteKeyDialog 后
  * 插位）：
- * 浮层（commandPalette → quickSwitcher → shortcutHelp → settings → syncPanel → linkCollector →
+ * 浮层（commandPalette → quickSwitcher → shortcutHelp → aboutDialog（expert-team-27 it2
+ * v0.38.0 CR-04 插位——settingsOpen 之前：主入口在设置面「关于」分区，关于面浮于设置面
+ * 之上上层先关；零任务锁 Esc 即关——overlayOpen 名单第 25 项）→ settings → syncPanel → linkCollector →
  * videoSaver → exportDialog（锁定）→ tagDialog（锁定）→ templateDialog → advancedFilter →
  * backupDialog（锁定）→ importDialog（锁定）→ clipDialog（锁定——C109 iter-4 工具对话框族段末
  * 新插位：importDialog 之后 lightbox 之前）→ noteKeyDialog（锁定——C106 iter-5 工具对话框族段末
@@ -130,6 +150,12 @@ import { tryCloseOverflowMenu } from './overflow-menu';
  */
 function closeTopLayer(): void {
   const s = store.getSnapshot();
+  // ---- CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——浮层组首插位：通用确认面可浮于
+  // 任意流程之上层序必须最顶；Esc/遮罩 = 取消语义 resolveConfirm(false)——四处同步义务②）----
+  if (isConfirmDialogOpen()) {
+    resolveConfirm(false);
+    return;
+  }
   // ---- 浮层（固定层序取最上层一个，关闭即止）----
   if (s.commandPaletteOpen) {
     store.set({ commandPaletteOpen: false });
@@ -141,6 +167,15 @@ function closeTopLayer(): void {
   }
   if (s.shortcutHelpOpen) {
     store.set({ shortcutHelpOpen: false });
+    return;
+  }
+  // ---- 关于对话框（expert-team-27 it2 v0.38.0 CR-04 插入层：settingsOpen 之前插位——主入口
+  // 在设置面「关于」分区（about-entry 按钮），关于面浮于设置面之上：Esc 先关关于再关设置
+  // （上层先关语义链）；确认对话框浮层组首零扰动（CR-08 既有裁定不动）；零任务锁纯浏览面
+  // Esc 即关（recallDialog 零锁族同口径）；overlayOpen 名单第 25 项——C-19 模块级信号源
+  // 裁定承接（lib/about-dialog 状态直持——recall-dialog 同族；App.tsx isAboutDialogOpen()
+  // 消费）；四处同步义务② ----
+  if (tryCloseAboutDialog()) {
     return;
   }
   if (s.settingsOpen) {

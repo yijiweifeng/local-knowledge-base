@@ -29,6 +29,8 @@ import type {
   NoteReadResult,
   PrefsSetSmartFoldersPayload,
   PrefsViewStatePayload,
+  ReportErrorPayload,
+  UpdateCheckResult,
   SiyuanConfirmPayload,
   SiyuanGetAssociationsPayload,
   SiyuanStartPayload,
@@ -590,6 +592,22 @@ export const kb = {
    *  ——stale 边缘 NotFoundError 中文信封经 KbError code 面披露 §3.7-4） */
   srsGrade(payload: { cardId: string; grade: SrsGrade }): Promise<SrsGradeResult> {
     return unwrap<SrsGradeResult>(api().srsGrade(payload));
+  },
+
+  // ---- 可观测与更新检查（expert-team-27 it3 v0.39.0 CR-05/CR-03——受控新频道两枚；
+  //      reportError fire-and-forget 零抛错纪律——上报失败不回流异常；checkUpdate 三态
+  //      data 面承载——failed 为结果态非异常，downloadUrl 恒在位 = 降级引导面）----
+  /** 渲染层错误上报（kb:reportError——main.tsx window 监听 + ErrorBoundary 捕获面消费） */
+  reportError(payload: ReportErrorPayload): void {
+    try {
+      void api().reportError(payload).catch(() => undefined);
+    } catch {
+      // preload 未就绪等极端场景——静默丢弃（上报面零错误回流纪律）
+    }
+  },
+  /** 更新检查（update:check——手动触发；AboutDialog「检查更新」按钮消费面） */
+  checkUpdate(): Promise<UpdateCheckResult> {
+    return unwrap<UpdateCheckResult>(api().checkUpdate());
   }
 };
 

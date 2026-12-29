@@ -57,7 +57,10 @@ export const SETTINGS_ROWS: ReadonlyArray<SettingsRowMeta> = [
   { id: 'backup-retention', label: '保留代数', section: '备份' },
   { id: 'backup-dir', label: '备份目录', section: '备份' },
   { id: 'storage-last-backup', label: '最近备份', section: '备份' },
-  { id: 'client-example', label: '客户端接入示例', section: '客户端接入' }
+  { id: 'client-example', label: '客户端接入示例', section: '客户端接入' },
+  // 关于分区（expert-team-27 it2 v0.38.0 CR-04）：版本号/许可/隐私/第三方声明入口行——
+  // 分区清单/行数钉随批受控同步（settings-search.test 十分区→十一分区 + 33→34 行）
+  { id: 'about-entry', label: '关于', section: '关于' }
 ];
 
 /**

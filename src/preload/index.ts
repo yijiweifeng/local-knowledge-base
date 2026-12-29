@@ -132,6 +132,11 @@ const kbApi: KbApi = {
   //      NoteKeyDialog 组件施工轮承载——白名单方法面本轮在位 §5.5）----
   noteEncrypt: (payload) => invoke(IPC.NoteEncrypt, payload),
   noteDecrypt: (payload) => invoke(IPC.NoteDecrypt, payload),
+  // ---- 渲染层错误上报（expert-team-27 it3 v0.39.0 CR-05——fire-and-forget；三捕获面
+  //      window-error/unhandled-rejection/render-error-boundary → 主进程日志落盘）----
+  reportError: (payload) => invoke(IPC.ReportError, payload),
+  // ---- 更新检查（expert-team-27 it3 v0.39.0 CR-03——手动触发零后台轮询；三态结果面）----
+  checkUpdate: () => invoke(IPC.UpdateCheck),
   // 事件订阅（main → renderer 推送）：返回取消订阅函数，不暴露 ipcRenderer 本体
   // 退出裁决请求订阅（C75——webContents.send 推送；既有事件订阅模式同款）
   onWindowCloseRequest: (callback) => {

@@ -18,6 +18,12 @@
  *
  * 生成方式登记：Temp 桌面脚本 PNG 最小编码（IHDR/IDAT zlib-deflate/IEND + CRC32 全链自验
  * ——签名/宽高/IEND/CRC 四真）；构建链零改动零依赖（非打包资产——源码常量直携）。
+ *
+ * v0.38.0 CR-01 再生源登记：scripts/generate-app-icon.mjs（仓库持久脚本，零 npm 依赖）
+ * 接管双档再生——本常量块经脚本输出逐字节核对一致（deflate level 9 同谱），像素网格
+ * 逐位对账恒等（托盘图形语义「下箭头落入托盘=收集入收件箱」保留裁定：托盘是收集功能
+ * 面非品牌面，应用图标才是品牌面=书本；底色 --accent 同色已一致化）。再生命令：
+ * node scripts/generate-app-icon.mjs（stdout paste-ready 常量块核对同步）。
  */
 
 /** 16×16 标准 DPI 档（teal #0d9488 几何形——透明底；PNG 101 字节） */

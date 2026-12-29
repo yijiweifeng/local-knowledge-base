@@ -1,7 +1,8 @@
 # electron-builder 打包配置（Windows 优先，跨平台配置保留）
 appId: com.kb.local-knowledge-base
 productName: LocalKnowledgeBase
-copyright: Copyright © 2026 local_knowledge_base
+# 持权者与 LICENSE 一致（用户裁定 D5：MIT © 2026 yijiweifeng——v0.38.0 CR-01 对齐）
+copyright: Copyright © 2026 yijiweifeng
 
 directories:
   output: release
@@ -23,8 +24,16 @@ extraResources:
       - "**/*"
 
 win:
-  # 无代码签名证书、无自定义图标；跳过 signAndEditExecutable 可避免
-  # winCodeSign 工具链解压时因 darwin 符号链接权限问题（非管理员/未开开发者模式）导致打包中止
+  # v0.38.0 CR-01：应用图标接线（build/icon.ico——scripts/generate-app-icon.mjs 再生；
+  # 多尺寸 16/32/48/256 PNG 压缩条目，Vista+ 原生支持；「default Electron icon」警告消除面）。
+  # NSIS 安装器图标缺省派生自应用图标（installerIcon 未显式配置——NSIS 自身消费）。
+  icon: build/icon.ico
+  # v0.38.0 CR-01 实测登记：true 在本机 Windows 打包失败——winCodeSign 归档含 darwin
+  # 符号链接（libcrypto.dylib/libssl.dylib），非管理员/未开开发者模式无 SeCreateSymbolicLink
+  # 特权即 7za 解包中止（原 false 理由「darwin 符号链接问题」实为跨平台面非 macOS 特有，
+  # 归因修正登记）。回退 false：exe 本体图标嵌入（rcedit）待签名基建（管理员/开发者模式
+  # 或 CI 签名链）；NSIS 安装器图标不受影响（installerIcon 派生自 win.icon 经 NSIS 自身
+  # 嵌入，零 rcedit 依赖）。实测日志 = deliverables it2 test-report。
   signAndEditExecutable: false
   target:
     - nsis

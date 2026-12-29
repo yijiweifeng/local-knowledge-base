@@ -2,6 +2,21 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.39.0] - 2026-12-29
+
+### Added
+- 基建（expert-team-27 it3，DECISION-LOG CR-05/CR-03/CR-06/D4）：① 可观测——主进程自建日志模块（userData/logs/ 大小轮转 1MB×4 代，零依赖 node:fs）+ 崩溃/异常钩子（render-process-gone / child-process-gone / uncaughtException / unhandledRejection 日志落盘）+ 渲染层报错通道 kb:reportError（window.onerror / unhandledrejection / ErrorBoundary 三捕获面，fire-and-forget 零抛错）；IPC 频道总数 95→97 受控登记（kb:reportError / update:check 两枚，batch3/batch4 双钉同轮同步）。② 轻量更新检查——GitHub Releases latest API 版本比对（仓库 URL git remote 实读定位；semver 纯函数 + fetch 注入式单测零网络）+ 三态结果（有新版引导下载页 / 已最新 / 检查失败优雅降级仍给下载页入口）+ 关于面「检查更新」手动触发（零后台轮询零自动升级；下载页引导复用既有外链链零新频道）；隐私政策同步披露出网面（api.github.com 仅手动触发）。③ CI——.github/workflows/ci.yml 测试门禁三步（npm ci + typecheck + vitest；pack 不上 CI 决策登记——重且签名基建缺位）。④ 官网静态页 site/index.html——下载区（GitHub Releases 同源）+ FAQ + 隐私政策全文 + 系统要求 + 剪藏合规声明六要素预置（零构建零依赖；favicon 派生自 build/icon.ico 零新设计面）。
+
+## [0.38.0] - 2026-12-29
+
+### Added
+- 品牌与法务（expert-team-27 it2，DECISION-LOG CR-01/CR-04）：① 品牌资产——build/icon.ico 多尺寸应用图标（16/32/48/256 PNG 压缩条目；scripts/generate-app-icon.mjs 仓内零依赖可再生脚本；teal 几何「打开书本」双 token #0d9488/#0f766e）+ electron-builder win.icon 接线（构建「default Electron icon」警告消除）+ signAndEditExecutable 实测启用（rcedit 图标嵌入 exe 本体）；托盘双档常量经脚本再生逐字节核对一致（图形语义保留登记）。② 法务三件套——LICENSE（MIT © 2026 yijiweifeng）/ THIRD-PARTY-NOTICES.md（直接依赖 + Electron + 运行时引擎 yt-dlp/ffmpeg 许可与下载源清单）/ 隐私政策（本地优先叙事 + 出网面诚实披露）。③ 关于面——设置「关于」分区入口 + AboutDialog 模态（版本号 vite define __APP_VERSION__ 注入零新 IPC 频道 + 隐私政策全文 + 第三方声明；overlayOpen 名单 24→25 受控登记；closeTopLayer settingsOpen 之前插位——关于面浮于设置面之上）。
+
+## [0.37.0] - 2026-12-29
+
+### Fixed
+- 体验硬伤三连（expert-team-26 商用发版质量审计 P0，expert-team-27 it1）：① 渲染层无错误边界——渲染异常击穿整窗白屏零恢复路径 → 新增 ErrorBoundary 包裹（main.tsx），兜底 UI 含数据安全感文案 + 重新加载入口；② 生产面 window.confirm 家族（10 处调用点/6 文件）与自建模态体系割裂——数据丢失路径观感失守 → 新增 confirm-dialog 信号源 + ConfirmDialog 组件（modal-mask 家族形态，文案零改动迁移，node 测试环境 window.confirm 回退契约既有桩零改动沿用），危险动作（清空回收站×2）danger 态确认钮；③ 笔记列表主导航面键盘完全不可达 → listbox/option 语义 + 方向键遍历/Enter/Space 打开/Home/End 首末（回收站/待办/搜索/普通四分支），键盘导航 scrollIntoView 门控接线（外部选择变化零回归）。overlayOpen 名单 23→24 受控登记；closeTopLayer 浮层组首插位（通用确认面层序最顶）。
+
 ## [0.36.0] - 2026-12-29
 
 ### Fixed

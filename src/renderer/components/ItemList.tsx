@@ -22,7 +22,7 @@
  * ItemList 增量 ≈30-50 行纪律：分支 + import + viewSignature 增项）；viewSignature += viewMode/dbSubView
  * （system-design §1.3 增项——视图切换清选择集惯例同款扩展）。
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type UIEvent } from 'react';
 import type { ListSortMode, Note, SearchHit } from '../../shared/types';
 import {
   bulkSelectedInVisible,
@@ -384,6 +384,89 @@ export function ItemList(): JSX.Element {
     else void run(() => selectNote(id));
   };
 
+  // ---- CR-09 列表键盘可达（expert-team-27 it1 v0.37.0）：listbox/option 语义 + 方向键遍历/
+  // Enter/Space 打开/Home/End 首末；容器 tabIndex=0 承接焦点（W3C listbox 惯例——行 tabIndex=-1，
+  // 事件自容器捕获）；scrollIntoView 仅键盘导航触发（keyboardNavRef 门控——外部选择变化零回归）；
+  // 分支互斥序与渲染分支一致（viewTrash → viewTodos → 搜索 → 普通）；待办焦点 = 局部索引态
+  // （todoFocusIndex——待办行非笔记实体无 selectedId 语义）；行高恒定/虚拟窗口化纪律零触碰 ----
+  const keyboardNavRef = useRef(false);
+  const [todoFocusIndex, setTodoFocusIndex] = useState(0);
+  /** 当前分支行键列表 + 激活动词（Enter/Space 语义——与各行既有 onClick 同编排） */
+  const keyboardBranch = (): { ids: string[]; activate: (key: string) => void } => {
+    if (viewTrash) {
+      const ids = trashNotes.map((n) => n.meta.id);
+      return { ids, activate: (id) => rowClick(id) };
+    }
+    if (viewTodos) {
+      const list = showCompletedTodos ? [...pendingTodos, ...doneTodos] : pendingTodos;
+      const ids = list.map((t) => `${t.noteId}-${t.orderIndex}`);
+      return {
+        ids,
+        activate: (key) => {
+          const idx = ids.indexOf(key);
+          if (idx < 0) return;
+          hidePreview();
+          void run(() => openNoteAndLocate(list[idx].noteId, list[idx].text));
+        }
+      };
+    }
+    if (searchHits !== null) {
+      const hits = filterHitsByAdvanced(searchHits, noteById, advFilter, { filterType, filterTag });
+      const ids = hits.map((h) => h.id);
+      return {
+        ids,
+        activate: (id) => {
+          hidePreview();
+          if (bulkMode) toggleBulkSelected(id);
+          else void run(() => openNoteAndLocate(id, searchQuery));
+        }
+      };
+    }
+    const ids = [...pinnedNotes, ...restNotes].map((n) => n.meta.id);
+    return { ids, activate: (id) => rowClick(id) };
+  };
+  const listKeyDown = (e: KeyboardEvent<HTMLElement>): void => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(e.key)) return;
+    const { ids, activate } = keyboardBranch();
+    if (ids.length === 0) return;
+    // 当前焦点键：待办 = todoFocusIndex；其余 = selectedId（不在当前分支行集则 -1）
+    let currentKey: string | null;
+    if (viewTodos) {
+      currentKey = ids[todoFocusIndex] ?? ids[0];
+    } else {
+      currentKey = selectedId !== null && ids.includes(selectedId) ? selectedId : null;
+    }
+    const cur = currentKey !== null ? ids.indexOf(currentKey) : -1;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      activate(cur >= 0 && currentKey !== null ? currentKey : ids[0]);
+      return;
+    }
+    e.preventDefault();
+    let next: number;
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = ids.length - 1;
+    else if (cur < 0) next = e.key === 'ArrowDown' ? 0 : ids.length - 1;
+    else next = Math.max(0, Math.min(ids.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1)));
+    keyboardNavRef.current = true;
+    if (viewTodos) setTodoFocusIndex(next);
+    else void run(() => selectNote(ids[next]));
+  };
+  /** 键盘导航滚动接线（block:nearest——虚拟窗口 spacer 高度守恒下零跳动；仅键盘触发门控） */
+  useEffect(() => {
+    if (!keyboardNavRef.current) return;
+    keyboardNavRef.current = false;
+    let key: string | null = selectedId;
+    if (viewTodos) {
+      const list = showCompletedTodos ? [...pendingTodos, ...doneTodos] : pendingTodos;
+      const todo = list[todoFocusIndex];
+      key = todo !== undefined ? `${todo.noteId}-${todo.orderIndex}` : null;
+    }
+    if (key === null) return;
+    const el = listRef.current?.querySelector(`[data-kb-row="${CSS.escape(key)}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId, todoFocusIndex]);
+
   /** 普通列表行渲染（置顶组与普通组共用；行标记与批量复选框沿用现有 list-item 结构）；
    *  C92 摘要数据源链（0.17.0 批次 1——DESIGN §5.3 优先表：手动 summary → 自动摘录 +
    *  「自动生成」标注微标 → 缺失回落既有正文切片（窗口期零回归）→ 降级 snippet 隐藏
@@ -397,6 +480,11 @@ export function ItemList(): JSX.Element {
       <div
         key={note.meta.id}
         className={`list-item${selectedId === note.meta.id ? ' active' : ''}`}
+        /* CR-09 listbox/option 语义 + 键盘行标（expert-team-27 it1——容器承接焦点行 tabIndex=-1） */
+        role="option"
+        aria-selected={selectedId === note.meta.id}
+        tabIndex={-1}
+        data-kb-row={note.meta.id}
         onClick={() => rowClick(note.meta.id)}
         /* 悬浮预览白名单接线：previewEnabled 时挂 hover 处理器（回收站分支完全不挂） */
         onMouseEnter={previewEnabled ? (e) => schedulePreview(e.currentTarget, () => notePreviewData(note)) : undefined}
@@ -461,7 +549,7 @@ export function ItemList(): JSX.Element {
   // ---- 回收站视图 ----（优先于搜索/普通列表）
   if (viewTrash) {
     return (
-      <section className={sectionClass} data-density={density}>
+      <section ref={listRef} className={sectionClass} data-density={density} role="listbox" aria-label="回收站列表" tabIndex={0} onKeyDown={listKeyDown}>
         <div className="list-header list-header-bulk">
           <span>回收站 · {trashNotes.length} 条</span>
           <span className="bulk-header-extra">
@@ -475,7 +563,7 @@ export function ItemList(): JSX.Element {
           <EmptyState className="list-empty" iconNode={<Icon name="trash" size="lg" />} title="回收站是空的" description="删除的笔记会移入这里，可随时恢复" />
         )}
         {trashNotes.map((note) => (
-          <div key={note.meta.id} className="list-item" onClick={() => rowClick(note.meta.id)}>
+          <div key={note.meta.id} className="list-item" role="option" aria-selected={selectedId === note.meta.id} tabIndex={-1} data-kb-row={note.meta.id} onClick={() => rowClick(note.meta.id)}>
             <div className="list-item-title">
               {bulkMode && <BulkRowCheck checked={selectedSet.has(note.meta.id)} id={note.meta.id} />}
               <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
@@ -511,7 +599,7 @@ export function ItemList(): JSX.Element {
      *  字符形退役——批 2 iter-1g 迁移）+ 删除线弱化色（.todo-done） */
     const renderedTodos = showCompletedTodos ? [...pendingTodos, ...doneTodos] : pendingTodos;
     return (
-      <section className={sectionClass} data-density={density}>
+      <section ref={listRef} className={sectionClass} data-density={density} role="listbox" aria-label="待办列表" tabIndex={0} onKeyDown={listKeyDown}>
         <div className="list-header list-header-bulk">
           <span>待办 · {pendingTodos.length} 项</span>
           <label className="todo-done-toggle">
@@ -526,12 +614,17 @@ export function ItemList(): JSX.Element {
         {todoListEmpty && (
           <EmptyState className="list-empty" iconNode={<Icon name="clipboard-list" size="lg" />} title="暂无待办" description="笔记中未完成的清单事项会汇总在这里" />
         )}
-        {renderedTodos.map((todo) => {
+        {renderedTodos.map((todo, todoIdx) => {
           const note = noteById.get(todo.noteId);
           return (
             <div
               key={`${todo.noteId}-${todo.orderIndex}`}
               className={`list-item${todo.checked ? ' todo-done' : ''}`}
+              /* CR-09 listbox/option 语义（expert-team-27 it1——待办焦点 = todoFocusIndex 局部态） */
+              role="option"
+              aria-selected={todoIdx === todoFocusIndex}
+              tabIndex={-1}
+              data-kb-row={`${todo.noteId}-${todo.orderIndex}`}
               /* 行点击 → 打开来源笔记并定位到该项文本（复用 T05/T06 定位机制；歧义定位首个匹配口径；
                  已完成项同走定位——C51 同口径） */
               onClick={() => {
@@ -582,7 +675,7 @@ export function ItemList(): JSX.Element {
        计数，UNCLEAR-2 登记）；纯操作符路径/空态/<50/非搜索模式零提示（纯函数单一来源判定） */
     const truncationNotice = buildTruncationNotice(searchHits.length, searchQuery);
     return (
-      <section ref={listRef} className={sectionClass} data-density={density} onScroll={handleListScroll}>
+      <section ref={listRef} className={sectionClass} data-density={density} onScroll={handleListScroll} role="listbox" aria-label={`搜索结果「${searchQuery}」`} tabIndex={0} onKeyDown={listKeyDown}>
         <div className="list-header list-header-bulk">
           <span>搜索「{searchQuery}」 · {allHits.length} 条命中</span>
           <BulkHeaderControls visibleIds={visibleIds} />
@@ -616,6 +709,11 @@ export function ItemList(): JSX.Element {
             <div
               key={hit.id}
               className={`list-item${selectedId === hit.id ? ' active' : ''}`}
+              /* CR-09 listbox/option 语义 + 键盘行标（expert-team-27 it1） */
+              role="option"
+              aria-selected={selectedId === hit.id}
+              tabIndex={-1}
+              data-kb-row={hit.id}
               /* 批次 5-1 T06（C38）：搜索命中行点击改走定位入口——打开后自动定位首个正文命中
                  并高亮（口径与 C37 一致）；批量勾选优先级与预览卡清理语义不变（rowClick 同款编排） */
               onClick={() => {
@@ -748,7 +846,7 @@ export function ItemList(): JSX.Element {
   const rowLayout = layoutRowWindow(rowWin, pinnedNotes.length, VIRTUAL_PIN_TITLE_HEIGHT);
 
   return (
-    <section ref={listRef} className={sectionClass} data-density={density} onScroll={handleListScroll}>
+    <section ref={listRef} className={sectionClass} data-density={density} onScroll={handleListScroll} role="listbox" aria-label="笔记列表" tabIndex={0} onKeyDown={listKeyDown}>
       <div className="list-header list-header-bulk">
         {/* 视图分段控件（0.18.0 批次 2 C85——DESIGN §1.1 入口 = list-header 分段控件；三段列表/日历/
             数据库；数据库段功能 iter-2 C84 已落地——viewMode==='database' 分支 DatabaseView 承载） */}

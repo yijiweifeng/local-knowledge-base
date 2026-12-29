@@ -6130,3 +6130,40 @@ audio {
 .app.focus-mode .viewer-body > *:not(.tw-active) {
   opacity: var(--tw-dim-opacity);
 }
+
+/* CR-08 确认对话框消息多行呈现（expert-team-27 it1 v0.37.0——原 window.confirm \n 分段语义
+   pre-line 承接，文案零改动迁移；注释平衡守恒纪律 DEF-1 同轮原子） */
+.confirm-message {
+  white-space: pre-line;
+}
+
+/* ============================================================
+ * 关于对话框分区（expert-team-27 it2 v0.38.0 CR-04——版本号/许可/隐私政策/
+ * 第三方声明呈现面；DEF-1 注释平衡守恒纪律：本分区恰一对开闭标记，全局
+ * 计数守恒 437→438；零裸 hex 全 var token——版本行 --accent 品牌色、法务
+ * 正文 --text-dim 墨色阶；模态滚动 = .modal 既有 max-height/overflow-y
+ * 承载零新滚动面；.about-legal-text pre-line = 文案分段语义承载）
+ * ============================================================ */
+.about-version {
+  font-size: var(--font-size-base);
+  font-weight: 650;
+  color: var(--accent);
+  margin-bottom: var(--space-sm);
+}
+
+.about-section {
+  margin-top: var(--space-2xl);
+}
+
+.about-section-title {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: var(--space-sm);
+}
+
+.about-legal-text {
+  white-space: pre-line;
+  font-size: var(--font-size-base);
+  color: var(--text-dim);
+}

@@ -36,6 +36,9 @@ import { isNoteLocked, LOCK_BLOCKED_MESSAGE } from '../lib/note-lock';
 // C106 密钥对话框信号源（0.21.0 expert-team-21 iter-1——selectNote 加密笔记 unlock 路由；
 // store→lib 方向先例族 note-lock/video-task 同谱）
 import { openNoteKeyDialog } from '../lib/note-key-dialog';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——生产面 window.confirm 模态化；store→lib
+// 方向先例族 note-key-dialog 同谱；node 测试环境回退 window.confirm 既有桩零改动沿用）
+import { openConfirm } from '../lib/confirm-dialog';
 // C99 标签会话镜像伴生（0.21.0 expert-team-21 iter-4——selectNote 成功路径伴生两行，system-design
 // §4.2 案 B 函数体最小增量；store→lib 方向先例族同上谱；tab-state 零 store import 零循环——
 // 打开集合不入 AppState：ADR-003 红线 = 状态字段零新增，函数体增量 = 批 4 登记承载面）
@@ -965,8 +968,12 @@ export async function commitDraft(draft: EditorDraft): Promise<DraftCommitOutcom
     return 'saved';
   } catch (err) {
     if (err instanceof KbError && err.code === 'CONFLICT') {
-      // CONFLICT「覆盖保存/放弃」流（MarkdownEditor 原 doSave L71-100 既有语义原样搬移，文案逐字不变）
-      const overwrite = window.confirm('该笔记已被其他程序（或 MCP 客户端）修改。\n\n确定「覆盖保存」？取消则放弃本次修改并重新加载。');
+      // CONFLICT「覆盖保存/放弃」流（MarkdownEditor 原 doSave L71-100 既有语义原样搬移，文案逐字不变；
+      // CR-08 模态化——expert-team-27 it1：window.confirm → openConfirm 文案零改动迁移）
+      const overwrite = await openConfirm({
+        title: '保存冲突',
+        message: '该笔记已被其他程序（或 MCP 客户端）修改。\n\n确定「覆盖保存」？取消则放弃本次修改并重新加载。'
+      });
       if (overwrite) {
         try {
           // 覆盖语义：以磁盘最新 mtime 为基准重新提交本编辑器内容
@@ -1284,8 +1291,9 @@ export async function deleteSelected(): Promise<void> {
   const id = state.selected.meta.id;
   const title = state.selected.meta.title;
   // 删除引用披露（0.14.0 批次 3 C56，设计 1.8.2）：脏草稿守卫先行口径零改动 → 计数 + 文案
-  // 计算（try/catch 降级——披露计算异常回落现状文案不阻断删除，防御口径）→ window.confirm →
-  // 既有删除链路零改动（只增披露信息，不增交互步骤、不改删除行为——OQ4① 批准口径）
+  // 计算（try/catch 降级——披露计算异常回落现状文案不阻断删除，防御口径）→ 确认对话框
+  // （CR-08 模态化——expert-team-27 it1）→ 既有删除链路零改动（只增披露信息，不增交互步骤、
+  // 不改删除行为——OQ4① 批准口径）
   let confirmText: string;
   try {
     const refCount = countTitleRefs(state.notes, title, id);
@@ -1293,7 +1301,7 @@ export async function deleteSelected(): Promise<void> {
   } catch {
     confirmText = buildDeleteConfirmText(title, 0); // 降级：现状文案（n=0 逐字零回归基线）
   }
-  if (!window.confirm(confirmText)) return;
+  if (!(await openConfirm({ title: '删除笔记', message: confirmText }))) return;
   await kb.deleteNote(id);
   clearSelection();
   await refreshNotes();
@@ -1608,7 +1616,8 @@ export async function bulkTrashSelected(): Promise<void> {
   }
   const preDisclosed = ids.length > BULK_BATCH_THRESHOLD && refCount > 0;
   if (ids.length > BULK_BATCH_THRESHOLD) {
-    const ok = window.confirm(buildBulkTrashConfirmText(ids.length, refCount));
+    // CR-08 模态化（expert-team-27 it1）：文案 buildBulkTrashConfirmText 零改动迁移
+    const ok = await openConfirm({ title: '批量移入回收站', message: buildBulkTrashConfirmText(ids.length, refCount) });
     if (!ok) return;
   }
   const ok = await startBulkRun({ operation: 'trash' });
@@ -2070,9 +2079,13 @@ export function dismissBulkResult(): void {
  */
 export async function emptyTrashWithConfirm(): Promise<void> {
   const counts = await kb.bulkTrashCounts();
-  const ok = window.confirm(
-    `回收站内有 ${counts.noteCount} 条笔记、${counts.mediaCount} 个媒体文件。清空后将被永久删除，不可恢复。是否继续？`
-  );
+  // CR-08 模态化（expert-team-27 it1）：永久删除危险动作——danger 态确认钮
+  const ok = await openConfirm({
+    title: '清空回收站',
+    message: `回收站内有 ${counts.noteCount} 条笔记、${counts.mediaCount} 个媒体文件。清空后将被永久删除，不可恢复。是否继续？`,
+    confirmText: '清空',
+    danger: true
+  });
   if (!ok) return;
   await kb.emptyTrash();
   await refreshNotes();

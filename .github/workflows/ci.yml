@@ -1,0 +1,27 @@
+# CR-06 CI（expert-team-27 it3 v0.39.0）：测试门禁三步（npm ci + typecheck + vitest）。
+# 决策登记（it3 #7）：pack 不上 CI——打包重（electron zip 百 MB 级）且签名基建缺位
+# （signAndEditExecutable 回退 false，见 it2 test-report §3）；CI 仅守类型与测试基线。
+# ELECTRON_SKIP_BINARY_DOWNLOAD=1：vitest 全纯 node 面（测试零启动 electron）——跳过
+# 二进制下载保持 CI 轻量（electron 运行时依赖归本地 pack 面）。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

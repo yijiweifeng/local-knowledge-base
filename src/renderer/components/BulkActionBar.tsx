@@ -32,6 +32,8 @@ import { kb } from '../api/kb';
 import { buildDoneText, buildFailReasonLines } from '../lib/bulk-pdf-plan';
 import { undoConfirmText, undoHintText } from '../lib/bulk-undo';
 import { buildBulkTrashResultLine } from '../lib/delete-confirm';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——撤销确认模态化）
+import { openConfirm } from '../lib/confirm-dialog';
 
 /** 操作类型中文名（进度行与结果汇总共用；0.10.0 C27 增 undo） */
 const OPERATION_LABEL: Record<BulkOperation, string> = {
@@ -59,9 +61,11 @@ function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
   const hint = undoable ? undoHintText(result) : null;
 
   /** 撤销点击：确认框明示影响（条数/冲突策略/安全快照提示）→ 确认才执行，取消不执行 */
-  const onUndoClick = (): void => {
+  const onUndoClick = async (): Promise<void> => {
     if (lastBulkUndo === null) return;
-    if (!window.confirm(undoConfirmText(lastBulkUndo))) return;
+    // CR-08 模态化（expert-team-27 it1）：undoConfirmText 文案零改动迁移
+    const ok = await openConfirm({ title: '撤销批量操作', message: undoConfirmText(lastBulkUndo) });
+    if (!ok) return;
     void run(async () => {
       await bulkUndo(lastBulkUndo);
     });
@@ -77,7 +81,7 @@ function BulkResultSummary({ result }: { result: BulkResult }): JSX.Element {
         </span>
         <span className="bulk-result-actions">
           {undoable && (
-            <button className="btn btn-sm" onClick={onUndoClick}>
+            <button className="btn btn-sm" onClick={() => void onUndoClick()}>
               撤销
             </button>
           )}

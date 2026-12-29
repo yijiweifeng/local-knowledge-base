@@ -24,6 +24,10 @@ import type {
 import { kb } from '../api/kb';
 import { refreshNotes, openBackupDialog, run, store, useApp } from '../state/store';
 import { formatLocalDateTime } from '../lib/backup-status';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——孤儿媒体清理/清空回收站确认模态化）
+import { openConfirm } from '../lib/confirm-dialog';
+// 关于对话框入口（expert-team-27 it2 v0.38.0 CR-04——「关于」分区按钮 → AboutDialog 信号源）
+import { openAboutDialog } from '../lib/about-dialog';
 import type { BackupScheduleConfig } from '../../shared/types';
 import { formatBytes, formatMediaDetailLine } from '../lib/storage-detail';
 import { BUILTIN_TEMPLATES } from '../lib/templates';
@@ -460,11 +464,12 @@ export function SettingsDialog(): JSX.Element {
       store.set({ statusMessage: { kind: 'info', text: '没有需要清理的孤儿媒体' } });
       return;
     }
-    if (
-      !window.confirm(
-        `将 ${count} 个未被引用的媒体文件移入回收站（.trash/media/）？如需恢复，把文件移回 media/ 下的原位置即可。`
-      )
-    ) {
+    // CR-08 模态化（expert-team-27 it1）：文案零改动迁移
+    const orphanOk = await openConfirm({
+      title: '清理孤儿媒体',
+      message: `将 ${count} 个未被引用的媒体文件移入回收站（.trash/media/）？如需恢复，把文件移回 media/ 下的原位置即可。`
+    });
+    if (!orphanOk) {
       return;
     }
     const result = await kb.cleanOrphanMedia();
@@ -474,7 +479,14 @@ export function SettingsDialog(): JSX.Element {
 
   /** 清空回收站（永久删除 .trash/ 内的笔记与已清理媒体，确认弹窗） */
   const emptyTrash = useCallback(async (): Promise<void> => {
-    if (!window.confirm('确认清空回收站？其中的笔记与已清理的媒体将被永久删除，不可恢复。')) return;
+    // CR-08 模态化（expert-team-27 it1）：永久删除危险动作——danger 态确认钮
+    const emptyOk = await openConfirm({
+      title: '清空回收站',
+      message: '确认清空回收站？其中的笔记与已清理的媒体将被永久删除，不可恢复。',
+      confirmText: '清空',
+      danger: true
+    });
+    if (!emptyOk) return;
     await kb.emptyTrash();
     store.set({ statusMessage: { kind: 'info', text: '回收站已清空' } });
     await loadStorageReport();
@@ -1300,6 +1312,25 @@ export function SettingsDialog(): JSX.Element {
 
 // http：浏览器/客户端直连
 http://127.0.0.1:${config.mcp.port}/mcp`}</pre>
+        </div>
+        )}
+
+        {/* 关于分区（expert-team-27 it2 v0.38.0 CR-04）：版本号/许可/隐私政策/第三方声明入口——
+            about-entry 行按钮开 AboutDialog（信号源 openAboutDialog；Esc 层序 settingsOpen 之前
+            插位——关于面浮于设置面之上）；SETTINGS_ROWS about-entry 行 + 分区清单/行数/divider
+            计数钉随批受控同步（settings-search.test/settings-dialog.test——C81 元数据纪律） */}
+        {sectionVisible('关于') && (<>
+        <div className="settings-divider" />
+        <div className="sidebar-title">关于</div>
+        </>)}
+
+        {show('about-entry') && (
+        <div className="form-row">
+          <label className="form-label">关于</label>
+          <div className="form-inline">
+            <button className="btn" onClick={() => openAboutDialog()}>版本与许可…</button>
+          </div>
+          <div className="form-hint">版本号、MIT 许可、隐私政策与第三方声明。</div>
         </div>
         )}
 

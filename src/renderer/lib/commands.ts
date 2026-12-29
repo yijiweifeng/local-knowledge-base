@@ -39,6 +39,8 @@ import { extractHeadings } from './headings';
 import { pickRandomNote } from '../../shared/random-review';
 import { gateSiyuan } from './siyuan-gate';
 import { toggleAttributesSection } from './attributes-toggle';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——模板同名覆盖确认模态化）
+import { openConfirm } from './confirm-dialog';
 import { toggleRelatedPanel } from './related-panel';
 import { toggleAiPanel } from './ai-view-state';
 import { setSplitEnabled, setViewMode } from './view-state';
@@ -541,9 +543,14 @@ export function buildCommandActions(): CommandAction[] {
           try {
             await kb.templateCreate(cleanName, body);
           } catch (err) {
-            // 同名覆盖确认（唯一潜在破坏点有确认框兜底，设计 1.6.3）：CONFLICT → confirm → overwrite:true 重试
+            // 同名覆盖确认（唯一潜在破坏点有确认框兜底，设计 1.6.3）：CONFLICT → 确认对话框
+            // （CR-08 模态化——expert-team-27 it1，文案零改动迁移）→ overwrite:true 重试
             if (err instanceof KbError && err.code === 'CONFLICT') {
-              if (!window.confirm(`将覆盖同名模板：「${cleanName}」，是否继续？`)) return;
+              const overwriteTemplate = await openConfirm({
+                title: '覆盖模板',
+                message: `将覆盖同名模板：「${cleanName}」，是否继续？`
+              });
+              if (!overwriteTemplate) return;
               await kb.templateCreate(cleanName, body, true);
             } else {
               throw err;

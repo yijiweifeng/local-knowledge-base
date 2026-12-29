@@ -30,6 +30,8 @@ import { BackupScheduler } from './backup-scheduler';
 import { SummaryScheduler } from './summary-scheduler';
 import { AiClient } from './ai-client';
 import { AiKeyStore } from './ai-key-store';
+// CR-05 主进程日志（expert-team-27 it3 v0.39.0——userData/logs/ 大小轮转；best-effort 零抛错）
+import { createAppLogger, type AppLogger } from './app-logger';
 import { broadcastAiStream, broadcastBackupProgress, broadcastBulkProgress, broadcastSiyuanProgress, createCoreServices, registerIpcHandlers, type AppContext } from './ipc-handlers';
 // C102 全局收集窗（0.19.0 批 3 iter-5——system-design §5.2-§5.4：Tray/快捷键/次级窗口工厂
 // 模块外提 tray-window.ts 承载增量 ≤40 行纪律——index.ts 仅存接线增量）
@@ -82,6 +84,9 @@ let summaryScheduler: SummaryScheduler | null = null;
 /** AI 客户端（0.19.0 批 3 C95——whenReady 内实例化（ADR-004 主进程代理面）；before-quit
  *  abortAll 在途流全量中止——取消信号全链承载坑 #7；密钥库 AiKeyStore 同址 whenReady 实例化 */
 let aiClient: AiClient | null = null;
+/** 主进程日志器（expert-team-27 it3 v0.39.0 CR-05——whenReady 内实例化；崩溃钩子与
+ *  createWindow 事件监听经模块级引用可达——mainWindow/configStoreRef 同族模式） */
+let appLogger: AppLogger | null = null;
 
 /** 挂载知识库目录监听：外部变更（MCP/其他进程写入）→ 推送渲染层实时刷新；同步管理器知悉（自动推送 T03 接入）；
  *  C92 失效主链同址（system-design §5.2 双保险①——先失效后转发时序固定）：best-effort 删除陈旧摘要缓存
@@ -303,6 +308,14 @@ async function createWindow(): Promise<void> {
     return { action: 'deny' };
   });
 
+  // CR-05 崩溃事件钩子（expert-team-27 it3 v0.39.0——render-process-gone webContents 级
+  // 日志落盘 userData/logs/；既有崩溃面零触碰——纯监听加性挂载，app-logger best-effort 零抛错。
+  // child-process-gone 为 app 级事件（Electron 33 类型实证——「不含渲染进程」），接线见
+  // whenReady 内 process 钩子同址）
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    appLogger?.error('window', `渲染进程退出：reason=${details.reason} exitCode=${details.exitCode}`);
+  });
+
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
   if (devUrl) {
     await mainWindow.loadURL(devUrl);
@@ -371,6 +384,24 @@ if (!gotTheLock) {
       // 渲染层自有快捷键（Ctrl+F/S/J/E、Esc 层序）为 keydown 处理不依赖菜单角色；输入框复制/
       // 粘贴/撤销为 Chromium 原生能力；窗口最小化/最大化/关闭走标题栏原生控件不受影响。
       Menu.setApplicationMenu(null);
+
+      // CR-05 主进程日志落盘（expert-team-27 it3 v0.39.0——userData/logs/ 大小轮转 1MB×4 代；
+      // 零依赖 node:fs；崩溃/异常钩子记录后继续运行——笔记应用可用性优先，单发异常不杀进程，
+      // 决策登记 it3 #4）
+      const logger = createAppLogger(app.getPath('userData'));
+      appLogger = logger; // 模块级引用（createWindow 崩溃钩子经可选链可达——mainWindow 同族模式）
+      logger.info('main', `应用启动 v${app.getVersion()}`);
+      process.on('uncaughtException', (err: unknown) => {
+        appLogger?.error('main', `未捕获异常：${err instanceof Error ? err.message : String(err)}`, err instanceof Error ? err.stack : undefined);
+      });
+      process.on('unhandledRejection', (reason: unknown) => {
+        appLogger?.error('main', `未处理的 Promise 拒绝：${reason instanceof Error ? reason.message : String(reason)}`, reason instanceof Error ? reason.stack : undefined);
+      });
+      // child-process-gone（app 级——Electron 33 类型实证：子进程意外消失，不含渲染进程；
+      // 渲染进程退出面由 createWindow webContents render-process-gone 承载）
+      app.on('child-process-gone', (_event, details) => {
+        appLogger?.warn('main', `子进程退出：type=${details.type} reason=${details.reason} exitCode=${details.exitCode}`);
+      });
 
       protocol.handle('kbmedia', handleMediaRequest);
 
@@ -479,7 +510,10 @@ if (!gotTheLock) {
         summaryGen: () => summaryScheduler?.getProgress() ?? null,
         // C95 AI 面（0.19.0 批 3——密钥库 + 客户端；whenReady 内实例化同址装配）
         aiKeys,
-        aiClient
+        aiClient,
+        // CR-05 日志器（expert-team-27 it3 v0.39.0——kb:reportError 渲染层报错通道消费面；
+        // whenReady 局部实例直传——AppContext.logger 必选面零可空收窄）
+        logger
       };
 
       // C75 退出握手应答通道（main 侧协议 D5④：allow=true → isQuitting → close 重入放行；

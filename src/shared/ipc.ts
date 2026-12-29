@@ -303,7 +303,16 @@ export const IPC = {
    *  IpcResult<SrsGradeResult>——评分后 scheduleCard 排期面 + dueRemaining 状态栏披露；
    *  cardId 不存在 NotFoundError 中文信封族；grade 值域 VALIDATION；SM-2 简化调度
    *  shared/srs scheduleCard 同源——写面 main 独占 §4.4，MCP 侧 grade 零暴露 §4.7） */
-  SrsGrade: 'srs:grade'
+  SrsGrade: 'srs:grade',
+  /** 渲染层错误上报（expert-team-27 it3 v0.39.0 CR-05——kb 域 KbChanged 同族；渲染面
+   *  window.onerror/unhandledrejection/ErrorBoundary componentDidCatch 三捕获面 → 主进程
+   *  app-logger 日志落盘 userData/logs/；fire-and-forget 语义——渲染层包装零抛错，上报失败
+   *  不回流异常；受控新频道登记（batch3/batch4 频道总数钉 95→97 同轮同步） */
+  ReportError: 'kb:reportError',
+  /** 更新检查（expert-team-27 it3 v0.39.0 CR-03——update 域首枚；GitHub Releases latest API
+   *  比对（KB_RELEASES_API_URL 单一来源）；仅用户手动触发零后台轮询（本地优先叙事）；
+   *  三态结果 available/up-to-date/failed——failed 优雅降级仍携下载页引导面（决策 #2 在册） */
+  UpdateCheck: 'update:check'
 } as const;
 
 /** IPC 错误码（设计约定：CONFLICT= mtime 不一致 / INVALID_PATH / NOT_FOUND，另含校验与内部错误） */
@@ -890,6 +899,35 @@ export interface SrsGradeResult {
   dueRemaining: number;
 }
 
+// ---- 可观测与更新检查频道载荷（expert-team-27 it3 v0.39.0 CR-05/CR-03——受控登记；
+//      reportError fire-and-forget 信封 void；checkUpdate 三态结果 data 面承载——failed
+//      为结果态非错误信封（优雅降级引导面在册，决策 #2））----
+
+/** kb:reportError 载荷（渲染层错误上报——三捕获面 source 标识：window-error /
+ *  unhandled-rejection / render-error-boundary；message 摘要 + stack 可选——主侧截断落盘） */
+export interface ReportErrorPayload {
+  /** 捕获面标识（渲染层错误来源分族） */
+  source: string;
+  /** 错误摘要（Error.message 或 String(reason)） */
+  message: string;
+  /** 堆栈（可选——主侧截断后落盘 userData/logs/） */
+  stack?: string;
+}
+
+/** update:check 响应（三态结果面——downloadUrl 恒在位 = 引导面零缺位纪律；message 中文） */
+export interface UpdateCheckResult {
+  /** 三态：available = 有新版 / up-to-date = 已最新 / failed = 检查失败（优雅降级） */
+  state: 'available' | 'up-to-date' | 'failed';
+  /** 当前版本（app.getVersion 单一来源回显） */
+  currentVersion: string;
+  /** 最新版本 tag（failed/解析失败 null） */
+  latestVersion: string | null;
+  /** 下载页 URL（KB_RELEASES_PAGE_URL 同源——有新版引导下载；失败态仍给入口） */
+  downloadUrl: string;
+  /** 中文消息（三态文案——渲染层 about-section 近场呈现） */
+  message: string;
+}
+
 // ---- 笔记加密频道载荷（0.20.0 批 4 iter-5 C106——system-design §5.5 表受控登记；note 域
 //      两频道；ADR-007 密钥材料主进程会话内存纪律——passphrase 传输面即弃零渲染层密钥材料）----
 
@@ -1151,6 +1189,14 @@ export interface KbApi {
   /** 三档评分保存（srs:grade invoke——SM-2 scheduleCard 排期更新入口 §4.3；cardId 不存在
    *  NotFoundError / grade 值域 VALIDATION 中文信封族） */
   srsGrade(payload: SrsGradePayload): Promise<IpcResult<SrsGradeResult>>;
+  // ---- 可观测与更新检查（expert-team-27 it3 v0.39.0 CR-05/CR-03——受控新频道两枚；
+  //      batch3/batch4 频道总数钉 95→97 同轮同步）----
+  /** 渲染层错误上报（kb:reportError invoke——fire-and-forget 语义：渲染层包装零抛错，
+   *  主进程 app-logger 落盘 userData/logs/；崩溃/异常事件钩子同日志面承载） */
+  reportError(payload: ReportErrorPayload): Promise<IpcResult<void>>;
+  /** 更新检查（update:check invoke——手动触发零后台轮询；三态结果 data 面承载，
+   *  failed 优雅降级仍携下载页引导面——决策 #2 在册） */
+  checkUpdate(): Promise<IpcResult<UpdateCheckResult>>;
 }
 
 declare global {

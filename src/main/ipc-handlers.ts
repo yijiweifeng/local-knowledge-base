@@ -59,6 +59,7 @@ import {
   type PrefsTagColorPayload,
   type PrefsSetNoteColorPayload,
   type PrefsViewStatePayload,
+  type ReportErrorPayload,
   type RenameRefsPayload,
   type SaveImagePayload,
   type SaveLinkPayload,
@@ -118,6 +119,9 @@ import type { BulkManager } from './bulk-manager';
 import type { AiClient } from './ai-client';
 import type { AiKeyStore } from './ai-key-store';
 import { mergeConfigPatch, toPublicConfig } from './config-store';
+// CR-05/CR-03 基建面（expert-team-27 it3 v0.39.0——日志器类型注入 + 更新检查纯函数/fetcher）
+import type { AppLogger } from './app-logger';
+import { checkForUpdate, fetchLatestReleaseTag } from './update-check';
 
 /** C88 相关笔记分词器单例（2-gram 口径单一来源——core/search/tokenizer；主进程注入 shared 纯函数
  *  TokenizeFn 依赖倒置，shared 不得反向 import core；无状态实例复用零重建成本） */
@@ -220,6 +224,9 @@ export interface AppContext {
   /** AI 客户端（0.19.0 批 3 C95——主进程代理面 ADR-004 强制；ai:ask/ai:cancel 编排入口，
    *  broadcastAiStream 推送注入装配于 main/index.ts whenReady） */
   aiClient: AiClient;
+  /** 主进程日志器（expert-team-27 it3 v0.39.0 CR-05——main/index.ts whenReady 实例化注入；
+   *  kb:reportError 渲染层报错通道落盘消费面 userData/logs/——best-effort 零抛错纪律） */
+  logger: AppLogger;
 }
 
 /**
@@ -1500,6 +1507,27 @@ export function registerIpcHandlers(ctx: AppContext): void {
       }
       return { noteId };
     })
+  );
+
+  // ---- 可观测与更新检查（expert-team-27 it3 v0.39.0 CR-05/CR-03——受控新频道两枚；
+  //      batch3/batch4 频道总数钉 95→97 同轮同步；零推送频道——batch1 推送钉 8 枚零触）----
+  // kb:reportError 渲染层报错通道（fire-and-forget：message/stack 截断防日志膨胀；
+  // 三捕获面 window-error/unhandled-rejection/render-error-boundary 统一落盘 userData/logs/）
+  ipcMain.handle(
+    IPC.ReportError,
+    handle(async (_e, payload: ReportErrorPayload) => {
+      const source = typeof payload?.source === 'string' && payload.source.length > 0 ? payload.source : 'unknown';
+      const message = typeof payload?.message === 'string' ? payload.message : '';
+      const stack = typeof payload?.stack === 'string' ? payload.stack : undefined;
+      ctx.logger.error('renderer', `渲染层错误 [${source}]: ${message}`, stack);
+    })
+  );
+  // update:check 更新检查（手动触发零后台轮询；app.getVersion 版本单一来源——asar 内
+  // package.json；fetch 注入面生产 = fetchLatestReleaseTag 全局 fetch + 超时，三态结果
+  // data 面承载——failed 优雅降级下载页引导面恒在位，决策 #2 在册）
+  ipcMain.handle(
+    IPC.UpdateCheck,
+    handle(async () => checkForUpdate(app.getVersion(), fetchLatestReleaseTag))
   );
 }
 

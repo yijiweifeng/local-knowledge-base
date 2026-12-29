@@ -296,3 +296,15 @@ export const SRS_VERSION = 1;
 /** 今日复习队列截断上限缺省（filterDueCards limit 缺省 SRS_DUE_MAX；MCP list_due_cards
  *  inputSchema min(1).max(200) 同口径 §4.7；桌面 srs:due limit 校验上界同族——单一来源登记） */
 export const SRS_DUE_MAX = 200;
+// ---- 更新检查与官网下载页（expert-team-27 it3 v0.39.0 CR-03/D4——仓库 URL 定位 = git remote
+//      origin 实读（github.com/yijiweifeng/local-knowledge-base）；双端同源单一事实源：
+//      main/update-check.ts（Releases API 比对）+ renderer/AboutDialog（降级引导面回落）
+//      + site/index.html（官网下载区——静态页同源文案纪律）三端消费）----
+/** 仓库属主（LICENSE/README/package.json author 同源） */
+export const KB_REPO_OWNER = 'yijiweifeng';
+/** 仓库名（package.json name 同源） */
+export const KB_REPO_NAME = 'local-knowledge-base';
+/** GitHub Releases latest API（更新检查数据源——仅用户手动触发零后台轮询；隐私政策披露面） */
+export const KB_RELEASES_API_URL = `https://api.github.com/repos/${KB_REPO_OWNER}/${KB_REPO_NAME}/releases/latest`;
+/** 下载页（引导面——有新版/检查失败两态共用；系统浏览器打开经既有 setWindowOpenHandler 外链链） */
+export const KB_RELEASES_PAGE_URL = `https://github.com/${KB_REPO_OWNER}/${KB_REPO_NAME}/releases`;

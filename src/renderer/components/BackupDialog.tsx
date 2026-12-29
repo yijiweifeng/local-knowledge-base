@@ -15,6 +15,8 @@ import { useEffect, useState } from 'react';
 import type { BackupProgressEvent, BackupRunResult, RestorePreview, RestoreResult } from '../../shared/types';
 import { KbError, kb } from '../api/kb';
 import { closeBackupDialog, refreshNotes, run, store, useApp } from '../state/store';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——还原确认模态化）
+import { openConfirm } from '../lib/confirm-dialog';
 
 /** 还原确认框文案（PRD 定稿逐项明示——设计 1.4.2 步骤 2） */
 const RESTORE_CONFIRM_TEXT = [
@@ -146,7 +148,8 @@ export function BackupDialog(): JSX.Element {
 
   /** 开始还原（确认框明示影响后执行；取消不执行——四重兜底之确认框） */
   const doStartRestore = async (): Promise<void> => {
-    if (!window.confirm(RESTORE_CONFIRM_TEXT)) return;
+    // CR-08 模态化（expert-team-27 it1）：RESTORE_CONFIRM_TEXT 文案零改动迁移
+    if (!(await openConfirm({ title: '还原备份', message: RESTORE_CONFIRM_TEXT }))) return;
     setError(null);
     setTerminal(null);
     setPhase('running');

@@ -25,6 +25,8 @@ import type { HistoryEntry } from '../../shared/types';
 import { kb } from '../api/kb';
 import { restoreFromHistory, run, saveSnapshot, useApp } from '../state/store';
 import { buildDiffSummaryLine, DIFF_LEGEND_LINE, lineDiff } from '../lib/text-diff';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——版本还原确认模态化）
+import { openConfirm } from '../lib/confirm-dialog';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 
@@ -107,10 +109,12 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
   };
 
   /** 还原到此版本：确认框明示影响（条数外溢由主进程安全快照与乐观锁兜底）→ 还原 → 列表重拉 */
-  const restore = (entry: HistoryEntry): void => {
-    const ok = window.confirm(
-      `还原到 ${formatTs(entry.ts)} 版本？当前内容将被覆盖；还原前会自动保存当前版本为安全快照。`
-    );
+  const restore = async (entry: HistoryEntry): Promise<void> => {
+    // CR-08 模态化（expert-team-27 it1）：文案零改动迁移（history-panel.test 文案钉原样保持）
+    const ok = await openConfirm({
+      title: '还原版本',
+      message: `还原到 ${formatTs(entry.ts)} 版本？当前内容将被覆盖；还原前会自动保存当前版本为安全快照。`
+    });
     if (!ok) return;
     void run(async () => {
       await restoreFromHistory(noteId, entry.file);
@@ -163,7 +167,7 @@ export function HistoryPanel({ noteId }: { noteId: string }): JSX.Element {
       {selectedEntry !== null && (
         <div className="history-preview-wrap">
           <div className="history-preview-head">
-            <button className="btn btn-sm" onClick={() => restore(selectedEntry)}>
+            <button className="btn btn-sm" onClick={() => void restore(selectedEntry)}>
               还原到此版本
             </button>
             {/* C74「与当前对比」/「收起对比」切换（「还原到此版本」相邻同族 .btn——文案切换定稿） */}

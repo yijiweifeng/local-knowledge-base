@@ -45,14 +45,14 @@ describe('SettingsDialog 设置搜索（C81 结构断言，设计 D8）', () => 
     expect(src).toContain('placeholder="搜索设置…"');
   });
 
-  it('行可见性条件渲染：28 行逐 id show() 接线（SETTINGS_ROWS 元数据一一对应；+4 = 0.17.0 批次 1 C91 备份分区行，DESIGN §2.8/附录 B-4 随批同步；+1 = expert-team-25 it4 阅读行宽行 reading-line-width 随批同步）', () => {
+  it('行可见性条件渲染：29 行逐 id show() 接线（SETTINGS_ROWS 元数据一一对应；+4 = 0.17.0 批次 1 C91 备份分区行，DESIGN §2.8/附录 B-4 随批同步；+1 = expert-team-25 it4 阅读行宽行 reading-line-width 随批同步；+1 = expert-team-27 it2 CR-04 关于分区 about-entry 行随批同步）', () => {
     const ids = [
       'kb-root', 'media-layout', 'theme', 'list-density', 'default-template', 'reading-font-size', 'reading-line-width',
       'shortcuts-enabled', 'siyuan-url', 'siyuan-token', 'siyuan-connection', 'siyuan-autopush',
       'siyuan-thresholds', 'mcp-transport', 'mcp-port', 'mcp-autostart', 'mcp-status',
       'storage-usage', 'storage-media', 'storage-history', 'storage-last-backup', 'storage-backup',
       'storage-orphans', 'backup-enabled', 'backup-frequency', 'backup-retention', 'backup-dir',
-      'client-example'
+      'client-example', 'about-entry'
     ];
     for (const id of ids) {
       expect(src).toContain(`show('${id}')`);
@@ -85,6 +85,6 @@ describe('SettingsDialog 设置搜索（C81 结构断言，设计 D8）', () => 
     expect(src).toContain("sectionVisible('存储体检')");
     expect(src).toContain("sectionVisible('备份')"); // C91 备份分区（DESIGN §2.1 分区头同族——随批同步）
     const dividers = src.match(/<div className="settings-divider" \/>/g) ?? [];
-    expect(dividers).toHaveLength(8); // 六处分隔线 + C91 备份分区一处 + C95 AI 问答分区一处，随批同步（DESIGN §2.1/§2.8/§2.7——精确计数守护语义不变）
+    expect(dividers).toHaveLength(9); // 六处分隔线 + C91 备份分区一处 + C95 AI 问答分区一处 + expert-team-27 it2 CR-04 关于分区一处，随批同步（DESIGN §2.1/§2.8/§2.7——精确计数守护语义不变）
   });
 });

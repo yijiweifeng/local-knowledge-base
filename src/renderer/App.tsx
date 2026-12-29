@@ -39,6 +39,14 @@ import { isOverflowMenuOpen, useOverflowMenuState } from './lib/overflow-menu';
 // 同族——overlayOpen 名单第 23 项 keydown 时刻 plain 读取消费面 + 挂载条件同源
 // useRecallDialogState；零任务锁纯浏览面）
 import { isRecallDialogOpen, useRecallDialogState } from './lib/recall-dialog';
+// CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——生产面 window.confirm 家族模态化；
+// C-19 裁定承接 recall-dialog 同族——overlayOpen 名单第 24 项 keydown 时刻 plain 读取消费面 +
+// 挂载条件同源 useConfirmDialogState）
+import { isConfirmDialogOpen, useConfirmDialogState } from './lib/confirm-dialog';
+// 关于对话框（expert-team-27 it2 v0.38.0 CR-04——版本号/隐私政策/第三方声明面；C-19 裁定
+// 承接 recall-dialog 同族——overlayOpen 名单第 25 项 keydown 时刻 plain 读取消费面 +
+// 挂载条件同源 useAboutDialogState；零任务锁纯浏览面）
+import { isAboutDialogOpen, useAboutDialogState } from './lib/about-dialog';
 // C99 标签会话镜像 + split 编排（0.21.0 expert-team-21 iter-4——system-design §4.4：右区双 pane
 // 容器唯一订阅点 useTabState().split + 挂载镜像同步 setSplitInSession(getViewState().split)；
 // lib→组件方向 = 消费合法（view-state setSplitEnabled 同族消费面先例））
@@ -76,6 +84,11 @@ import { ClipDialog } from './components/ClipDialog';
 import { NoteKeyDialog } from './components/NoteKeyDialog';
 // 回顾面板组件（expert-team-25 it2 v0.32.0——工具对话框族段末挂载；零 props = 信号源内部读取面）
 import { RecallDialog } from './components/RecallDialog';
+// CR-08 通用确认对话框组件（expert-team-27 it1 v0.37.0——window.confirm 家族模态化承载件）
+import { ConfirmDialog } from './components/ConfirmDialog';
+// 关于对话框组件（expert-team-27 it2 v0.38.0 CR-04——CR-15 版本号显示面提前承接；
+// 挂载位 = ConfirmDialog 之后（DOM 序在 SettingsDialog 后——同 z100 族 paint 在上））
+import { AboutDialog } from './components/AboutDialog';
 // U03 溢出菜单组件（0.24.0 expert-team-22 iter-3——纯展示组件；挂载区尾 = DOM 尾 z45 族最上
 // paint 层承载 contract-design §2.2 ③；零 props 挂载 = 信号源内部读取面）
 import { OverflowMenu } from './components/OverflowMenu';
@@ -220,6 +233,12 @@ export default function App(): JSX.Element {
   // 回顾面板开合态（expert-team-25 it2 v0.32.0——lib/recall-dialog 模块级信号源 C-19 裁定
   // 承接 noteKeyDialog 同族；overlayOpen 名单第 23 项）
   const recallDialog = useRecallDialogState();
+  // CR-08 通用确认对话框开合态（expert-team-27 it1 v0.37.0——lib/confirm-dialog 模块级信号源
+  // C-19 裁定承接 recall-dialog 同族；overlayOpen 名单第 24 项）
+  const confirmDialogOpen = useConfirmDialogState().open;
+  // 关于对话框开合态（expert-team-27 it2 v0.38.0 CR-04——lib/about-dialog 模块级信号源
+  // C-19 裁定承接 recall-dialog 同族；overlayOpen 名单第 25 项；零任务锁纯浏览面）
+  const aboutDialog = useAboutDialogState();
   // U03 溢出菜单开合态（0.24.0 expert-team-22 iter-3——lib/overflow-menu 模块级信号源 C-19
   // 裁定承接 C106 同族；overlayOpen 名单第 22 项 isOverflowMenuOpen() keydown 时刻 plain
   // 读取零订阅同源；挂载条件消费面——三面同源零漂移）
@@ -329,7 +348,15 @@ export default function App(): JSX.Element {
           // 回顾面板（expert-team-25 it2 v0.32.0——overlayOpen 名单第 23 项：模态纪律
           // noteKeyDialog 同族工具对话框；lib/recall-dialog 模块级信号源 C-19 裁定承接——
           // keydown 时刻 plain 读取零订阅；零任务锁 Esc 即关——design §3 四处同步之③）
-          isRecallDialogOpen(),
+          isRecallDialogOpen() ||
+          // CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——overlayOpen 名单第 24 项：模态
+          // 纪律 recallDialog 同族；lib/confirm-dialog 模块级信号源 C-19 裁定承接——keydown
+          // 时刻 plain 读取零订阅；Esc = 取消语义 resolveConfirm(false)——四处同步之③）
+          isConfirmDialogOpen() ||
+          // 关于对话框（expert-team-27 it2 v0.38.0 CR-04——overlayOpen 名单第 25 项：模态纪律
+          // recallDialog 同族；lib/about-dialog 模块级信号源 C-19 裁定承接——keydown 时刻
+          // plain 读取零订阅；零任务锁 Esc 即关——四处同步之③）
+          isAboutDialogOpen(),
         inInput: isInInput(document.activeElement)
       };
       const def = shortcutRegistry.match(e, ctx);
@@ -583,6 +610,15 @@ export default function App(): JSX.Element {
           C-19 裁定承接）与 Esc 层序（noteKeyDialog 之后 lightbox 之前——工具对话框族段末；
           零任务锁 Esc 即关）；开合态 = lib/recall-dialog 模块级信号源 */}
       {recallDialog.open && <RecallDialog />}
+      {/* CR-08 通用确认对话框（expert-team-27 it1 v0.37.0）：overlayOpen 名单第 24 项
+          （信号源消费 C-19 裁定承接 recallDialog 同族）与 Esc 层序（closeTopLayer 浮层组首
+          ——通用确认面可浮于任意流程之上层序最顶；resolveConfirm(false) 取消语义） */}
+      {confirmDialogOpen && <ConfirmDialog />}
+      {/* 关于对话框（expert-team-27 it2 v0.38.0 CR-04）：overlayOpen 名单第 25 项（信号源
+          消费 C-19 裁定承接）与 Esc 层序（closeTopLayer settingsOpen 之前插位——主入口在
+          设置面「关于」分区，关于面浮于设置面之上上层先关；零任务锁 Esc 即关）；挂载位 =
+          ConfirmDialog 之后（DOM 序 SettingsDialog 后——同 z100 族 paint 在上） */}
+      {aboutDialog.open && <AboutDialog />}
       {/* U03 溢出菜单（0.24.0 expert-team-22 iter-3）：挂载区尾 = DOM 尾（z45 族最上 paint
           层——contract-design §2.2 ③/§2.4）；开合态 = lib/overflow-menu 信号源（挂载条件与
           overlayOpen 名单第 22 项同源）；Esc = closeTopLayer 浮层组末插位（shortcut-table

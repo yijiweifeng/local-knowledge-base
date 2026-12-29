@@ -83,8 +83,8 @@ describe('批 3 新增频道线名钉（spec §5 契约清单 L102-104 受控登
     expect(ipcKey('ClipSave'), 'IPC.ClipSave 应为 clip:save（剪藏落笔记——C10 媒体本地化管线复用编排面）').toBe('clip:save');
   });
 
-  it('频道总数面：89 + 4 + 1 + 1 = 95（expert-team-25 it3 三次受控登记 + it5 四次受控登记——prefs:setSmartFolders 智能文件夹受控新频道落地（PrefsSetViewState/PrefsSetMediaState 先例族登记口径，OPEN-DECISIONS OQ-25-01 降级执行在册：93→94），batch4-guards 同源钉同步更新。历史链：批 4 iter-5 C106 二次受控登记 note:encrypt/note:decrypt（91→93）；批 3 落地 84 + 5 = 89——编排者 2026-12-24 基线勘正采纳：任务书 83→86 口径作废——batch2 system-design §7.4「82→83」漏计 note:related = 批 2 簿记勘误编排者台账登记历史文档不重开；实测基线 84 键 node 正则×2 法双通道核验 + AI 三 + clip 二 = 89 终态 + iter-4 srs 双 = 91；三数（84 基线/+5 增量/89 终态）test-plan §台账在册）', () => {
-    expect(Object.keys(IPC).length, '批 4 iter-5 落地后频道总数 = 既有 89（批 3 终态——编排者勘正在册）+ 新增 4（spec §5 L105-106 批 4 行全量：srs:due/srs:grade iter-4 C105 落地 + note:encrypt/note:decrypt iter-5 C106 落地——C100/C101 零新频道裁定 L108 维持；QA 碰撞表补登记候选——钉碰撞模板批 3 频道总数钉首碰撞实例 + iter-4 交接二次受控登记）+ expert-team-25 it3 三次受控登记 1（prefs:setSmartFolders 智能文件夹——受控新频道，PrefsSetViewState 先例族；it3 design §3 零增量声明勘正：IPC 频道总数钉存在，本钉同步更新）+ expert-team-25 it5 四次受控登记 1（prefs:setNoteColor 笔记颜色——PrefsSetTagColor 先例族镜像登记；it5 design §3 在册：94→95）= 95').toBe(95);
+  it('频道总数面：89 + 4 + 1 + 1 + 2 = 97（expert-team-27 it3 五次受控登记两枚——kb:reportError/update:check 基建频道；沿 C106 体例登记实例序号。历史链：et25 it3 三次 + it5 四次受控登记——prefs:setSmartFolders/prefs:setNoteColor（93→94→95）；批 4 iter-5 C106 二次受控登记 note:encrypt/note:decrypt（91→93）；批 3 落地 84 + 5 = 89——编排者 2026-12-24 基线勘正采纳：任务书 83→86 口径作废——batch2 system-design §7.4「82→83」漏计 note:related = 批 2 簿记勘误编排者台账登记历史文档不重开；实测基线 84 键 node 正则×2 法双通道核验 + AI 三 + clip 二 = 89 终态 + iter-4 srs 双 = 91；三数（84 基线/+5 增量/89 终态）test-plan §台账在册）', () => {
+    expect(Object.keys(IPC).length, 'expert-team-27 it3 落地后频道总数 = 既有 95（et25 it5 四次受控登记终态）+ expert-team-27 it3 五次受控登记 2（kb:reportError 渲染层报错通道 CR-05 + update:check 更新检查 CR-03——零推送频道 batch1 推送钉 8 枚零触；it3 design §3 在册：95→97）= 97').toBe(97);
   });
 });
 
