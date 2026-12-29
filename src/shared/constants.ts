@@ -299,7 +299,7 @@ export const SRS_DUE_MAX = 200;
 // ---- 更新检查与官网下载页（expert-team-27 it3 v0.39.0 CR-03/D4——仓库 URL 定位 = git remote
 //      origin 实读（github.com/yijiweifeng/local-knowledge-base）；双端同源单一事实源：
 //      main/update-check.ts（Releases API 比对）+ renderer/AboutDialog（降级引导面回落）
-//      + site/index.html（官网下载区——静态页同源文案纪律）三端消费）----
+//      + docs/index.html（官网下载区——静态页同源文案纪律；v0.39.1 同步 site/→docs/ 迁移）三端消费）----
 /** 仓库属主（LICENSE/README/package.json author 同源） */
 export const KB_REPO_OWNER = 'yijiweifeng';
 /** 仓库名（package.json name 同源） */

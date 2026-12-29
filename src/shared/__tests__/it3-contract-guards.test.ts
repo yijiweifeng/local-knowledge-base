@@ -9,7 +9,7 @@
  * ③ CR-03 接线：ipc-handlers checkForUpdate 消费 / legal-texts 更新检查披露 / AboutDialog
  *    检查区（零新模态——overlayOpen 钉零触自证）；
  * ④ CR-06 CI workflow 在位（npm ci + typecheck + vitest）；
- * ⑤ D4 site/index.html 锚点守护（下载/FAQ/隐私/系统要求/六要素/仓库 URL 同源）。
+ * ⑤ D4 docs/index.html 锚点守护（下载/FAQ/隐私/系统要求/六要素/仓库 URL 同源；v0.39.1 补钉同步——site/→docs/ 迁移决策 #12）。
  */
 import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
@@ -154,9 +154,9 @@ describe('CR-06 CI workflow（.github/workflows/ci.yml 在位）', () => {
   });
 });
 
-describe('D4 官网静态页 site/index.html（锚点守护——commercial-hardening-guards 先例）', () => {
+describe('D4 官网静态页 docs/index.html（锚点守护——commercial-hardening-guards 先例；v0.39.1 补钉同步 site/→docs/ 迁移路径）', () => {
   it('四区锚点在位：下载/FAQ/隐私政策/系统要求', async () => {
-    const site = await readRepo('site/index.html');
+    const site = await readRepo('docs/index.html');
     expect(site).toContain('id="download"');
     expect(site).toContain('id="faq"');
     expect(site).toContain('id="privacy"');
@@ -164,12 +164,12 @@ describe('D4 官网静态页 site/index.html（锚点守护——commercial-hard
   });
 
   it('下载区仓库 URL 与 CR-03 同源（github.com/yijiweifeng/local-knowledge-base/releases）', async () => {
-    const site = await readRepo('site/index.html');
+    const site = await readRepo('docs/index.html');
     expect(site).toContain('https://github.com/yijiweifeng/local-knowledge-base/releases');
   });
 
   it('D3 剪藏合规声明六要素原文预置（用户主动/本地/个人学习/留出处/禁批量/版权提示）', async () => {
-    const site = await readRepo('site/index.html');
+    const site = await readRepo('docs/index.html');
     for (const element of ['用户主动', '本地', '个人学习', '留出处', '禁批量', '版权提示']) {
       expect(site, `六要素「${element}」在位`).toContain(element);
     }
@@ -177,14 +177,14 @@ describe('D4 官网静态页 site/index.html（锚点守护——commercial-hard
   });
 
   it('隐私政策全文与 legal-texts 同源（更新检查披露段在位——静态页同步纪律）', async () => {
-    const site = await readRepo('site/index.html');
+    const site = await readRepo('docs/index.html');
     expect(site).toContain('api.github.com');
     expect(site).toContain('更新检查');
     expect(site).toContain('无遥测');
   });
 
   it('零构建零依赖自证：内联 style/script 零外链资源（favicon 仓内派生件）', async () => {
-    const site = await readRepo('site/index.html');
+    const site = await readRepo('docs/index.html');
     expect(site).toContain('favicon.png');
     expect(site).toMatch(/<style>/);
     // 零 CDN/外链脚本（下载区链接属导航 href 非资源加载——script/link[rel=stylesheet] 零命中）

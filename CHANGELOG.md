@@ -2,6 +2,11 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.39.1] - 2026-12-29
+
+### Fixed
+- ViewerEditor 渲染崩溃 React #310（v0.39.0 装机版用户实测报告：点击「新建笔记」→ ErrorBoundary 兜底）——根因 = `!ready`/`!selected` 早退之后仍挂 6 枚打字机族 hook（viewerMainRef/twRaf/updateTypewriter/scheduleTypewriter + 2 effects，expert-team-25 it4 遗留，早退后追加 hook 违规）：未选中笔记时早退路径跳过这 6 枚 hook，新建笔记后 selected 非空全量执行 → hook 数随早退路径变化 = "Rendered more hooks than during the previous render"。修复 = 6 hook 整块上移至早退之前（hook 体仅引用 bodyRef/focusMode/body，零 selected 派生依赖，打字机语义零变化）；dev rig CDP 探针复验（新建笔记全链路通零异常）+ 源码级 hook 序守卫测试钉死回归面（viewer-hook-order-guard，早退后零 hook）。
+
 ## [0.39.0] - 2026-12-29
 
 ### Added

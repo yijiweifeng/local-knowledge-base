@@ -91,9 +91,9 @@ describe('CR-04 法务三件套（LICENSE / THIRD-PARTY-NOTICES / legal-texts ve
     expect(texts, '隐私政策更新检查披露口径').toContain('更新检查');
   });
 
-  it('package.json：version 0.39.0 + license MIT + author 对齐 yijiweifeng（it3 版本钉受控同步 0.38.0→0.39.0——沿历轮 bump 同轮同步体例）', async () => {
+  it('package.json：version 0.39.1 + license MIT + author 对齐 yijiweifeng（v0.39.1 修复轮版本钉受控同步 0.39.0→0.39.1——沿历轮 bump 同轮同步体例）', async () => {
     const pkg = JSON.parse(await readRepo('package.json')) as { version: string; license: string; author: string };
-    expect(pkg.version).toBe('0.39.0');
+    expect(pkg.version).toBe('0.39.1');
     expect(pkg.license).toBe('MIT');
     expect(pkg.author).toBe('yijiweifeng');
   });

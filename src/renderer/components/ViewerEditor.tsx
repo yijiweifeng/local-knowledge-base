@@ -712,6 +712,49 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
     }
   }, [body, inNoteFindOpen, inNoteFindQuery, inNoteFindCurrent, inNoteFindCaseSensitive, inNoteFindRegex, locateIntent, outlineCollapsed, editing, searchQuery, hitParagraphs, selected, chunkFull]);
 
+  // ---- 打字机淡出面（expert-team-25 it4——焦点模式增强 C20 族：阅读线 = 视口中心判据，
+  // PRD §4「居中」口径登记非自动滚动居中；滚动驱动 rAF 节流重选 .tw-active 标记——
+  // lib/typewriter 纯核选择，视口→内容坐标换算归本面；仅 .app.focus-mode CSS 作用域
+  // （非焦点零作用零回归）；编辑态 bodyRef null no-op；组件局部态零 store 零信号源）----
+  // hook 序纪律（v0.39.1 #310 修复轮）：本段必须保持在下方 !ready/!selected 早退**之前**——
+  // 早退后追加 hook = hook 数随早退路径变化（Rendered more hooks → React #310 崩溃面）
+  const viewerMainRef = useRef<HTMLElement | null>(null);
+  const twRaf = useRef<number | null>(null);
+  /** 重选活跃块：rects（内容坐标）+ 阅读线（scrollTop + clientHeight/2）→ 纯核选择 → classList 标记 */
+  const updateTypewriter = useCallback((): void => {
+    const main = viewerMainRef.current;
+    const bodyEl = bodyRef.current;
+    if (main === null || bodyEl === null || !focusMode) return; // 非焦点模式零标记（CSS 惰性双保险）
+    const mainRect = main.getBoundingClientRect();
+    const children = Array.from(bodyEl.children);
+    const rects = children.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top - mainRect.top + main.scrollTop, height: r.height };
+    });
+    const idx = pickActiveBlockIndex(rects, main.scrollTop + main.clientHeight / 2);
+    children.forEach((el, i) => {
+      el.classList.toggle('tw-active', i === idx);
+    });
+  }, [focusMode]);
+  /** rAF 节流调度（前置判空防重入——滚动高频面） */
+  const scheduleTypewriter = useCallback((): void => {
+    if (twRaf.current !== null) return;
+    twRaf.current = requestAnimationFrame(() => {
+      twRaf.current = null;
+      updateTypewriter();
+    });
+  }, [updateTypewriter]);
+  // 焦点开关/正文变化 → 重选（C121 分片增量渲染增长期滚动兜底——design §6 登记）；卸载清 rAF
+  useEffect(() => {
+    scheduleTypewriter();
+  }, [focusMode, body, scheduleTypewriter]);
+  useEffect(
+    () => () => {
+      if (twRaf.current !== null) cancelAnimationFrame(twRaf.current);
+    },
+    []
+  );
+
   if (!ready) {
     return (
       <main className="viewer">
@@ -970,51 +1013,11 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
     setLinkPreview(null);
   };
 
-  // ---- 打字机淡出面（expert-team-25 it4——焦点模式增强 C20 族：阅读线 = 视口中心判据，
-  // PRD §4「居中」口径登记非自动滚动居中；滚动驱动 rAF 节流重选 .tw-active 标记——
-  // lib/typewriter 纯核选择，视口→内容坐标换算归本面；仅 .app.focus-mode CSS 作用域
-  // （非焦点零作用零回归）；编辑态 bodyRef null no-op；组件局部态零 store 零信号源）----
-  const viewerMainRef = useRef<HTMLElement | null>(null);
-  const twRaf = useRef<number | null>(null);
-  /** 重选活跃块：rects（内容坐标）+ 阅读线（scrollTop + clientHeight/2）→ 纯核选择 → classList 标记 */
-  const updateTypewriter = useCallback((): void => {
-    const main = viewerMainRef.current;
-    const bodyEl = bodyRef.current;
-    if (main === null || bodyEl === null || !focusMode) return; // 非焦点模式零标记（CSS 惰性双保险）
-    const mainRect = main.getBoundingClientRect();
-    const children = Array.from(bodyEl.children);
-    const rects = children.map((el) => {
-      const r = el.getBoundingClientRect();
-      return { top: r.top - mainRect.top + main.scrollTop, height: r.height };
-    });
-    const idx = pickActiveBlockIndex(rects, main.scrollTop + main.clientHeight / 2);
-    children.forEach((el, i) => {
-      el.classList.toggle('tw-active', i === idx);
-    });
-  }, [focusMode]);
-  /** rAF 节流调度（前置判空防重入——滚动高频面） */
-  const scheduleTypewriter = useCallback((): void => {
-    if (twRaf.current !== null) return;
-    twRaf.current = requestAnimationFrame(() => {
-      twRaf.current = null;
-      updateTypewriter();
-    });
-  }, [updateTypewriter]);
   /** 阅读区滚动共用入口：内链预览隐藏（C01 既有）+ 打字机重选调度（it4） */
   const handleViewerScroll = (): void => {
     hideLinkPreview();
     scheduleTypewriter();
   };
-  // 焦点开关/正文变化 → 重选（C121 分片增量渲染增长期滚动兜底——design §6 登记）；卸载清 rAF
-  useEffect(() => {
-    scheduleTypewriter();
-  }, [focusMode, body, scheduleTypewriter]);
-  useEffect(
-    () => () => {
-      if (twRaf.current !== null) cancelAnimationFrame(twRaf.current);
-    },
-    []
-  );
 
   /** 内链悬停入口：HOVER_DELAY_MS 到期后以目标笔记 extractPreviewText + 事件目标 rect 出卡（纯文本零媒体） */
   const scheduleLinkPreview = (el: HTMLElement, targetId: string): void => {
