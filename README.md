@@ -20,7 +20,7 @@ knowledge-base/
 ├── src/preload/   # contextBridge 白名单 API（window.kb.*）
 ├── src/renderer/  # React 三栏 UI
 ├── src/mcp/       # ★ 独立 MCP 进程入口（不依赖 Electron）
-└── site/          # ★ 官网静态页（零构建零依赖：下载/FAQ/隐私政策/系统要求）
+└── docs/          # ★ 官网静态页（零构建零依赖：下载/FAQ/隐私政策/系统要求；GitHub Pages /docs 标准路径）
 ```
 
 用户知识库数据（纯 Markdown）与运行时索引均存放在**代码目录之外**：默认知识库根目录为 `<userData>/kb`，索引在 `<userData>/index/`（按知识库路径分库）。可在应用「设置」中修改。
@@ -44,11 +44,11 @@ npm run icons        # 再生品牌资产（build/icon.ico + 托盘双档 base64
 ## 许可与隐私
 
 - **许可**：MIT（Copyright (c) 2026 yijiweifeng），详见仓库根 [LICENSE](LICENSE)；第三方组件与运行时引擎（yt-dlp / ffmpeg）许可清单见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
-- **隐私**：本地优先——笔记数据全部保存在您自选的目录，无账号、无遥测、不收集个人信息。网络请求仅在您主动使用联网功能（网页剪藏、视频/媒体下载、思源同步、AI 问答、更新检查）时发生；除更新检查（GitHub api.github.com）外，目标均由您指定。崩溃与错误日志仅写入本机应用数据目录（永不上传）。完整隐私政策见应用内「设置 → 关于」或官网 [site/index.html](site/index.html)。
+- **隐私**：本地优先——笔记数据全部保存在您自选的目录，无账号、无遥测、不收集个人信息。网络请求仅在您主动使用联网功能（网页剪藏、视频/媒体下载、思源同步、AI 问答、更新检查）时发生；除更新检查（GitHub api.github.com）外，目标均由您指定。崩溃与错误日志仅写入本机应用数据目录（永不上传）。完整隐私政策见应用内「设置 → 关于」或官网 [docs/index.html](docs/index.html)。
 
 ## 官网与更新检查
 
-- **官网**：`site/index.html` 单页（零构建零依赖，浏览器直接打开）——下载区 / 常见问题 / 隐私政策全文 / 系统要求 / 剪藏合规声明；下载入口与 GitHub Releases 同源。
+- **官网**：`docs/index.html` 单页（零构建零依赖，浏览器直接打开；GitHub Pages 部署源）——下载区 / 常见问题 / 隐私政策全文 / 系统要求 / 剪藏合规声明；下载入口与 GitHub Releases 同源。
 - **更新检查**：应用内「设置 → 关于 → 检查更新」手动触发（零后台轮询、零自动升级）——比对 GitHub Releases 最新版本号，三态呈现：有新版（引导下载页）/ 已最新 / 检查失败（网络不可达时仍给下载页入口，不阻塞使用）。
 
 ## MCP 接入（外部 Agent）
