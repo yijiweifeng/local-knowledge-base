@@ -3998,6 +3998,10 @@ audio {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
+  /* v0.36.0 修复轮：窄窗横滚承载（.tab-bar :5310 溢出滚动先例同构）——min-width:0 允许
+     flex 项压缩至可用宽，超宽段由容器内横滚消化；段按钮 nowrap 防 CJK 逐字竖排见下 */
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .list-view-switch-seg {
@@ -4008,6 +4012,10 @@ audio {
   color: var(--text-dim);
   font-size: var(--font-size-caption);
   cursor: pointer;
+  /* v0.36.0 修复轮：标签禁止逐字竖排 + 段盒禁止压缩（340px 中栏过约束根因面——
+     BugFix #4 span:not([class]) nowrap 豁免带类名本控件的补防） */
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .list-view-switch-seg:hover {
@@ -5443,6 +5451,64 @@ audio {
   flex-shrink: 0;
   align-self: stretch;
   background: var(--border-strong);
+}
+
+/* paneB 独立选择器占位面（v0.36.0 修复轮——分屏双窗格内容面接通：右窗格空位 = 搜索+列表
+   自选笔记注入 paneBNoteId；flex 等宽兄弟与 .viewer 同构；输入复用 editor-input 基族行内
+   覆写；零新 token 零新图标零 overlayOpen 面） */
+.pane-b-picker {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  background: var(--surface);
+  overflow-y: auto;
+}
+
+.pane-b-picker-head {
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+.pane-b-picker-input {
+  height: 30px;
+  padding: 0 var(--space-lg);
+}
+
+.pane-b-picker-quick {
+  align-self: flex-start;
+}
+
+.pane-b-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.pane-b-picker-item {
+  text-align: left;
+  padding: var(--space-2xs) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pane-b-picker-item:hover {
+  background: var(--bg-hover);
+}
+
+.pane-b-picker-empty {
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+  padding: var(--space-sm);
 }
 
 /* ---- expert-team-22 iter-1 U01 主题分区（append-only——contract-design §1.2 iter-1 独占写面；

@@ -2,6 +2,11 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.36.0] - 2026-12-29
+
+### Fixed
+- 分屏双窗格不生效 + 视图分段控件窄窗挤压（v0.35.0 装机后用户实测报告）：分屏根因 = paneBNoteId 零生产写入面（setPaneBInSession 仅存于测试导出名清单），App 守卫恒假致单 pane 与单栏像素级等宽——新增 PaneBPicker 右窗格独立选择器（搜索框 + 笔记列表 +「用另一个标签页」快捷项，setPaneBInSession 既有壳 action 复用）接通双窗格内容面，divider 常驻；分段挤压根因 = .list-view-switch-seg 缺 nowrap/flex-shrink 且 340px 中栏过约束——容器横滚承载 + 段 nowrap（用户裁定 = 横向滚动）。
+
 ## [0.35.0] - 2026-12-29
 
 ### Added

@@ -49,6 +49,7 @@ import { ItemList } from './components/ItemList';
 // C99 TabBar 标签条（0.21.0 expert-team-21 iter-4——.app-body 中栏顶部落位，§4.3/DESIGN §5）
 import { TabBar } from './components/TabBar';
 import { ViewerEditor } from './components/ViewerEditor';
+import { PaneBPicker } from './components/PaneBPicker';
 import { SearchBar } from './components/SearchBar';
 import { BulkActionBar } from './components/BulkActionBar';
 import { ExportDialog } from './components/ExportDialog';
@@ -521,11 +522,13 @@ export default function App(): JSX.Element {
         {split.enabled && tabs.length > 0 ? (
           <div className="viewer-panes" data-split-ratio={split.ratio}>
             <ViewerEditor />
-            {paneBNoteId !== null && (
-              <>
-                <div className="split-divider" />
-                <ViewerEditor noteId={paneBNoteId} />
-              </>
+            {/* v0.36.0 修复轮：divider 常驻 + paneB 空位 = PaneBPicker 独立选择器（原守卫
+                paneBNoteId!==null 恒假致单 pane 像素级等宽单栏——分屏「点了没用」根因面） */}
+            <div className="split-divider" />
+            {paneBNoteId !== null ? (
+              <ViewerEditor noteId={paneBNoteId} />
+            ) : (
+              <PaneBPicker />
             )}
           </div>
         ) : (
