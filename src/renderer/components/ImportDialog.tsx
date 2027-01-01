@@ -15,6 +15,7 @@ import type { ImportProgressEvent, ImportRunResult, ImportScanResult } from '../
 import { KbError, kb } from '../api/kb';
 import { closeImportDialog, run, store, useApp } from '../state/store';
 import { Icon } from './Icon';
+import { DialogShell } from './DialogShell';
 
 /** 错误对象 → 可展示文案（KbError 中文原因优先） */
 function messageOf(err: unknown): string {
@@ -171,8 +172,7 @@ export function ImportDialog(): JSX.Element {
   };
 
   return (
-    <div className="modal-mask" onClick={running ? undefined : closeClick}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="import-dialog" title="导入 Markdown" onMaskClick={running ? undefined : closeClick}>
         <div className="modal-title">导入 Markdown</div>
 
         {/* 两路径入口（运行中禁用——任务锁语义） */}
@@ -273,7 +273,6 @@ export function ImportDialog(): JSX.Element {
             导入为纯新增：既有笔记零触碰，重复导入产生新副本（可在回收站清理）。
           </div>
         )}
-      </div>
-    </div>
+    </DialogShell>
   );
 }

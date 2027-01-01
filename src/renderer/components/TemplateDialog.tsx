@@ -15,6 +15,7 @@ import { BUILTIN_TEMPLATES, BUILTIN_DESCRIPTIONS, customSummary } from '../lib/t
 import { fuzzyRank } from '../lib/fuzzy';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
+import { DialogShell } from './DialogShell';
 
 export function TemplateDialog(): JSX.Element {
   const [customTemplates, setCustomTemplates] = useState<TemplateEntry[]>([]);
@@ -63,15 +64,14 @@ export function TemplateDialog(): JSX.Element {
   };
 
   return (
-    <div className="modal-mask" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="template-dialog" title="从模板新建" onMaskClick={close}>
         <div className="modal-title">从模板新建</div>
         <input
+          data-autofocus
           className="search-input template-filter-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="过滤模板（名称模糊匹配）…"
-          autoFocus
         />
         <div className="form-row">
           <label className="form-label">内置</label>
@@ -112,7 +112,6 @@ export function TemplateDialog(): JSX.Element {
             关闭
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

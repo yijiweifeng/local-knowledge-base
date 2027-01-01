@@ -8,10 +8,11 @@
  *   （共享约定：浮层组件不加本地 window 级 Esc 监听）。
  * 样式复用 .command-palette 家族类（无分组标题，.quick-switcher 仅微调内边距）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { fuzzyRank } from '../lib/fuzzy';
 import { run, selectNote, store, useApp } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 /** 结果上限（与命令面板同口径） */
 const RESULT_LIMIT = 50;
@@ -28,12 +29,6 @@ export function QuickSwitcher(): JSX.Element {
   const notes = useApp((s) => s.notes);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // 打开时焦点在输入框
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
 
   // 仅笔记标题匹配；空查询 fuzzyRank 不截断，统一 slice 取前 50（notes 已 updatedAt 倒序）
   const entries = useMemo<Note[]>(
@@ -65,10 +60,9 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   return (
-    <div className="modal-mask" onClick={close}>
-      <div className="command-palette quick-switcher" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="quick-switcher" title="快速切换" className="command-palette quick-switcher" onMaskClick={close}>
         <input
-          ref={inputRef}
+          data-autofocus
           className="palette-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -107,7 +101,6 @@ export function QuickSwitcher(): JSX.Element {
             </button>
           ))}
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

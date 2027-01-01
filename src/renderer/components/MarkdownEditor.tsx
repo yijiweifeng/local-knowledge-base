@@ -28,6 +28,7 @@ import type { Note } from '../../shared/types';
 import { applySelectionResult, extractSelectionText } from '../../shared/ai-selection';
 import { scanWikiTitleRefs } from '../../shared/wiki-refs';
 import { kb } from '../api/kb';
+import { errorTitle, showErrorNotice } from '../lib/error-map';
 import { buildDropInsertMessage, buildOversizeMessage, extractMedia, MEDIA_DRAG_MAX_BYTES } from '../lib/drop-media';
 import { buildSelectionLinkPaste } from '../lib/paste-link';
 import { applyTemplateInsert, BUILTIN_TEMPLATES, filterSlashTemplates, findSlashTrigger, localDateStamp, localTimeLabel } from '../lib/templates';
@@ -137,9 +138,26 @@ export function MarkdownEditor({ note }: { note: Note }): JSX.Element {
       }
     }
     // 标题未变 / 零引用：现状 commitDraft 直通（含 CONFLICT 流）——零弹窗零回归
+    const retrySave = async (): Promise<void> => {
+      const outcome = await commitDraft({ title, tagsText, summary, body });
+      if (outcome === 'failed') {
+        throw new Error(store.getSnapshot().statusMessage?.text ?? '保存失败');
+      }
+    };
     setSaving(true);
     try {
-      await commitDraft({ title, tagsText, summary, body });
+      const outcome = await commitDraft({ title, tagsText, summary, body });
+      // CR-10 L2：保存失败（commitDraft 已落状态栏）→ 持久错误通知（标题映射 + 详情 +
+      // 安全重入重试）；重试失败由 ErrorNotice 捕获回写 detail
+      if (outcome === 'failed') {
+        showErrorNotice({
+          title: '保存失败',
+          detail: store.getSnapshot().statusMessage?.text ?? '保存失败',
+          retry: retrySave
+        });
+      }
+    } catch (err) {
+      showErrorNotice({ title: errorTitle(err), err, retry: retrySave });
     } finally {
       setSaving(false);
     }

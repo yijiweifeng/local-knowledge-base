@@ -49,12 +49,15 @@ describe('CR-08 window.confirm 生产面零调用（调用语法钉）', () => {
     expect(src).toContain("typeof document === 'undefined'");
   });
 
-  it('ConfirmDialog 组件结清面钉死（resolveConfirm 双钮 + 遮罩取消）', async () => {
+  it('ConfirmDialog 组件结清面钉死（resolveConfirm 双钮 + 遮罩取消——expert-team-28 iter-1 CR-11 DialogShell 迁移：遮罩取消经 onMaskClick，role/aria-modal 归 DialogShell）', async () => {
     const src = await readSrc('components/ConfirmDialog.tsx');
     expect(src).toContain('resolveConfirm(false)');
     expect(src).toContain('resolveConfirm(true)');
-    expect(src).toContain('role="dialog"');
-    expect(src).toContain('aria-modal="true"');
+    expect(src).toContain("from './DialogShell'");
+    expect(src).toContain('onMaskClick={() => resolveConfirm(false)}');
+    const shell = await readSrc('components/DialogShell.tsx');
+    expect(shell).toContain('role="dialog"');
+    expect(shell).toContain('aria-modal="true"');
   });
 });
 

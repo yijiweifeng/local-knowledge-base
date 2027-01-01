@@ -10,6 +10,7 @@
  * shortcuts.test 断言增量 + App.tsx 渲染分支（锁定语义「执行中不关」）。
  */
 import { closeMergeConfirm, confirmMergeNotes, run, useApp } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 export function MergeConfirmDialog(): JSX.Element | null {
   const plan = useApp((s) => s.mergeConfirm);
@@ -21,8 +22,12 @@ export function MergeConfirmDialog(): JSX.Element | null {
   const sourceList = plan.sourceTitles.map((t) => `《${t}》`).join('');
 
   return (
-    <div className="modal-mask" onClick={() => { if (!running) closeMergeConfirm(); }}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell
+      id="merge-confirm"
+      title="合并笔记"
+      dangerConfirm
+      onMaskClick={() => { if (!running) closeMergeConfirm(); }}
+    >
         <div className="modal-title">合并笔记</div>
         <div className="form-row">
           <div className="form-hint">将所选笔记合并入《{plan.targetTitle}》（首选中的笔记）。</div>
@@ -38,7 +43,6 @@ export function MergeConfirmDialog(): JSX.Element | null {
           <button className="btn" disabled={running} onClick={closeMergeConfirm}>取消</button>
           <button className="btn btn-primary" disabled={running} onClick={() => void run(confirmMergeNotes)}>确认合并</button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

@@ -16,6 +16,7 @@ import { closeAboutDialog, useAboutDialogState } from '../lib/about-dialog';
 import { LICENSE_SUMMARY_TEXT, PRIVACY_POLICY_TEXT, THIRD_PARTY_NOTICES_TEXT } from '../lib/legal-texts';
 // CR-03 更新检查（expert-team-27 it3 v0.39.0——关于面内嵌检查区：零新模态零新设置行，
 // overlayOpen/settings 元数据钉零触；三态结果近场呈现 + 下载页引导经既有外链链 window.open）
+import { DialogShell } from './DialogShell';
 import { kb } from '../api/kb';
 import { KB_RELEASES_PAGE_URL } from '../../shared/constants';
 import type { UpdateCheckResult } from '../../shared/ipc';
@@ -53,8 +54,7 @@ export function AboutDialog(): JSX.Element | null {
   if (!open) return null;
 
   return (
-    <div className="modal-mask">
-      <div className="modal">
+    <DialogShell id="about-dialog" title="关于本地知识库">
         <div className="modal-title">关于本地知识库</div>
         <div className="about-version">v{APP_VERSION}</div>
         <div className="form-hint">{LICENSE_SUMMARY_TEXT}</div>
@@ -93,7 +93,6 @@ export function AboutDialog(): JSX.Element | null {
             关闭
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

@@ -32,6 +32,7 @@ import type { TagGovernResult } from '../../shared/types';
 import { kb } from '../api/kb';
 import { closeTagManageDialog, openTagColorPicker, refreshNotes, refreshTags, store, useApp } from '../state/store';
 import { TagColorPicker } from './TagColorPicker';
+import { DialogShell } from './DialogShell';
 
 type GovernMode = 'rename' | 'merge';
 
@@ -119,8 +120,30 @@ export function TagManageDialog(): JSX.Element | null {
   };
 
   return (
-    <div className={`modal-mask tag-manage-modal`} onClick={running ? undefined : closeTagManageDialog}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell
+      id="tag-manage-dialog"
+      title="标签管理"
+      maskClassName="modal-mask tag-manage-modal"
+      onMaskClick={running ? undefined : closeTagManageDialog}
+      maskChildren={
+        <>
+          {/* 色板浮卡（0.14.0 批次 3 C62，D6 三件配套之二）：TagColorPicker 组件零改动复用
+              （store 驱动 tagColorPickerTag + 锚点 fixed 定位；含「无颜色」项）；挂载位在本容器内 →
+              局部提层 CSS .tag-manage-modal .tag-color-backdrop/.tag-color-picker（101/102——modal 100 族之上）；
+              Sidebar 挂载点 tagManageOpen 期间条件卸载（防双挂载双 backdrop）；
+              Esc 同开态经 closeTopLayer tagManage 前置专检先关色板（提层 z102 视觉恒在 z100
+              对话框之上——先关上层），第二次 Esc 关框（shortcut-table C62/D6 修复）；
+              【修复】点击阻断容器（C62/D6 修复，rig 实探 P2）：色板原与 .modal 平级挂载于 mask 内，
+              色块/「无颜色」click 冒泡直达 mask onClick 连对话框同灭——本层无样式容器阻断冒泡
+              （零布局贡献：fixed 子树定位不变，0 尺寸 flex item 不改 mask 居中）；mask 空白关框
+              语义零回归；backdrop 无需阻断——mousedown 即关色板，节点移除后浏览器不再向 mask
+              派发 click（Chromium 实证） */}
+          <div onClick={(e) => e.stopPropagation()}>
+            <TagColorPicker anchor={pickerAnchor} />
+          </div>
+        </>
+      }
+    >
         <div className="modal-title">标签管理</div>
 
         {/* 标签列表（全量 + 计数；选中源标签高亮；0.14.0 C62：行前色点 + 行悬停「颜色」按钮
@@ -253,21 +276,6 @@ export function TagManageDialog(): JSX.Element | null {
             {running ? '执行中…' : '执行'}
           </button>
         </div>
-      </div>
-      {/* 色板浮卡（0.14.0 批次 3 C62，D6 三件配套之二）：TagColorPicker 组件零改动复用
-          （store 驱动 tagColorPickerTag + 锚点 fixed 定位；含「无颜色」项）；挂载位在本容器内 →
-          局部提层 CSS .tag-manage-modal .tag-color-backdrop/.tag-color-picker（101/102——modal 100 族之上）；
-          Sidebar 挂载点 tagManageOpen 期间条件卸载（防双挂载双 backdrop）；
-          Esc 同开态经 closeTopLayer tagManage 前置专检先关色板（提层 z102 视觉恒在 z100
-          对话框之上——先关上层），第二次 Esc 关框（shortcut-table C62/D6 修复）；
-          【修复】点击阻断容器（C62/D6 修复，rig 实探 P2）：色板原与 .modal 平级挂载于 mask 内，
-          色块/「无颜色」click 冒泡直达 mask onClick 连对话框同灭——本层无样式容器阻断冒泡
-          （零布局贡献：fixed 子树定位不变，0 尺寸 flex item 不改 mask 居中）；mask 空白关框
-          语义零回归；backdrop 无需阻断——mousedown 即关色板，节点移除后浏览器不再向 mask
-          派发 click（Chromium 实证） */}
-      <div onClick={(e) => e.stopPropagation()}>
-        <TagColorPicker anchor={pickerAnchor} />
-      </div>
-    </div>
+    </DialogShell>
   );
 }

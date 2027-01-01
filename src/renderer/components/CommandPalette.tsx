@@ -6,7 +6,7 @@
  * - 键盘：U+2191/U+2193 循环移动高亮、Enter/点击行执行（先关面板再 run）；Esc 由全局注册表分层处理
  *   （共享约定：浮层组件不加本地 window 级 Esc 监听，本组件只处理输入框内方向键/Enter/输入）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { buildCommandActions, type CommandAction } from '../lib/commands';
 import { fuzzyRank } from '../lib/fuzzy';
@@ -18,6 +18,7 @@ import { actionBindingFor } from '../lib/shortcut-table';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { run, selectNote, store, useApp } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 /** 结果上限（跨组合计，设计 1.6.3） */
 const RESULT_LIMIT = 50;
@@ -55,15 +56,9 @@ export function CommandPalette(): JSX.Element {
   const tagColors = useApp((s) => s.tagColors);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // 动作目录每次打开面板时重建（动态反映 tags/selected 态），并按 when 可见性谓词过滤
   const actions = useMemo(() => buildCommandActions().filter((a) => a.when === undefined || a.when()), []);
-
-  // 打开时焦点在输入框（关闭后焦点归还由浏览器默认处理，不额外管理——克制）
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
 
   const defaultMode = query.trim().length === 0;
 
@@ -194,10 +189,9 @@ export function CommandPalette(): JSX.Element {
   };
 
   return (
-    <div className="modal-mask" onClick={close}>
-      <div className="command-palette" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="command-palette" title="命令面板" className="command-palette" onMaskClick={close}>
         <input
-          ref={inputRef}
+          data-autofocus
           className="palette-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -240,7 +234,6 @@ export function CommandPalette(): JSX.Element {
               );
             })}
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

@@ -16,12 +16,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = await readFile(join(here, '..', 'MergeConfirmDialog.tsx'), 'utf8');
 
 describe('MergeConfirmDialog 结构断言（C73 冒泡面盘点钉死）', () => {
-  it('mask 取消 + 任务锁：mask onClick 守卫 mergeRunning（执行中不关——renameConfirm 同款）', () => {
-    expect(src).toContain('className="modal-mask" onClick={() => { if (!running) closeMergeConfirm(); }}');
+  it('mask 取消 + 任务锁：DialogShell onMaskClick 守卫 mergeRunning（执行中不关——renameConfirm 同款；expert-team-28 iter-1 CR-11 迁移）', () => {
+    expect(src).toContain("from './DialogShell'");
+    expect(src).toContain('onMaskClick={() => { if (!running) closeMergeConfirm(); }}');
   });
 
-  it('modal 容器 stopPropagation（阻断内嵌冒泡——批次 3 TagManageDialog 阻断容器先例同款）', () => {
-    expect(src).toContain('<div className="modal" onClick={(e) => e.stopPropagation()}>');
+  it('modal 容器 stopPropagation（阻断内嵌冒泡——批次 3 TagManageDialog 阻断容器先例同款；expert-team-28 iter-1 CR-11：stopPropagation 归 DialogShell）', async () => {
+    const shell = await readFile(join(here, '..', 'DialogShell.tsx'), 'utf8');
+    expect(shell).toContain('e.stopPropagation()');
   });
 
   it('内嵌交互零枚：无下拉/色板/输入控件（盘点结论——防后续迭代偷渡内嵌交互）', () => {

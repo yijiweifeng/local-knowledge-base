@@ -92,9 +92,15 @@ import { AboutDialog } from './components/AboutDialog';
 // U03 溢出菜单组件（0.24.0 expert-team-22 iter-3——纯展示组件；挂载区尾 = DOM 尾 z45 族最上
 // paint 层承载 contract-design §2.2 ③；零 props 挂载 = 信号源内部读取面）
 import { OverflowMenu } from './components/OverflowMenu';
+// L2 持久错误通知（CR-10，expert-team-28 iter-1）：挂载计数 25→26——ErrorNotice 不入
+// overlayOpen 名单（无 Esc 层序语义），z-index: 90 结构值豁免登记 tokens.test 断言⑥
+import { ErrorNotice } from './components/ErrorNotice';
 import { StatusBar } from './components/StatusBar';
 // C102 全局收集窗（0.19.0 批 3 iter-5——?mode=capture 分支模式组件；system-design §5.3）
 import { CaptureWindow } from './components/CaptureWindow';
+import { Icon } from './components/Icon';
+// CR-17 窄窗三档（expert-team-28 iter-2）：档位唯一源 lib/breakpoints + useNarrowTier
+import { useNarrowTier } from './hooks/useNarrowTier';
 
 /** C102 收集窗模式判定（0.19.0 批 3 iter-5——system-design §5.3 渲染面零构建链改动裁定：
  *  复用同一 renderer bundle + URL query ?mode=capture 分支——location.search 判定；
@@ -102,10 +108,6 @@ import { CaptureWindow } from './components/CaptureWindow';
  *  主窗加载零 query = 恒 false 零回归） */
 const IS_CAPTURE_MODE = new URLSearchParams(window.location.search).get('mode') === 'capture';
 
-/** 顶栏窄窗披露阈值（0.24.0 expert-team-22 iter-3 U03——DESIGN §3.6 d1 终稿：JS resize 阈值
- *  <=960 承载零新 CSS 断点——tokens.test 断点族零增量；次级 4 钮收起 + 一次性轻提示披露
- *  登记案 c——零静默隐藏） */
-const TOPBAR_NARROW_WIDTH = 960;
 /** 窄窗披露提示文案（DESIGN §3.6 d1 定稿 verbatim——命令面板入口事实；键位不虚构零虚构；
  *  StatusBar 5s 自清既有机制一次性轻提示——备份轻提示 C58 同族） */
 const TOPBAR_NARROW_HINT = '窄窗口下部分按钮已收起，可用命令面板调用全部操作';
@@ -459,17 +461,16 @@ export default function App(): JSX.Element {
     openSyncPanel('pull'); // 打开拉取范围勾选（P0-15：未勾选不可开始）
   };
 
-  // 顶栏披露面（0.24.0 expert-team-22 iter-3 U03——DESIGN §3.6 d1 终稿案 c：窗口宽 <=960 收起
-  // 次级 4 钮（收藏链接/保存资源/推送到思源/从思源拉取），新建笔记/sync-status/设置恒常驻 =
-  // 主操作组；JS resize 阈值承载零新 CSS 断点（tokens.test 断点族零增量）；首次进入窄态落
-  // statusMessage info 一次性轻提示（StatusBar 5s 自清既有机制——备份轻提示 C58 同族；
-  // IS_CAPTURE_MODE 门控——收集窗零主窗面；hooks 全执行纪律——本块全 effect 先于早退照跑）
-  const [topbarNarrow, setTopbarNarrow] = useState(() => window.innerWidth <= TOPBAR_NARROW_WIDTH);
+  // 顶栏披露面（CR-17 iter-2：useNarrowTier 三档唯一源——drawer 档（<=960）收起次级 4 钮
+  // （收藏链接/保存资源/推送到思源/从思源拉取），新建笔记/sync-status/设置恒常驻 = 主操作组；
+  // 首次进入 drawer 档落 statusMessage info 一次性轻提示；抽屉开合态纯会话零持久化，
+  // 离开 drawer 档自动复位收起；hooks 全执行纪律——本块全 effect 先于早退照跑）
+  const tier = useNarrowTier();
+  const topbarNarrow = tier === 'drawer';
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   useEffect(() => {
-    const onResize = (): void => setTopbarNarrow(window.innerWidth <= TOPBAR_NARROW_WIDTH);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    if (tier !== 'drawer') setSidebarOpen(false);
+  }, [tier]);
   const topbarNarrowHintShown = useRef(false);
   useEffect(() => {
     if (IS_CAPTURE_MODE) return;
@@ -492,8 +493,16 @@ export default function App(): JSX.Element {
   return (
     // 焦点模式（0.9.0 C20）：根类名 focus-mode 驱动 CSS 隐藏侧栏/列表/批量栏（顶栏/状态栏保留，OQ4 裁定）；
     // 不重排组件树，阅读区 flex:1 自动占满、840px 居中由既有 .viewer > * max-width 规则天然保持
-    <div className={`app${focusMode ? ' focus-mode' : ''}`}>
+    <div className={`app${focusMode ? ' focus-mode' : ''}`} data-sidebar-open={sidebarOpen ? 'true' : 'false'}>
       <header className="topbar">
+        <button
+          type="button"
+          className="btn sidebar-toggle"
+          aria-label="打开侧边栏"
+          onClick={() => setSidebarOpen((v) => !v)}
+        >
+          <Icon name="menu-list" size="md" />
+        </button>
         <div className="topbar-brand">本地知识库</div>
         <SearchBar />
         <div className="topbar-actions">
@@ -533,6 +542,7 @@ export default function App(): JSX.Element {
       </header>
 
       <div className="app-body">
+        <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />
         <Sidebar />
         {/* 中栏包裹容器（iter-4 落位手术——system-design §4.3：TabBar 上 + ItemList 下 340px 同列；
             R2/D2 双源逐字 architecture.md:57 + spec §7；三列 flex 行布局零改动——侧栏/阅读区/
@@ -625,6 +635,10 @@ export default function App(): JSX.Element {
           ——selectionAi 后/焦点模式前）；零 props 挂载 = 信号源内部读取面（getOverflowMenuState
           plain read——SlashMenu 同族先例） */}
       {overflowMenuOpen && <OverflowMenu />}
+      {/* L2 持久错误通知（CR-10，expert-team-28 iter-1）：渲染区末尾恒挂载（内部按
+          errorNotice 切片判空）；不入 overlayOpen 名单——无 Esc 层序，手动关闭或重试
+          成功后清除；z-index: 90 结构值豁免（tokens.test 断言⑥） */}
+      <ErrorNotice />
     </div>
   );
 }

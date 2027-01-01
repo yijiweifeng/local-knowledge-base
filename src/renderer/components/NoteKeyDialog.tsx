@@ -37,6 +37,7 @@ import { useCallback, useState } from 'react';
 import { kb, KbError } from '../api/kb';
 import { run, selectNote, store } from '../state/store';
 import { closeNoteKeyDialog, setNoteKeyBusy, useNoteKeyDialogState } from '../lib/note-key-dialog';
+import { DialogShell } from './DialogShell';
 
 /** 错误三分类近场文案映射（§1.3 表单点承载——主侧 NoteCryptoError kind→code + 中文 message
  *  词族判别；null = 非三分类 → 调用方落 statusMessage 分类披露） */
@@ -111,10 +112,9 @@ export function NoteKeyDialog(): JSX.Element | null {
         : { title: '解密笔记', hint: '解密后笔记将以明文保存。', primary: '解密', busy: '解密中…' };
 
   return (
-    <div className="modal-mask" onClick={() => closeNoteKeyDialog()}>
+    <DialogShell id="note-key-dialog" title={spec.title} onMaskClick={() => closeNoteKeyDialog()}>
       {/* 遮罩点击 = 取消语义（任务锁期不关——closeNoteKeyDialog busy 内部 no-op 组件零 guard
           代码，system-design §1.2 信号源内建纪律承接） */}
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">{spec.title}</div>
 
         <div className="form-row">
@@ -138,7 +138,7 @@ export function NoteKeyDialog(): JSX.Element | null {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void submit(); // Enter = 提交（§1.2 任务锁段——输入框惯例）
                 }}
-                autoFocus
+                data-autofocus
               />
             </div>
             <div className="form-row">
@@ -175,7 +175,7 @@ export function NoteKeyDialog(): JSX.Element | null {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void submit();
               }}
-              autoFocus
+              data-autofocus
             />
           </div>
         )}
@@ -217,7 +217,6 @@ export function NoteKeyDialog(): JSX.Element | null {
             {dlg.busy ? spec.busy : spec.primary}
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

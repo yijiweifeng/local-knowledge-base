@@ -17,6 +17,7 @@ import { KbError, kb } from '../api/kb';
 import { closeBackupDialog, refreshNotes, run, store, useApp } from '../state/store';
 // CR-08 通用确认对话框（expert-team-27 it1 v0.37.0——还原确认模态化）
 import { openConfirm } from '../lib/confirm-dialog';
+import { DialogShell } from './DialogShell';
 
 /** 还原确认框文案（PRD 定稿逐项明示——设计 1.4.2 步骤 2） */
 const RESTORE_CONFIRM_TEXT = [
@@ -252,8 +253,7 @@ export function BackupDialog(): JSX.Element {
   };
 
   return (
-    <div className="modal-mask" onClick={running ? undefined : closeClick}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="backup-dialog" title="备份与恢复" onMaskClick={running ? undefined : closeClick}>
         <div className="modal-title">备份与恢复</div>
 
         {/* 路径切换（运行中禁用——取消只能经【取消】按钮） */}
@@ -379,7 +379,6 @@ export function BackupDialog(): JSX.Element {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </DialogShell>
   );
 }

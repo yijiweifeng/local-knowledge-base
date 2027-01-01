@@ -9,6 +9,7 @@ import { refreshNotes, run, store, useApp } from '../state/store';
 // C109 网页剪藏移交入口（0.19.0 批 3 iter-4——DESIGN 提示词 4：modal-actions 旁路按钮
 // 「剪藏为笔记」，与命令面板 clip.open 同信号源 lib/clip-dialog（OQ9 双入口防行为分叉））
 import { openClipDialog } from '../lib/clip-dialog';
+import { DialogShell } from './DialogShell';
 
 export function LinkCollector(): JSX.Element {
   const open = useApp((s) => s.linkCollectorOpen);
@@ -93,8 +94,7 @@ export function LinkCollector(): JSX.Element {
   }, [url, title, tagsText, summary, favicon]);
 
   return (
-    <div className="modal-mask" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="link-collector" title="收藏链接" onMaskClick={close}>
         <div className="modal-title">收藏链接</div>
 
         <div className="form-row">
@@ -106,7 +106,7 @@ export function LinkCollector(): JSX.Element {
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://…"
               onKeyDown={(e) => { if (e.key === 'Enter') void run(doFetch); }}
-              autoFocus
+              data-autofocus
             />
             <button className="btn" disabled={fetching || url.trim().length === 0} onClick={() => void run(doFetch)}>
               {fetching ? '抓取中…' : '抓取信息'}
@@ -152,7 +152,6 @@ export function LinkCollector(): JSX.Element {
             {saving ? '保存中…' : '保存'}
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

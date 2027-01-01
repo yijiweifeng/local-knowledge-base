@@ -18,6 +18,7 @@ import {
   store,
   useApp
 } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 export function ExportDialog(): JSX.Element {
   const count = useApp((s) => bulkSelectedInVisible(s).length);
@@ -68,8 +69,7 @@ export function ExportDialog(): JSX.Element {
   };
 
   return (
-    <div className="modal-mask" onClick={running ? undefined : closeClick}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="export-dialog" title={`导出 ${count} 篇笔记`} onMaskClick={running ? undefined : closeClick}>
         <div className="modal-title">导出 {count} 篇笔记</div>
 
         {!running && !showResult && (
@@ -171,7 +171,6 @@ export function ExportDialog(): JSX.Element {
             </>
           )}
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

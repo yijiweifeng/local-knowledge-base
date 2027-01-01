@@ -54,7 +54,7 @@ const NEW_TOKENS = [
   '--space-3xs', '--space-2xs', '--space-xs', '--space-sm', '--space-md',
   '--space-lg', '--space-xl', '--space-2xl', '--space-3xl', '--space-4xl',
   // 布局 / 动效
-  '--layout-sidebar-width', '--layout-list-width', '--layout-topbar-height',
+  '--layout-sidebar-width', '--layout-list-width', '--layout-list-width-compact', '--layout-topbar-height',
   '--layout-reader-width', '--layout-modal-width',
   '--duration-fast', '--duration-base', '--ease-standard',
   // 图标尺寸（0.17.0 批 1 C110——结构类尺寸 token 暗色豁免，--motion-*/--layout-* 同族先例；
@@ -111,6 +111,8 @@ const COLOR_TOKENS = [
   '--tag-color-sky', '--tag-color-indigo', '--tag-color-violet', '--tag-color-pink',
   // 0.14.0 批次 3 C55：锁定徽标弱化底（暗色覆盖分区对应调校——防漏调校名单钉死惯例）
   '--badge-lock',
+  // expert-team-28 iter-1 CR-28：锁定徽标前景（light 加深达 WCAG 4.5:1——暗色覆盖分区须有定义）
+  '--badge-lock-fg',
   // 0.14.0 批次 3 C54：文内搜索切换按钮激活态浅染（暗色覆盖分区对应调校）
   '--find-toggle-active'
 ] as const;
@@ -238,6 +240,13 @@ describe('C13 设计 token 系统（global.css 静态检查）', () => {
     // 边框宽与 z-index 层级数不进 token 体系
     expect(body).toMatch(/border:\s*1px solid/);
     expect(body).toMatch(/z-index:\s*100/);
+    // expert-team-28 iter-1：ErrorNotice 结构层级值（z-index: 90——模态 100 之下、主界面之上；
+    // 结构值豁免同 z-index: 100 惯例，不进 token 体系）
+    expect(body).toMatch(/z-index:\s*90/);
+    // expert-team-28 iter-2 CR-17：流式 bulk-bar 46 / scrim 47 / 侧栏抽屉 48（结构层级豁免同族）
+    expect(body).toMatch(/z-index:\s*46/);
+    expect(body).toMatch(/z-index:\s*47/);
+    expect(body).toMatch(/z-index:\s*48/);
   });
 });
 

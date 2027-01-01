@@ -67,12 +67,16 @@
   --badge-link-bg: #e3f1fd;
   --badge-link-fg: #0b6bcb;
   --badge-video-bg: #fdf0d5;
-  --badge-video-fg: #b45309;
+  /* CR-28 修复（expert-team-28 iter-1 v0.40.0）：#b45309 实测 4.45 < 4.5 → 加深同色相至
+     #964e08（实测 5.49:1）；仅 light 修订，dark 零触 */
+  --badge-video-fg: #964e08;
   --badge-music-bg: #fde8f0;
   --badge-music-fg: #be185d;
-  /* 锁定徽标弱化底（0.14.0 批次 3 C55，D2）：中性灰蓝弱化态——fg 走既有 --text-dim（弱化口径；
-     暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校） */
+  /* 锁定徽标弱化底（0.14.0 批次 3 C55，D2）：中性灰蓝弱化态——暗色覆盖分区对应校；
+     CR-28 修复（expert-team-28 iter-1 v0.40.0）：前景改走专属 --badge-lock-fg
+     （原 --text-dim 实测 4.15 < 4.5；--text-dim 全局值零改），实测 4.97:1 */
   --badge-lock: #e7ebf0;
+  --badge-lock-fg: #54657c;
   /* 文内搜索切换按钮激活态浅染（0.14.0 批次 3 C54，设计 1.9.2）：主色青绿浅染——
      暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校 */
   --find-toggle-active: #d3f0ec;
@@ -221,6 +225,7 @@
   /* —— 布局与动效 —— */
   --layout-sidebar-width: 200px;
   --layout-list-width: 340px;
+  --layout-list-width-compact: 280px; /* 窄窗 ≤1100 列表列收窄端点（CR-17 iter-2） */
   --layout-topbar-height: 52px;
   --layout-reader-width: 840px;
   --layout-reader-width-compact: 680px; /* 阅读行宽档位端点（expert-team-25 it4——C19 端点字面量分区内合法先例） */
@@ -319,8 +324,10 @@
   --badge-video-fg: #fbbf24;
   --badge-music-bg: #3a1530;
   --badge-music-fg: #f7a8c9;
-  /* 锁定徽标弱化底暗色对应校（0.14.0 批次 3 C55）：暗底中性灰——fg --text-dim 暗值自动随 */
+  /* 锁定徽标弱化底暗色对应校（0.14.0 批次 3 C55）：暗底中性灰；CR-28（expert-team-28
+     iter-1 v0.40.0）fg 改走 --badge-lock-fg（= 原 --text-dim 暗值，实测 5.54:1 零变化） */
   --badge-lock: #2c343d;
+  --badge-lock-fg: #a3adb8;
   /* 文内搜索切换按钮激活态暗色对应校（0.14.0 批次 3 C54）：暗底青绿深染——fg --accent-strong 暗值自动随 */
   --find-toggle-active: #123f38;
 
@@ -2132,7 +2139,7 @@ audio {
    与类型徽标/同步徽标并存渲染；分支来源断言 badge-lock 类特征区分，P3-2 纪律） */
 .badge-lock {
   background: var(--badge-lock);
-  color: var(--text-dim);
+  color: var(--badge-lock-fg);
 }
 /* ---- 批量操作（0.7.0）---- */
 
@@ -5099,7 +5106,7 @@ audio {
    system-design §1.5 四点位徽标链尾邻位（类型 → 同步/警示 → 锁 → enc 链序） */
 .badge-enc {
   background: var(--badge-lock);
-  color: var(--text-dim);
+  color: var(--badge-lock-fg);
 }
 
 /* .status-link 状态栏可点击文本 = status-video-task（1797 行）cursor pointer 同族先例；
@@ -6166,4 +6173,145 @@ audio {
   white-space: pre-line;
   font-size: var(--font-size-base);
   color: var(--text-dim);
+}
+
+/* ===== iter-1 v0.40.0 DialogShell / ErrorNotice 分区 =====
+ * expert-team-28 iter-1（DEF-1 注释平衡守恒：本分区恰一对开闭标记，全局
+ * 计数守恒 439→440；零裸 hex 全 var token——结构层级值 z-index: 90 为
+ * 结构值豁免（tokens.test 断言⑥ 登记，模态遮罩 z100 族之下、顶栏之上）；
+ * ErrorNotice = L2 持久错误通知右下角浮卡（不入 overlayOpen 名单），
+ * DialogShell 零新 CSS——既有 modal-mask/modal 家族承载） */
+.error-notice {
+  position: fixed;
+  right: var(--space-2xl);
+  bottom: var(--space-2xl);
+  z-index: 90;
+  max-width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px var(--danger-ring);
+  padding: var(--space-md);
+}
+
+.error-notice-title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.error-notice-details {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-caption);
+  color: var(--text-dim);
+}
+
+.error-notice-detail {
+  margin-top: var(--space-xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+
+.error-notice-actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  justify-content: flex-end;
+}
+
+/* ===== iter-2 v0.41.0 窄窗响应式三档分区 =====
+ * expert-team-28 iter-2 CR-17（DEF-1：本分区恰一对开闭标记；阈值唯一源
+ * lib/breakpoints.ts，max-width 含界与 tierForWidth <= 对齐；仅覆写布局类
+ * 属性，零颜色零字号零间距刻度；结构层级值 z-index 46/47/48 为结构豁免
+ * 登记 tokens.test 断言⑥；侧栏抽屉默认收起、data-sidebar-open 展开，
+ * 开合态纯会话零持久化；分屏退化单 pane 不动 split.enabled 状态） */
+@media (max-width: 1280px) {
+  .viewer > .viewer-header,
+  .viewer > .viewer-meta,
+  .viewer > .viewer-link,
+  .viewer > .viewer-body,
+  .viewer > .editor {
+    max-width: var(--layout-reader-width-compact);
+  }
+}
+
+@media (max-width: 1100px) {
+  .sync-status-text {
+    display: none;
+  }
+
+  .list-column {
+    width: var(--layout-list-width-compact);
+  }
+
+  .list-column > .item-list {
+    width: var(--layout-list-width-compact);
+  }
+
+  .bulk-bar {
+    position: fixed;
+    left: var(--space-3xl);
+    right: var(--space-3xl);
+    bottom: var(--space-md);
+    width: auto;
+    max-width: 560px;
+    z-index: 46;
+  }
+
+  .status-path {
+    display: none;
+  }
+
+  .viewer-panes > .split-divider {
+    display: none;
+  }
+
+  .viewer-panes > :nth-child(3) {
+    display: none;
+  }
+}
+
+.sidebar-toggle {
+  display: none;
+}
+
+.sidebar-scrim {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--layout-sidebar-width);
+    transform: translateX(-100%);
+    z-index: 48;
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
+
+  .app[data-sidebar-open="true"] .sidebar {
+    transform: translateX(0);
+  }
+
+  .sidebar-scrim {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--mask-bg);
+    z-index: 47;
+  }
+
+  .app[data-sidebar-open="true"] .sidebar-scrim {
+    display: block;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+  }
 }

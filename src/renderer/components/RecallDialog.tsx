@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { closeRecallDialog, useRecallDialogState } from '../lib/recall-dialog';
 import { buildRecallSets, type RecallSets } from '../lib/recall';
 import { run, selectNote, useApp } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 const EMPTY_SETS: RecallSets = { onThisDay: [], random: [] };
 
@@ -52,8 +53,7 @@ export function RecallDialog(): JSX.Element | null {
   );
 
   return (
-    <div className="modal-mask">
-      <div className="modal">
+    <DialogShell id="recall-dialog" title="回顾面板">
         <div className="modal-title">回顾面板</div>
         {notes.length === 0 ? (
           <p className="form-hint">暂无笔记可回顾。</p>
@@ -84,7 +84,6 @@ export function RecallDialog(): JSX.Element | null {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </DialogShell>
   );
 }

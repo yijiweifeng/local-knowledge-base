@@ -23,8 +23,8 @@ describe('TagManageDialog 色板挂载点点击阻断（C62/D6 修复结构断�
     expect(dialogSrc).toMatch(/<div onClick=\{\(e\) => e\.stopPropagation\(\)\}>\s*<TagColorPicker/);
   });
 
-  it('mask onClick 关框路径原样保留（running 锁语义零回归）', () => {
-    expect(dialogSrc).toContain('onClick={running ? undefined : closeTagManageDialog}');
+  it('mask onMaskClick 关框路径原样保留（running 锁语义零回归；expert-team-28 iter-1 CR-11：遮罩回调经 DialogShell onMaskClick）', () => {
+    expect(dialogSrc).toContain('onMaskClick={running ? undefined : closeTagManageDialog}');
   });
 
   it('色板单挂载点（单 TagColorPicker 挂载——防双挂载双 backdrop 回归）', () => {

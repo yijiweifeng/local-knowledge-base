@@ -15,6 +15,7 @@ import { appendToNote, buildProgressMessage, PHASE_TEXT, type VideoTaskKind } fr
 import { clipText, formatDuration } from '../../shared/video-note';
 import { CANCELLED_MESSAGE } from '../../shared/cancel';
 import type { NoteType, VideoInfo, VideoProgress } from '../../shared/types';
+import { DialogShell } from './DialogShell';
 
 /** 提取路径最后一段作为默认标题（渲染层无 node:path，自行处理两种分隔符） */
 function basename(p: string): string {
@@ -229,8 +230,7 @@ export function VideoSaver(): JSX.Element {
   // 终态后重开复位既有表单（AC-5 复位空闲态口径不变）
   if (videoTask !== null && videoTask.status === 'running') {
     return (
-      <div className="modal-mask" onClick={close}>
-        <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <DialogShell id="video-saver-running" title="保存资源" onMaskClick={close}>
           <div className="modal-title">保存资源</div>
 
           <div className="form-row">
@@ -254,14 +254,12 @@ export function VideoSaver(): JSX.Element {
           <div className="modal-actions">
             <button className="btn" onClick={close}>关闭</button>
           </div>
-        </div>
-      </div>
+      </DialogShell>
     );
   }
 
   return (
-    <div className="modal-mask" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="video-saver" title="保存资源" onMaskClick={close}>
         <div className="modal-title">保存资源</div>
 
         <div className="form-row">
@@ -437,7 +435,6 @@ export function VideoSaver(): JSX.Element {
           </button>
           <button className="btn" onClick={close}>关闭</button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

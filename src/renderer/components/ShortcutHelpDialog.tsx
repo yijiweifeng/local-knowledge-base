@@ -6,6 +6,7 @@
 import { formatCombo, type ShortcutCategory, type ShortcutDef } from '../lib/shortcuts';
 import { shortcutRegistry } from '../lib/shortcut-table';
 import { store } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 /** 平台判定（与 SearchBar 同口径：⌘ / Ctrl 等符号按平台显示） */
 const IS_MAC = /mac|iphone|ipad/i.test(navigator.userAgent);
@@ -23,8 +24,7 @@ export function ShortcutHelpDialog(): JSX.Element {
   ).filter(([, list]) => list.length > 0);
 
   return (
-    <div className="modal-mask shortcut-help" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="shortcut-help" title="快捷键" maskClassName="modal-mask shortcut-help" onMaskClick={close}>
         <div className="modal-title">快捷键</div>
         {groups.map(([category, list]) => (
           <div className="form-row" key={category}>
@@ -55,7 +55,6 @@ export function ShortcutHelpDialog(): JSX.Element {
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={close}>关闭</button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

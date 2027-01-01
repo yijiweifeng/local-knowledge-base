@@ -91,6 +91,16 @@ export interface StatusMessage {
   text: string;
 }
 
+/** L2 持久错误通知（CR-10，expert-team-28 iter-1）：关键操作失败时 ErrorNotice 呈现；
+ *  title 取自 error-map 映射表（原始 err.message 只进 detail 折叠区）；retry 仅可安全
+ *  重入操作（保存/刷新类）携带，破坏性操作不传。单槽：新通知覆盖旧通知，手动关闭或
+ *  重试成功后清除。 */
+export interface ErrorNoticeState {
+  title: string;
+  detail?: string;
+  retry?: () => void | Promise<void>;
+}
+
 /** 未保存更改确认框待执行意图（三意图编排，D3）：select=切换到他篇（携带目标 id）/
  *  cancelEditing=退出编辑（OQ2 已批准的 Esc 行为变更路径）/ delete=删除当前笔记（P1） */
 export type UnsavedPendingIntent =
@@ -158,6 +168,8 @@ export interface AppState {
    *  下一次发起时整对象覆盖；终态收敛单点在 runLinkDownload——设计 D1/D2） */
   videoDownloadTask: VideoDownloadTask | null;
   statusMessage: StatusMessage | null;
+  /** L2 持久错误通知（CR-10，expert-team-28 iter-1）：null = 无待呈现错误；不入 overlayOpen 名单 */
+  errorNotice: ErrorNoticeState | null;
   /** 同步面板是否打开（非模态，可随时关闭） */
   syncPanelOpen: boolean;
   /** 面板聚焦的方向：push=推送预览与确认；pull=拉取范围勾选 */
@@ -400,6 +412,7 @@ const initialState: AppState = {
   videoSaverOpen: false,
   videoDownloadTask: null,
   statusMessage: null,
+  errorNotice: null,
   syncPanelOpen: false,
   syncDirection: 'push',
   syncOverview: null,
@@ -527,6 +540,11 @@ export async function run(action: () => Promise<unknown>): Promise<void> {
   } catch (err) {
     store.set({ statusMessage: { kind: 'error', text: messageOf(err) } });
   }
+}
+
+/** 关闭 L2 持久错误通知（手动关闭 / 重试成功后清除） */
+export function dismissErrorNotice(): void {
+  store.set({ errorNotice: null });
 }
 
 // ---- 常用动作 ----

@@ -15,6 +15,7 @@ import {
   useApp
 } from '../state/store';
 import { Icon } from './Icon';
+import { DialogShell } from './DialogShell';
 
 export function TagBatchDialog(): JSX.Element {
   const tagDialogMode = useApp((s) => s.tagDialogMode);
@@ -82,8 +83,7 @@ export function TagBatchDialog(): JSX.Element {
       : `将从 ${preview.willChange} 篇笔记移除标签「${labels}」，其中 ${preview.zeroChange} 篇不含所选标签将被跳过`;
 
   return (
-    <div className="modal-mask" onClick={closeTagDialog}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="tag-batch-dialog" title={`${title} · 已选 ${selectedNotes.length} 篇`} onMaskClick={closeTagDialog}>
         <div className="modal-title">
           {title} · 已选 {selectedNotes.length} 篇
         </div>
@@ -166,7 +166,6 @@ export function TagBatchDialog(): JSX.Element {
             取消
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

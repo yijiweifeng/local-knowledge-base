@@ -14,3 +14,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# rig 探针隔离用户数据（运行时产物，不入库）
+deliverables/**/rig-userdata*/

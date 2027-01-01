@@ -45,6 +45,7 @@ import { kbSafeUrlTransform } from '../lib/url-sanitize';
 import { extractBlocksFromHtml } from '../lib/clip-extract';
 import { closeClipDialog, setClipBusy, useClipDialogState } from '../lib/clip-dialog';
 import { Icon } from './Icon';
+import { DialogShell } from './DialogShell';
 
 /** 预览分流五态（DESIGN 提示词 4——input 引导/抓取中/成功预览/抓取失败/提取降级卡） */
 type ClipPhase = 'input' | 'fetching' | 'ready' | 'error' | 'degraded';
@@ -194,13 +195,14 @@ export function ClipDialog(): JSX.Element | null {
   if (!clip.open) return null;
 
   return (
-    <div
-      className="modal-mask"
-      onClick={() => {
+    <DialogShell
+      id="clip-dialog"
+      title="网页剪藏"
+      className="modal modal-wide"
+      onMaskClick={() => {
         if (!clip.busy) closeClipDialog(); // 遮罩点击 = 取消语义（任务锁期不关——importDialog 同纪律）
       }}
     >
-      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">网页剪藏</div>
 
         <div className="form-row">
@@ -218,7 +220,7 @@ export function ClipDialog(): JSX.Element | null {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void doFetch(); // Enter 同效（LinkCollector URL 行同款）
               }}
-              autoFocus
+              data-autofocus
             />
             <button className="btn" disabled={clip.busy || url.trim().length === 0} onClick={() => void doFetch()}>
               {phase === 'fetching' ? '抓取中…' : '抓取'}
@@ -317,7 +319,6 @@ export function ClipDialog(): JSX.Element | null {
             {saving ? '保存中…' : '保存为笔记'}
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

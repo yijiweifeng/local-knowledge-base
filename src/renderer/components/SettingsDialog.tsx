@@ -32,6 +32,8 @@ import type { BackupScheduleConfig } from '../../shared/types';
 import { formatBytes, formatMediaDetailLine } from '../lib/storage-detail';
 import { BUILTIN_TEMPLATES } from '../lib/templates';
 import { SETTINGS_ROWS, filterSettingsRows, sectionMatchKey } from '../lib/settings-search';
+import { errorTitle, showErrorNotice } from '../lib/error-map';
+import { DialogShell } from './DialogShell';
 
 /** 孤儿媒体清单在设置页内最多展示的条数（超出时提示总数，避免长列表撑爆弹窗） */
 const ORPHAN_PREVIEW_LIMIT = 50;
@@ -449,7 +451,8 @@ export function SettingsDialog(): JSX.Element {
       const status: McpStatus = running ? await kb.mcpStop() : await kb.mcpStart();
       store.set({ mcpStatus: status });
     } catch (err) {
-      store.set({ statusMessage: { kind: 'error', text: err instanceof Error ? err.message : String(err) } });
+      // CR-10 L2：启动/停止失败 → 持久错误通知（标题映射 + 原始消息仅进详情 + 安全重入重试）
+      showErrorNotice({ title: errorTitle(err), err, retry: () => toggleMcp() });
       const status = await kb.mcpStatus().catch(() => mcpStatus);
       if (status) store.set({ mcpStatus: status });
     } finally {
@@ -496,8 +499,7 @@ export function SettingsDialog(): JSX.Element {
   const running = mcpStatus?.running === true;
 
   return (
-    <div className="modal-mask" onClick={close}>
-      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+    <DialogShell id="settings-dialog" title="设置" className="modal modal-wide" onMaskClick={close}>
         <div className="modal-title">设置</div>
 
         {/* C81 设置搜索框（设计 D8⑤——modal-title 之后首个 form-row 之前顶部行；占位符定稿
@@ -1337,7 +1339,6 @@ http://127.0.0.1:${config.mcp.port}/mcp`}</pre>
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={close}>关闭</button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

@@ -45,6 +45,7 @@ import {
   useAiReplaceConfirmState,
   useSelectionAiState
 } from '../lib/selection-ai';
+import { DialogShell } from './DialogShell';
 
 /** 定位失败降级披露文案（DESIGN §3.7 定稿表逐字） */
 const LOCATE_FAILED_MESSAGE = '原文已变化，未找到选中内容';
@@ -104,13 +105,14 @@ export function AiReplaceConfirmDialog(): JSX.Element | null {
   };
 
   return (
-    <div
-      className="modal-mask"
-      onClick={() => {
+    <DialogShell
+      id="ai-replace-confirm"
+      title="替换选区"
+      dangerConfirm
+      onMaskClick={() => {
         if (!running) finish(); // 遮罩点击 = 取消语义（任务锁期不关——renameConfirm 同款）
       }}
     >
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">替换选区</div>
         <div className="form-row">
           <div className="form-hint">
@@ -127,14 +129,13 @@ export function AiReplaceConfirmDialog(): JSX.Element | null {
           </div>
         </div>
         <div className="modal-actions">
-          <button className="btn" autoFocus disabled={running} onClick={finish}>
+          <button className="btn" disabled={running} onClick={finish}>
             取消
           </button>
           <button className="btn btn-primary" disabled={running} onClick={confirmReplace}>
             {running ? '替换中…' : '替换选区'}
           </button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

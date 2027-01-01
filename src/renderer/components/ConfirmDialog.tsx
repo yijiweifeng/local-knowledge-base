@@ -6,36 +6,34 @@
  * 清空回收站先例同款）。role="dialog" aria-modal 语义自本对话框起（CR-11 面首批承接）。
  */
 import { resolveConfirm, useConfirmDialogState } from '../lib/confirm-dialog';
+import { DialogShell } from './DialogShell';
 
 export function ConfirmDialog(): JSX.Element | null {
   const state = useConfirmDialogState();
   if (!state.open) return null;
 
   return (
-    <div className="modal-mask" onClick={() => resolveConfirm(false)}>
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={state.title}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-title">{state.title}</div>
-        <div className="form-row">
-          <div className="form-hint confirm-message">{state.message}</div>
-        </div>
-        <div className="modal-actions">
-          <button className="btn" autoFocus onClick={() => resolveConfirm(false)}>
-            {state.cancelText}
-          </button>
-          <button
-            className={state.danger ? 'btn btn-danger' : 'btn btn-primary'}
-            onClick={() => resolveConfirm(true)}
-          >
-            {state.confirmText}
-          </button>
-        </div>
+    <DialogShell
+      id="confirm-dialog"
+      title={state.title}
+      dangerConfirm
+      onMaskClick={() => resolveConfirm(false)}
+    >
+      <div className="modal-title">{state.title}</div>
+      <div className="form-row">
+        <div className="form-hint confirm-message">{state.message}</div>
       </div>
-    </div>
+      <div className="modal-actions">
+        <button className="btn" onClick={() => resolveConfirm(false)}>
+          {state.cancelText}
+        </button>
+        <button
+          className={state.danger ? 'btn btn-danger' : 'btn btn-primary'}
+          onClick={() => resolveConfirm(true)}
+        >
+          {state.confirmText}
+        </button>
+      </div>
+    </DialogShell>
   );
 }

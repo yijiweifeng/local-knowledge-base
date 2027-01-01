@@ -24,6 +24,7 @@
  */
 import { useState } from 'react';
 import { closeUnsavedChanges, commitDraft, deleteSelected, respondQuitHandshake, run, selectNote, store, useApp, type UnsavedPendingIntent } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 export function UnsavedChangesDialog(): JSX.Element | null {
   const open = useApp((s) => s.unsavedChangesOpen);
@@ -96,8 +97,7 @@ export function UnsavedChangesDialog(): JSX.Element | null {
   };
 
   return (
-    <div className="modal-mask">
-      <div className="modal">
+    <DialogShell id="unsaved-changes" title="有未保存的更改" dangerConfirm>
         <div className="modal-title">有未保存的更改</div>
         <p className="form-hint unsaved-hint">当前笔记的修改尚未保存。</p>
         <div className="modal-actions">
@@ -105,7 +105,6 @@ export function UnsavedChangesDialog(): JSX.Element | null {
           <button className="btn" disabled={busy} onClick={onDiscard}>{discardLabel}</button>
           <button className="btn btn-primary" disabled={busy} onClick={() => void onSaveAndContinue()}>{saveLabel}</button>
         </div>
-      </div>
-    </div>
+    </DialogShell>
   );
 }

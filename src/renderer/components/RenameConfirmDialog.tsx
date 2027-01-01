@@ -13,6 +13,7 @@
  * 层（tagsManage 之后、焦点模式之前——D6/§8 终态序表）。
  */
 import { closeRenameConfirm, confirmRenameWithRefs, titleOnlyRename, useApp } from '../state/store';
+import { DialogShell } from './DialogShell';
 
 export function RenameConfirmDialog(): JSX.Element | null {
   const confirm = useApp((s) => s.renameConfirm);
@@ -30,8 +31,12 @@ export function RenameConfirmDialog(): JSX.Element | null {
   });
 
   return (
-    <div className="modal-mask" onClick={() => { if (!running) closeRenameConfirm(); }}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <DialogShell
+      id="rename-confirm"
+      title="重命名笔记"
+      dangerConfirm
+      onMaskClick={() => { if (!running) closeRenameConfirm(); }}
+    >
         <div className="modal-title">重命名笔记</div>
 
         {result === null && (
@@ -88,7 +93,6 @@ export function RenameConfirmDialog(): JSX.Element | null {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </DialogShell>
   );
 }

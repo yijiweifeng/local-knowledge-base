@@ -2,6 +2,19 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.41.0] - 2027-01-01
+
+### Added
+- 窄窗响应式三档（expert-team-28 iter-2 CR-17，DECISION-LOG Phase 1 裁定：1280/1100/960 三档，820 否决、主窗 minWidth 960×600 保持）：断点唯一源 `lib/breakpoints.ts`（`BREAKPOINTS` 1280/1100/960 + `tierForWidth` 四 tier 含界纯函数）与 `hooks/useNarrowTier.ts`（resize 监听）；`@media (max-width: 1280px)` 阅读列 compact 680px、`1100px` 列表列 280px（新增 `--layout-list-width-compact` token）+ BulkActionBar fixed 居中流式 + 状态栏路径位隐藏 + 分屏退化单 pane（`split.enabled` 状态保留、宽档恢复）、`960px` 侧栏抽屉（`data-sidebar-open` + scrim + 顶栏抽屉钮，开合态纯会话零持久化）。App 顶栏 4 钮收起改由 `useNarrowTier` 的 drawer 档驱动，零 `TOPBAR_NARROW_WIDTH` 常量；窄态一次性 hint 保留。global.css append-only EOF 三档分区（DEF-1 注释平衡 442/442）。新增测试：`lib/__tests__/breakpoints.test.ts`（阈值边界 + CSS/TS 同源 + 三档规则）、`hooks/__tests__/narrow-tier.test.ts`（App 接入源码守卫）、`styles/__tests__/comment-balance.test.ts`（DEF-1 分区守卫）。
+
+## [0.40.0] - 2027-01-01
+
+### Added
+- 可达性地基 iter-1（expert-team-28，DECISION-LOG Phase 1 裁定）：① CR-11 统一 DialogShell——22 个 modal-mask 文件分四批迁移至 `components/DialogShell.tsx`（T0 记录触发元素、rAF 初始焦点、Tab 陷阱实时重算边界、focusin 兜底、关闭回焦；props 零 `open`/`running`）；全部对话框补 `role="dialog"` + `aria-modal`，危险确认默认聚焦取消钮、输入型聚焦主输入（`data-autofocus` 取代 `autoFocus` 残留）；任务锁遮罩/Esc no-op 守卫逐文件保留，Esc 仍只走 App window keydown → `closeTopLayer` 零改层序；ErrorBoundary 豁免（保留 `role="alert"`，挂载后聚焦「重新加载界面」）。② CR-10 统一错误面——L1 StatusBar 单槽不变 + L2 `ErrorNotice`（`role="alert"`、映射表标题、原始消息仅进详情折叠区、重试仅安全重入、手动关闭无自动消失）+ L3 ErrorBoundary；`lib/error-map.ts` 映射 KbError code → 中文标题（未知错误「操作失败」）；保存/备份/同步/导入/导出/批量触发点接线，MarkdownEditor / SettingsDialog 局部错误接映射表；ErrorNotice 挂 App 渲染区末尾（挂载计数 25→26，`z-index: 90` 结构值豁免登记，不入 overlayOpen）。
+
+### Fixed
+- CR-28 对比度修复（WCAG 2.1 实测）：浅色 `--badge-video-fg` 加深 `#b45309` → `#964e08`（4.45 → 5.49）；新增 `--badge-lock-fg` token（浅色 `#54657c` / 暗色 `#a3adb8`）替代 `--text-dim` 用于 badge-lock 消费（浅色 4.15 → 4.97；`--text-dim` 全局值零改）；暗色五对零触。修复后五对（note/link/video/music/lock）浅色与暗色全 ≥ 4.5:1，`styles/__tests__/contrast.test.ts` 钉死。
+
 ## [0.39.1] - 2026-12-29
 
 ### Fixed

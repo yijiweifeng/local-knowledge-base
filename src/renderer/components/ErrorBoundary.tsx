@@ -6,7 +6,7 @@
  * 升级 reportError 通道」——it3 v0.39.0 兑现：window-error/unhandled-rejection 同族第三
  * 捕获面，主进程日志落盘 userData/logs/）。getDerivedStateFromError 同步捕获 + 边界内状态隔离。
  */
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { kb } from '../api/kb';
 
 interface ErrorBoundaryProps {
@@ -19,6 +19,14 @@ interface ErrorBoundaryState {
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { error: null };
+  /** CR-11 豁免面（expert-team-28 iter-1）：兜底出现时聚焦「重新加载界面」，不做焦点陷阱 */
+  private reloadRef = createRef<HTMLButtonElement>();
+
+  componentDidUpdate(_prevProps: ErrorBoundaryProps, prevState: ErrorBoundaryState): void {
+    if (prevState.error === null && this.state.error !== null) {
+      this.reloadRef.current?.focus({ preventScroll: true });
+    }
+  }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { error };
@@ -47,7 +55,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <div className="form-hint text-dim confirm-message">{this.state.error.message}</div>
           </div>
           <div className="modal-actions">
-            <button className="btn btn-primary" onClick={() => window.location.reload()}>
+            <button ref={this.reloadRef} className="btn btn-primary" onClick={() => window.location.reload()}>
               重新加载界面
             </button>
           </div>
