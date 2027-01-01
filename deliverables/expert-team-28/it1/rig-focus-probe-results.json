@@ -1,0 +1,1250 @@
+{
+  "generatedAt": "2027-01-01T01:20:18.419Z",
+  "results": [
+    {
+      "id": "A0",
+      "name": "前置：新建笔记后焦点在编辑器 textarea（后续面板 T0 触发元素）",
+      "status": "pass",
+      "evidence": "active={\"tag\":\"TEXTAREA\",\"cls\":\"editor-textarea\",\"id\":\"\",\"text\":\"\",\"autofocus\":false}"
+    },
+    {
+      "id": "A1",
+      "name": "T1 命令面板打开后焦点落在 [data-autofocus] .palette-input",
+      "status": "pass",
+      "evidence": "top=command-palette active.cls=palette-input autofocus=true"
+    },
+    {
+      "id": "A5",
+      "name": "T3 Esc 关闭命令面板后焦点回到 T0 触发元素（编辑器 textarea）",
+      "status": "pass",
+      "evidence": "dialogs=[] active={\"tag\":\"TEXTAREA\",\"cls\":\"editor-textarea\",\"id\":\"\",\"text\":\"\",\"autofocus\":false}"
+    },
+    {
+      "id": "A6",
+      "name": "T1 非嵌套危险确认打开后初始焦点在取消钮（.modal-actions 首个）",
+      "status": "pass",
+      "evidence": "top=confirm-dialog active={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"id\":\"\",\"text\":\"取消\",\"autofocus\":false} focusables[0]={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"text\":\"取消\",\"autofocus\":false}"
+    },
+    {
+      "id": "A7",
+      "name": "T2 确认框 Tab 在「取消/删除」间循环且末尾环绕回取消",
+      "status": "pass",
+      "evidence": "tab1={\"tag\":\"BUTTON\",\"cls\":\"btn btn-primary\",\"id\":\"\",\"text\":\"确定\",\"autofocus\":false} tab2={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"id\":\"\",\"text\":\"取消\",\"autofocus\":false}"
+    },
+    {
+      "id": "A7b",
+      "name": "Esc 关闭确认框后对话框已卸载（回焦目标如实记录）",
+      "status": "pass",
+      "evidence": "dialogs=[] active={\"tag\":\"BODY\",\"cls\":\"\",\"id\":\"\",\"text\":\"本地知识库Ctrl F过滤新建笔记收藏链接保存资\",\"autofocus\":false}"
+    },
+    {
+      "id": "A2",
+      "name": "T1 模板对话框打开后焦点落在 [data-autofocus] .template-filter-input",
+      "status": "pass",
+      "evidence": "top=template-dialog active.cls=search-input template-filter-input autofocus=true"
+    },
+    {
+      "id": "A3b",
+      "name": "T2 Shift+Tab 在首元素时环绕到末元素",
+      "status": "pass",
+      "evidence": "active={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"id\":\"\",\"text\":\"关闭\",\"autofocus\":false} expectedLast={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"text\":\"关闭\",\"autofocus\":false}"
+    },
+    {
+      "id": "A3",
+      "name": "T2 模板对话框 Tab 陷阱：3 次 Tab 全程在对话框内、末→首环绕且访问全部可聚焦",
+      "status": "pass",
+      "evidence": "focusables=2 allInside=true wrapsLastToFirst=true visitedAll=true seq=search-input template-filter-input -> btn -> search-input template-filter-input"
+    },
+    {
+      "id": "A4",
+      "name": "Esc 关闭模板对话框后对话框已卸载（回焦目标如实记录）",
+      "status": "pass",
+      "evidence": "dialogs=[] active={\"tag\":\"BODY\",\"cls\":\"\",\"id\":\"\",\"text\":\"本地知识库Ctrl F过滤新建笔记收藏链接保存资\",\"autofocus\":false}"
+    },
+    {
+      "id": "A9",
+      "name": "T1 浏览型设置对话框打开后焦点落在对话框内首个可聚焦元素（非 body）",
+      "status": "pass",
+      "evidence": "top=settings-dialog active={\"tag\":\"INPUT\",\"cls\":\"editor-input settings-search-input\",\"id\":\"\",\"text\":\"\",\"autofocus\":false}"
+    },
+    {
+      "id": "A6n",
+      "name": "T1 嵌套危险确认（设置之上）打开后初始焦点在取消钮",
+      "status": "pass",
+      "evidence": "dialogs=[\"settings-dialog\",\"confirm-dialog\"] active={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"id\":\"\",\"text\":\"取消\",\"autofocus\":false}"
+    },
+    {
+      "id": "A8",
+      "name": "T3 遮罩点击关闭嵌套确认框后焦点回到触发元素「清空回收站…」",
+      "status": "pass",
+      "evidence": "dialogs=[\"settings-dialog\"] active={\"tag\":\"BUTTON\",\"cls\":\"btn btn-danger\",\"id\":\"\",\"text\":\"清空回收站…\",\"autofocus\":false}"
+    },
+    {
+      "id": "A10",
+      "name": "Esc 关闭设置对话框后对话框已卸载",
+      "status": "pass",
+      "evidence": "dialogs=[] active={\"tag\":\"BUTTON\",\"cls\":\"btn\",\"id\":\"\",\"text\":\"设置\",\"autofocus\":false}"
+    }
+  ],
+  "sequence": [
+    {
+      "active": {
+        "tag": "BODY",
+        "cls": "",
+        "id": "",
+        "text": "本地知识库Ctrl F过滤新建笔记收藏链接保存资",
+        "autofocus": false
+      },
+      "dialogs": [],
+      "topDialogId": null,
+      "activeInTopDialog": false,
+      "focusables": [],
+      "label": "boot"
+    },
+    {
+      "active": {
+        "tag": "TEXTAREA",
+        "cls": "editor-textarea",
+        "id": "",
+        "text": "",
+        "autofocus": false
+      },
+      "dialogs": [],
+      "topDialogId": null,
+      "activeInTopDialog": false,
+      "focusables": [],
+      "label": "after-new-note"
+    },
+    {
+      "active": {
+        "tag": "INPUT",
+        "cls": "palette-input",
+        "id": "",
+        "text": "",
+        "autofocus": true
+      },
+      "dialogs": [
+        "command-palette"
+      ],
+      "topDialogId": "command-palette",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "palette-input",
+          "text": "",
+          "autofocus": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row active",
+          "text": "图文未命名笔记2027-01-01 01:20",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "新建笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "每日笔记Ctrl D",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "收藏链接",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "保存资源",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "剪藏快照",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "显示全部笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "进入回收站",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "日历视图",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "数据库视图",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "周度回顾",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "复习视图",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "图谱视图",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "分屏",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "显示最近",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "随机回顾",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "回顾面板",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "按类型过滤：图文",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "按类型过滤：链接",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "按类型过滤：视频",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "按类型过滤：音乐",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "删除当前笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "锁定当前笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "加密笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "置顶当前笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "从模板新建",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "保存为模板",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "从模板插入",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "切换高级过滤",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "备份与恢复",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "导入 Markdown",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "在文件夹中显示",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "复制路径",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "快速收集Ctrl J",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "打开收件箱",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "标签管理",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "打开设置",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "快捷键帮助?",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "推送到思源",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "palette-row",
+          "text": "从思源拉取",
+          "autofocus": false
+        }
+      ],
+      "label": "palette-open"
+    },
+    {
+      "active": {
+        "tag": "TEXTAREA",
+        "cls": "editor-textarea",
+        "id": "",
+        "text": "",
+        "autofocus": false
+      },
+      "dialogs": [],
+      "topDialogId": null,
+      "activeInTopDialog": false,
+      "focusables": [],
+      "label": "after-palette-esc"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn",
+        "id": "",
+        "text": "取消",
+        "autofocus": false
+      },
+      "dialogs": [
+        "confirm-dialog"
+      ],
+      "topDialogId": "confirm-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "取消",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-primary",
+          "text": "确定",
+          "autofocus": false
+        }
+      ],
+      "label": "confirm-open"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn btn-primary",
+        "id": "",
+        "text": "确定",
+        "autofocus": false
+      },
+      "dialogs": [
+        "confirm-dialog"
+      ],
+      "topDialogId": "confirm-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "取消",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-primary",
+          "text": "确定",
+          "autofocus": false
+        }
+      ],
+      "label": "confirm-tab-1"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn",
+        "id": "",
+        "text": "取消",
+        "autofocus": false
+      },
+      "dialogs": [
+        "confirm-dialog"
+      ],
+      "topDialogId": "confirm-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "取消",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-primary",
+          "text": "确定",
+          "autofocus": false
+        }
+      ],
+      "label": "confirm-tab-2"
+    },
+    {
+      "active": {
+        "tag": "BODY",
+        "cls": "",
+        "id": "",
+        "text": "本地知识库Ctrl F过滤新建笔记收藏链接保存资",
+        "autofocus": false
+      },
+      "dialogs": [],
+      "topDialogId": null,
+      "activeInTopDialog": false,
+      "focusables": [],
+      "label": "after-confirm-esc"
+    },
+    {
+      "active": {
+        "tag": "INPUT",
+        "cls": "search-input template-filter-input",
+        "id": "",
+        "text": "",
+        "autofocus": true
+      },
+      "dialogs": [
+        "template-dialog"
+      ],
+      "topDialogId": "template-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "search-input template-filter-input",
+          "text": "",
+          "autofocus": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "template-open"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn",
+        "id": "",
+        "text": "关闭",
+        "autofocus": false
+      },
+      "dialogs": [
+        "template-dialog"
+      ],
+      "topDialogId": "template-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "search-input template-filter-input",
+          "text": "",
+          "autofocus": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "template-shift-tab"
+    },
+    {
+      "active": {
+        "tag": "INPUT",
+        "cls": "search-input template-filter-input",
+        "id": "",
+        "text": "",
+        "autofocus": true
+      },
+      "dialogs": [
+        "template-dialog"
+      ],
+      "topDialogId": "template-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "search-input template-filter-input",
+          "text": "",
+          "autofocus": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "template-tab-0"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn",
+        "id": "",
+        "text": "关闭",
+        "autofocus": false
+      },
+      "dialogs": [
+        "template-dialog"
+      ],
+      "topDialogId": "template-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "search-input template-filter-input",
+          "text": "",
+          "autofocus": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "template-tab-1"
+    },
+    {
+      "active": {
+        "tag": "INPUT",
+        "cls": "search-input template-filter-input",
+        "id": "",
+        "text": "",
+        "autofocus": true
+      },
+      "dialogs": [
+        "template-dialog"
+      ],
+      "topDialogId": "template-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "search-input template-filter-input",
+          "text": "",
+          "autofocus": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "template-tab-2"
+    },
+    {
+      "active": {
+        "tag": "BODY",
+        "cls": "",
+        "id": "",
+        "text": "本地知识库Ctrl F过滤新建笔记收藏链接保存资",
+        "autofocus": false
+      },
+      "dialogs": [],
+      "topDialogId": null,
+      "activeInTopDialog": false,
+      "focusables": [],
+      "label": "after-template-esc"
+    },
+    {
+      "active": {
+        "tag": "INPUT",
+        "cls": "editor-input settings-search-input",
+        "id": "",
+        "text": "",
+        "autofocus": false
+      },
+      "dialogs": [
+        "settings-dialog"
+      ],
+      "topDialogId": "settings-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "editor-input settings-search-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "更换…",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "SELECT",
+          "cls": "editor-input",
+          "text": "无会议纪要周报读书笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-sm",
+          "text": "显示",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "启动",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-sm",
+          "text": "显示",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "立即备份…",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "清理…",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-danger",
+          "text": "清空回收站…",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "版本与许可…",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-primary",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "settings-open"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn",
+        "id": "",
+        "text": "取消",
+        "autofocus": false
+      },
+      "dialogs": [
+        "settings-dialog",
+        "confirm-dialog"
+      ],
+      "topDialogId": "confirm-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "取消",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-danger",
+          "text": "清空",
+          "autofocus": false
+        }
+      ],
+      "label": "nested-confirm-open"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn btn-danger",
+        "id": "",
+        "text": "清空回收站…",
+        "autofocus": false
+      },
+      "dialogs": [
+        "settings-dialog"
+      ],
+      "topDialogId": "settings-dialog",
+      "activeInTopDialog": true,
+      "focusables": [
+        {
+          "tag": "INPUT",
+          "cls": "editor-input settings-search-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "更换…",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "SELECT",
+          "cls": "editor-input",
+          "text": "无会议纪要周报读书笔记",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-sm",
+          "text": "显示",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input editor-input-short",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "启动",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-sm",
+          "text": "显示",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "立即备份…",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "清理…",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-danger",
+          "text": "清空回收站…",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "INPUT",
+          "cls": "editor-input",
+          "text": "",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn",
+          "text": "版本与许可…",
+          "autofocus": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "btn btn-primary",
+          "text": "关闭",
+          "autofocus": false
+        }
+      ],
+      "label": "after-mask-close"
+    },
+    {
+      "active": {
+        "tag": "BUTTON",
+        "cls": "btn",
+        "id": "",
+        "text": "设置",
+        "autofocus": false
+      },
+      "dialogs": [],
+      "topDialogId": null,
+      "activeInTopDialog": false,
+      "focusables": [],
+      "label": "final"
+    }
+  ]
+}
