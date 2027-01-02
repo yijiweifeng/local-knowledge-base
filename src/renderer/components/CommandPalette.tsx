@@ -18,10 +18,7 @@ import { actionBindingFor } from '../lib/shortcut-table';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { run, selectNote, store, useApp } from '../state/store';
-import { DialogShell } from './DialogShell';
-
-/** 结果上限（跨组合计，设计 1.6.3） */
-const RESULT_LIMIT = 50;
+import { PaletteListBox, PALETTE_RESULT_LIMIT } from './PaletteListBox';
 
 /** 平台判定（与 ShortcutHelpDialog :11/SearchBar 同口径——.kbd 徽章 formatCombo 平台判别
  *  消费面；Win/Mac 两形产出族） */
@@ -101,11 +98,11 @@ export function CommandPalette(): JSX.Element {
       // 默认内容 = 分区平铺（平铺序 = 显示序，键盘导航同口径）
       return defaultSections.flatMap((s) => s.entries);
     }
-    const noteMatches = fuzzyRank(query, notes.map((n) => ({ text: n.meta.title, value: n })), RESULT_LIMIT);
+    const noteMatches = fuzzyRank(query, notes.map((n) => ({ text: n.meta.title, value: n })), PALETTE_RESULT_LIMIT);
     const actionMatches = fuzzyRank(
       query,
       actions.map((a) => ({ text: `${a.label} ${a.keywords.join(' ')}`, value: a })),
-      RESULT_LIMIT
+      PALETTE_RESULT_LIMIT
     );
     // 跨组合计上限 50：两组候选合并后按分数降序取前 50，再按组渲染（组内保持分数序）
     const merged = [
@@ -119,7 +116,7 @@ export function CommandPalette(): JSX.Element {
       }))
     ]
       .sort((x, y) => y.score - x.score)
-      .slice(0, RESULT_LIMIT);
+      .slice(0, PALETTE_RESULT_LIMIT);
     return GROUP_ORDER.flatMap((group) => merged.filter((m) => m.entry.group === group).map((m) => m.entry));
   }, [query, notes, actions, defaultMode, defaultSections]);
 
@@ -189,51 +186,40 @@ export function CommandPalette(): JSX.Element {
   };
 
   return (
-    <DialogShell id="command-palette" title="命令面板" className="command-palette" onMaskClick={close}>
-        <input
-          data-autofocus
-          className="palette-input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            // 组件本地只处理输入框内方向键/Enter/输入；Esc 走全局注册表分层（共享约定）
-            if (e.key === 'ArrowDown') {
-              e.preventDefault();
-              if (entries.length > 0) setActiveIndex((i) => (i + 1) % entries.length);
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault();
-              if (entries.length > 0) setActiveIndex((i) => (i - 1 + entries.length) % entries.length);
-            } else if (e.key === 'Enter') {
-              e.preventDefault();
-              execute(entries[activeIndex]);
-            }
-          }}
-          placeholder="输入笔记标题或命令关键字…"
-        />
-        <div className="palette-results">
-          {entries.length === 0 && (
-            /* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：文案沿用既有定稿，无行动按钮；
-               C110 批 1 站点 B1：glyph = Icon search 24px 独立档（原 U+1F50D 字符形退役） */
-            <EmptyState className="palette-empty" iconNode={<Icon name="search" size="lg" />} title="无匹配的笔记或动作" description="可输入笔记标题或命令关键字" />
-          )}
-          {defaultMode
-            ? defaultSections.map((section) => (
-                <div className="palette-group" key={section.title}>
-                  <div className="palette-group-title">{section.title}</div>
-                  {section.entries.map(renderRow)}
-                </div>
-              ))
-            : GROUP_ORDER.map((group) => {
-              const groupEntries = entries.filter((en) => en.group === group);
-              if (groupEntries.length === 0) return null;
-              return (
-                <div className="palette-group" key={group}>
-                  <div className="palette-group-title">{group}</div>
-                  {groupEntries.map(renderRow)}
-                </div>
-              );
-            })}
-        </div>
-    </DialogShell>
+    <PaletteListBox
+      dialogId="command-palette"
+      dialogTitle="命令面板"
+      dialogClassName="command-palette"
+      inputPlaceholder="输入笔记标题或命令关键字…"
+      query={query}
+      onQueryChange={setQuery}
+      entryCount={entries.length}
+      onActiveIndexChange={setActiveIndex}
+      onExecuteActive={() => execute(entries[activeIndex])}
+      onClose={close}
+    >
+        {entries.length === 0 && (
+          /* P1 统一形态（0.11.0 批次 4 C16，设计 1.7.3）：文案沿用既有定稿，无行动按钮；
+             C110 批 1 站点 B1：glyph = Icon search 24px 独立档（原 U+1F50D 字符形退役） */
+          <EmptyState className="palette-empty" iconNode={<Icon name="search" size="lg" />} title="无匹配的笔记或动作" description="可输入笔记标题或命令关键字" />
+        )}
+        {defaultMode
+          ? defaultSections.map((section) => (
+              <div className="palette-group" key={section.title}>
+                <div className="palette-group-title">{section.title}</div>
+                {section.entries.map(renderRow)}
+              </div>
+            ))
+          : GROUP_ORDER.map((group) => {
+            const groupEntries = entries.filter((en) => en.group === group);
+            if (groupEntries.length === 0) return null;
+            return (
+              <div className="palette-group" key={group}>
+                <div className="palette-group-title">{group}</div>
+                {groupEntries.map(renderRow)}
+              </div>
+            );
+          })}
+    </PaletteListBox>
   );
 }

@@ -225,8 +225,8 @@ describe('批 5 iter-4 契约守护（TabBar 落位/view-state split 面/ViewerE
     expect(app, '中栏包裹容器落位（.list-column——R2/D2 双源 architecture.md:57 + spec §7 逐字）').toContain('<div className="list-column">');
     expect(app, 'TabBar 挂载行（.list-column 顶部 + ItemList 下——三列 flex 行布局零改动）').toContain('<TabBar />');
     expect(app, '零标签优先守卫（split.enabled && tabs.length > 0——空集合窗格面零渲染 §5.1/§5.5）').toContain('{split.enabled && tabs.length > 0 ? (');
-    expect(app, '双 pane 容器 + ratio 披露面（data-split-ratio = 盘读回披露——R4 只读等分拖拽把手扩展面零建）').toContain('<div className="viewer-panes" data-split-ratio={split.ratio}>');
-    expect(app, 'divider 落位两 pane 之间（§6.1「视觉分隔面」语义——sketch 尾位偏差登记 ITERATION-NOTES）').toContain('<div className="split-divider" />');
+    expect(app, '双 pane 容器 + ratio 披露面（data-split-ratio = 盘读回披露保留；expert-team-29 iter-2 CR-30 受控同步——--split-ratio 变量驱动接线）').toContain('<div className="viewer-panes" data-split-ratio={split.ratio}');
+    expect(app, 'divider 落位两 pane 之间（§6.1「视觉分隔面」语义；expert-team-29 iter-2 CR-30 受控同步——SplitDivider 把手替换裸 div，拖拽扩展面建）').toContain('<SplitDivider ratio={split.ratio} />');
     expect(app, 'paneB 窗格级双开（D3——noteId 注入非双 tab 实例；paneBNoteId null 守卫 = 单 pane 全宽退化）').toContain('<ViewerEditor noteId={paneBNoteId} />');
   });
 

@@ -209,6 +209,7 @@ describe('批 7 iter-1 契约守护（键盘语义承载四面 canary/字形三�
     // expert-team-28 iter-1 CR-28 受控更新 127→128 / 67→68：--badge-lock-fg 两段各新增一行（:root + dark 覆盖），
     // 修复 badge-lock 对比度；dark 段零值移动仅新增覆盖行，登记链同上）
     // expert-team-28 iter-2 CR-17 受控更新 128→129：:root 段内新增一行 --layout-list-width-compact（布局族结构 token，暗色豁免同族先例）
+    // expert-team-29 iter-1 CR-25 受控更新 129→131 / 68→70：:root 与 dark 段各新增两行 --skeleton-bg/--skeleton-shimmer（骨架屏结构 token）
     // 两段切片边界定义（头注口径登记面）：:root 段 = token 分区开始标记 →「深色模式 token 覆盖分区」
     // 头注行（复现 :12-250 区间——:root 闭括号 :250；暗色头注 :258 续行「--surface 对比度…」不入段，
     // 若以暗色选择器为段尾将吞该行致 125 口径漂移）；暗色段 = 暗色选择器行 → token 分区结束标记行
@@ -223,8 +224,8 @@ describe('批 7 iter-1 契约守护（键盘语义承载四面 canary/字形三�
     expect(iDarkNote, '暗色头注边界行在位（:252——:root 段尾边界锚；:258 续行陷阱规避面）').toBeGreaterThan(iRoot);
     expect(iDark, '暗色选择器行在位（:259——暗色覆盖分区 :259-360 段首锚）').toBeGreaterThan(iDarkNote);
     expect(iEnd, 'token 分区结束标记行在位（:361——边界标记冻结面；tokens.test :145-148 唯一性守护联动）').toBeGreaterThan(iDark);
-    expect(countLineHead(lines.slice(iRoot + 1, iDarkNote)), 'token 计数钉 :root 段行首口径 129（段切片段内计数——只增不减纪律承载面；batch7 零插入语义系该批承诺，expert-team-25 it4 受控 +3 行宽端点×2 + 打字机透明度×1，expert-team-28 iter-1 CR-28 受控 +1 --badge-lock-fg，iter-2 CR-17 受控 +1 --layout-list-width-compact 登记在册）').toBe(129);
-    expect(countLineHead(lines.slice(iDark, iEnd)), 'token 计数钉暗色段行首口径 68（段切片段内计数——暗色覆盖分区 :259-360；expert-team-28 iter-1 CR-28 受控 +1 --badge-lock-fg 覆盖行登记在册）').toBe(68);
+    expect(countLineHead(lines.slice(iRoot + 1, iDarkNote)), 'token 计数钉 :root 段行首口径 131（段切片段内计数——只增不减纪律承载面；batch7 零插入语义系该批承诺，expert-team-25 it4 受控 +3 行宽端点×2 + 打字机透明度×1，expert-team-28 iter-1 CR-28 受控 +1 --badge-lock-fg，iter-2 CR-17 受控 +1 --layout-list-width-compact，expert-team-29 iter-1 CR-25 受控 +2 --skeleton-bg/--skeleton-shimmer 登记在册）').toBe(131);
+    expect(countLineHead(lines.slice(iDark, iEnd)), 'token 计数钉暗色段行首口径 70（段切片段内计数——暗色覆盖分区；expert-team-28 iter-1 CR-28 受控 +1 --badge-lock-fg，expert-team-29 iter-1 CR-25 受控 +2 --skeleton-bg/--skeleton-shimmer 覆盖行登记在册）').toBe(70);
 
     // 边界唯一性零重复钉声明：tokens.test.ts:145-148（split(SECTION_START/END) toHaveLength(2)——今日实读在位）
     // 承载——batch7 零断言（声明式登记——边界守护件承载；contract-design §2.3 面 4/面 6 + batch5 :5-6 零重复钉纪律）。

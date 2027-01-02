@@ -110,6 +110,7 @@ import { AiPanel } from './AiPanel';
 import { SelectionAi } from './SelectionAi';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
+import { LoadingState } from './LoadingState';
 import { HoverPreviewCard, type HoverPreviewData } from './HoverPreviewCard';
 import type { SyncAssociation } from '../../shared/types';
 
@@ -758,7 +759,7 @@ export function ViewerEditor({ noteId }: ViewerEditorProps = {}): JSX.Element {
   if (!ready) {
     return (
       <main className="viewer">
-        <div className="viewer-empty">正在初始化…</div>
+        <LoadingState className="viewer-empty" variant="block" label="正在初始化…" />
       </main>
     );
   }

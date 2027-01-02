@@ -17,12 +17,27 @@ async function readCss(): Promise<string> {
   return readFile(cssPath, 'utf8');
 }
 
-/** 提取单个 @media (max-width: Npx) 块文本（至下一个 @media 或 EOF） */
+/** 提取单个 @media 块文本（花括号配对至块尾——防末档块贪婪吞入后续非 media 内容；
+ *  expert-team-29 iter-1：EOF 追加新分区后，960 末档块若切至 EOF 会误吞新分区致 E41/E42 误报；
+ *  expert-team-29 iter-2 E44：前缀参数化——pointer: coarse 块同口径扫描接入） */
+function mediaBlockByPrefix(css: string, prefix: string): string {
+  const start = css.indexOf(prefix);
+  if (start < 0) throw new Error(`${prefix} 块缺失`);
+  const open = css.indexOf('{', start);
+  if (open < 0) return css.slice(start);
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}') {
+      depth--;
+      if (depth === 0) return css.slice(start, i + 1);
+    }
+  }
+  return css.slice(start);
+}
+
 function mediaBlock(css: string, px: number): string {
-  const start = css.indexOf(`@media (max-width: ${px}px)`);
-  if (start < 0) throw new Error(`@media (max-width: ${px}px) 块缺失`);
-  const next = css.indexOf('@media', start + 1);
-  return next < 0 ? css.slice(start) : css.slice(start, next);
+  return mediaBlockByPrefix(css, `@media (max-width: ${px}px)`);
 }
 
 describe('BREAKPOINTS 唯一源（E35）', () => {
@@ -124,6 +139,19 @@ describe('三档 CSS 分区（E25–E33）', () => {
       );
       expect(block, `${px} 块含 hex/rgba 字面量`).not.toMatch(/#[0-9a-fA-F]{3,8}|\brgba?\(/);
     }
+  });
+
+  it('E44 iter-2 coarse hit area 块同口径扫描（只许布局类属性——既有三档零回归）', async () => {
+    const css = await readCss();
+    const coarse = mediaBlockByPrefix(css, '@media (pointer: coarse)');
+    expect(coarse, 'coarse 块含 color/font-size/padding/margin/gap 声明').not.toMatch(
+      /(?:^|\s)(?:color|font-size|padding|margin|gap)\s*:/m
+    );
+    expect(coarse, 'coarse 块含 hex/rgba 字面量').not.toMatch(/#[0-9a-fA-F]{3,8}|\brgba?\(/);
+    expect(coarse, 'coarse 块命中把手 hit area 24px').toMatch(/\.split-divider\s*\{[^}]*width:\s*24px/);
+    // max-width 值集合零回归（coarse 块不入 max-width 集合）
+    const values = [...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((m) => Number(m[1]));
+    expect([...new Set(values)].sort((a, b) => a - b)).toEqual([960, 1100, 1280]);
   });
 
   it('T2 --layout-list-width-compact: 280px 定义于 token 分区', async () => {

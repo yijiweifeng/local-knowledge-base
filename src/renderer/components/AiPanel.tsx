@@ -311,7 +311,7 @@ export function AiPanel(): JSX.Element {
   const renderAssistant = (msg: AiSessionMessage): JSX.Element => {
     // 思考态（§2.3——发送后至首 chunk 到达前：轻文本非 EmptyState；loading ≠ empty 语义区分）
     if (msg.state === 'streaming' && msg.text.length === 0) {
-      return <div className="ai-thinking">正在思考…</div>;
+      return <div className="ai-thinking" aria-busy="true">正在思考…</div>;
     }
     const retryable = msg.state === 'error' && msg.errorKind !== null && isAiErrorRetryable(msg.errorKind);
     return (

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-01T01:43:24.350Z",
+  "generatedAt": "2027-01-01T02:43:31.342Z",
   "widthMode": "Emulation.setDeviceMetricsOverride",
   "widthModeNote": "Browser 域不可用（'Browser.getWindowForTarget' wasn't found (-32601)），退 Emulation 视口覆盖（仅改渲染视口，innerWidth 随之变化）",
-  "cleanup": "taskkill /PID 11560 /T /F; 残留行数=0",
+  "cleanup": "taskkill /PID 2768 /T /F; 残留行数=0",
   "results": [
     {
       "id": "F1",
@@ -14,7 +14,7 @@
       "id": "F2",
       "name": "full 1400：列表列 340px、阅读区 max-width 840px（非 compact）",
       "status": "pass",
-      "evidence": "list=340 reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":380}"
+      "evidence": "list=340 reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":350}"
     },
     {
       "id": "F3",
@@ -32,7 +32,7 @@
       "id": "F5",
       "name": "full 1400：分屏双 pane（divider 与第三子节点可见）+ bulk-bar absolute 锚定 left:200 width:340",
       "status": "pass",
-      "evidence": "split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":1,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"860px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}}"
+      "evidence": "split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":12,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"860px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}}"
     },
     {
       "id": "F6",
@@ -44,13 +44,13 @@
       "id": "B1281",
       "name": "边界 1281：阅读区仍 840px、列表 340px、次级 4 钮在场（未落 compact）",
       "status": "pass",
-      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":320} list=340 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true}"
+      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":291} list=340 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true}"
     },
     {
       "id": "C1",
       "name": "compact 1280：阅读区收敛至 max-width 680px（< full 档 840）",
       "status": "pass",
-      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"680px\",\"offsetWidth\":320}"
+      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"680px\",\"offsetWidth\":290}"
     },
     {
       "id": "C2",
@@ -62,7 +62,7 @@
       "id": "B1101",
       "name": "边界 1101：列表列仍 340px、bulk-bar 仍 absolute left:200 width:340、状态路径位可见、分屏双 pane",
       "status": "pass",
-      "evidence": "list=340 bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"561px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}} statusPath={\"display\":\"flex\",\"offsetWidth\":320} split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":1,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1}"
+      "evidence": "list=340 bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"561px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}} statusPath={\"display\":\"flex\",\"offsetWidth\":320} split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":12,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1}"
     },
     {
       "id": "L1",
@@ -146,7 +146,7 @@
       "id": "R2",
       "name": "回归 1400：阅读区回 840px、列表回 340px、次级 4 钮全回、分屏双 pane 恢复、bulk-bar 回 absolute 锚定",
       "status": "pass",
-      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":380} list=340 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true} split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":1,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"860px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}} hScroll=false"
+      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":350} list=340 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true} split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":12,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"860px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}} hScroll=false"
     }
   ],
   "snapshots": {
@@ -182,7 +182,7 @@
       "reader": {
         "tag": "editor",
         "maxWidth": "840px",
-        "offsetWidth": 380
+        "offsetWidth": 350
       },
       "topbarButtons": [
         "新建笔记",
@@ -228,7 +228,7 @@
       "split": {
         "childCount": 3,
         "dividerDisplay": "block",
-        "dividerWidth": 1,
+        "dividerWidth": 12,
         "thirdDisplay": "flex",
         "thirdClass": "pane-b-picker",
         "viewerCount": 1
@@ -281,7 +281,7 @@
       "reader": {
         "tag": "editor",
         "maxWidth": "840px",
-        "offsetWidth": 320
+        "offsetWidth": 291
       },
       "topbarButtons": [
         "新建笔记",
@@ -327,7 +327,7 @@
       "split": {
         "childCount": 3,
         "dividerDisplay": "block",
-        "dividerWidth": 1,
+        "dividerWidth": 12,
         "thirdDisplay": "flex",
         "thirdClass": "pane-b-picker",
         "viewerCount": 1
@@ -380,7 +380,7 @@
       "reader": {
         "tag": "editor",
         "maxWidth": "680px",
-        "offsetWidth": 320
+        "offsetWidth": 290
       },
       "topbarButtons": [
         "新建笔记",
@@ -426,7 +426,7 @@
       "split": {
         "childCount": 3,
         "dividerDisplay": "block",
-        "dividerWidth": 1,
+        "dividerWidth": 12,
         "thirdDisplay": "flex",
         "thirdClass": "pane-b-picker",
         "viewerCount": 1
@@ -479,7 +479,7 @@
       "reader": {
         "tag": "editor",
         "maxWidth": "680px",
-        "offsetWidth": 230
+        "offsetWidth": 201
       },
       "topbarButtons": [
         "新建笔记",
@@ -525,7 +525,7 @@
       "split": {
         "childCount": 3,
         "dividerDisplay": "block",
-        "dividerWidth": 1,
+        "dividerWidth": 12,
         "thirdDisplay": "flex",
         "thirdClass": "pane-b-picker",
         "viewerCount": 1
@@ -1156,7 +1156,7 @@
       "reader": {
         "tag": "editor",
         "maxWidth": "840px",
-        "offsetWidth": 380
+        "offsetWidth": 350
       },
       "topbarButtons": [
         "新建笔记",
@@ -1202,7 +1202,7 @@
       "split": {
         "childCount": 3,
         "dividerDisplay": "block",
-        "dividerWidth": 1,
+        "dividerWidth": 12,
         "thirdDisplay": "flex",
         "thirdClass": "pane-b-picker",
         "viewerCount": 1

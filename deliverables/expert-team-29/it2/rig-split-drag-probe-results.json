@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2027-01-01T02:43:01.968Z",
+  "widthMode": "Emulation.setDeviceMetricsOverride",
+  "cleanup": "taskkill /PID 368 /T /F; 残留行数=0",
+  "results": [
+    {
+      "id": "D1",
+      "name": "① 1400 档拖拽：ratio 实时变化（mid≠base）+ 终值≈0.65 + paneA 宽度跟踪 + is-dragging 加/脱",
+      "status": "pass",
+      "evidence": "base=0.5 mid=0.65(isDragging=true) after=0.65 paneA=559/860"
+    },
+    {
+      "id": "D2",
+      "name": "② 越界拖拽 clamp 至 0.2 / 0.8",
+      "status": "pass",
+      "evidence": "左越界=0.2 右越界=0.8"
+    },
+    {
+      "id": "D4",
+      "name": "④ 键盘微调：End→0.8 / ArrowLeft −0.02 / Shift+ArrowLeft −0.10 / Home→0.2",
+      "status": "pass",
+      "evidence": "focus=true End=0.8 ArrowLeft=0.78 Shift=0.68 Home=0.2 End2=0.8"
+    },
+    {
+      "id": "D3",
+      "name": "③ pointerup 落盘 → reload 后 ratio 恢复（持久化链）",
+      "status": "pass",
+      "evidence": "reload 前=0.78 后=0.78 cssVar=0.78"
+    },
+    {
+      "id": "D5",
+      "name": "⑤ pointercancel 回滚：ratio 回拖拽前值 + is-dragging 脱除",
+      "status": "pass",
+      "evidence": "cancel 前=0.78 mid=0.5 回滚后=0.78 isDragging=false"
+    },
+    {
+      "id": "D6",
+      "name": "⑥ 960 档：把手 display:none + aria-hidden + tabIndex -1 + 单 pane（第三子隐藏）",
+      "status": "pass",
+      "evidence": "{\"ratioAttr\":\"0.78\",\"cssVar\":\"0.78\",\"childCount\":3,\"isDragging\":false,\"dividerDisplay\":\"none\",\"dividerTabIndex\":-1,\"dividerAriaHidden\":\"true\",\"containerWidth\":680,\"paneAWidth\":680,\"thirdDisplay\":\"none\"}"
+    },
+    {
+      "id": "D7",
+      "name": "⑦ 放宽 1400：把手可见可聚焦 + 双 pane 恢复",
+      "status": "pass",
+      "evidence": "{\"ratioAttr\":\"0.78\",\"cssVar\":\"0.78\",\"childCount\":3,\"isDragging\":false,\"dividerDisplay\":\"block\",\"dividerTabIndex\":0,\"dividerAriaHidden\":null,\"containerWidth\":860,\"paneAWidth\":671,\"thirdDisplay\":\"flex\"}"
+    }
+  ]
+}

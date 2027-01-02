@@ -20,11 +20,15 @@ async function readRepo(relativePath: string): Promise<string> {
 /** 22 个 modal-mask 文件（DECISION-LOG Phase 1 壳层口径；ErrorBoundary 豁免另行钉） */
 const MIGRATED_FILES = [
   'ConfirmDialog', 'RenameConfirmDialog', 'MergeConfirmDialog', 'AiReplaceConfirmDialog',
-  'UnsavedChangesDialog', 'CommandPalette', 'QuickSwitcher', 'LinkCollector',
+  'UnsavedChangesDialog', 'LinkCollector',
   'TemplateDialog', 'SettingsDialog', 'AboutDialog', 'RecallDialog',
   'ShortcutHelpDialog', 'NoteKeyDialog', 'ClipDialog', 'BackupDialog',
   'ImportDialog', 'ExportDialog', 'TagBatchDialog', 'TagManageDialog', 'VideoSaver'
 ] as const;
+
+/** expert-team-29 iter-1 壳层收敛：CommandPalette / QuickSwitcher 改经 PaletteListBox 共享
+ *  列表框接入 DialogShell（不再直接 import）——单列钉死「经共享壳」形态，防收敛回退。 */
+const PALETTE_LISTBOX_FILES = ['CommandPalette', 'QuickSwitcher'] as const;
 
 /** 危险确认五件：默认焦点落在取消钮（DialogShell dangerConfirm 分支） */
 const DANGER_CONFIRM_FILES = [
@@ -34,7 +38,7 @@ const DANGER_CONFIRM_FILES = [
 
 /** 输入型六件：主输入 data-autofocus */
 const INPUT_FILES = [
-  'CommandPalette', 'QuickSwitcher', 'LinkCollector', 'TemplateDialog',
+  'LinkCollector', 'TemplateDialog',
   'NoteKeyDialog', 'ClipDialog'
 ] as const;
 
@@ -108,7 +112,7 @@ describe('DialogShell 本体（E12/E15 + T0–T3 机制锚点）', () => {
 });
 
 describe('22 文件迁移形态（E8–E11/E13）', () => {
-  it('全部 21 个迁移文件接入 DialogShell（VideoSaver 双遮罩独立成两个）', async () => {
+  it('全部 19 个迁移文件接入 DialogShell（VideoSaver 双遮罩独立成两个）', async () => {
     for (const name of MIGRATED_FILES) {
       const src = await readRepo(`src/renderer/components/${name}.tsx`);
       expect(src, `${name} 应 import DialogShell`).toContain("from './DialogShell'");
@@ -116,6 +120,17 @@ describe('22 文件迁移形态（E8–E11/E13）', () => {
     }
     const video = await readRepo('src/renderer/components/VideoSaver.tsx');
     expect(video.match(/<DialogShell/g)?.length ?? 0, 'VideoSaver 双遮罩各一 DialogShell').toBe(2);
+  });
+
+  it('expert-team-29 壳层收敛：CommandPalette/QuickSwitcher 经 PaletteListBox 接入（零直接 DialogShell import）', async () => {
+    for (const name of PALETTE_LISTBOX_FILES) {
+      const src = await readRepo(`src/renderer/components/${name}.tsx`);
+      expect(src, `${name} 应 import PaletteListBox`).toContain('PaletteListBox');
+      expect(src, `${name} 零直接 DialogShell import（收敛回退防线）`).not.toContain("from './DialogShell'");
+    }
+    const shell = await readRepo('src/renderer/components/PaletteListBox.tsx');
+    expect(shell, 'PaletteListBox 是 DialogShell 消费者（共享壳单点）').toContain("from './DialogShell'");
+    expect(shell, 'PaletteListBox 承载 data-autofocus（两壳输入焦点单点）').toContain('data-autofocus');
   });
 
   it('E10/E11 迁移后零自建 modal-mask 开标签（role/aria-modal 由壳统一承载）', async () => {

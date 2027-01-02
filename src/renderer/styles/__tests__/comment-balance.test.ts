@@ -58,9 +58,43 @@ describe('EOF 分区顺序与唯一性（E38）', () => {
     expect(css.indexOf(it1)).toBeLessThan(css.indexOf(it2));
   });
 
-  it('iter-2 分区恰一对注释标记（分区头注唯一）', async () => {
+  it('iter-2 v0.41.0 分区恰一对注释标记（分区头注唯一——段尾界于 et-29 分区头注）', async () => {
     const css = await readCss();
     const markerIdx = css.indexOf('iter-2 v0.41.0 窄窗响应式三档分区');
+    // et-29 iter-1 分区接其后——段尾界于 et-29 分区头注的开括号（EOF 追加顺序，防跨分区误计）
+    const et29Marker = css.indexOf('iter-1 v0.42.0 壳层收敛 / 加载态 / 空态分区');
+    expect(et29Marker).toBeGreaterThan(markerIdx);
+    const et29Open = css.lastIndexOf('/*', et29Marker);
+    const segment = css.slice(css.lastIndexOf('/*', markerIdx), et29Open);
+    expect([...segment.matchAll(/\/\*/g)]).toHaveLength(1);
+    expect([...segment.matchAll(/\*\//g)]).toHaveLength(1);
+  });
+
+  // expert-team-29 iter-1 v0.42.0：et-29 分区接在 et-28 v0.41.0 分区之后（EOF 追加顺序）
+  // iter-2 v0.43.0 分区接其后——段尾界于 iter-2 分区头注的开括号（防跨分区误计）
+  it('et-29 iter-1 分区在 et-28 v0.41.0 分区之后且恰一对注释标记', async () => {
+    const css = await readCss();
+    const et29 = 'iter-1 v0.42.0 壳层收敛 / 加载态 / 空态分区';
+    const it2v41 = 'iter-2 v0.41.0 窄窗响应式三档分区';
+    expect(css.split(et29)).toHaveLength(2);
+    expect(css.indexOf(et29)).toBeGreaterThan(css.indexOf(it2v41));
+    const markerIdx = css.indexOf(et29);
+    const et29it2Marker = css.indexOf('iter-2 v0.43.0 分屏把手拖拽分区');
+    expect(et29it2Marker).toBeGreaterThan(markerIdx);
+    const et29it2Open = css.lastIndexOf('/*', et29it2Marker);
+    const segment = css.slice(css.lastIndexOf('/*', markerIdx), et29it2Open);
+    expect([...segment.matchAll(/\/\*/g)]).toHaveLength(1);
+    expect([...segment.matchAll(/\*\//g)]).toHaveLength(1);
+  });
+
+  // expert-team-29 iter-2 v0.43.0：分屏把手拖拽分区接在 iter-1 分区之后（EOF 追加顺序）
+  it('et-29 iter-2 分区在 iter-1 分区之后且恰一对注释标记（段尾至 EOF）', async () => {
+    const css = await readCss();
+    const et29it1 = 'iter-1 v0.42.0 壳层收敛 / 加载态 / 空态分区';
+    const et29it2 = 'iter-2 v0.43.0 分屏把手拖拽分区';
+    expect(css.split(et29it2)).toHaveLength(2);
+    expect(css.indexOf(et29it2)).toBeGreaterThan(css.indexOf(et29it1));
+    const markerIdx = css.indexOf(et29it2);
     const segment = css.slice(css.lastIndexOf('/*', markerIdx));
     expect([...segment.matchAll(/\/\*/g)]).toHaveLength(1);
     expect([...segment.matchAll(/\*\//g)]).toHaveLength(1);

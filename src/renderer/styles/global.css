@@ -77,6 +77,10 @@
      （原 --text-dim 实测 4.15 < 4.5；--text-dim 全局值零改），实测 4.97:1 */
   --badge-lock: #e7ebf0;
   --badge-lock-fg: #54657c;
+  /* 骨架屏底色 / 扫光色（expert-team-29 iter-1 v0.42.0 CR-25）：中性灰阶结构 token——
+     暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校 */
+  --skeleton-bg: #e6e9ed;
+  --skeleton-shimmer: #f5f7f9;
   /* 文内搜索切换按钮激活态浅染（0.14.0 批次 3 C54，设计 1.9.2）：主色青绿浅染——
      暗色覆盖分区对应校；COLOR_TOKENS 名单钉死防漏调校 */
   --find-toggle-active: #d3f0ec;
@@ -328,6 +332,9 @@
      iter-1 v0.40.0）fg 改走 --badge-lock-fg（= 原 --text-dim 暗值，实测 5.54:1 零变化） */
   --badge-lock: #2c343d;
   --badge-lock-fg: #a3adb8;
+  /* 骨架屏底色 / 扫光色暗色对应校（expert-team-29 iter-1 v0.42.0 CR-25）：暗底中性灰阶 */
+  --skeleton-bg: #2a323b;
+  --skeleton-shimmer: #343d47;
   /* 文内搜索切换按钮激活态暗色对应校（0.14.0 批次 3 C54）：暗底青绿深染——fg --accent-strong 暗值自动随 */
   --find-toggle-active: #123f38;
 
@@ -6313,5 +6320,151 @@ audio {
 
   .sidebar-toggle {
     display: inline-flex;
+  }
+}
+
+/* ===== expert-team-29 iter-1 v0.42.0 壳层收敛 / 加载态 / 空态分区 =====
+   CR-25 LoadingState 骨架屏 / spinner + CR-24 空态槽位（PaletteListBox 零新样式，复用
+   .command-palette 家族）。计数守恒：全局注释平衡 442 → 444（本分区恰一对开闭标记）。
+   骨架扫光 1.2s 结构性豁免（DESIGN §2.4：不新增 --duration-slow；spinner 用 --duration-base）。
+   reduced-motion 由全局归零段自动覆盖（零逐组件规则）。hex 仅 token 分区（--skeleton-*）。 */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.loading-state-label {
+  color: var(--text-dim);
+  font-size: var(--font-size-caption);
+}
+
+.loading-state-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.skeleton-row,
+.skeleton-title,
+.skeleton-line {
+  background: var(--skeleton-bg);
+  border-radius: var(--radius-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-row::after,
+.skeleton-title::after,
+.skeleton-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--skeleton-shimmer), transparent);
+  animation: skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.skeleton-row {
+  height: var(--space-xl);
+}
+
+.skeleton-title {
+  height: var(--space-2xl);
+  width: 40%;
+}
+
+.skeleton-line {
+  height: var(--space-lg);
+}
+
+.skeleton-line:nth-child(3) {
+  width: 85%;
+}
+
+.skeleton-line:nth-child(4) {
+  width: 60%;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.loading-state-spinner {
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+  border: var(--space-2xs) solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: var(--radius-circle);
+  animation: loading-spin var(--duration-base) linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===== expert-team-29 iter-2 v0.43.0 分屏把手拖拽分区 =====
+ * CR-30（DECISION-LOG 裁定 4/5/6）：--split-ratio 变量驱动双 pane 比例（paneA flex-basis
+ * 承接，paneB/pane-b-picker 既有 flex:1 填余）+ 把手 hit area 扩展（既有 1px 纯视觉线面与
+ * 零 cursor 语义由本分区后行规则承接，既有块零触——append-only 纪律）+ is-dragging 拖拽态
+ * + coarse 指针 hit area。零新 token（accent/border-strong 既有消费）；coarse 块只许布局类
+ * 属性（E41/E42 纪律——breakpoints.test E44 扫描面扩展）。 */
+.viewer-panes > .viewer:first-child {
+  flex: 0 0 calc(var(--split-ratio, 0.5) * 100%);
+}
+
+.viewer-panes > .split-divider {
+  position: relative;
+  width: 12px;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.viewer-panes > .split-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--border-strong);
+}
+
+.viewer-panes > .split-divider:hover::before {
+  background: var(--accent);
+}
+
+.viewer-panes > .split-divider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.viewer-panes.is-dragging {
+  user-select: none;
+}
+
+.viewer-panes.is-dragging .viewer,
+.viewer-panes.is-dragging .pane-b-picker {
+  overflow: hidden;
+  touch-action: none;
+}
+
+@media (pointer: coarse) {
+  .viewer-panes > .split-divider {
+    width: 24px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .viewer-panes > .viewer:first-child {
+    flex: 1;
   }
 }

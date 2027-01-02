@@ -150,10 +150,6 @@ export function SettingsDialog(): JSX.Element {
     setQuery(''); // C81 关闭重置（重开全量恢复现状恒等）
   }, []);
 
-  if (!open || !config) {
-    return <></>;
-  }
-
   /** C81 行可见性判定（条件渲染——OQ9② 定稿；隐藏行不占滚动空间） */
   const show = (id: string): boolean => visibleIds.has(id);
   /** 分区可见性（divider/标题成对隐藏——分区内全部行隐藏时分隔线随之隐藏，D8③ 规则登记；
@@ -435,13 +431,13 @@ export function SettingsDialog(): JSX.Element {
     const n = Number(portText);
     if (!Number.isInteger(n) || n <= 0 || n > 65535) {
       store.set({ statusMessage: { kind: 'error', text: '端口需为 1-65535 的整数' } });
-      setPortText(String(config.mcp.port));
+      setPortText(String(config?.mcp.port ?? ''));
       return;
     }
-    if (n !== config.mcp.port) {
+    if (n !== config?.mcp.port) {
       changeMcp({ port: n });
     }
-  }, [portText, config.mcp.port, changeMcp]);
+  }, [portText, config?.mcp.port, changeMcp]);
 
   /** 启动/停止 MCP */
   const toggleMcp = useCallback(async (): Promise<void> => {
@@ -494,6 +490,12 @@ export function SettingsDialog(): JSX.Element {
     store.set({ statusMessage: { kind: 'info', text: '回收站已清空' } });
     await loadStorageReport();
   }, [loadStorageReport]);
+
+  // expert-team-29 iter-1（K1 hook 序修复）：早退下移至全部 hook 之后——config 异步到达
+  // 前后 hook 数恒定（React #310 结构消除）；早退后仅剩非 hook 派生与渲染。
+  if (!open || !config) {
+    return <></>;
+  }
 
   const transport: McpTransport = config.mcp.transport;
   const running = mcpStatus?.running === true;

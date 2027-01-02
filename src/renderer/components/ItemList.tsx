@@ -68,6 +68,7 @@ import { DatabaseView, DbSubViewSwitch } from './DatabaseView';
 import { WeeklyView } from './WeeklyView';
 import { ReviewView } from './ReviewView';
 import { GraphView } from './GraphView';
+import { LoadingState } from './LoadingState';
 
 /** 类型徽标文案 */
 const TYPE_LABEL: Record<Note['meta']['type'], string> = {
@@ -541,7 +542,7 @@ export function ItemList(): JSX.Element {
   if (!ready) {
     return (
       <section className="item-list" data-density={density}>
-        <div className="list-empty">加载中…</div>
+        <LoadingState className="list-empty" variant="list" rows={4} label="加载中…" />
       </section>
     );
   }

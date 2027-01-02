@@ -42,6 +42,7 @@ import {
   type QueryBlockResult
 } from '../../shared/query-block';
 import type { NoteType } from '../../shared/types';
+import { LoadingState } from './LoadingState';
 
 /** 空表达式错误态文案（system-design §3.5 定稿——「发生了什么 + 怎么修」公式） */
 const EMPTY_QUERY_TEXT = '查询条件不完整：请提供搜索表达式';
@@ -203,7 +204,7 @@ export function QueryBlock({ input }: { input: string }): JSX.Element {
   return (
     <div className="query-block" role="region" aria-label="查询块结果">
       {loading ? (
-        <div className="query-block-loading">正在检索…</div>
+        <LoadingState className="query-block-loading" variant="spinner" label="正在检索…" />
       ) : failureText !== null ? (
         <div className="form-hint form-hint-error">{failureText}</div>
       ) : result !== null && result.status === 'ok' ? (

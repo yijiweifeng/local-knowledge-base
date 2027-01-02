@@ -4,7 +4,7 @@
  * 顶栏思源入口：「推送到思源」一次点击直达预检（P0-24）、「从思源拉取」打开拉取范围；
  * 右侧状态点显示上次结果摘要与进行中进度。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { kb } from './api/kb';
 import type { SyncOverview, SyncProgress } from '../shared/types';
 import { PREFS_VERSION, SUMMARY_FAIL_MARKER_NOTE, SUMMARY_FAIL_MARKER_VAULT } from '../shared/constants';
@@ -58,6 +58,7 @@ import { ItemList } from './components/ItemList';
 import { TabBar } from './components/TabBar';
 import { ViewerEditor } from './components/ViewerEditor';
 import { PaneBPicker } from './components/PaneBPicker';
+import { SplitDivider } from './components/SplitDivider';
 import { SearchBar } from './components/SearchBar';
 import { BulkActionBar } from './components/BulkActionBar';
 import { ExportDialog } from './components/ExportDialog';
@@ -554,14 +555,16 @@ export default function App(): JSX.Element {
         {/* 右区双 pane 容器（iter-4——§4.5：split.enabled 双 pane 面；零标签优先 = 空集合窗格面
             零渲染（§5.1/§5.5 退化——零标签语义优先）；paneB 渲染守卫 = paneBNoteId null → 单
             pane paneA 全宽 + divider 隐藏（§4.5 退化诚实面）；data-split-ratio = 盘读回披露面
-            （R4 只读等分——拖拽把手 = 扩展面零建）；divider 落位两 pane 之间 = §6.1「视觉分隔
-            面」语义校准（sketch 尾位登记偏差——ITERATION-NOTES） */}
+            保留（E37）+ expert-team-29 iter-2 CR-30：--split-ratio 变量驱动双 pane 比例（EOF
+            iter-2 分区 pane flex-basis 承接）+ SplitDivider 把手替换裸 div（拖拽扩展面建）；
+            divider 落位两 pane 之间 = §6.1「视觉分隔面」语义校准（sketch 尾位偏差登记——
+            ITERATION-NOTES） */}
         {split.enabled && tabs.length > 0 ? (
-          <div className="viewer-panes" data-split-ratio={split.ratio}>
+          <div className="viewer-panes" data-split-ratio={split.ratio} style={{ '--split-ratio': split.ratio } as CSSProperties}>
             <ViewerEditor />
             {/* v0.36.0 修复轮：divider 常驻 + paneB 空位 = PaneBPicker 独立选择器（原守卫
                 paneBNoteId!==null 恒假致单 pane 像素级等宽单栏——分屏「点了没用」根因面） */}
-            <div className="split-divider" />
+            <SplitDivider ratio={split.ratio} />
             {paneBNoteId !== null ? (
               <ViewerEditor noteId={paneBNoteId} />
             ) : (

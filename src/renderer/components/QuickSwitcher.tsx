@@ -11,11 +11,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Note } from '../../shared/types';
 import { fuzzyRank } from '../lib/fuzzy';
-import { run, selectNote, store, useApp } from '../state/store';
-import { DialogShell } from './DialogShell';
-
-/** 结果上限（与命令面板同口径） */
-const RESULT_LIMIT = 50;
+import { createBlankNote, run, selectNote, store, useApp } from '../state/store';
+import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
+import { PaletteListBox, PALETTE_RESULT_LIMIT } from './PaletteListBox';
 
 /** 类型徽标文案（与 ItemList/CommandPalette 同口径） */
 const TYPE_LABEL: Record<Note['meta']['type'], string> = {
@@ -36,9 +35,9 @@ export function QuickSwitcher(): JSX.Element {
       fuzzyRank(
         query,
         notes.map((n) => ({ text: n.meta.title, value: n })),
-        RESULT_LIMIT
+        PALETTE_RESULT_LIMIT
       )
-        .slice(0, RESULT_LIMIT)
+        .slice(0, PALETTE_RESULT_LIMIT)
         .map((m) => m.item),
     [query, notes]
   );
@@ -60,47 +59,40 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   return (
-    <DialogShell id="quick-switcher" title="快速切换" className="command-palette quick-switcher" onMaskClick={close}>
-        <input
-          data-autofocus
-          className="palette-input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            // 组件本地只处理输入框内方向键/Enter/输入；Esc 走全局注册表分层（共享约定）
-            if (e.key === 'ArrowDown') {
-              e.preventDefault();
-              if (entries.length > 0) setActiveIndex((i) => (i + 1) % entries.length);
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault();
-              if (entries.length > 0) setActiveIndex((i) => (i - 1 + entries.length) % entries.length);
-            } else if (e.key === 'Enter') {
-              e.preventDefault();
-              execute(entries[activeIndex]);
-            }
-          }}
-          placeholder="输入笔记标题快速跳转…"
-        />
-        <div className="palette-results">
-          {entries.length === 0 && (
-            <div className="palette-empty">
-              <div>无匹配的笔记</div>
-              <div className="palette-empty-hint">可输入笔记标题任意字符</div>
-            </div>
-          )}
-          {entries.map((note, index) => (
-            <button
-              key={note.meta.id}
-              type="button"
-              className={`palette-row${index === activeIndex ? ' active' : ''}`}
-              onClick={() => execute(note)}
-            >
-              <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
-              <span className="palette-row-title">{note.meta.title}</span>
-              <span className="palette-row-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
-            </button>
-          ))}
-        </div>
-    </DialogShell>
+    <PaletteListBox
+      dialogId="quick-switcher"
+      dialogTitle="快速切换"
+      dialogClassName="command-palette quick-switcher"
+      inputPlaceholder="输入笔记标题快速跳转…"
+      query={query}
+      onQueryChange={setQuery}
+      entryCount={entries.length}
+      onActiveIndexChange={setActiveIndex}
+      onExecuteActive={() => execute(entries[activeIndex])}
+      onClose={close}
+    >
+        {entries.length === 0 && (
+          /* CR-24 空态两分支（expert-team-29 iter-1，DESIGN §3）：空库 CTA 先关浮层再建
+             （沿本文件 execute「先关再 run」纪律）；无匹配分支零 CTA（CommandPalette 同谱）。
+             裸 div 与旧 hint 类退役；palette-empty 槽位类保留（EmptyState className）。 */
+          query.trim() === '' && notes.length === 0 ? (
+            <EmptyState className="palette-empty" iconNode={<Icon name="search" size="lg" />} title="暂无笔记" description="新建一条笔记开始记录" actions={<button className="btn" onClick={() => { close(); void run(createBlankNote); }}>新建笔记</button>} />
+          ) : (
+            <EmptyState className="palette-empty" iconNode={<Icon name="search" size="lg" />} title="无匹配的笔记" description="可输入笔记标题任意字符" />
+          )
+        )}
+        {entries.map((note, index) => (
+          <button
+            key={note.meta.id}
+            type="button"
+            className={`palette-row${index === activeIndex ? ' active' : ''}`}
+            onClick={() => execute(note)}
+          >
+            <span className={`badge badge-${note.meta.type}`}>{TYPE_LABEL[note.meta.type]}</span>
+            <span className="palette-row-title">{note.meta.title}</span>
+            <span className="palette-row-time">{note.meta.updatedAt.slice(0, 16).replace('T', ' ')}</span>
+          </button>
+        ))}
+    </PaletteListBox>
   );
 }

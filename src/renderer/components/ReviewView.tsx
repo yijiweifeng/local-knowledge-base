@@ -50,6 +50,7 @@ import { setViewMode } from '../lib/view-state';
 import { store, useApp } from '../state/store';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
+import { LoadingState } from './LoadingState';
 
 /** 卡面状态三态派生（§4.2 行1——色点 + 文本双通道；spec §8 锁定映射：掌握 --ok / 即将到期
  *  --warn / 逾期 --danger；新卡零状态行——首评前无态诚实登记）。派生口径（施工侧承载登记
@@ -222,7 +223,7 @@ export function ReviewView(): JSX.Element {
   if (session.phase === 'idle') {
     return (
       <div className="review-session" {...sessionAttrs}>
-        {fetching && <div className="form-hint">正在加载队列…</div>}
+        {fetching && <LoadingState className="form-hint" variant="list" rows={3} label="正在加载队列…" />}
       </div>
     );
   }

@@ -2,6 +2,26 @@
 
 本文件记录项目的所有重要变更。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.43.0] - 2027-01-01
+
+### Added
+- 分屏把手拖拽（expert-team-29 iter-2 P1，CR-30，DECISION-LOG Phase 1 裁定 4/5/6）：① 纯函数核 `lib/split-drag.ts`——`ratioFromPointerX` 指针 x → ratio 线性换算（零 clamp，clamp 归 `setSplit` 纯核；rect 无效回落 0.5）+ `stepRatio` 步进叠加 + 键盘步长常量（Arrow ±0.02 / Shift ±0.10 / Home 0.2 / End 0.8）。② `components/SplitDivider.tsx` 把手——`role="separator"` + `aria-orientation="vertical"` + valuemin/max/now（百分比整数）+ `tabIndex=0` + `aria-label`；指针捕获拖拽（pointermove 只写 `setSplitInSession` 会话镜像零 prefs 写，pointerup 一次性 `setSplitEnabled` 落盘；pointercancel 回滚拖拽前 ratio 并落盘回滚值）；键盘微调每键单写；窄档守卫 `useNarrowTier`（list-narrow/drawer 档不可见不可交互，CSS 隐藏双保险）；hook 序纪律（全部 hook 先于条件 return，K1 同族）。③ App 右区容器写 `--split-ratio` CSS 变量 + `data-split-ratio` 披露保留；裸 div 把手退役。④ global.css append-only EOF iter-2 分区——paneA `flex: 0 0 calc(var(--split-ratio, 0.5) * 100%)` + 把手 hit area 12px（coarse 24px）+ `::before` 1px 视觉线 + hover/focus accent + is-dragging 拖拽态（user-select none / pane overflow hidden / touch-action none）。零新 token（accent/border-strong 既有）、零新 IPC 频道、零新增 npm 依赖。
+
+### Internal
+- 测试基线 2546 → 2571（+25：split-drag 纯函数 6 + split-divider-guards 17 + breakpoints E44 coarse 扫描 1 + comment-balance iter-2 分区 1；测试文件 162 → 164）；batch5 it11 App 挂载 canary 受控同步（viewer-panes 变量接线 + SplitDivider 替换裸 div）；版本钉 0.42.0→0.43.0 同轮同步；CSS 注释平衡 445 → 446（iter-2 分区恰一对标记）。
+- rig QA 修复面（9227 走查 D6 实测驱动）：① 窄档把手守卫改「元素保留 DOM + 处理器摘除 + tabIndex -1 + aria-hidden」（原 return null 会致 et28 窄窗 :nth-child(3) 退化规则失效 + 旧探针 dividerDisplay null 回归——双保险语义不变）；② ≤1100 paneA `flex: 1` 全宽承接（flex-basis 零 grow 致单 pane 530/680 空白带——iter-2 分区内补规则，既有 et28 1100 块零触）。
+
+## [0.42.0] - 2027-01-01
+
+### Added
+- 壳层收敛 + 加载态（expert-team-29 iter-1 P1，DECISION-LOG Phase 1 裁定）：① CommandPalette / QuickSwitcher 列表框收敛至共享 `components/PaletteListBox.tsx`（壳 + 输入框 + 方向键循环导航 + 列表容器 + 空态插槽；数据构建与行渲染归调用方，分组 vs 扁平产品差异不合并；`PALETTE_RESULT_LIMIT` 单点；DialogShell 焦点时序零改）。② CR-25 统一加载态 `components/LoadingState.tsx`（list/block/spinner 三 variant，`role="status"` + `aria-busy` + 装饰层 `aria-hidden`，零图片资源纯 CSS 骨架/spinner；五站点接入——ItemList 4 行骨架 / ViewerEditor 块骨架 / QueryBlock spinner / ReviewView 3 行骨架 / AiPanel 轻文本 + `aria-busy`；loading ≠ empty 纪律保持，文案逐字保留）。③ CR-24 QuickSwitcher 空态接入 `EmptyState` 两分支（无匹配零 CTA / 空库「新建笔记」CTA 先关再建），裸 div 退役。
+
+### Fixed
+- SettingsDialog hook 序隐患（K1，React #310 同类结构）：30 枚 `useCallback` 整块上移至 `if (!open || !config)` 早退之前（config 异步到达前后 hook 数恒定），`commitPort` 的 `config.mcp.port` 改 `config?.mcp.port` 空安全；新增 `settings-hook-order-guard.test.ts` 守卫钉死「早退后零 hook」。
+
+### Internal
+- global.css append-only EOF 新增 iter-1 分区（骨架/spinner 样式，DEF-1 注释平衡 442 → 445）；token 分区只增 `--skeleton-bg` / `--skeleton-shimmer`（light/dark 双段）；测试基线 2533 → 2546（+13，新增 palette-loading-guards / settings-hook-order-guard 与计数钉受控同步）；零新增 npm 依赖。
+
 ## [0.41.0] - 2027-01-01
 
 ### Added

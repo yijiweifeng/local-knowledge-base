@@ -1,0 +1,1227 @@
+{
+  "generatedAt": "2027-01-01T01:43:24.350Z",
+  "widthMode": "Emulation.setDeviceMetricsOverride",
+  "widthModeNote": "Browser 域不可用（'Browser.getWindowForTarget' wasn't found (-32601)），退 Emulation 视口覆盖（仅改渲染视口，innerWidth 随之变化）",
+  "cleanup": "taskkill /PID 11560 /T /F; 残留行数=0",
+  "results": [
+    {
+      "id": "F1",
+      "name": "full 1400：三栏完整、侧栏可见非抽屉态（position 非 fixed、transform none、宽 200）",
+      "status": "pass",
+      "evidence": "{\"width\":200,\"position\":\"static\",\"transform\":\"none\",\"display\":\"block\",\"rect\":{\"left\":0,\"right\":200,\"top\":52,\"bottom\":870,\"width\":200}}"
+    },
+    {
+      "id": "F2",
+      "name": "full 1400：列表列 340px、阅读区 max-width 840px（非 compact）",
+      "status": "pass",
+      "evidence": "list=340 reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":380}"
+    },
+    {
+      "id": "F3",
+      "name": "full 1400：顶栏次级 4 钮全部可见 + 主操作组在场",
+      "status": "pass",
+      "evidence": "{\"secondary\":{\"link\":true,\"save\":true,\"push\":true,\"pull\":true},\"primary\":{\"create\":true,\"settings\":true},\"buttons\":[\"新建笔记\",\"收藏链接\",\"保存资源\",\"推送到思源\",\"从思源拉取\",\"思源同步：未运行\",\"设置\"]}"
+    },
+    {
+      "id": "F4",
+      "name": "full 1400：sidebar-toggle 隐藏、data-sidebar-open=false、无横向滚动条",
+      "status": "pass",
+      "evidence": "toggle=none dataOpen=false docScroll=1400/1400"
+    },
+    {
+      "id": "F5",
+      "name": "full 1400：分屏双 pane（divider 与第三子节点可见）+ bulk-bar absolute 锚定 left:200 width:340",
+      "status": "pass",
+      "evidence": "split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":1,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"860px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}}"
+    },
+    {
+      "id": "F6",
+      "name": "full 1400：状态栏路径位可见",
+      "status": "pass",
+      "evidence": "{\"display\":\"flex\",\"offsetWidth\":320}"
+    },
+    {
+      "id": "B1281",
+      "name": "边界 1281：阅读区仍 840px、列表 340px、次级 4 钮在场（未落 compact）",
+      "status": "pass",
+      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":320} list=340 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true}"
+    },
+    {
+      "id": "C1",
+      "name": "compact 1280：阅读区收敛至 max-width 680px（< full 档 840）",
+      "status": "pass",
+      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"680px\",\"offsetWidth\":320}"
+    },
+    {
+      "id": "C2",
+      "name": "compact 1280：列表列维持 340px、侧栏 200 非抽屉、次级 4 钮在场、无横向滚动条",
+      "status": "pass",
+      "evidence": "list=340 sidebar={\"width\":200,\"position\":\"static\",\"transform\":\"none\",\"display\":\"block\",\"rect\":{\"left\":0,\"right\":200,\"top\":52,\"bottom\":870,\"width\":200}} hScroll=false"
+    },
+    {
+      "id": "B1101",
+      "name": "边界 1101：列表列仍 340px、bulk-bar 仍 absolute left:200 width:340、状态路径位可见、分屏双 pane",
+      "status": "pass",
+      "evidence": "list=340 bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"561px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}} statusPath={\"display\":\"flex\",\"offsetWidth\":320} split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":1,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1}"
+    },
+    {
+      "id": "L1",
+      "name": "list-narrow 1100：列表列 ≈280px（--layout-list-width-compact 实测，.list-column 与 .item-list 同源）",
+      "status": "pass",
+      "evidence": "listColumn={\"width\":280,\"computedWidth\":\"280px\"} itemList={\"width\":280}"
+    },
+    {
+      "id": "L2",
+      "name": "list-narrow 1100：BulkActionBar 流式定位（fixed、left/right 16px、width auto、max-width 560、z-index 46，不再 left:200/width:340 钉死）",
+      "status": "pass",
+      "evidence": "{\"position\":\"fixed\",\"left\":\"16px\",\"right\":\"16px\",\"width\":\"560px\",\"maxWidth\":\"560px\",\"zIndex\":\"46\",\"rect\":{\"left\":16,\"right\":576,\"top\":838,\"bottom\":892,\"width\":560}}"
+    },
+    {
+      "id": "L3",
+      "name": "list-narrow 1100：状态栏路径位隐藏 + 分屏退化单 pane（divider 与第三子节点 display:none）+ 无横向滚动条",
+      "status": "pass",
+      "evidence": "statusPath={\"display\":\"none\",\"offsetWidth\":0} split={\"childCount\":3,\"dividerDisplay\":\"none\",\"dividerWidth\":0,\"thirdDisplay\":\"none\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} docScroll=1100/1100"
+    },
+    {
+      "id": "B961",
+      "name": "边界 961：列表 280px、次级 4 钮仍在场、sidebar-toggle 隐藏、侧栏非 fixed（未落 drawer）、无横向滚动",
+      "status": "pass",
+      "evidence": "list=280 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true} toggle=none sidebar={\"width\":200,\"position\":\"static\",\"transform\":\"none\",\"display\":\"block\",\"rect\":{\"left\":0,\"right\":200,\"top\":52,\"bottom\":870,\"width\":200}} hScroll=false docScroll=961/961 bodyScroll=961"
+    },
+    {
+      "id": "D1",
+      "name": "drawer 960：侧栏抽屉化默认隐藏（fixed + translateX(-100%)，rect.right<=0）",
+      "status": "pass",
+      "evidence": "{\"width\":200,\"position\":\"fixed\",\"transform\":\"matrix(1, 0, 0, 1, -200, 0)\",\"display\":\"block\",\"rect\":{\"left\":-200,\"right\":0,\"top\":0,\"bottom\":900,\"width\":200}}"
+    },
+    {
+      "id": "D2",
+      "name": "drawer 960：sidebar-toggle 显形（display 非 none 且有尺寸）、data-sidebar-open=false、scrim 隐藏",
+      "status": "pass",
+      "evidence": "toggle={\"display\":\"flex\",\"offsetWidth\":50,\"rect\":{\"left\":16,\"right\":66,\"top\":10,\"bottom\":42,\"width\":50}} dataOpen=false scrim={\"display\":\"none\",\"position\":\"fixed\",\"zIndex\":\"47\",\"offsetWidth\":0}"
+    },
+    {
+      "id": "D3",
+      "name": "drawer 960：顶栏次级 4 钮收起（JS tier 副作用：全部缺席）、主操作组恒在",
+      "status": "pass",
+      "evidence": "{\"secondary\":{\"link\":false,\"save\":false,\"push\":false,\"pull\":false},\"primary\":{\"create\":true,\"settings\":true},\"buttons\":[\"新建笔记\",\"思源同步：未运行\",\"设置\"]}"
+    },
+    {
+      "id": "D4",
+      "name": "drawer 960：列表 280px、bulk-bar 仍流式（fixed、z-index 46 < scrim 47 < sidebar 48）、分屏单 pane、无横向滚动条",
+      "status": "pass",
+      "evidence": "list=280 bulk={\"position\":\"fixed\",\"left\":\"16px\",\"right\":\"16px\",\"width\":\"560px\",\"maxWidth\":\"560px\",\"zIndex\":\"46\",\"rect\":{\"left\":16,\"right\":576,\"top\":838,\"bottom\":892,\"width\":560}} split={\"childCount\":3,\"dividerDisplay\":\"none\",\"dividerWidth\":0,\"thirdDisplay\":\"none\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} hScroll=false"
+    },
+    {
+      "id": "H1",
+      "name": "首次进入 drawer 档一次性轻提示（status-msg 含「窄窗口下部分按钮已收起」）",
+      "status": "pass",
+      "evidence": "statusMsg=\"窄窗口下部分按钮已收起，可用命令面板调用全部操作\"（5 秒自动清除口径，采样时序内实测）"
+    },
+    {
+      "id": "D5",
+      "name": "sidebar-toggle 真实点击：data-sidebar-open=true、侧栏展开（rect.left=0）、scrim 显示",
+      "status": "pass",
+      "evidence": "dataOpen=true sidebar={\"width\":200,\"position\":\"fixed\",\"transform\":\"matrix(1, 0, 0, 1, 0, 0)\",\"display\":\"block\",\"rect\":{\"left\":0,\"right\":200,\"top\":0,\"bottom\":900,\"width\":200}} scrim={\"display\":\"block\",\"position\":\"fixed\",\"zIndex\":\"47\",\"offsetWidth\":960}"
+    },
+    {
+      "id": "D6",
+      "name": "scrim 真实点击关闭：data-sidebar-open=false、侧栏回隐藏、scrim 隐藏",
+      "status": "pass",
+      "evidence": "dataOpen=false sidebar={\"width\":200,\"position\":\"fixed\",\"transform\":\"matrix(1, 0, 0, 1, -200, 0)\",\"display\":\"block\",\"rect\":{\"left\":-200,\"right\":0,\"top\":0,\"bottom\":900,\"width\":200}} scrim={\"display\":\"none\",\"position\":\"fixed\",\"zIndex\":\"47\",\"offsetWidth\":0}"
+    },
+    {
+      "id": "D7",
+      "name": "前置：再次打开抽屉（data-sidebar-open=true）后放大回归",
+      "status": "pass",
+      "evidence": "dataOpen=true"
+    },
+    {
+      "id": "R1",
+      "name": "回归 1400：抽屉态无残留（data-sidebar-open 复位 false、侧栏非 fixed 可见、toggle 隐藏）",
+      "status": "pass",
+      "evidence": "dataOpen=false sidebar={\"width\":200,\"position\":\"static\",\"transform\":\"none\",\"display\":\"block\",\"rect\":{\"left\":0,\"right\":200,\"top\":52,\"bottom\":870,\"width\":200}} toggle=none"
+    },
+    {
+      "id": "R2",
+      "name": "回归 1400：阅读区回 840px、列表回 340px、次级 4 钮全回、分屏双 pane 恢复、bulk-bar 回 absolute 锚定",
+      "status": "pass",
+      "evidence": "reader={\"tag\":\"editor\",\"maxWidth\":\"840px\",\"offsetWidth\":380} list=340 secondary={\"link\":true,\"save\":true,\"push\":true,\"pull\":true} split={\"childCount\":3,\"dividerDisplay\":\"block\",\"dividerWidth\":1,\"thirdDisplay\":\"flex\",\"thirdClass\":\"pane-b-picker\",\"viewerCount\":1} bulk={\"position\":\"absolute\",\"left\":\"200px\",\"right\":\"860px\",\"width\":\"340px\",\"maxWidth\":\"none\",\"zIndex\":\"5\",\"rect\":{\"left\":200,\"right\":540,\"top\":768,\"bottom\":860,\"width\":340}} hScroll=false"
+    }
+  ],
+  "snapshots": {
+    "full-1400": {
+      "label": "full-1400",
+      "innerWidth": 1400,
+      "innerHeight": 900,
+      "docScrollWidth": 1400,
+      "docClientWidth": 1400,
+      "bodyScrollWidth": 1400,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 340,
+        "computedWidth": "340px"
+      },
+      "itemList": {
+        "width": 340
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "840px",
+        "offsetWidth": 380
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "flex",
+        "offsetWidth": 320
+      },
+      "statusMsgText": null,
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "block",
+        "dividerWidth": 1,
+        "thirdDisplay": "flex",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "absolute",
+        "left": "200px",
+        "right": "860px",
+        "width": "340px",
+        "maxWidth": "none",
+        "zIndex": "5",
+        "rect": {
+          "left": 200,
+          "right": 540,
+          "top": 768,
+          "bottom": 860,
+          "width": 340
+        }
+      }
+    },
+    "boundary-1281": {
+      "label": "boundary-1281",
+      "innerWidth": 1281,
+      "innerHeight": 900,
+      "docScrollWidth": 1281,
+      "docClientWidth": 1281,
+      "bodyScrollWidth": 1281,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 340,
+        "computedWidth": "340px"
+      },
+      "itemList": {
+        "width": 340
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "840px",
+        "offsetWidth": 320
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "flex",
+        "offsetWidth": 320
+      },
+      "statusMsgText": null,
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "block",
+        "dividerWidth": 1,
+        "thirdDisplay": "flex",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "absolute",
+        "left": "200px",
+        "right": "741px",
+        "width": "340px",
+        "maxWidth": "none",
+        "zIndex": "5",
+        "rect": {
+          "left": 200,
+          "right": 540,
+          "top": 768,
+          "bottom": 860,
+          "width": 340
+        }
+      }
+    },
+    "compact-1280": {
+      "label": "compact-1280",
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "docScrollWidth": 1280,
+      "docClientWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 340,
+        "computedWidth": "340px"
+      },
+      "itemList": {
+        "width": 340
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 320
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "flex",
+        "offsetWidth": 320
+      },
+      "statusMsgText": null,
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "block",
+        "dividerWidth": 1,
+        "thirdDisplay": "flex",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "absolute",
+        "left": "200px",
+        "right": "740px",
+        "width": "340px",
+        "maxWidth": "none",
+        "zIndex": "5",
+        "rect": {
+          "left": 200,
+          "right": 540,
+          "top": 768,
+          "bottom": 860,
+          "width": 340
+        }
+      }
+    },
+    "boundary-1101": {
+      "label": "boundary-1101",
+      "innerWidth": 1101,
+      "innerHeight": 900,
+      "docScrollWidth": 1101,
+      "docClientWidth": 1101,
+      "bodyScrollWidth": 1101,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 340,
+        "computedWidth": "340px"
+      },
+      "itemList": {
+        "width": 340
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 230
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "flex",
+        "offsetWidth": 320
+      },
+      "statusMsgText": null,
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "block",
+        "dividerWidth": 1,
+        "thirdDisplay": "flex",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "absolute",
+        "left": "200px",
+        "right": "561px",
+        "width": "340px",
+        "maxWidth": "none",
+        "zIndex": "5",
+        "rect": {
+          "left": 200,
+          "right": 540,
+          "top": 768,
+          "bottom": 860,
+          "width": 340
+        }
+      }
+    },
+    "list-narrow-1100": {
+      "label": "list-narrow-1100",
+      "innerWidth": 1100,
+      "innerHeight": 900,
+      "docScrollWidth": 1100,
+      "docClientWidth": 1100,
+      "bodyScrollWidth": 1100,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 280,
+        "computedWidth": "280px"
+      },
+      "itemList": {
+        "width": 280
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 540
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "none",
+        "offsetWidth": 0
+      },
+      "statusMsgText": null,
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "none",
+        "dividerWidth": 0,
+        "thirdDisplay": "none",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "fixed",
+        "left": "16px",
+        "right": "16px",
+        "width": "560px",
+        "maxWidth": "560px",
+        "zIndex": "46",
+        "rect": {
+          "left": 16,
+          "right": 576,
+          "top": 838,
+          "bottom": 892,
+          "width": 560
+        }
+      }
+    },
+    "boundary-961": {
+      "label": "boundary-961",
+      "innerWidth": 961,
+      "innerHeight": 900,
+      "docScrollWidth": 961,
+      "docClientWidth": 961,
+      "bodyScrollWidth": 961,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 280,
+        "computedWidth": "280px"
+      },
+      "itemList": {
+        "width": 280
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 401
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "none",
+        "offsetWidth": 0
+      },
+      "statusMsgText": null,
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "none",
+        "dividerWidth": 0,
+        "thirdDisplay": "none",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "fixed",
+        "left": "16px",
+        "right": "16px",
+        "width": "560px",
+        "maxWidth": "560px",
+        "zIndex": "46",
+        "rect": {
+          "left": 16,
+          "right": 576,
+          "top": 838,
+          "bottom": 892,
+          "width": 560
+        }
+      }
+    },
+    "drawer-960-default": {
+      "label": "drawer-960-default",
+      "innerWidth": 960,
+      "innerHeight": 900,
+      "docScrollWidth": 960,
+      "docClientWidth": 960,
+      "bodyScrollWidth": 960,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "fixed",
+        "transform": "matrix(1, 0, 0, 1, -200, 0)",
+        "display": "block",
+        "rect": {
+          "left": -200,
+          "right": 0,
+          "top": 0,
+          "bottom": 900,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 280,
+        "computedWidth": "280px"
+      },
+      "itemList": {
+        "width": 280
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 600
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": false,
+        "save": false,
+        "push": false,
+        "pull": false
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "flex",
+        "offsetWidth": 50,
+        "rect": {
+          "left": 16,
+          "right": 66,
+          "top": 10,
+          "bottom": 42,
+          "width": 50
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "fixed",
+        "zIndex": "47",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "none",
+        "offsetWidth": 0
+      },
+      "statusMsgText": "窄窗口下部分按钮已收起，可用命令面板调用全部操作",
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "none",
+        "dividerWidth": 0,
+        "thirdDisplay": "none",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "fixed",
+        "left": "16px",
+        "right": "16px",
+        "width": "560px",
+        "maxWidth": "560px",
+        "zIndex": "46",
+        "rect": {
+          "left": 16,
+          "right": 576,
+          "top": 838,
+          "bottom": 892,
+          "width": 560
+        }
+      }
+    },
+    "drawer-960-open": {
+      "label": "drawer-960-open",
+      "innerWidth": 960,
+      "innerHeight": 900,
+      "docScrollWidth": 960,
+      "docClientWidth": 960,
+      "bodyScrollWidth": 960,
+      "hasHScroll": false,
+      "dataSidebarOpen": "true",
+      "sidebar": {
+        "width": 200,
+        "position": "fixed",
+        "transform": "matrix(1, 0, 0, 1, 0, 0)",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 0,
+          "bottom": 900,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 280,
+        "computedWidth": "280px"
+      },
+      "itemList": {
+        "width": 280
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 600
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": false,
+        "save": false,
+        "push": false,
+        "pull": false
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "flex",
+        "offsetWidth": 50,
+        "rect": {
+          "left": 16,
+          "right": 66,
+          "top": 10,
+          "bottom": 42,
+          "width": 50
+        }
+      },
+      "scrim": {
+        "display": "block",
+        "position": "fixed",
+        "zIndex": "47",
+        "offsetWidth": 960
+      },
+      "statusPath": {
+        "display": "none",
+        "offsetWidth": 0
+      },
+      "statusMsgText": "窄窗口下部分按钮已收起，可用命令面板调用全部操作",
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "none",
+        "dividerWidth": 0,
+        "thirdDisplay": "none",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "fixed",
+        "left": "16px",
+        "right": "16px",
+        "width": "560px",
+        "maxWidth": "560px",
+        "zIndex": "46",
+        "rect": {
+          "left": 16,
+          "right": 576,
+          "top": 838,
+          "bottom": 892,
+          "width": 560
+        }
+      }
+    },
+    "drawer-960-scrim-close": {
+      "label": "drawer-960-scrim-close",
+      "innerWidth": 960,
+      "innerHeight": 900,
+      "docScrollWidth": 960,
+      "docClientWidth": 960,
+      "bodyScrollWidth": 960,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "fixed",
+        "transform": "matrix(1, 0, 0, 1, -200, 0)",
+        "display": "block",
+        "rect": {
+          "left": -200,
+          "right": 0,
+          "top": 0,
+          "bottom": 900,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 280,
+        "computedWidth": "280px"
+      },
+      "itemList": {
+        "width": 280
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 600
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": false,
+        "save": false,
+        "push": false,
+        "pull": false
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "flex",
+        "offsetWidth": 50,
+        "rect": {
+          "left": 16,
+          "right": 66,
+          "top": 10,
+          "bottom": 42,
+          "width": 50
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "fixed",
+        "zIndex": "47",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "none",
+        "offsetWidth": 0
+      },
+      "statusMsgText": "窄窗口下部分按钮已收起，可用命令面板调用全部操作",
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "none",
+        "dividerWidth": 0,
+        "thirdDisplay": "none",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "fixed",
+        "left": "16px",
+        "right": "16px",
+        "width": "560px",
+        "maxWidth": "560px",
+        "zIndex": "46",
+        "rect": {
+          "left": 16,
+          "right": 576,
+          "top": 838,
+          "bottom": 892,
+          "width": 560
+        }
+      }
+    },
+    "drawer-960-reopen": {
+      "label": "drawer-960-reopen",
+      "innerWidth": 960,
+      "innerHeight": 900,
+      "docScrollWidth": 960,
+      "docClientWidth": 960,
+      "bodyScrollWidth": 960,
+      "hasHScroll": false,
+      "dataSidebarOpen": "true",
+      "sidebar": {
+        "width": 200,
+        "position": "fixed",
+        "transform": "matrix(1, 0, 0, 1, 0, 0)",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 0,
+          "bottom": 900,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 280,
+        "computedWidth": "280px"
+      },
+      "itemList": {
+        "width": 280
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "680px",
+        "offsetWidth": 600
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": false,
+        "save": false,
+        "push": false,
+        "pull": false
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "flex",
+        "offsetWidth": 50,
+        "rect": {
+          "left": 16,
+          "right": 66,
+          "top": 10,
+          "bottom": 42,
+          "width": 50
+        }
+      },
+      "scrim": {
+        "display": "block",
+        "position": "fixed",
+        "zIndex": "47",
+        "offsetWidth": 960
+      },
+      "statusPath": {
+        "display": "none",
+        "offsetWidth": 0
+      },
+      "statusMsgText": "窄窗口下部分按钮已收起，可用命令面板调用全部操作",
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "none",
+        "dividerWidth": 0,
+        "thirdDisplay": "none",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "fixed",
+        "left": "16px",
+        "right": "16px",
+        "width": "560px",
+        "maxWidth": "560px",
+        "zIndex": "46",
+        "rect": {
+          "left": 16,
+          "right": 576,
+          "top": 838,
+          "bottom": 892,
+          "width": 560
+        }
+      }
+    },
+    "regression-1400": {
+      "label": "regression-1400",
+      "innerWidth": 1400,
+      "innerHeight": 900,
+      "docScrollWidth": 1400,
+      "docClientWidth": 1400,
+      "bodyScrollWidth": 1400,
+      "hasHScroll": false,
+      "dataSidebarOpen": "false",
+      "sidebar": {
+        "width": 200,
+        "position": "static",
+        "transform": "none",
+        "display": "block",
+        "rect": {
+          "left": 0,
+          "right": 200,
+          "top": 52,
+          "bottom": 870,
+          "width": 200
+        }
+      },
+      "listColumn": {
+        "width": 340,
+        "computedWidth": "340px"
+      },
+      "itemList": {
+        "width": 340
+      },
+      "reader": {
+        "tag": "editor",
+        "maxWidth": "840px",
+        "offsetWidth": 380
+      },
+      "topbarButtons": [
+        "新建笔记",
+        "收藏链接",
+        "保存资源",
+        "推送到思源",
+        "从思源拉取",
+        "思源同步：未运行",
+        "设置"
+      ],
+      "secondaryPresent": {
+        "link": true,
+        "save": true,
+        "push": true,
+        "pull": true
+      },
+      "primaryPresent": {
+        "create": true,
+        "settings": true
+      },
+      "sidebarToggle": {
+        "display": "none",
+        "offsetWidth": 0,
+        "rect": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        }
+      },
+      "scrim": {
+        "display": "none",
+        "position": "static",
+        "zIndex": "auto",
+        "offsetWidth": 0
+      },
+      "statusPath": {
+        "display": "flex",
+        "offsetWidth": 320
+      },
+      "statusMsgText": "窄窗口下部分按钮已收起，可用命令面板调用全部操作",
+      "split": {
+        "childCount": 3,
+        "dividerDisplay": "block",
+        "dividerWidth": 1,
+        "thirdDisplay": "flex",
+        "thirdClass": "pane-b-picker",
+        "viewerCount": 1
+      },
+      "bulkBar": {
+        "position": "absolute",
+        "left": "200px",
+        "right": "860px",
+        "width": "340px",
+        "maxWidth": "none",
+        "zIndex": "5",
+        "rect": {
+          "left": 200,
+          "right": 540,
+          "top": 768,
+          "bottom": 860,
+          "width": 340
+        }
+      }
+    }
+  }
+}

@@ -43,6 +43,7 @@ const NEW_TOKENS = [
   '--warn-badge-bg', '--warn-badge-fg',
   '--badge-note-bg', '--badge-link-bg', '--badge-link-fg',
   '--badge-video-bg', '--badge-video-fg', '--badge-music-bg', '--badge-music-fg',
+  '--skeleton-bg', '--skeleton-shimmer',
   '--scrollbar-thumb', '--scrollbar-thumb-hover',
   '--code-bg', '--code-fg', '--code-fg-strong', '--quote-bg', '--input-bg', '--mask-bg',
   // 圆角 / 阴影
@@ -113,6 +114,8 @@ const COLOR_TOKENS = [
   '--badge-lock',
   // expert-team-28 iter-1 CR-28：锁定徽标前景（light 加深达 WCAG 4.5:1——暗色覆盖分区须有定义）
   '--badge-lock-fg',
+  // expert-team-29 iter-1 CR-25：骨架屏底色 / 扫光色（暗色覆盖分区须有定义）
+  '--skeleton-bg', '--skeleton-shimmer',
   // 0.14.0 批次 3 C54：文内搜索切换按钮激活态浅染（暗色覆盖分区对应调校）
   '--find-toggle-active'
 ] as const;
