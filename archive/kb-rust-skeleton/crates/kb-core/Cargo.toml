@@ -1,0 +1,18 @@
+[package]
+name = "kb-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "本地笔记本知识库核心域（Rust 重构版）——笔记 CRUD/倒排索引/标签/回收站/版本历史，数据格式与 Electron 版完全兼容"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

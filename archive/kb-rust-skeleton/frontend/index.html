@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本地笔记本知识库（Rust 重构版）</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1>知识库</h1>
+        <span class="badge-rust">Rust</span>
+      </div>
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="搜索笔记…（中文双字切分）" />
+      </div>
+      <div class="filter-row">
+        <select id="type-filter">
+          <option value="">全部类型</option>
+          <option value="note">图文笔记</option>
+          <option value="link">收藏链接</option>
+          <option value="video">视频条目</option>
+          <option value="music">音乐条目</option>
+        </select>
+        <select id="tag-filter">
+          <option value="">全部标签</option>
+        </select>
+      </div>
+      <div class="view-toggle">
+        <button id="btn-active" class="active">笔记</button>
+        <button id="btn-trash">回收站</button>
+      </div>
+      <div class="note-list" id="note-list"></div>
+      <div class="sidebar-footer">
+        <span id="stats-text">—</span>
+        <button id="btn-choose-dir" title="更改知识库目录">目录</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="viewer" id="viewer">
+        <div class="empty-state" id="empty-state">
+          <p>选择一篇笔记开始阅读</p>
+          <p class="hint">或点击「新建笔记」</p>
+        </div>
+        <article class="note-content" id="note-content" style="display:none"></article>
+      </div>
+      <div class="editor" id="editor" style="display:none">
+        <div class="editor-header">
+          <input type="text" id="edit-title" placeholder="标题" />
+          <input type="text" id="edit-tags" placeholder="标签（逗号分隔）" />
+          <select id="edit-type">
+            <option value="note">图文笔记</option>
+            <option value="link">收藏链接</option>
+            <option value="video">视频条目</option>
+            <option value="music">音乐条目</option>
+          </select>
+        </div>
+        <textarea id="edit-body" placeholder="Markdown 正文…"></textarea>
+        <div class="editor-actions">
+          <button id="btn-save" class="primary">保存</button>
+          <button id="btn-cancel">取消</button>
+          <span id="edit-status"></span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="btn-new" class="primary">+ 新建笔记</button>
+        <button id="btn-edit" style="display:none">编辑</button>
+        <button id="btn-delete" style="display:none">删除</button>
+        <button id="btn-restore" style="display:none">还原</button>
+        <span class="spacer"></span>
+        <span id="kb-root" class="kb-root" title="知识库根目录"></span>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
