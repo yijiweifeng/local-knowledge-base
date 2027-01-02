@@ -2,6 +2,12 @@
 
 本仓库为 LocalKnowledgeBase（Electron v0.43.0，仓库 `E:\workspace\商城\knowledge-base`）的全量 Rust 重构版：Tauri 2 桌面壳 + Electron React 前端逐字保留（window.kb shim → Tauri invoke）。功能与 UI 对齐 Electron v0.43.0。
 
+## 0.2.4（2027-01-02）— MCP 子进程装机缺失修复
+
+- 用户实测反馈：装机版 MCP 面板「子进程启动失败: 系统找不到指定的文件 (os error 2)」——根因=阶段 5 打包缺口：NSIS 只装主 exe，kb-mcp.exe 未随包（dev 环境 sibling 命中掩盖缺口）。
+- 修复：kb-mcp.exe（2.78 MiB）入库 src-tauri/binaries/ + tauri.conf bundle.externalBin 随 NSIS 装机（sidecar 三后缀命名）；mcp_binary_path 增 sidecar kb-mcp-*.exe 回退（env 覆盖 → 同目录 plain → 扫描回退）。
+- 验证：cargo workspace 全绿；装机目录 sidecar 在位；MCP 启动 UI 实证留用户轮。
+
 ## 0.2.3（2027-01-02）— 遮罩白字 token 修复（暗主题实测反馈）
 
 - 用户实测反馈（暗主题）：控制条文字对比度不足——根因=--on-accent 暗主题为深色 #062a25（accent 底深字语义），v2 遮罩白字误用致暗主题深色字压暗遮罩不可见。

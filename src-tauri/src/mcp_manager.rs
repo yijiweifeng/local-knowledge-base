@@ -246,8 +246,8 @@ impl McpManager {
     }
 }
 
-/// kb-mcp 可执行文件定位：KB_MCP_BIN 环境变量 → 当前 exe 同目录 kb-mcp[.exe]。
-/// （打包版资源外置在阶段 5 承载——NSIS/portable 将 kb-mcp.exe 置于同目录即可命中。）
+/// kb-mcp 可执行文件定位：KB_MCP_BIN 环境变量 → 当前 exe 同目录 kb-mcp[.exe] →
+/// 同目录 sidecar 三后缀命名 kb-mcp-*.exe（NSIS externalBin 装机产物，v0.2.4 修复 os error 2）。
 fn mcp_binary_path() -> std::result::Result<std::path::PathBuf, String> {
     if let Ok(override_path) = std::env::var("KB_MCP_BIN") {
         if !override_path.is_empty() {
@@ -257,5 +257,23 @@ fn mcp_binary_path() -> std::result::Result<std::path::PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("无法定位应用可执行文件: {e}"))?;
     let dir = exe.parent().ok_or_else(|| "无法定位应用可执行文件目录".to_string())?;
     let name = if cfg!(windows) { "kb-mcp.exe" } else { "kb-mcp" };
-    Ok(dir.join(name))
+    let suffix = if cfg!(windows) { ".exe" } else { "" };
+    let plain = dir.join(name);
+    if plain.is_file() {
+        return Ok(plain);
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let file_name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default()
+                .to_string();
+            if file_name.starts_with("kb-mcp-") && file_name.ends_with(suffix) {
+                return Ok(path);
+            }
+        }
+    }
+    Err(format!("未找到 kb-mcp 可执行文件（{}）", dir.display()))
 }
