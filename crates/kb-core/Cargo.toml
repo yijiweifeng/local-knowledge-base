@@ -1,0 +1,31 @@
+[package]
+name = "kb-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "本地笔记本知识库核心域（Rust 重构版）——笔记 CRUD/倒排索引/标签/回收站/版本历史，数据格式与 Electron 版完全兼容"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# C106 笔记加密（note-crypto 移植）：AES-256-GCM + scrypt 派生 + base64 信封 + 随机 salt/iv
+aes-gcm = "0.10"
+scrypt = "0.11"
+base64 = "0.22"
+rand = "0.8"
+# 目录监听（vault-watcher 移植）：跨平台 fs 事件后端
+notify = "6.1"
+# 链接收藏 URL 合法性校验（link-service：new URL 口径 http/https 协议判定）
+url = "2.5"
+# 视频下载（video-fetcher 移植）：yt-dlp 输出行解析正则族
+regex = "1"
+# 思源同步（siyuan client 移植）：HTTP API 客户端（同步请求 + 流式上传/下载）
+ureq = "2"
+
+[dev-dependencies]
+tempfile = "3"

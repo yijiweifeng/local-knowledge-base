@@ -1,0 +1,40 @@
+[package]
+name = "local-knowledge-base-rust"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "本地笔记本知识库桌面应用（Rust + Tauri 重构版）"
+
+[lib]
+name = "local_knowledge_base_rust_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# 批 8d 桌面壳集成面：tray-icon feature（托盘）+ image-png（托盘 PNG 资产解码——
+# Image::from_bytes 的 feature 门控面）+ single-instance（二次启动聚焦）+
+# global-shortcut（全局收集快捷键）——重构放行依赖族登记（桌面壳集成，非域逻辑新依赖）
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+serde.workspace = true
+serde_json.workspace = true
+kb-core = { path = "../crates/kb-core" }
+chrono.workspace = true
+uuid.workspace = true
+# 阶段 3b 本地命令面新增：链接元信息抓取（ureq 同步 HTTP + encoding_rs 字符集）、
+# 剪贴板（arboard）、媒体 bytes IPC 载体（base64）、URL 解析（url，与 kb-core 同版本）
+ureq = "2"
+arboard = "3"
+base64 = "0.22"
+encoding_rs = "0.8"
+url = "2"
+
+[dev-dependencies]
+# 批6d 管理器集成测试：假思源 SQL 仿真（regex）+ 临时知识库目录（tempfile）
+tempfile = "3"
+regex = "1"

@@ -1,0 +1,24 @@
+[package]
+name = "kb-mcp"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "本地笔记本知识库 MCP 服务器（Rust 重构版）——stdio + Streamable HTTP 双传输，18 工具"
+
+[lib]
+name = "kb_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kb-mcp"
+path = "src/main.rs"
+
+[dependencies]
+kb-core = { path = "../kb-core" }
+serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+rand = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "net"] }
+axum = "0.7"

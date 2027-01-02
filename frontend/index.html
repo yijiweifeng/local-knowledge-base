@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- CSP 媒体放行双形态：kbmedia:（macOS/Linux 原生 scheme）+ http://127.0.0.1:37322
+         （Windows 本地媒体 HTTP 流式服务器——wry 自定义协议响应路 SHCreateMemStream
+         4GB 上限致 >4GB 视频必崩，本地 HTTP 真流式补位；缺之则媒体一律被 CSP 拦黑屏）。
+         connect-src 已含 http://127.0.0.1:*（导出面 fetch 通道覆盖）。 -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: kbmedia: http://127.0.0.1:37322; media-src 'self' data: blob: kbmedia: http://127.0.0.1:37322; connect-src 'self' ws: http://localhost:* http://127.0.0.1:*"
+    />
+    <title>本地知识库</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- window.kb shim（Electron preload API → Tauri invoke 桥）：传统 script 先于 module bundle 执行 -->
+    <script src="/kb-bridge.js"></script>
+    <script type="module" src="/src/renderer/main.tsx"></script>
+  </body>
+</html>
